@@ -4,11 +4,22 @@
 
 Open `index.html` (hub). `?fx=1` is sample data. `?theme=light|dark` is for review only; the app follows the phone.
 
+## Live round (after the first look with real ESPN data)
+
+- **Live by default.** Every page fetches live data when opened by its address. Sample data is used only with `?fx=1`. Nothing stored by the hub is read. The cause of the failed team page: the link used `league=` while the pages read only `l=`, so it asked for NBA team 2579. Every page now reads both `l=` and `league=`. Separately, the old rule that switched a page to sample data after a failed live call is removed.
+- **Not available is a designed state** (`AR.gone`): what happened in plain words, Try again when it was a load failure, Go back, Search. No mention of sample data.
+- **Crest rule reworked, no dark plates** (`AR.crest`). Light neutral ground: the logo, plain. Dark neutral ground: the feed's `logoDark` when it exists, otherwise the logo with a hard 1 px light contour. On a team colour field or tile: the logo on a small white rounded chip, the same shape as the lettered chip a team with no logo gets. On light grounds and on the chip a faint dark hairline keeps a white mark visible. Checked with drawn stand-ins: a logo the same colour as its field, a white logo and a dark logo all stay visible in light and dark.
+- **Search runs through one function, `AR.searchFn(text)`, which is `RV.search`.** The page draws what it returns (pair, team, whichOne, player, none) and does no ranking or pairing of its own. My own search index and the invented South Carolina men stand-in are deleted. Checked on the fixtures: South Carolina (Women 9-0, Men 7-1 with a next game), Carolina, Duke, Wildcats, Luka Doncic, zzqx.
+- **Fit rules, measured against the screen width.** A followed team's name is "USC Women" (the model's `displayName`), or the school's abbreviation with the gender when name and record would not fit. The next game line drops to the opponent's abbreviation, then the channel, then the weekday. Search tiles let the day and time wrap and keep the channel only when it fits. Nothing is cut below an abbreviation; at 360, 390 and 430 no My teams line is cut.
+- **Skeletons match the final layout.** Today's skeleton holds the real title, search field, bar and the same boxes; measured tops of the first six blocks are identical before and after data (8, 56, 108, 124, 324, 530).
+- **Unrivaled before the season** (the model's `preseason`): Standings shows "Season starts Jan 8" instead of zeros, and games are grouped by the model's `hub.nextNights` (Boston and Los Angeles are separate).
+- **Images.** Every image has an error path to the designed fallback in the same box, and a dark logo falls back to the normal logo first. No other workaround. The crest uses `logo` and `logoDark`; the player header uses the model's `photo`.
+
 ## Second fix round (judge 2: 7.4, "life" 6.5)
 
 All rules live in tokens and components.
 
-- **Logo rule, stated once (`AR.crest` in `components.js`).** A logo is only ever drawn on a neutral surface. On a light block it is plain. On any dark neutral surface (dark theme blocks, the board) it gets a hard 1 px light contour. Inside a team colour field or team tile every crest sits on a small dark plate with the same contour, so a logo in the team's own colour stays visible. Checked with drawn stand-in logos (a solid Duke blue mark on the Duke field, black marks on dark blocks): all stayed visible. Real logos are still unseen.
+- **Logos:** first rule used dark plates in colour fields. Replaced in the live round above.
 - **One neutral panel in dark.** A team or player with no usable colour now gets the same #2D2D31 board with the 2 px outline. The near white field is gone.
 - **Zoom and narrow layouts.** Hero score is `min(72px, 18vw)`. Under 340 px the game header stacks name above score, score rows move their status under the teams, the player photo shrinks, the day switch wraps. Names never break inside a word: each word is its own box, lines break between words or after a hyphen, and a word wider than its line ends in an ellipsis. Table name and PTS columns are sized in rem so they grow with the text.
 - **Charts.** Drawn at the real container width, so tick text is always 12 px and values 13 px. Game flow uses its full height (the empty band is gone).
@@ -66,18 +77,18 @@ Section gap 32 px on every page; largest inner gap 16. Blur sheets: `shots/blur-
 - 390 by 844: "Games" heading at y 530 to 557; the first game row at y 680 to 776; bar top 787. One full row is in view.
 - 360 by 640: "Games" heading at y 530 to 557; bar top 583. The heading is in view; the first row is not.
 - New user, 390 by 844: heading at 541; first row at y 691 to 787, ending exactly at the bar top (787).
-- South Carolina tiles at 360 by 640 end at y 291; keyboard top 340.
+- South Carolina tiles at 360 by 640 end at y 308; keyboard top 340.
 
 ## Data
 
 Every number comes from RV. A score shows only when `status` is live or final; clocks are built from `clock.periodLabel` and `clock.display`; null teams, logos, photos, seasons and reel games render cleanly; every script and stylesheet carries `?v=`; a league with more than 12 games shows followed, live and ranked games first, then "All N games".
 
-Review stand-ins, never used in live mode: `standin-search.js` (**invented** South Carolina men, 6-3; the fixtures hold only the women and RV has no search function, so Search is built from RV team models), `standin-states.js` (halftime, postponed, team to be decided, long names, a 49 game slate, copied from real RV rows), and the 300 px grey keyboard.
+Review stand-ins, never used in live mode: `standin-states.js` (halftime, postponed, team to be decided, long names, a 49 game slate, copied from real RV rows) and the 300 px grey keyboard.
 
 ## Could not verify
 
 - A real phone: no iPhone, no Samsung, no SF Pro, no real safe areas or keyboard. Zoom and text size were emulated, not set on a phone.
-- Real logos and photos. Every crest and face in the screenshots is the fallback; the logo rule was checked only with drawn stand-ins. Four stacked contour shadows on every logo in dark theme may cost scrolling speed on an old phone.
+- Real logos and photos inside this sandbox. Every crest and face in the screenshots is the fallback; the crest rule was checked only with drawn stand-ins. The live paths could not be run here (ESPN is blocked), so the live fixes were checked only as far as: the page stays in live mode, reads the right league, and shows the designed state when the call fails. Four stacked contour shadows on every logo in dark theme may cost scrolling speed on an old phone.
 - View transitions between pages: Chrome here supports them, but they were not watched on a phone; Safari needs 18.2 or later.
 - Live data, the 20 and 30 second refresh, the roll on a real score change, video playback and hold to pause.
 - One sample recruit photo address in the data returns 404 and falls back cleanly.
@@ -85,7 +96,8 @@ Review stand-ins, never used in live mode: `standin-search.js` (**invented** Sou
 
 ## Honest weaknesses
 
-- The dark plate under every crest inside a colour panel is safe, but with real logos it may read as "boxes behind logos". If the owner dislikes it, the alternative is ESPN's dark logo variant, which could not be tested here.
+- Inside a colour panel each logo sits on a small white chip. It is consistent with the lettered chips, but it is still a chip behind a logo; only the phone will say whether it reads as a box.
+- Dark and light logo variants are chosen when the page is drawn, so flipping the phone's theme with a page open needs a reload to swap them.
 - Search and Unrivaled now show several colour tiles at once. That is a deliberate break of "one loud panel", kept to pages where teams are the answer.
 - A neutral-site or unfollowed game takes the listed home team's colour, which is a convention, not a fact about the game.
 - Highlights sits below the day's games on Today.
