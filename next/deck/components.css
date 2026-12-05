@@ -124,7 +124,8 @@ a.row:active, button.row:active, a.score:active { background: var(--well); }
 /* ---------- crest: a logo on paper, or a made mark when there is none ---------- */
 .crest { flex: none; display: inline-flex; align-items: center; justify-content: center; width: calc(32 * var(--u)); height: calc(32 * var(--u)); }
 .crest--24 { width: calc(24 * var(--u)); height: calc(24 * var(--u)); } .crest--44 { width: calc(44 * var(--u)); height: calc(44 * var(--u)); } .crest--64 { width: calc(64 * var(--u)); height: calc(64 * var(--u)); }
-.crest__img { width: 100%; height: 100%; object-fit: contain; filter: var(--crest-edge); }
+.crest__img { width: 100%; height: 100%; object-fit: contain; }
+.crest__img.is-std { filter: var(--crest-edge); }
 .crest__mono { display: flex; align-items: center; justify-content: center; min-width: 100%; height: 100%; padding: 0 var(--s-4); border-radius: var(--r-12); background: var(--face); color: var(--ink); font-weight: var(--w-heavy); font-size: var(--t-13); line-height: 1; letter-spacing: 0; white-space: nowrap; }
 .crest:has(.crest__mono) { width: auto; }
 .crest--24:has(.crest__mono) { min-width: calc(24 * var(--u)); } .crest--32:has(.crest__mono) { min-width: calc(32 * var(--u)); } .crest--44:has(.crest__mono) { min-width: calc(44 * var(--u)); } .crest--64:has(.crest__mono) { min-width: calc(64 * var(--u)); }
@@ -161,6 +162,7 @@ a.card:active, .card--ticket:active { transform: scale(.97); box-shadow: var(--l
 .card--tile { grid-template-rows: calc(104 * var(--u)) auto; }
 .card--tile .card__plate { padding: var(--s-8) var(--s-8) var(--s-12); gap: 0; }
 .card--tile .card__name { font-size: var(--t-15); line-height: var(--lh-15); }
+.card__value.is-onface { visibility: hidden; }   /* the value is on the face; its line stays so the tile keeps its height */
 .card--tile .card__photo { left: 10%; }
 .card--tile .card__meta + .card__value, .card--tile .card__name + .card__value { padding-top: var(--s-4); }
 .card--tile .card__value { margin-top: var(--s-4); font-size: var(--t-13); line-height: var(--lh-22); font-weight: var(--w-semi); color: var(--text-2); white-space: nowrap; }
@@ -280,6 +282,9 @@ a.card:active, .card--ticket:active { transform: scale(.97); box-shadow: var(--l
 .score { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) calc(96 * var(--u)); align-items: center; gap: var(--s-12); min-height: calc(72 * var(--u)); padding: var(--s-8) var(--s-16); }
 .score__teams { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s-4) var(--s-8); min-width: 0; }
 .score__team { display: contents; }
+/* the mark column is one fixed width, so a row is the same with a logo, or with the made mark when a logo fails */
+.score .crest, .score .crest:has(.crest__mono) { width: calc(40 * var(--u)); min-width: 0; }
+.score .crest__mono { min-width: 0; width: 100%; padding: 0; overflow: hidden; }
 .score__name { display: flex; align-items: baseline; min-width: min(6rem, 100%); min-height: calc(28 * var(--u)); font-size: var(--t-17); line-height: var(--lh-17); font-weight: var(--w-semi); }
 .score__rank { font-size: var(--t-13); font-weight: var(--w-semi); color: var(--text-2); margin-right: var(--s-4); }
 .score__pts { font-size: var(--n-28); line-height: calc(28 * var(--u)); font-weight: var(--w-semi); text-align: right; min-width: calc(44 * var(--u)); }

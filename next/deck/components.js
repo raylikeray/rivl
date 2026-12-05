@@ -149,12 +149,17 @@ function mono(team, cls, size) {
   const p = paint(team), label = (team && (team.abbr || (team.short || team.name || '?').slice(0, 3)) || '?').toUpperCase().slice(0, 4);
   return h('span.' + cls, { style: paintVars(p), 'aria-hidden': 'true', text: label });
 }
+const darkNow = () => { const f = D.documentElement.getAttribute('data-theme'); return f ? f === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+/* a logo always sits on paper. On dark paper the data layer's dark art (logoDark) is asked for first, then the
+   standard art with a light contour, then the made mark. Every step is an image error away from the next. */
 function crest(team, size) {
   const box = h('span.crest.crest--' + (size || 32));
-  if (!team || !team.logo) { box.appendChild(mono(team, 'crest__mono', size)); return box; }
-  const img = h('img.crest__img', { alt: '', decoding: 'async' });
-  img.onerror = () => { img.remove(); box.appendChild(mono(team, 'crest__mono', size)); };
-  img.src = team.logo; box.appendChild(img); return box;
+  const steps = !team ? [] : (darkNow() && team.logoDark && team.logoDark !== team.logo ? [team.logoDark, team.logo] : [team.logo]).filter(Boolean);
+  if (!steps.length) { box.appendChild(mono(team, 'crest__mono', size)); return box; }
+  const img = h('img.crest__img', { alt: '', decoding: 'async' }); let i = 0;
+  const show = () => { img.classList.toggle('is-std', steps[i] === team.logo); img.src = steps[i]; };
+  img.onerror = () => { i++; if (i < steps.length) show(); else { img.remove(); box.appendChild(mono(team, 'crest__mono', size)); } };
+  show(); box.appendChild(img); return box;
 }
 
 /* ------------------------------------------------------------------ names: the one wrapping rule.
@@ -182,7 +187,10 @@ function fit(root) {
 let fitT = 0; addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(() => { D.querySelectorAll('.name[data-fit]').forEach(n => { delete n.dataset.fit; fill(n, n.title, n.dataset.lines === '1' ? 1 : 2); }); fit(); }, 150); });
 /* team names: every college team carries Men or Women, from the model or else from its league */
 const genderOf = tm => (tm && (tm.gender || (tm.league === 'ncaaw' ? 'Women' : tm.league === 'ncaam' ? 'Men' : null))) || null;
-const teamName = tm => (tm && !tm.tbd && (tm.short || tm.name) ? (tm.short || tm.name) + (genderOf(tm) ? ' ' + genderOf(tm) : '') : 'To be decided');
+const hasG = (txt, g) => new RegExp('\\b' + g + '$').test(txt || '');
+/* the label to print for a team. College: the data layer's displayName ("USC Women"), or school plus gender.
+   Pro: the short name ("Lakers"). The short form is the abbreviation with the same gender word. */
+const teamName = tm => { if (!tm || tm.tbd || !(tm.short || tm.name || tm.displayName)) return 'To be decided'; const g = genderOf(tm); if (!g) return tm.short || tm.name || tm.displayName; const base = tm.displayName || tm.short || tm.name; return hasG(base, g) ? base : base + ' ' + g; };
 const teamAbbr = tm => (tm && !tm.tbd && (tm.abbr || tm.short || tm.name) ? (tm.abbr || tm.short || tm.name) + (genderOf(tm) ? ' ' + genderOf(tm) : '') : 'TBD');
 const teamNode = (tm, cls, lines) => name(teamName(tm), cls, lines, teamAbbr(tm));
 
@@ -337,7 +345,7 @@ function tile(o) {
   const fact = has(o.fact) ? o.fact : (jersey || (has(o.value) ? o.value : (has(o.corner) ? o.corner : (o.player && o.player.position) || null)));
   const factUnit = has(o.fact) ? o.factUnit : (jersey ? null : (has(o.value) && !/%$/.test(String(o.value)) ? o.unit : null));
   const valueNode = has(o.value) ? h('span.card__value', null, h('b.num', { text: o.value }), o.unit && !/%$/.test(String(o.value)) ? ' ' + o.unit : null) : null;
-  picture(face, o.player, o.corner != null ? o.corner : jersey, fact, factUnit, () => { if (valueNode && String(fact) === String(o.value)) valueNode.hidden = true; });
+  picture(face, o.player, o.corner != null ? o.corner : jersey, fact, factUnit, () => { if (valueNode && String(fact) === String(o.value)) { valueNode.classList.add('is-onface'); valueNode.setAttribute('aria-hidden', 'true'); } });
   const c = h((o.href ? 'a' : 'div') + '.card.card--tile', { href: o.href, style: paintVars(p) }, face,
     h('span.card__plate', null, name(n ? (n.last || n.full) + (n.suffix ? ' ' + n.suffix : '') : 'Unknown', 'card__name'), o.meta ? name(o.meta, 'card__meta', 1) : null, valueNode));
   return o.href ? lift(c) : c;
@@ -373,7 +381,7 @@ function scoreCard(tm, o) {
   return h((link.team(tm) ? 'a' : 'div') + '.card.card--score' + (o.compact ? '.card--compact' : ''), { href: link.team(tm), style: paintVars(o.paint) },
     h('span.card__face', null, o.rolls ? score(o.big, 'card__big' + (o.small ? '.is-small' : ''), o.rolls) : h('b.card__big.num' + (o.small ? '.is-small' : ''), { text: o.big }), o.tag ? h('span.card__tag', { text: o.tag }) : null),
     h('span.card__plate', null, tm.tbd || (!tm.id && !tm.logo && !tm.name) ? null : crest(tm, 32),
-      h('span.card__who', null, h('span.card__name', null, tm.rank ? h('span.score__rank.num', { text: tm.rank }) : null, o.plainName ? name(tm.short || tm.name) : teamNode(tm)), h('span.card__meta', { text: o.meta || '' }))));
+      h('span.card__who', null, h('span.card__name', null, tm.rank ? h('span.score__rank.num', { text: tm.rank }) : null, o.plainName ? name(tm.short || tm.name, null, 2, tm.abbr) : teamNode(tm)), h('span.card__meta', { text: o.meta || '' }))));
 }
 /* game header: two equal cards with a gap, never bands. Works live, final and before the game. */
 function duel(g) {
