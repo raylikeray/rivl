@@ -1,0 +1,13 @@
+/* Structure only, no design: the design agent replaces or extends this with tokens.css and components.css.
+   No raw values here (tools/lint.mjs). */
+[hidden] { display: none; }
+html { overflow-x: clip; }
+body { margin: 0; }
+main { display: block; min-width: 0; }
+main > section { display: block; min-width: 0; overflow-wrap: anywhere; }
+main > section:focus { outline: none; }
+.tabbar { position: sticky; bottom: 0; display: flex; justify-content: space-around; background: Canvas; }
+.tabbar a { flex: 1; text-align: center; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none; }
+}

@@ -1,0 +1,277 @@
+/* Hash router and screen host.
+
+   Routes keep the old app's grammar, so bookmarks, shared links, push links and the manifest shortcuts keep working:
+     #today  (also '', #home, #scores, #daily, #daily/<x>)       Today tab root
+     #nba | #wnba | #ncaam | #ncaaw  and  #today/<lk>            Today with that league pill
+     #stats  #stats/<lk>  #standings  #record  #record/<lk>       Stats tab root
+     #watch                                                       Watch tab root
+     #search                                                      Search tab root
+     #game/<lk>/<id>[/p/<pid>|/<section>]                         child pages: they belong to the tab they were opened from
+     #team/<lk>/<id>[/<section>]
+     #player/<lk>/<id>[/<section>]
+     #recruit/<boys|girls>/<year>/<slug>
+     #unr  #unr/<club|game|player>/<id>                           Unrivaled
+     #settings[/<cat>]
+   Anything else lands on Today.
+
+   Behaviour: the four tab roots stay alive in the DOM (hidden when not shown), so a tab keeps its place, images and
+   state. Child pages draw into one child slot. Scroll is restored per tab root and per history entry (Back lands where you
+   were). Tapping the active tab at its root scrolls to the top and dispatches `rivl:retap`; at a child page it goes to the
+   tab root. Tapping another tab returns to where you left that tab. back() uses history.back() only when the previous
+   entry is ours; otherwise it goes to the tab root. */
+
+import { render } from './html.js';
+import { swap } from './transition.js';
+import * as data from './data.js';
+
+export const TABS = ['today', 'stats', 'watch', 'search'];
+export const CHILDREN = ['game', 'team', 'player', 'recruit', 'unrivaled', 'settings'];
+const LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw'];
+
+/* ---------- grammar ---------- */
+
+const R = (name, params) => ({ name, tab: TABS.includes(name), params: params || {} });
+
+export function parse(hash) {
+  const h = decodeURIComponent(String(hash || '').replace(/^#/, '')).replace(/\/+$/, '');
+  let m;
+  if (h === '' || h === 'home' || h === 'scores' || h === 'today' || /^daily(\/[a-z]+)?$/.test(h)) return R('today');
+  if (LEAGUES.includes(h)) return R('today', { league: h });
+  if ((m = h.match(/^today\/([a-z]+)$/)) && LEAGUES.includes(m[1])) return R('today', { league: m[1] });
+  if (h === 'stats') return R('stats');
+  if ((m = h.match(/^stats\/([a-z]+)$/)) && LEAGUES.includes(m[1])) return R('stats', { league: m[1] });
+  if (h === 'standings') return R('stats', { view: 'standings' });
+  if ((m = h.match(/^record(?:\/([a-z]+))?$/))) return R('stats', { view: 'record', league: LEAGUES.includes(m[1]) ? m[1] : undefined });
+  if (h === 'watch') return R('watch');
+  if (h === 'search') return R('search');
+  if ((m = h.match(/^game\/([a-z]+)\/([A-Za-z0-9]+)(?:\/p\/(\d+)|\/([a-z]+))?$/))) return R('game', { league: m[1], id: m[2], player: m[3], section: m[4] });
+  if ((m = h.match(/^(team|player)\/([a-z]+)\/([A-Za-z0-9]+)(?:\/([a-z]+))?$/))) return R(m[1], { league: m[2], id: m[3], section: m[4] });
+  if ((m = h.match(/^recruit\/(boys|girls)\/(\d{4})\/([a-z0-9-]+)$/))) return R('recruit', { gender: m[1], year: m[2], slug: m[3] });
+  if (h === 'unr') return R('unrivaled');
+  if ((m = h.match(/^unr\/(club|game|player)\/([a-z0-9-]+)$/))) return R('unrivaled', { kind: m[1], id: m[2] });
+  if ((m = h.match(/^settings(?:\/([a-z]+))?$/))) return R('settings', { cat: m[1] });
+  return R('today');
+}
+
+const clean = (parts) => parts.filter((x) => x != null && x !== '').join('/');
+
+/** href(route) or href(name, params): the canonical hash for a route. */
+export function href(route, params) {
+  if (typeof route === 'string') route = { name: route, params: params || {} };
+  const p = route.params || {};
+  switch (route.name) {
+    case 'today': return '#' + (p.league ? p.league : 'today');
+    case 'stats':
+      if (p.view === 'standings') return '#standings';
+      if (p.view === 'record') return '#' + clean(['record', p.league]);
+      return '#' + clean(['stats', p.league]);
+    case 'watch': return '#watch';
+    case 'search': return '#search';
+    case 'game': return '#' + clean(['game', p.league, p.id, p.player ? 'p/' + p.player : p.section]);
+    case 'team': case 'player': return '#' + clean([route.name, p.league, p.id, p.section]);
+    case 'recruit': return '#' + clean(['recruit', p.gender, p.year, p.slug]);
+    case 'unrivaled': return '#' + clean(['unr', p.kind, p.id]);
+    case 'settings': return '#' + clean(['settings', p.cat]);
+    default: return '#today';
+  }
+}
+
+/** The same page (ignoring the section), for telling a section change from a new page. */
+const pageKey = (r) => r.name + '|' + JSON.stringify({ ...r.params, section: undefined, player: undefined });
+
+/* ---------- the host ---------- */
+
+const st = {
+  started: false,
+  route: null,
+  tab: 'today',
+  n: 0,
+  curN: 0,
+  seq: 0,
+  tabLast: {},
+  scroll: new Map(),
+  screens: {},
+  loaders: {},
+  roots: {},
+  child: null,
+  bar: null,
+  painted: null,     // {container, name, route}
+};
+
+const SCROLL_KEY = 'rivl:app:scroll';
+function loadScroll() {
+  try { const o = JSON.parse(sessionStorage.getItem(SCROLL_KEY) || '{}'); Object.entries(o).forEach(([k, v]) => st.scroll.set(k, v)); } catch (e) { /* none */ }
+}
+function saveScroll() {
+  try { sessionStorage.setItem(SCROLL_KEY, JSON.stringify(Object.fromEntries([...st.scroll].slice(-60)))); } catch (e) { /* full */ }
+}
+const scrollKey = (route, n) => (route.tab ? 'tab:' + route.name : 'entry:' + n);
+
+function ensureScreen(name) {
+  if (st.screens[name]) return Promise.resolve(st.screens[name]);
+  const load = st.loaders[name];
+  if (!load) return Promise.reject(new Error('no screen for ' + name));
+  return load().then((mod) => { st.screens[name] = mod; return mod; });
+}
+
+/* the object every screen view gets as its second argument */
+export const app = {
+  get route() { return st.route; },
+  get tab() { return st.tab; },
+  href,
+  navigate,
+  back,
+  update: () => repaint(),
+  /** merge into the current history entry's state (search keeps its typed query here) */
+  setState(patch) { try { history.replaceState({ ...(history.state || {}), ...patch }, ''); } catch (e) { /* ignore */ } },
+  getState: (k) => (history.state || {})[k],
+};
+
+function paint(container, route) {
+  const mod = st.screens[route.name];
+  let out;
+  data.beginRender();
+  try {
+    out = mod.view(route, app);
+  } catch (e) {
+    console.error('[rivl] screen ' + route.name + ' failed:', e);
+    out = null;
+  } finally {
+    data.endRender();
+  }
+  render(out, container);
+  st.painted = { container, route };
+  const t = typeof mod.title === 'function' ? mod.title(route, app) : mod.title;
+  document.title = t ? t + ' · RIVL' : 'RIVL';
+}
+
+function repaint() {
+  const p = st.painted;
+  if (p && st.route && p.route === st.route && !p.container.hidden) paint(p.container, p.route);
+}
+
+function setBar(tab) {
+  if (!st.bar) return;
+  st.bar.querySelectorAll('[data-tab]').forEach((a) => {
+    if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+}
+
+function apply(route, tab, dir) {
+  // the latest navigation wins: an older transition's late update draws the current route
+  route = st.route; tab = st.tab;
+  const isRoot = route.tab;
+  for (const t of TABS) st.roots[t].hidden = !(isRoot && t === tab);
+  st.child.hidden = isRoot;
+  const container = isRoot ? st.roots[tab] : st.child;
+  document.documentElement.dataset.page = route.name;
+  paint(container, route);
+  setBar(tab);
+  if (dir === 'swap') return;
+  const y = isRoot || dir === 'pop' || dir === 'none' ? st.scroll.get(scrollKey(route, st.n)) || 0 : 0;
+  window.scrollTo(0, y);
+  if (!isRoot && dir !== 'none') { try { container.focus({ preventScroll: true }); } catch (e) { /* old browser */ } }
+}
+
+async function go(route, dir, uaAnimated) {
+  const my = ++st.seq;
+  const prev = st.route;
+  const prevKey = prev ? scrollKey(prev, st.curN) : null;
+  if (prev) { st.scroll.set(prevKey, window.scrollY); saveScroll(); }
+  const hs = history.state || {};
+  const tab = route.tab ? route.name : hs.tab && TABS.includes(hs.tab) ? hs.tab : st.tab;
+  if (!route.tab && hs.tab !== tab) app.setState({ tab });
+  try { await ensureScreen(route.name); } catch (e) { console.error('[rivl] could not load screen ' + route.name + ':', e); return; }
+  if (my !== st.seq) return;
+  let type;
+  if (!prev) type = 'none';
+  else if (prev.tab && route.tab) type = prev.name === route.name ? 'swap' : 'tab';
+  else if (pageKey(prev) === pageKey(route)) type = 'swap';
+  else if (st.tab !== tab) type = 'tab';
+  else type = dir === 'pop' ? 'pop' : 'push';
+  const moveDir = type === 'swap' ? 'swap' : type === 'none' ? 'none' : dir;
+  st.route = route;
+  st.tab = tab;
+  st.curN = st.n;
+  st.tabLast[tab] = location.hash || '#' + tab;
+  await swap(type, () => apply(route, tab, moveDir), { uaAnimated });
+  if (my === st.seq) document.dispatchEvent(new CustomEvent('rivl:route', { detail: { route, type } }));
+}
+
+function onHash(e) {
+  const hs = history.state;
+  let dir = 'push';
+  if (hs && typeof hs.n === 'number') { dir = hs.n < st.n ? 'pop' : 'push'; st.n = hs.n; }
+  else { st.n += 1; app.setState({ n: st.n, tab: parse(location.hash).tab ? undefined : st.tab }); }
+  go(parse(location.hash), dir, !!(e && e.hasUAVisualTransition));
+}
+
+/** navigate('#team/nba/13') or navigate(route). replace: true rewrites the current entry instead of adding one. */
+export function navigate(to, opts) {
+  const hash = typeof to === 'string' ? (to.startsWith('#') ? to : '#' + to) : href(to);
+  if (opts && opts.replace) {
+    try { history.replaceState({ ...(history.state || {}), n: st.n }, '', hash); } catch (e) { /* ignore */ }
+    go(parse(hash), 'push', false);
+    return;
+  }
+  if (location.hash === hash) return;
+  location.hash = hash;
+}
+
+/** Back inside the app: history when the previous entry is ours, else the tab root. */
+export function back() {
+  const hs = history.state;
+  if (hs && typeof hs.n === 'number' && hs.n > 0) history.back();
+  else navigate('#' + st.tab, { replace: true });
+}
+
+function onBarClick(e) {
+  const a = e.target.closest && e.target.closest('a[data-tab]');
+  if (!a || e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  const tab = a.dataset.tab;
+  e.preventDefault();
+  if (tab === st.tab) {
+    if (st.route && st.route.tab && st.route.name === tab && !st.route.params.league && !st.route.params.view) {
+      window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      document.dispatchEvent(new CustomEvent('rivl:retap', { detail: { tab } }));
+    } else navigate('#' + tab);
+    return;
+  }
+  navigate(st.tabLast[tab] || '#' + tab);
+}
+
+/** Start the router. screens: {name: () => import('...')} for every tab and child name. */
+export async function start({ main, bar, screens }) {
+  if (st.started) return;
+  st.started = true;
+  st.loaders = screens;
+  st.bar = bar;
+  for (const t of TABS) {
+    let s = main.querySelector('[data-tab="' + t + '"]');
+    if (!s) { s = document.createElement('section'); s.dataset.tab = t; main.append(s); }
+    st.roots[t] = s;
+  }
+  st.child = main.querySelector('[data-child]');
+  if (!st.child) { st.child = document.createElement('section'); st.child.dataset.child = ''; main.append(st.child); }
+  st.child.tabIndex = -1;
+  try { history.scrollRestoration = 'manual'; } catch (e) { /* old browser */ }
+  loadScroll();
+  const hs = history.state;
+  st.n = hs && typeof hs.n === 'number' ? hs.n : 0;
+  const first = parse(location.hash);
+  if (!first.tab) st.tab = (hs && hs.tab) || 'today';
+  app.setState({ n: st.n, tab: first.tab ? undefined : st.tab });
+  window.addEventListener('hashchange', onHash);
+  if (bar) bar.addEventListener('click', onBarClick);
+  data.subscribe(repaint);
+  document.addEventListener('rivl:follow', repaint);
+  document.addEventListener('rivl:prefs', repaint);
+  window.addEventListener('pagehide', () => { if (st.route) { st.scroll.set(scrollKey(st.route, st.n), window.scrollY); saveScroll(); } });
+  await go(first, 'none', false);
+  // load the other screens when the browser is idle, so the first tap on them is instant
+  const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 300));
+  idle(() => Object.keys(st.loaders).forEach((n) => ensureScreen(n).catch(() => {})));
+}
+
+/** For tests: the router's state. */
+export const _state = () => ({ route: st.route, tab: st.tab, n: st.n, tabLast: { ...st.tabLast } });

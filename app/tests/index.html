@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>RIVL app unit tests</title><link rel="icon" href="data:,"></head>
+<body>
+<pre id="out">Running...</pre>
+<script type="module">
+const which = new URLSearchParams(location.search).get('t') || 'html';
+import('./' + which + '.test.js').catch((e) => { window.RVTEST = { done: true, results: [{ name: 'load ' + which, ok: false, error: String(e) }] }; });
+</script>
+</body>
+</html>
