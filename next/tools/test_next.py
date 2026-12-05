@@ -1,9 +1,10 @@
 """Browser check of next/. Fixture path in three time zones and with the clock moved, then the live code path with
 ESPN replaced by the stand-in answers in standin.json. Needs Playwright and Chrome. Serve a folder that holds a link
-named rivl to the repo:  RV_SERVE=/path/to/folder python3 next/tools/test_next.py [-v]"""
+named rivl to the repo:  RV_SERVE=/path/to/folder python3 next/tools/test_next.py [-v] [-d]
+-v lists every call, -d prints the one-line digest of each answer (logos, photos, labels, next game). RV_PORT sets the port."""
 import json, sys, subprocess, time
 from playwright.sync_api import sync_playwright
-PORT = 8791
+PORT = int(__import__('os').environ.get('RV_PORT', '8791'))
 import os
 SERVE = os.environ.get('RV_SERVE', '/home/claude/rvserve')   # a folder holding a link named rivl to the repo
 srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT), '--bind', '127.0.0.1'], cwd=SERVE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
@@ -33,6 +34,9 @@ def run(p, name, url, tz, standin, later=None):
     print(f'== {name}: {len(R["results"])} calls, {R["bad"]} failed, console errors {len(errs)}, outside requests {len(ext)}')
     for r in R['results']:
         if not r['ok'] or '-v' in sys.argv: print('  ', 'ok  ' if r['ok'] else 'FAIL', r['fn'], json.dumps(r['args']), '|', r['label'], '| fields', r['checked'], '| empty', r['empty'], '| err', r['error'], [f['path'] + ' ' + str(f['detail']) for f in r['fails']][:6], r['strays'])
+    if '-d' in sys.argv:
+        for r in R['results']:
+            if r.get('digest'): print('   ', r['fn'], json.dumps(r['args']), '=>', r['digest'][:420])
     for e in errs[:8]: print('   console:', e[:300])
     print('   storage keys after run:', st)
     if later: print('   sixteen days after the fixtures were built:', pg.evaluate("RV.today().then(t => JSON.stringify([t.date, t.day.text, t.isToday, t.myTeams[2].next.start.text, t.leagues[0].games[0].start.day]))"))

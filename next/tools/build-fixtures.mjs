@@ -57,15 +57,26 @@ col('ncaam', '96', 'UK', 'Kentucky', 'Wildcats', '0033a0', 'ffffff'); col('ncaam
 col('ncaam', '2385', 'MERC', 'Mercyhurst', 'Lakers', '', '', false); col('ncaam', '2598', 'SFPA', 'Saint Francis', 'Red Flash', '', '', false); col('ncaam', '2168', 'DAY', 'Dayton', 'Flyers', '004b8d', 'd81e05');
 col('ncaaw', '30', 'USC', 'USC', 'Trojans', '9e2237', 'ffcc00'); col('ncaaw', '41', 'CONN', 'UConn', 'Huskies', '0c2340', 'ffffff'); col('ncaaw', '2579', 'SC', 'South Carolina', 'Gamecocks', '73000a', 'ffffff');
 col('ncaaw', '251', 'TEX', 'Texas', 'Longhorns', 'bf5700', 'ffffff'); col('ncaaw', '26', 'UCLA', 'UCLA', 'Bruins', '2774ae', 'ffd100'); col('ncaaw', '99', 'LSU', 'LSU', 'Tigers', '461d7c', 'fdd023'); col('ncaaw', '87', 'ND', 'Notre Dame', 'Fighting Irish', '0c2340', 'c99700');
+/* for search: a school whose name starts two others', schools that share a word, and a second team for a followed school */
+col('ncaam', '2579', 'SC', 'South Carolina', 'Gamecocks', '73000a', 'ffffff'); col('ncaam', '2630', 'UTM', 'UT Martin', 'Skyhawks', '0b2341', 'ff6700'); col('ncaaw', '150', 'DUKE', 'Duke', 'Blue Devils', '013088', 'ffffff'); col('ncaaw', '153', 'UNC', 'North Carolina', 'Tar Heels', '7bafd4', 'ffffff');
+['ncaam', 'ncaaw'].forEach(lk => { col(lk, '2569', 'SCST', 'South Carolina State', lk === 'ncaaw' ? 'Lady Bulldogs' : 'Bulldogs', '841a2b', '1e4692'); col(lk, '2908', 'SCUP', 'South Carolina Upstate', 'Spartans', '00703c', '000000'); col(lk, '151', 'ECU', 'East Carolina', 'Pirates', '4b1869', 'f0907b'); col(lk, '324', 'CCU', 'Coastal Carolina', 'Chanticleers', '006f71', 'a27752'); });
 T.wnba['17'] = { id: '17', abbr: 'LV', loc: 'Las Vegas', nick: 'Aces', color: 'a7a8aa', alt: '000000', logo: 'https://a.espncdn.com/i/teamlogos/wnba/500/lv.png' };
 T.wnba['9'] = { id: '9', abbr: 'NY', loc: 'New York', nick: 'Liberty', color: '86cebc', alt: '000000', logo: 'https://a.espncdn.com/i/teamlogos/wnba/500/ny.png' };
 const college = lk => /^ncaa/.test(lk);
-const espnTeam = (lk, id) => { const t = T[lk][id]; const o = { id, abbreviation: t.abbr, location: t.loc, name: t.nick, displayName: `${t.loc} ${t.nick}`, shortDisplayName: college(lk) ? t.loc : t.nick }; if (t.color) { o.color = t.color; o.alternateColor = t.alt; } if (t.logo) { o.logo = t.logo; o.logos = [{ href: t.logo }]; } return o; };
+/* A team as real ESPN sends it (checked Dec 5 2026), which differs by feed:
+   'list'  teams?limit=500 and the game summary: shortDisplayName and a `logos` list (default, dark, scoreboard cuts), no `logo`
+   'own'   the `team` of teams/{id}/roster and teams/{id}/schedule: one `logo` string, no `logos`, no shortDisplayName
+   'board' a scoreboard competitor: shortDisplayName, a `logo` string (the NBA's is the scoreboard cut) and `logoDark` */
+const espnTeam = (lk, id, kind = 'list') => { const t = T[lk][id]; const o = { id, abbreviation: t.abbr, location: t.loc, name: t.nick, displayName: `${t.loc} ${t.nick}` }; if (kind !== 'own') o.shortDisplayName = college(lk) ? t.loc : t.nick; if (t.color) { o.color = t.color; o.alternateColor = t.alt; }
+  if (t.logo) { const dark = t.logo.replace('/500/', '/500-dark/'), cut = u => (college(lk) ? u : u.replace(/\/(500|500-dark)\//, '/$1/scoreboard/'));
+    if (kind === 'list') o.logos = [{ href: t.logo, width: 500, height: 500, rel: ['full', 'default'] }, { href: dark, width: 500, height: 500, rel: ['full', 'dark'] }, { href: cut(t.logo), rel: ['full', 'scoreboard'] }, { href: cut(dark), rel: ['full', 'scoreboard', 'dark'] }];
+    else if (kind === 'board') { o.logo = cut(t.logo); o.logoDark = cut(dark); } else o.logo = t.logo; }
+  return o; };
 ['nba', 'wnba', 'ncaam', 'ncaaw'].forEach(lk => { NET[`${SITE(lk)}/teams?limit=500`] = { sports: [{ leagues: [{ teams: Object.keys(T[lk]).map(id => ({ team: espnTeam(lk, id) })) }] }] }; });
 
 /* ---------- ESPN-shaped builders ---------- */
 const REC0 = {};   // records printed on the cards
-const comp = (lk, id, home, score, o = {}) => ({ id, homeAway: home ? 'home' : 'away', team: espnTeam(lk, id), score: score == null ? '0' : String(score)   /* ESPN's scoreboard sends "0", not nothing, for a game that has not started */, winner: o.winner, records: REC0[lk + id] ? [{ summary: REC0[lk + id] }] : [], curatedRank: o.rank ? { current: o.rank } : undefined, linescores: o.lines ? o.lines.map(v => ({ value: v, displayValue: String(v) })) : undefined });
+const comp = (lk, id, home, score, o = {}) => ({ id, homeAway: home ? 'home' : 'away', team: espnTeam(lk, id, 'board'), score: score == null ? '0' : String(score)   /* ESPN's scoreboard sends "0", not nothing, for a game that has not started */, winner: o.winner, records: REC0[lk + id] ? [{ summary: REC0[lk + id] }] : [], curatedRank: o.rank ? { current: o.rank } : undefined, linescores: o.lines ? o.lines.map(v => ({ value: v, displayValue: String(v) })) : undefined });
 function event(lk, id, home, away, iso, st, o = {}) {
   const type = st === 'in' ? { state: 'in', name: 'STATUS_IN_PROGRESS', completed: false, shortDetail: o.detail, detail: o.detail } : st === 'post' ? { state: 'post', name: 'STATUS_FINAL', completed: true, shortDetail: o.detail || 'Final', detail: o.detail || 'Final' } : { state: 'pre', name: 'STATUS_SCHEDULED', completed: false, shortDetail: 'Scheduled', detail: 'Scheduled' };
   const hs = o.score ? o.score[0] : null, as = o.score ? o.score[1] : null;
@@ -153,7 +164,7 @@ NET[`${SITE('wnba')}/scoreboard?dates=${ymdc(0)}${L.wnba.sbParams}`] = { events:
 const nightGame = id => { for (const D of NIGHT.lg.nba.days) for (const b of D.bp || []) if (b.e === id) return { d: D.d, b }; return null; };
 const lalLast = nightGame(G_LAL_LAST), lalPrev = nightGame('401910064');   // real results from data/night.json
 const nbaFinal = (ng, day) => event('nba', ng.b.e, ng.b.h.id, ng.b.a.id, at(day, '19:00'), 'post', { score: [ng.b.h.sc, ng.b.a.sc] });
-const sched = (lk, id, events, rec) => { NET[`${SITE(lk)}/teams/${id}/schedule`] = { team: Object.assign(espnTeam(lk, id), { recordSummary: rec || REC0[lk + id] || '' }), events }; };
+const sched = (lk, id, events, rec) => { NET[`${SITE(lk)}/teams/${id}/schedule`] = { team: Object.assign(espnTeam(lk, id, 'own'), { recordSummary: rec || REC0[lk + id] || '' }), events }; };
 sched('nba', '13', [event('nba', '401910031', '13', '23', at(-9, '21:30'), 'post', { score: [117, 104] }), event('nba', '401910048', '21', '13', at(-6, '20:00'), 'post', { score: [112, 115] }), nbaFinal(lalPrev, -4), nbaFinal(lalLast, -2), clone(NBA_BOARD[0]),
   event('nba', '401910220', '13', '7', at(2, '20:30'), 'pre', { tv: 'NBA TV' }), event('nba', '401910233', '13', '25', at(4, '21:00'), 'pre', { tv: 'ESPN' }), event('nba', '401910247', '26', '13', at(6, '20:00'), 'pre', {})]);
 sched('ncaam', '150', [event('ncaam', '401820101', '150', '2168', at(-24, '19:00'), 'post', { score: [88, 61] }), event('ncaam', '401820119', '150', '2305', at(-17, '20:00'), 'post', { score: [78, 75], neutral: true, note: 'Champions Classic', venue: ['United Center', 'Chicago', 'IL'] }),
@@ -164,10 +175,14 @@ sched('ncaaw', '30', [event('ncaaw', '401830320', '30', '26', at(-5, '21:00'), '
 sched('ncaaw', '2579', [event('ncaaw', '401830310', '2579', '99', at(-3, '19:00'), 'post', { score: [84, 73], conf: true, hr: 2, ar: 7 }), clone(NET[`${SITE('ncaaw')}/scoreboard?dates=${ymdc(0)}${L.ncaaw.sbParams}`].events[1])]);
 sched('wnba', '17', [], '30-14');
 sched('ncaam', '2385', [event('ncaam', '401820111', '2168', '2385', at(-12, '19:00'), 'post', { score: [81, 58] }), event('ncaam', '401820133', '2385', '2598', at(-7, '14:00'), 'post', { score: [70, 66], neutral: true }), clone(NET[`${SITE('ncaam')}/scoreboard?dates=${ymdc(0)}${L.ncaam.sbParams}`].events[2])]);
-const rosterFrom = (lk, id, extra = []) => { const ps = hubTeam(lk, T[lk][id].abbr); NET[`${SITE(lk)}/teams/${id}/roster`] = { team: espnTeam(lk, id), season: { year: 2027 }, athletes: [...ps.map((p, i) => ({ id: p.id, displayName: p.n, shortName: p.sn, jersey: String((i * 7 + 3) % 56), position: { abbreviation: p.pos }, displayHeight: `6' ${(i * 5) % 12}"`, displayWeight: `${185 + (i * 13) % 70} lbs`, age: p.age || null, experience: college(lk) ? { displayValue: ['Freshman', 'Sophomore', 'Junior', 'Senior'][i % 4] } : { years: i % 12 }, headshot: p.img ? { href: p.img } : null })), ...extra] }; };
+const rosterFrom = (lk, id, extra = []) => { const ps = hubTeam(lk, T[lk][id].abbr); NET[`${SITE(lk)}/teams/${id}/roster`] = { team: espnTeam(lk, id, 'own'), season: { year: 2027 }, athletes: [...ps.map((p, i) => Object.assign({ id: p.id, displayName: p.n, shortName: p.sn, jersey: String((i * 7 + 3) % 56), position: { abbreviation: p.pos }, displayHeight: `6' ${(i * 5) % 12}"`, displayWeight: `${185 + (i * 13) % 70} lbs`, age: p.age || null, experience: college(lk) ? { displayValue: ['Freshman', 'Sophomore', 'Junior', 'Senior'][i % 4] } : { years: i % 12 }, }, p.img ? { headshot: { href: p.img, alt: p.n } } : {})), ...extra] }; };   // real ESPN leaves `headshot` out altogether for a player with no picture
 rosterFrom('nba', '13');
+/* South Carolina women as the real roster feed read on Dec 5 2026: a flat list, three newcomers with no `headshot` key */
+rosterFrom('ncaaw', '2579', ['Kelsi Andrews', 'Oliviyah Edwards', 'Kaeli Wynn'].map((n, i) => ({ id: String(5455223 + i), displayName: n, jersey: String(23 + i), position: { id: '2', name: 'Forward', displayName: 'Forward', abbreviation: 'F' }, experience: { years: 1, displayValue: 'Freshman', abbreviation: 'FR' } })));
+/* South Carolina men: not followed, last game yesterday, next game tomorrow (the case a search tile must get right) */
+sched('ncaam', '2579', [event('ncaam', '401921821', '2579', '228', at(-1, '19:00'), 'post', { score: [77, 61] }), event('ncaam', '401921822', '2579', '2630', at(1, '11:00'), 'pre', { tv: 'SECN+' })], '7-1');
 rosterFrom('ncaam', '150', [{ id: '5290011', displayName: 'Darren Okafor-Whitfield III', jersey: '44', position: { abbreviation: 'F' }, displayHeight: `6' 9"`, displayWeight: '230 lbs', experience: { displayValue: 'Freshman' } }, { id: '5290012', displayName: 'Sam Lee', jersey: '0', position: { abbreviation: 'G' }, displayHeight: `6' 1"`, displayWeight: '175 lbs', experience: { displayValue: 'Senior' } }]);
-NET[`${SITE('ncaam')}/teams/2385/roster`] = { team: espnTeam('ncaam', '2385'), athletes: ['Jake Lemelman', 'Bernie Blunt Jr.', 'Mykolas Ivanauskas', 'Qadir Martin', 'Aidan Reichert', 'Shemani Fuller', 'Jeff Planutis'].map((n, i) => ({ id: String(5300100 + i), displayName: n, jersey: String(i + 1), position: { abbreviation: 'GGFFGCG'[i] }, displayHeight: `6' ${i + 1}"`, displayWeight: `${180 + i * 8} lbs`, experience: { displayValue: ['Junior', 'Senior', 'Sophomore', 'Freshman'][i % 4] } })) };
+NET[`${SITE('ncaam')}/teams/2385/roster`] = { team: espnTeam('ncaam', '2385', 'own'), athletes: ['Jake Lemelman', 'Bernie Blunt Jr.', 'Mykolas Ivanauskas', 'Qadir Martin', 'Aidan Reichert', 'Shemani Fuller', 'Jeff Planutis'].map((n, i) => ({ id: String(5300100 + i), displayName: n, jersey: String(i + 1), position: { abbreviation: 'GGFFGCG'[i] }, displayHeight: `6' ${i + 1}"`, displayWeight: `${180 + i * 8} lbs`, experience: { displayValue: ['Junior', 'Senior', 'Sophomore', 'Freshman'][i % 4] } })) };
 NET[`${SITE('nba')}/injuries`] = { injuries: GSUM.injuries.map(t => ({ id: String(t.team.id), displayName: t.team.displayName, injuries: t.injuries })) };
 
 /* ---------- players ---------- */
@@ -220,7 +235,7 @@ const DATA = { 'leaders.json': leadT, 'recruits.json': recT, 'unrivaled.json': U
 
 /* ---------- run the live path ---------- */
 const setFollows = on => { if (on) { mem['hw:favs'] = JSON.stringify(FOLLOW.favs); mem['hw:v5:players'] = JSON.stringify(FOLLOW.players); mem['hw:v5:unrfav'] = JSON.stringify(['Breeze']); } else { mem['hw:favs'] = JSON.stringify({ nba: [], wnba: [], ncaam: [], ncaaw: [] }); delete mem['hw:v5:players']; delete mem['hw:v5:unrfav']; } };
-const VM = { today: {}, game: {}, team: {}, player: {}, standings: {}, gameReel: {} }, cases = [];
+const VM = { today: {}, game: {}, team: {}, player: {}, standings: {}, gameReel: {}, search: {} }, cases = [];
 const put = (fn, key, v, label, args) => { VM[fn][key] = v; cases.push({ fn, key, args, label }); };
 setFollows(true); const before = asked.length;
 put('today', 'default', await RV.today(), 'A game night: a live game, finals, pregames, a neutral site, a team with no logo', [{}]);
@@ -236,6 +251,9 @@ put('player', 'nba/3032977', await RV.player('nba', '3032977'), 'Giannis Antetok
 put('player', 'nba/4278073', await RV.player('nba', '4278073'), 'Shai Gilgeous-Alexander: a long hyphenated name, followed', ['nba', '4278073']);
 put('player', 'nba/4278104', await RV.player('nba', '4278104'), 'Michael Porter Jr.: a suffix, and an injury', ['nba', '4278104']);
 put('player', `ncaaw/${NOPHOTO}`, await RV.player('ncaaw', NOPHOTO), 'A college player with no photo and no rating', ['ncaaw', NOPHOTO]);
+put('team', 'ncaaw/2579', await RV.team('ncaaw', '2579'), 'South Carolina women: followed, three newcomers with no photo', ['ncaaw', '2579']);
+for (const [q, label] of [['South Carolina', 'A school with two teams: the pair, followed Women first, then the schools that only start the same'], ['Carolina', 'A word several schools share; the followed one leads'], ['Duke', 'Two teams, Men followed so Men first'], ['Wildcats', 'Which one? Two schools answer to it and neither is followed'], ['Luka Doncic', 'A player by name'], ['zzqx', 'Nothing matches']])
+  put('search', q.toLowerCase(), await RV.search(q), label, [q]);
 put('standings', 'nba', await RV.standings('nba'), 'NBA, two conferences, play-in zones', ['nba']);
 put('standings', 'ncaam', await RV.standings('ncaam'), "Men's college: conferences, the margin corrected to per game, AP Top 25", ['ncaam']);
 put('standings', 'ncaaw', await RV.standings('ncaaw'), "Women's college", ['ncaaw']);
@@ -244,6 +262,7 @@ const liveAsked = asked.slice(before);
 [['leaders', ['nba'], 'NBA scoring'], ['leaders', ['nba', { stat: 'reb', rookies: true }], 'NBA rookies, rebounds'], ['leaders', ['ncaaw', { stat: 'fgPct' }], "Women's college, a percent stat"], ['leaders', ['wnba'], 'WNBA: last season, finished'],
   ['recruits', [{}], 'Boys, nearest class'], ['recruits', [{ gender: 'girls', cls: '2028' }], 'Girls 2028 (tied ranks in the source)'], ['unrivaled', [{}], 'Unrivaled before the season: no results, times to be announced'], ['unrivaled', [{ fixture: 'inseason', club: 'breeze' }], 'Unrivaled in season (scores invented) with one club'],
   ['stories', [], 'Followed teams and players that have video'], ['gameReel', ['nba', '401910086'], 'A real game with 16 clips, time order (no captions offline)'], ['gameReel', ['nba', G_LAL_LAST], "The Lakers' last game"]].forEach(([fn, args, label]) => cases.push({ fn, key: null, args, label }));
+cases.push({ fn: 'search', key: 'empty', args: [''], label: 'Empty state' });
 ['today', 'game', 'team', 'player', 'leaders', 'standings', 'recruits', 'unrivaled', 'stories', 'gameReel'].forEach(fn => cases.push({ fn, key: 'empty', args: fn === 'today' ? [{ fixture: 'empty' }] : fn === 'recruits' || fn === 'unrivaled' || fn === 'stories' ? [{ fixture: 'empty' }] : fn === 'leaders' || fn === 'standings' ? ['empty'] : ['nba', 'empty'], label: 'Empty state' }));
 
 /* ---------- write ---------- */
@@ -256,7 +275,7 @@ const js = v => JSON.stringify(v).split(String.fromCharCode(0x2028)).join('').sp
 fs.writeFileSync(path.join(OUT, 'index.js'), head('the registry, follows, team index and list of cases') + `window.RVFIX = { anchorDay: ${js(ANCHOR)}, nowMs: ${NOW}, complete: false, follows: ${js(fol)}, seen: {}, teams: ${js(teamsIdx)}, cases: ${js(cases)}, data: {}, vm: {} };\n`);
 fs.writeFileSync(path.join(OUT, 'data.js'), head('trimmed copies of data/*.json') + Object.keys(DATA).map(k => `RVFIX.data[${js(k)}] = ${js(DATA[k])};`).join('\n') + '\n');
 const last = 'standings';
-['today', 'game', 'team', 'player', 'standings'].forEach(fn => { const body = fn === 'game' ? { game: VM.game, gameReel: VM.gameReel } : { [fn]: VM[fn] };
+['today', 'game', 'team', 'player', 'search', 'standings'].forEach(fn => { const body = fn === 'game' ? { game: VM.game, gameReel: VM.gameReel } : { [fn]: VM[fn] };
   fs.writeFileSync(path.join(OUT, fn + '.js'), head(`RV.${fn} answers` + (fn === 'game' ? ' and the captioned game reel' : '')) + Object.keys(body).map(k => `RVFIX.vm[${js(k)}] = ${js(body[k])};`).join('\n') + (fn === last ? '\nRVFIX.complete = true;' : '') + '\n'); });
 /* the stand-in ESPN answers, for the browser test of the live path */
 fs.writeFileSync(path.join(HERE, 'standin.json'), JSON.stringify({ now: NOW, anchorDay: ANCHOR, follows: { favs: FOLLOW.favs, players: FOLLOW.players }, net: NET }).split(String.fromCharCode(0x2014)).join('-'));
