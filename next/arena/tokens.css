@@ -37,6 +37,11 @@
   --f-white: #FFFFFF;
   --f-black: #0B0B0C;
 
+  /* One wrapping rule for names: break between words, never inside one; at most two lines, then an ellipsis.
+     One-line text ends in an ellipsis. Used by .clamp2 and .cut, and nothing else truncates. */
+  --wrap: break-word;
+  --lines: 2;
+
   --tap: 44px;
   --bar-h: 56px;
 }
@@ -55,7 +60,8 @@
   --on-live: #FFFFFF;
   --on-ink: #FFFFFF;     /* text on an ink-filled control */
   --press: rgba(11, 11, 12, .06);
-  --board: #0B0B0C;     /* the scoreboard panel: the ink colour, used once per screen */
+  --board: #0B0B0C;     /* the scoreboard panel, used once per screen when no single team owns it */
+  --board-edge: 1px;
 }
 [data-theme="dark"] {
   color-scheme: dark;
@@ -70,7 +76,8 @@
   --on-live: #000000;
   --on-ink: #0B0B0C;
   --press: rgba(244, 244, 242, .08);
-  --board: #F4F4F2;
+  --board: #2D2D31;     /* a raised panel with an ink outline: the near white board was too harsh at night */
+  --board-edge: 2px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
@@ -86,11 +93,12 @@
     --on-live: #000000;
     --on-ink: #0B0B0C;
     --press: rgba(244, 244, 242, .08);
-    --board: #F4F4F2;
+    --board: #2D2D31;
+    --board-edge: 2px;
   }
 }
 
-/* The board. Inside it the inks flip, so every component keeps working without a second style. */
+/* The board. In light it is the ink colour and the inks flip inside it. In dark it is a raised panel with an ink outline. */
 .board, [data-theme="light"] .board { --block: #0B0B0C; --inset: #26262A; --ink: #F4F4F2; --ink2: #B4B4BA; --line: #34343A; --edge: #0B0B0C; --live: #FF5347; --on-ink: #0B0B0C; }
-[data-theme="dark"] .board { --block: #F4F4F2; --inset: #E3E2DE; --ink: #0B0B0C; --ink2: #55555A; --line: #D2D1CC; --edge: #F4F4F2; --live: #B42318; --on-ink: #FFFFFF; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme]) .board { --block: #F4F4F2; --inset: #E3E2DE; --ink: #0B0B0C; --ink2: #55555A; --line: #D2D1CC; --edge: #F4F4F2; --live: #B42318; --on-ink: #FFFFFF; } }
+[data-theme="dark"] .board { --block: #2D2D31; --inset: #3D3D43; --line: #4A4A51; --edge: #F4F4F2; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) .board { --block: #2D2D31; --inset: #3D3D43; --line: #4A4A51; --edge: #F4F4F2; } }

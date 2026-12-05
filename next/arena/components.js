@@ -9,6 +9,14 @@ if (q.get('theme') === 'light' || q.get('theme') === 'dark') root.setAttribute('
 
 function esc(s) { return s == null ? '' : String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 AR.esc = esc;
+/* Win chance stays off unless this is turned on. Betting lines are never drawn. */
+AR.SHOW_WIN_CHANCE = false;
+/* Follows saved for the session only, under a key of our own. The live app's follow keys are never written. */
+var FKEY = 'arena-next:follows';
+function fstore() { try { return JSON.parse(sessionStorage.getItem(FKEY) || '{}'); } catch (e) { return {}; } }
+AR.followed = function (key, dflt) { var m = fstore(); return key in m ? !!m[key] : !!dflt; };
+AR.setFollow = function (key, on) { var m = fstore(); m[key] = !!on; try { sessionStorage.setItem(FKEY, JSON.stringify(m)); } catch (e) {} };
+AR.fkey = function (kind, league, id) { return kind + ':' + league + ':' + id; };
 AR.theme = function () { return root.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); };
 function tok(name, el) { return getComputedStyle(el || AR.scope || root).getPropertyValue(name).trim(); }
 AR.tok = tok;
@@ -96,9 +104,12 @@ AR.crest = function (team, size) {
   return '<span class="crest' + (size ? ' crest--' + size : '') + (team.logo ? '' : ' is-empty') + '" data-fb="' + esc(fb3(team)) + '"' + st + '>' +
     (team.logo ? '<img src="' + esc(team.logo) + '" alt="" loading="lazy" onerror="AR.miss(this)">' : '') + '</span>';
 };
-AR.av = function (p, size) {
+/* Avatar. The disc is the team colour (ink when no team is known), never grey. With no photo it shows the
+   jersey number, then initials, in the ink the contrast rule picks. Initials never sit behind a face. */
+AR.av = function (p, size, team) {
   p = p || {}; var name = p.name || {}, f = p.jersey ? '#' + p.jersey : (name.initials || '');
-  return '<span class="av' + (size ? ' av--' + size : '') + (p.photo ? '' : ' is-empty') + '" data-fb="' + esc(f) + '">' +
+  var k = team ? AR.key(team).color : null, st = k ? ' style="--k:' + k + ';--k-ink:' + inkOn(k) + '"' : '';
+  return '<span class="av' + (size ? ' av--' + size : '') + (p.photo ? '' : ' is-empty') + '" data-fb="' + esc(f) + '"' + st + '>' +
     (p.photo ? '<img src="' + esc(p.photo) + '" alt="" loading="lazy" onerror="AR.miss(this)">' : '') + '</span>';
 };
 /* A numeral. size: hero, plate, row, cell. roll: digits get their own boxes so one digit can move alone. */
@@ -106,18 +117,21 @@ AR.n = function (text, size, o) {
   o = o || {}; text = text == null ? '' : String(text); var unit = '';
   if (/%$/.test(text)) { unit = '<span class="u">%</span>'; text = text.slice(0, -1); }
   var m = /^(.*\d)\s?(AM|PM)$/.exec(text); if (m) { text = m[1]; unit = '<span class="u">' + m[2] + '</span>'; }
-  var body = o.roll ? text.split('').map(function (ch, i) { return '<span class="d" style="--i:' + i + '">' + esc(ch) + '</span>'; }).join('') : esc(text);
+  var pair = /^\d+-\d+$/.test(text);
+  var body = o.roll ? text.split('').map(function (ch, i) { return '<span class="d' + (pair && ch === '-' ? ' sep' : '') + '" style="--i:' + i + '">' + esc(ch) + '</span>'; }).join('') : pair ? esc(text).replace('-', '<span class="sep">-</span>') : esc(text);
   return '<span class="n n--' + (size || 'cell') + (o.roll ? ' is-in' : '') + (o.cls ? ' ' + o.cls : '') + '"' + (o.id ? ' id="' + o.id + '"' : '') + '>' + body + unit + '</span>';
 };
 /* Number roll on update: only the digits that changed move. */
 AR.roll = function (el, text) {
   if (!el) return; text = String(text); var old = [].map.call(el.querySelectorAll('.d'), function (d) { return d.textContent; }), pad = text.length - old.length;
   el.classList.remove('is-in');
-  el.innerHTML = text.split('').map(function (ch, i) { var was = old[i - pad]; return '<span class="d' + (was !== ch ? ' is-roll' : '') + '">' + esc(ch) + '</span>'; }).join('');
+  el.innerHTML = text.split('').map(function (ch, i) { var was = old[i - pad]; return '<span class="d' + (ch === '-' ? ' sep' : '') + (was !== ch ? ' is-roll' : '') + '">' + esc(ch) + '</span>'; }).join('');
 };
 AR.live = function (text) { return '<span class="live"><i class="pulse"></i>' + esc(text) + '</span>'; };
 AR.watch = function (href, label) { return '<a class="watch" href="' + href + '">' + AR.ico('play') + esc(label || 'Watch') + '</a>'; };
-AR.follow = function (on, what) { return '<button class="follow" data-follow aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc((on ? 'Following ' : 'Follow ') + (what || '')) + '">' + AR.ico(on ? 'check' : 'plus', 'ico--s') + '<span>' + (on ? 'Following' : 'Follow') + '</span></button>'; };
+AR.follow = function (on, what, key) {
+  if (key) on = AR.followed(key, on);
+  return '<button class="follow" data-follow' + (key ? ' data-fkey="' + esc(key) + '"' : '') + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc((on ? 'Following ' : 'Follow ') + (what || '')) + '">' + AR.ico(on ? 'check' : 'plus', 'ico--s') + '<span>' + (on ? 'Following' : 'Follow') + '</span></button>'; };
 AR.btn = function (label, href, cls) { return '<a class="btn ' + (cls || '') + '" href="' + href + '">' + label + '</a>'; };
 
 /* ============================== page chrome ============================== */
@@ -128,7 +142,7 @@ AR.ph = function (o) {
 };
 AR.bigTitle = function (title, sub, right) { return '<header class="ph"><div class="ph-title"><h1 class="ph-big">' + esc(title) + '</h1>' + (sub ? '<p class="ph-sub">' + esc(sub) + '</p>' : '') + '</div>' + (right || '') + '</header>'; };
 AR.bar = function (active) {
-  var items = [['today', 'Today', 'today.html'], ['stats', 'Stats', 'stats.html'], ['watch', 'Watch', 'story.html'], ['search', 'Search', 'search.html']];
+  var items = [['today', 'Today', 'today.html'], ['stats', 'Stats', 'stats.html'], ['watch', 'Watch', 'watch.html'], ['search', 'Search', 'search.html']];
   return '<nav class="bar" aria-label="Main"><div class="bar-in">' + items.map(function (it) {
     return '<a href="' + AR.to(it[2]) + '"' + (it[0] === active ? ' aria-current="page"' : '') + '>' + AR.ico(it[0]) + '<span>' + it[1] + '</span></a>'; }).join('') + '</div></nav>';
 };
@@ -163,7 +177,7 @@ AR.figs = function (items, o) {
 /* ============================== list row ============================== */
 AR.row = function (o) {
   var tag = o.href && !o.over ? 'a' : 'div';
-  return '<' + tag + ' class="lr' + (o.tall ? ' lr--tall' : '') + '"' + (o.href && !o.over ? ' href="' + o.href + '"' : '') + '>' +
+  return '<' + tag + ' class="lr' + (o.tall ? ' lr--tall' : '') + (o.cls ? ' ' + o.cls : '') + '"' + (o.href && !o.over ? ' href="' + o.href + '"' : '') + '>' +
     (o.over && o.href ? '<a class="sr-go" href="' + o.href + '" aria-label="' + esc(o.title) + '"></a>' : '') +
     (o.rank != null ? '<span class="lr-rank">' + esc(o.rank) + '</span>' : '') + (o.lead || '') +
     '<span class="lr-main"><span class="lr-t cut" style="display:block">' + esc(o.title) + (o.titleNote ? ' <span class="q s">' + esc(o.titleNote) + '</span>' : '') + '</span>' +
@@ -179,7 +193,7 @@ AR.clock = function (g) { var c = g && g.clock; return (c && [c.periodLabel, c.d
 AR.vs = vs;
 AR.gameHref = function (g) { return AR.to('game.html', { l: g.league, id: g.id }); };
 AR.scoreRow = function (g, o) {
-  o = o || {}; if (o.board) AR.surface = tok('--board');
+  o = o || {}; if (o.board) AR.surface = tok('--board'); if (o.onField) AR.surface = o.onField;
   g = Object.assign({}, g, { home: g.home || { tbd: true }, away: g.away || { tbd: true }, start: g.start || {} });
   var nm = function (t) { return t.short || t.name || 'TBD'; };
   var size = o.size || 'row', ks = AR.keys(g.away, g.home), live = g.status === 'live', fin = g.status === 'final', pre = !live && !fin;
@@ -187,8 +201,8 @@ AR.scoreRow = function (g, o) {
   function line(t, k, other) {
     var lost = fin && !t.winner && other.winner, score = (live || fin) && t.score != null ? AR.n(t.score, nsize, { roll: size !== 'row', id: o.ids ? o.ids + (t === g.home ? 'h' : 'a') : null }) : '';
     var rk = t.rank ? '<span class="rk">' + t.rank + '</span>' : '', rec = t.record && (pre || size === 'hero') ? '<span class="rec">' + esc(t.record) + '</span>' : '';
-    return '<div class="sr-t' + (lost ? ' is-lost' : '') + '">' + keyEl(k) + AR.crest(t, size === 'hero' ? '48' : size === 'plate' ? '40' : '') +
-      '<span class="sr-name">' + (size === 'hero' ? '<span class="cut" style="max-width:100%">' + rk + (rk ? ' ' : '') + esc(nm(t)) + '</span>' + rec : rk + '<span class="cut">' + esc(nm(t)) + '</span>' + rec) + '</span>' + score + '</div>';
+    return '<div class="sr-t' + (lost ? ' is-lost' : '') + (o.owner && String(o.owner.id) === String(t.id) ? ' is-own' : '') + '">' + keyEl(k) + AR.crest(t, size === 'hero' ? '48' : size === 'plate' ? '40' : '') +
+      '<span class="sr-name">' + (size === 'hero' ? '<span class="clamp2">' + rk + (rk ? ' ' : '') + esc(nm(t).length > 26 && t.abbr ? t.abbr : nm(t)) + '</span>' + rec : rk + '<span class="cut">' + esc(nm(t)) + '</span>' + rec) + '</span>' + score + '</div>';
   }
   AR.surface = null; var st = '', top = '', tvl = g.tv && g.tv.label ? (g.tv.national && g.tv.national[0] || g.tv.local && g.tv.local[0] || g.tv.label) : null;
   if (size === 'row') {
@@ -200,35 +214,91 @@ AR.scoreRow = function (g, o) {
     st = '<div class="sr-st">' + st + '</div>';
   } else {
     var right = [g.status === 'pre' || fin ? g.start.day : null, tvl].filter(Boolean).join(', ');
-    var left = live ? AR.live(AR.clock(g)) : fin ? '<span>' + esc(g.statusText) + '</span>' :
+    var left = live ? AR.live('Live, ' + AR.clock(g)) : fin ? '<span>' + esc(g.statusText) + '</span>' :
       g.status === 'pre' ? (g.start.timeTbd ? '<span>Time TBD</span>' : AR.n(g.start.time, size, { roll: true })) : '<span>' + esc(g.statusText) + '</span>';
     top = '<div class="sr-top">' + left + '<span class="q cut">' + esc(right) + '</span></div>';
   }
   var bits = []; if (o.meta === false) g = Object.assign({}, g, { note: null, neutral: false, venue: null }); if (g.note) bits.push(g.note); if (g.neutral && !/neutral/i.test(g.note || '')) bits.push('Neutral site');
-  if (size !== 'row' && g.venue && g.venue.name && bits.indexOf(g.venue.name) < 0) bits.push(g.venue.name + (g.venue.city ? ', ' + g.venue.city : ''));
+  if (size !== 'row' && o.venue !== false && g.venue && g.venue.name && bits.indexOf(g.venue.name) < 0) bits.push(g.venue.name + (g.venue.city ? ', ' + g.venue.city : ''));
   var watch = fin && g.hasHighlights && o.watch !== false && size === 'row' ? AR.watch(AR.to('story.html', { l: g.league, game: g.id }), 'Highlights') : '';
   var meta = bits.length || watch ? '<div class="sr-meta"><span class="cut">' + esc(bits.join(', ')) + '</span>' + watch + '</div>' : '';
-  if (o.board) AR.surface = tok('--board'); var lines = line(g.away, ks[0], g.home) + line(g.home, ks[1], g.away); AR.surface = null;
-  return '<div class="sr sr--' + size + '" data-game="' + esc(g.id) + '">' + (o.link === false ? '' : '<a class="sr-go" href="' + AR.gameHref(g) + '" aria-label="' + esc(nm(g.away) + ' at ' + nm(g.home) + ', ' + (g.statusText || '')) + '"></a>') +
+  if (o.board) AR.surface = tok('--board'); if (o.onField) AR.surface = o.onField; var lines = line(g.away, ks[0], g.home) + line(g.home, ks[1], g.away); AR.surface = null;
+  var long = size === 'hero' && Math.max(nm(g.away).length, nm(g.home).length) > 10;
+  return '<div class="sr sr--' + size + (long ? ' is-long' : '') + '" data-game="' + esc(g.id) + '">' + (o.link === false ? '' : '<a class="sr-go" href="' + AR.gameHref(g) + '" aria-label="' + esc(nm(g.away) + ' at ' + nm(g.home) + ', ' + (g.statusText || '')) + '"></a>') +
     top + '<div class="sr-teams">' + lines + '</div>' + st + meta + '</div>';
+};
+
+/* The one loud panel of a game. If exactly one side is a followed team, the panel is that team's colour field.
+   Otherwise it is the neutral board, so two team colours never sit side by side. */
+AR.owner = function (g) {
+  var h = g.home || {}, a = g.away || {}, fh = h.id != null && AR.followed(AR.fkey('team', h.league || g.league, h.id), h.followed), fa = a.id != null && AR.followed(AR.fkey('team', a.league || g.league, a.id), a.followed);
+  return fh && !fa ? h : fa && !fh ? a : null;
+};
+AR.panel = function (g, o) {
+  o = Object.assign({ size: 'plate' }, o || {}); var own = AR.owner(g);
+  if (own) { var f = AR.field(own); AR.surface = f.bg; o.owner = own; o.onField = f.bg; var inner = AR.scoreRow(g, o); AR.surface = null; return '<div class="field field--flush" style="' + f.style + '">' + inner + '</div>'; }
+  o.board = true; return '<div class="blk board">' + AR.scoreRow(g, o) + '</div>';
 };
 
 /* two sides, one stat: leaders and team stats on a game page */
 AR.cmpHead = function (away, home) { away = away || {}; home = home || {}; var ks = AR.keys(away, home); return '<div class="cmp-h"><span>' + keyEl(ks[0]) + esc(away.short || 'TBD') + '</span><span>' + esc(home.short || 'TBD') + keyEl(ks[1]) + '</span></div>'; };
 AR.cmp = function (label, a, h, o) {
   o = o || {}; var side = function (x, up) { return '<span class="cmp-s">' + AR.n(x.text, 'cell', { cls: up ? 'is-up' : '' }) + (x.name ? '<span class="q f cut">' + esc(x.name) + '</span>' : '') + '</span>'; };
-  var au = o.up == null ? true : o.up === 'a' || o.up === 'both', hu = o.up == null ? true : o.up === 'h' || o.up === 'both';
-  return '<div class="cmp">' + side(a, au) + '<span class="cmp-l">' + esc(label) + '</span>' + side(h, hu) + '</div>';
+  var au = o.up == null ? true : o.up === 'a' || o.up === 'both', hu = o.up == null ? true : o.up === 'h' || o.up === 'both', bars = '';
+  if (o.keys && isFinite(o.av) && isFinite(o.hv) && (o.av + o.hv) > 0) { var m = Math.max(o.av, o.hv);
+    var one = function (k, v) { return '<i' + (k.color && !k.hollow ? ' style="--k:' + k.color + ';--v:' + (v / m * 100).toFixed(1) + '%"' : ' style="--v:' + (v / m * 100).toFixed(1) + '%"') + '></i>'; };
+    bars = '<span class="cmp-bars" aria-hidden="true"><span>' + one(o.keys[0], o.av) + '</span><span>' + one(o.keys[1], o.hv) + '</span></span>'; }
+  return '<div class="cmp">' + side(a, au) + '<span class="cmp-l">' + esc(label) + '</span>' + side(h, hu) + bars + '</div>';
 };
+
+/* ============================== charts: two only, flat, in team colour ============================== */
+/* Game flow: the lead through the game as solid steps. Above the line the away team leads, below it the home team. */
+AR.flow = function (game) {
+  var g = game.header, plays = (game.plays || []).filter(function (p) { return p.homeScore != null && p.awayScore != null; }); if (!g || plays.length < 8) return '';
+  var ks = AR.keys(g.away, g.home), ink2 = tok('--ink2'), ca = ks[0].color || ink2, ch = ks[1].color || ink2, W = 326, H = 132, mid = 66;
+  var len = {}; plays.forEach(function (p) { var m = /^(\d+):(\d+)/.exec(p.clock || ''), sec = m ? +m[1] * 60 + +m[2] : parseFloat(p.clock) || 0; p._s = sec; len[p.period] = Math.max(len[p.period] || 0, sec); });
+  var periods = Object.keys(len).map(Number).sort(function (a, b) { return a - b; }), start = {}, total = 0;
+  periods.forEach(function (n) { len[n] = Math.ceil(len[n] / 300) * 300 || 300; start[n] = total; total += len[n]; });
+  var pts = plays.map(function (p) { return [start[p.period] + len[p.period] - p._s, p.awayScore - p.homeScore]; });
+  var hi = Math.max.apply(0, pts.map(function (p) { return p[1]; })), lo = Math.min.apply(0, pts.map(function (p) { return p[1]; })), span = Math.max(hi, -lo, 6);
+  var x = function (t) { return (t / total * W).toFixed(1); }, y = function (d) { return (mid - d / span * (mid - 16)).toFixed(1); };
+  var d = 'M0,' + mid, last = 0; pts.forEach(function (p) { d += 'H' + x(p[0]) + 'V' + y(p[1]); last = p[1]; }); d += 'H' + x(pts[pts.length - 1][0]) + 'V' + mid + 'Z';
+  var id = 'fl' + String(game.id || g.id).replace(/\W/g, '');
+  var ticks = periods.map(function (n) { var p = plays.filter(function (q) { return q.period === n; })[0]; return (start[n] ? '<line x1="' + x(start[n]) + '" x2="' + x(start[n]) + '" y1="8" y2="' + (H - 18) + '" class="ax"/>' : '') + '<text x="' + ((+x(start[n]) + +x(start[n] + len[n])) / 2).toFixed(1) + '" y="' + (H - 2) + '" text-anchor="middle" class="tk">' + esc(p && p.periodLabel || n) + '</text>'; }).join('');
+  var words = [hi > 0 ? (g.away.short || 'Away') + ' led by as many as ' + hi : null, lo < 0 ? (g.home.short || 'Home') + ' by as many as ' + (-lo) : null].filter(Boolean).join(', ');
+  return '<figure class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc('Game flow. ' + words) + '"><defs><clipPath id="' + id + 'a"><rect width="' + W + '" height="' + mid + '"/></clipPath><clipPath id="' + id + 'b"><rect y="' + mid + '" width="' + W + '" height="' + mid + '"/></clipPath></defs>' + ticks +
+    '<g class="chart-in"><path d="' + d + '" fill="' + ca + '" clip-path="url(#' + id + 'a)"/><path d="' + d + '" fill="' + ch + '" clip-path="url(#' + id + 'b)"/></g><line x1="0" x2="' + W + '" y1="' + mid + '" y2="' + mid + '" class="base"/></svg>' +
+    '<figcaption class="chart-cap"><span>' + keyEl(ks[0]) + esc((g.away.short || 'Away') + (hi > 0 ? ' led by up to ' + hi : ' never led')) + '</span><span>' + keyEl(ks[1]) + esc((g.home.short || 'Home') + (lo < 0 ? ' led by up to ' + (-lo) : ' never led')) + '</span></figcaption></figure>';
+};
+/* Last games: one solid bar a game, the value on the bar, the opponent under it, the season average as a labelled line. */
+AR.bars = function (items, team, o) {
+  o = o || {}; if (!items.length) return ''; var k = AR.key(team || {}).color || tok('--ink'), W = 326, H = 150, base = 112, top = 22, n = items.length, slot = W / n, bw = Math.min(34, slot - 8);
+  var mx = Math.max.apply(0, items.map(function (i) { return i.value || 0; }).concat(o.avg || 0)) || 1, y = function (v) { return base - (v / mx) * (base - top); };
+  var bars = items.map(function (it, i) { var cx = slot * i + slot / 2, yy = y(it.value || 0);
+    return '<rect class="chart-bar" style="--i:' + i + '" x="' + (cx - bw / 2).toFixed(1) + '" y="' + yy.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, base - yy).toFixed(1) + '" rx="2" fill="' + k + '"/><text x="' + cx.toFixed(1) + '" y="' + (yy - 5).toFixed(1) + '" text-anchor="middle" class="val">' + esc(it.text) + '</text><text x="' + cx.toFixed(1) + '" y="' + (base + 15) + '" text-anchor="middle" class="tk">' + esc(it.label || '') + '</text>' + (it.sub ? '<text x="' + cx.toFixed(1) + '" y="' + (base + 31) + '" text-anchor="middle" class="tk' + (it.sub === 'W' ? ' b' : '') + '">' + esc(it.sub) + '</text>' : ''); }).join('');
+  var avg = o.avg ? '<line x1="0" x2="' + W + '" y1="' + y(o.avg).toFixed(1) + '" y2="' + y(o.avg).toFixed(1) + '" class="avg"/>' : '';
+  return '<figure class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(o.label || 'Last games') + '">' + bars + avg + '<line x1="0" x2="' + W + '" y1="' + base + '" y2="' + base + '" class="base"/></svg>' + (o.avg ? '<figcaption class="chart-cap"><span><i class="avg-key"></i>' + esc(o.avgLabel || 'Season average') + '</span></figcaption>' : '') + '</figure>';
+};
+
+/* ============================== sheet: one style, one way to close ============================== */
+AR.sheet = function (title, body) {
+  AR.closeSheet(); var el = document.createElement('div'); el.className = 'sheet-wrap'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', title);
+  el.innerHTML = '<div class="sheet"><div class="sheet-h"><h2 class="sec-t">' + esc(title) + '</h2><button class="iconbtn" data-sheet-close aria-label="Close">' + AR.ico('x') + '</button></div><div class="sheet-b">' + body + '</div></div>';
+  el.addEventListener('click', function (e) { if (e.target === el || e.target.closest('[data-sheet-close]')) AR.closeSheet(); });
+  document.body.appendChild(el); return el;
+};
+AR.closeSheet = function () { var el = document.querySelector('.sheet-wrap'); if (el) el.remove(); };
+/* swap the content under a segmented control with a short cross-slide */
+AR.swap = function (el, html) { if (!el) return; el.innerHTML = html; el.classList.remove('is-swap'); void el.offsetWidth; el.classList.add('is-swap'); };
 
 /* ============================== stat table ============================== */
 /* cols: RV columns. rows: [{name, sub, href, stats, wide, sum}]. Points is always the second, pinned column. */
 AR.table = function (cols, rows, o) {
   o = o || {}; var pts = cols.filter(function (c) { return c.key === 'pts'; })[0], rest = cols.filter(function (c) { return c.key !== 'pts'; }), fmt = window.RV && RV.fmt && RV.fmt.stat;
   function cell(c, r) { var v = r.stats ? r.stats[c.key] : null; if (v == null) return '0' === String(v) ? '0' : '<span class="q">-</span>'; var t = fmt ? fmt(v, c.unit) : v; return esc(t == null ? v : t); }
-  var head = '<tr><th class="c-name">' + esc(o.first || 'Player') + '</th>' + (pts ? '<th class="c-pts" title="Points">PTS</th>' : '') + rest.map(function (c) { return '<th title="' + esc(c.long || c.label) + '">' + esc(c.label) + '</th>'; }).join('') + '</tr>';
+  var head = '<tr><th class="c-name">' + esc(o.first || 'Player') + '</th>' + (pts ? '<th class="c-pts" title="' + esc(pts.long || 'Points') + '">' + esc(pts.label || 'PTS') + '</th>' : '') + rest.map(function (c) { return '<th title="' + esc(c.long || c.label) + '">' + esc(c.label) + '</th>'; }).join('') + '</tr>';
   var body = rows.map(function (r) {
-    var name = '<td class="c-name">' + (r.href ? '<a href="' + r.href + '">' : '') + esc(r.name) + (r.sub ? '<span class="q">' + esc(r.sub) + '</span>' : '') + (r.href ? '</a>' : '') + '</td>';
+    var name = '<td class="c-name">' + (r.href ? '<a href="' + r.href + '">' : '') + '<span class="cut">' + esc(r.name) + '</span>' + (r.sub ? '<span class="q cut">' + esc(r.sub) + '</span>' : '') + (r.href ? '</a>' : '') + '</td>';
     if (r.wide) return '<tr>' + name + '<td class="c-wide" colspan="' + (rest.length + (pts ? 1 : 0)) + '">' + esc(r.wide) + '</td></tr>';
     return '<tr' + (r.sum ? ' class="is-sum"' : '') + '>' + name + (pts ? '<td class="c-pts">' + cell(pts, r) + '</td>' : '') + rest.map(function (c) { return '<td>' + cell(c, r) + '</td>'; }).join('') + '</tr>';
   }).join('');
@@ -237,7 +307,8 @@ AR.table = function (cols, rows, o) {
 
 /* ============================== story circle ============================== */
 AR.story = function (s, href) {
-  var inner = s.kind === 'player' ? AR.av({ photo: s.image, name: { initials: (s.short || '').charAt(0) } }) : AR.crest(s.team || { logo: s.image, color: s.color, short: s.short, abbr: s.team && s.team.abbr });
+  var team = s.team || { logo: s.kind === 'team' ? s.image : null, color: s.color, short: s.short };
+  var inner = s.kind === 'player' ? AR.av({ photo: s.image, name: { initials: (s.name || '').split(/\s+/).map(function (w) { return w.charAt(0); }).join('').slice(0, 2) } }, null, team) : AR.crest(team);
   return '<a class="story' + (s.unseen ? '' : ' is-seen') + '" href="' + href + '" aria-label="' + esc(s.name + ', ' + s.clips.length + ' clips') + '"><span class="story-ring"><span class="story-in">' + inner + '</span></span><span class="story-l cut">' + esc(s.short || s.name) + '</span></a>';
 };
 
@@ -261,6 +332,7 @@ AR.boot = async function (screen, o) {
   app.innerHTML = AR.sk(o.sk);
   try { if (AR.fx || !navigator.onLine) { AR.fx = true; await RV.useFixtures(true); } await screen(app); }
   catch (e) { console.error(e); app.innerHTML = AR.ph({}) + AR.blk(AR.empty('This page did not load', 'Check the connection and try again.', '<button class="btn" onclick="location.reload()">Try again</button>')); }
+  app.classList.add('is-first'); setTimeout(function () { app.classList.remove('is-first'); }, 900);
   document.documentElement.setAttribute('data-ready', '1');
 };
 document.addEventListener('click', function (e) {
@@ -269,8 +341,9 @@ document.addEventListener('click', function (e) {
     [].forEach.call(t.parentNode.children, function (b) { b.setAttribute('aria-pressed', b === t ? 'true' : 'false'); });
     var fn = AR.on[t.getAttribute('data-seg')]; if (fn) fn(t.getAttribute('data-v'), t);
   } else if (t.hasAttribute('data-follow')) {
-    /* RV follows are read only in this build, so the mark shows the tap and does not save */
+    /* saved for the session under our own key; RV's follow lists are read only and are not written */
     var on = t.getAttribute('aria-pressed') !== 'true'; t.setAttribute('aria-pressed', on ? 'true' : 'false');
+    if (t.getAttribute('data-fkey')) AR.setFollow(t.getAttribute('data-fkey'), on);
     t.innerHTML = AR.ico(on ? 'check' : 'plus', 'ico--s') + '<span>' + (on ? 'Following' : 'Follow') + '</span>';
   } else if (t.hasAttribute('data-back')) {
     if (history.length > 1 && document.referrer) history.back(); else location.href = AR.to('today.html');
