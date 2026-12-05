@@ -169,7 +169,9 @@ AR.tnameHtml = function (t, room) { t = t || {}; return '<span class="cut">' + e
    only cut as the very last step. */
 AR.fit = function (root) { [].forEach.call((root || document).querySelectorAll('[data-fit]'), function (el) {
   var list; try { list = JSON.parse(el.getAttribute('data-fit')); } catch (e) { return; }
-  for (var i = 0; i < list.length; i++) { el.textContent = list[i]; if (el.scrollWidth <= el.clientWidth + 1) break; } }); };
+  for (var i = 0; i < list.length; i++) { el.textContent = list[i]; if (el.scrollWidth <= el.clientWidth + 1) return; }
+  /* nothing fits on one line: the shortest version wraps instead of being cut */
+  el.classList.remove('cut'); el.classList.add('clamp2'); }); };
 AR.fitAttr = function (list) { var seen = {}, out = list.filter(function (x) { if (!x || seen[x]) return false; seen[x] = 1; return true; }); return ' data-fit="' + esc(JSON.stringify(out)) + '"'; };
 AR.live = function (text) { return '<span class="live"><i class="pulse"></i>' + esc(text) + '</span>'; };
 AR.watch = function (href, label) { return '<a class="watch" href="' + href + '">' + AR.ico('play') + esc(label || 'Watch') + '</a>'; };
@@ -228,14 +230,23 @@ AR.row = function (o) {
   return '<' + tag + ' class="lr' + (o.tall ? ' lr--tall' : '') + (o.cls ? ' ' + o.cls : '') + '"' + (o.href && !o.over ? ' href="' + o.href + '"' : '') + '>' +
     (o.over && o.href ? '<a class="sr-go" href="' + o.href + '" aria-label="' + esc(o.title) + '"></a>' : '') +
     (o.rank != null ? '<span class="lr-rank">' + esc(o.rank) + '</span>' : '') + (o.lead || '') +
-    '<span class="lr-main">' + (o.titleHtml ? '<span class="lr-t lr-t--fx">' + o.titleHtml + (o.titleNote ? '<span class="q s gw">' + esc(o.titleNote) + '</span>' : '') + '</span>' : '<span class="lr-t clamp2">' + AR.words(o.title) + (o.titleNote ? ' <span class="q s">' + esc(o.titleNote) + '</span>' : '') + '</span>') +
-    (o.sub ? '<span class="lr-s cut" style="display:block"' + (o.subFit ? AR.fitAttr([o.sub].concat(o.subFit)) : '') + '>' + esc(o.sub) + '</span>' : '') + (o.extra || '') + '</span>' +
+    '<span class="lr-main">' + (o.titleHtml ? '<span class="lr-t lr-t--fx">' + o.titleHtml + (o.titleNote ? '<span class="q s gw">' + esc(o.titleNote) + '</span>' : '') + '</span>' : '<span class="lr-t ' + (o.full ? '' : 'clamp2') + '">' + (o.full ? esc(o.title) : AR.words(o.title)) + (o.titleNote ? ' <span class="q s">' + esc(o.titleNote) + '</span>' : '') + '</span>') +
+    (o.sub ? (o.subFit ? '<span class="lr-s cut" style="display:block"' + AR.fitAttr([o.sub].concat(o.subFit)) + '>' + esc(o.sub) + '</span>' : '<span class="lr-s clamp2">' + esc(o.sub) + '</span>') : '') + (o.extra || '') + '</span>' +
     (o.value != null || o.word || o.end ? '<span class="lr-end">' + (o.end || '') + (o.word ? '<span class="lr-word">' + esc(o.word) + '</span>' : '') + (o.value != null ? AR.n(o.value, 'cell') : '') + (o.valueNote ? '<span class="q">' + esc(o.valueNote) + '</span>' : '') + '</span>' : '') +
     (o.chev ? AR.ico('chev', 'ico--s chev') : '') + (o.below ? '<span class="lr-below">' + o.below + '</span>' : '') + '</' + tag + '>';
 };
 
 /* ============================== score row ============================== */
-function vs(g, teamId) { var H = g.home || {}, A = g.away || {}, home = H.id != null && String(H.id) === String(teamId), o = home ? A : H; return { opp: o, text: (g.neutral ? 'vs ' : home ? 'vs ' : 'at ') + (o.short || o.name || 'TBD'), home: home }; }
+/* "vs Maryland Women". GENDER RULE: a college name carries Men or Women everywhere, except inside a context that
+   states it in plain sight (a games group under a "Men's College" or "Women's College" heading, a team page whose
+   title carries the tag, a search tile headed Men or Women). ctx true means such a context. The short form keeps the
+   word and abbreviates the school ("vs MD Women"). */
+function vs(g, teamId, ctx) { var H = g.home || {}, A = g.away || {}, home = H.id != null && String(H.id) === String(teamId), o = home ? A : H, pre = g.neutral ? 'vs ' : home ? 'vs ' : 'at ', gw = o.gender && !ctx ? ' ' + o.gender : '';
+  return { opp: o, text: pre + (o.short || o.name || 'TBD') + gw, short: pre + (o.abbr || o.short || o.name || 'TBD') + gw, home: home }; }
+/* one Date, in the device zone (or the zone RV is told to use), gives the day and the time together */
+AR.when = function (iso) { if (!iso) return null; var d = new Date(iso); if (isNaN(d)) return null; var z = window.RV && RV.config && RV.config.timeZone ? { timeZone: RV.config.timeZone } : {};
+  var f = function (o) { return d.toLocaleString('en-US', Object.assign({}, z, o)); };
+  return { day: f({ weekday: 'short', month: 'short', day: 'numeric', year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined }), date: f({ month: 'short', day: 'numeric' }), time: f({ hour: 'numeric', minute: '2-digit' }) }; };
 /* the clock is built from its parts, never from a ready-made string */
 AR.clock = function (g) { var c = g && g.clock; return (c && [c.periodLabel, c.display].filter(Boolean).join(' ')) || (g && g.statusText) || 'Live'; };
 AR.vs = vs;
@@ -296,7 +307,7 @@ AR.panel = function (g, o) {
 /* two sides, one stat: leaders and team stats on a game page */
 AR.cmpHead = function (away, home) { away = away || {}; home = home || {}; var ks = AR.keys(away, home); return '<div class="cmp-h"><span>' + keyEl(ks[0]) + esc(away.short || 'TBD') + '</span><span>' + esc(home.short || 'TBD') + keyEl(ks[1]) + '</span></div>'; };
 AR.cmp = function (label, a, h, o) {
-  o = o || {}; var side = function (x, up) { return '<span class="cmp-s">' + AR.n(x.text, 'cell', { cls: up ? 'is-up' : '' }) + (x.name ? '<span class="q f cut">' + esc(x.name) + '</span>' : '') + '</span>'; };
+  o = o || {}; var side = function (x, up) { return '<span class="cmp-s">' + AR.n(x.text, 'cell', { cls: up ? 'is-up' : '' }) + (x.name ? '<span class="q f clamp2">' + AR.words(x.name) + '</span>' : '') + '</span>'; };
   var au = o.up == null ? true : o.up === 'a' || o.up === 'both', hu = o.up == null ? true : o.up === 'h' || o.up === 'both', bars = '';
   if (o.keys && isFinite(o.av) && isFinite(o.hv) && (o.av + o.hv) > 0) { var m = Math.max(o.av, o.hv);
     var one = function (k, v) { return '<i' + (k.color && !k.hollow ? ' style="--k:' + k.color + ';--v:' + (v / m * 100).toFixed(1) + '%"' : ' style="--v:' + (v / m * 100).toFixed(1) + '%"') + '></i>'; };
