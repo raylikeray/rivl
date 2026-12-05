@@ -11,6 +11,7 @@
 200 https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/teams/2385/roster
 200 https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/teams/2385/schedule
 200 https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/teams/25/schedule
+200 https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/teams/2579/schedule
 200 https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/teams?limit=500
 200 https://site.api.espn.com/apis/site/v2/sports/basketball/nba/injuries
 200 https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=20261204&limit=50
@@ -28,6 +29,7 @@
 200 https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/rankings
 200 https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/scoreboard?dates=20261204&groups=50&limit=400
 200 https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/scoreboard?dates=20261207&groups=50&limit=400
+200 https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/teams/2579/roster
 200 https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/teams/2579/schedule
 200 https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/teams/30/schedule
 200 https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/teams?limit=500
@@ -70,6 +72,7 @@
 404 https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/injuries
 404 https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/scoreboard?dates=20261203&limit=50
 404 https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/scoreboard?dates=20261203&groups=50&limit=400
+404 https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/teams/150/schedule
 404 https://site.api.espn.com/apis/v2/sports/basketball/mens-college-basketball/standings?season=2026&group=50&level=3
 404 https://site.api.espn.com/apis/v2/sports/basketball/nba/standings?season=2026
 404 https://site.api.espn.com/apis/v2/sports/basketball/wnba/standings

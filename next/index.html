@@ -38,9 +38,32 @@
     if (pl) cases.push({ fn: 'player', args: [pl.league, pl.id], label: pl.name.full });
     ['nba', 'wnba', 'ncaam', 'ncaaw'].forEach(function (lk) { cases.push({ fn: 'leaders', args: [lk], label: lk }, { fn: 'standings', args: [lk], label: lk }); });
     cases.push({ fn: 'leaders', args: ['nba', { stat: 'reb', rookies: true }], label: 'NBA rookies, rebounds' }, { fn: 'recruits', args: [{}], label: 'Boys' }, { fn: 'recruits', args: [{ gender: 'girls' }], label: 'Girls' }, { fn: 'unrivaled', args: [{}], label: 'Unrivaled' }, { fn: 'stories', args: [], label: 'Stories' });
+    /* fixed ids seen failing on the first live run (Dec 5 2026): every league's team page, a player with a photo, search */
+    [['ncaaw', '2579', 'South Carolina women'], ['ncaam', '2579', 'South Carolina men'], ['ncaam', '150', 'Duke men'], ['ncaaw', '41', 'UConn women'], ['nba', '13', 'Lakers'], ['wnba', '17', 'Aces'], ['womens-college-basketball', '2579', 'South Carolina women by ESPN league name']].forEach(function (a) { cases.push({ fn: 'team', args: [a[0], a[1]], label: a[2] }); });
+    cases.push({ fn: 'player', args: ['nba', '3934672'], label: 'Jalen Brunson' });
+    ['South Carolina', 'Carolina', 'Duke', 'USC women', 'Miami', pl ? pl.name.full : 'Luka Doncic', 'zzqx'].forEach(function (qq) { cases.push({ fn: 'search', args: [qq], label: 'Search' }); });
     cases.push({ fn: 'game', args: ['nba', '1'], label: 'A game that does not exist' }, { fn: 'team', args: ['nba', '99999'], label: 'A team that does not exist' }, { fn: 'player', args: ['nba', '1'], label: 'A player that does not exist' });
   }
   document.getElementById('mode').textContent = (live ? 'LIVE' : 'FIXTURES') + ' | time zone ' + (RV.config.timeZone || HW.TZ) + ' | follows: ' + JSON.stringify(RV.follows.all().teams.length) + ' teams, ' + RV.follows.all().players.length + ' players';
+  /* one short line per answer with the things that went wrong live: logos, photos, labels, next game, grouping */
+  var tail = function (u) { return u ? String(u).replace(/^https?:\/\/a\.espncdn\.com\/i\//, '') : 'none'; };
+  var tm = function (t) { return t ? t.displayName + ' logo=' + tail(t.logo) + (t.logoGuessed ? ' (guessed)' : '') + ' dark=' + tail(t.logoDark) : 'no team'; };
+  var nx = function (g, id) { return g ? g.start.text + ' v ' + (g.home.id === id ? g.away.short : g.home.short) : 'none'; };
+  var digest = function (fn, v) {
+    try {
+      if (!v || v.empty) return '';
+      if (fn === 'today') { var gs = [], ts = []; v.leagues.forEach(function (l) { l.games.forEach(function (g) { gs.push(g.home, g.away); }); }); v.topScorers.forEach(function (s) { s.rows.forEach(function (r) { ts.push(r.player); }); });
+        return 'game sides with a logo ' + gs.filter(function (t) { return t.logo; }).length + '/' + gs.length + ' (guessed ' + gs.filter(function (t) { return t.logoGuessed; }).length + '); top scorers with a photo ' + ts.filter(function (p) { return p.photo; }).length + '/' + ts.length + '; my teams: ' + v.myTeams.map(function (m) { return m.team.displayName + ' next ' + nx(m.next, m.team.id); }).join(' | '); }
+      if (fn === 'team') return tm(v.header.team) + '; record ' + v.record.text + '; next ' + nx(v.next, v.id) + '; roster photos ' + v.roster.filter(function (r) { return r.player.photo; }).length + '/' + v.roster.length + ' (guessed ' + v.roster.filter(function (r) { return r.player.photoGuessed; }).length + ')';
+      if (fn === 'player') return 'photo=' + tail(v.header.player.photo) + (v.header.player.photoGuessed ? ' (guessed)' : '') + '; ' + tm(v.header.team);
+      if (fn === 'game') { var ld = v.leaders.home.concat(v.leaders.away), bx = v.box.home.players.concat(v.box.away.players); return tm(v.header.away) + ' at ' + tm(v.header.home) + '; leader photos ' + ld.filter(function (l) { return l.player && l.player.photo; }).length + '/' + ld.length + '; box photos ' + bx.filter(function (r) { return r.player && r.player.photo; }).length + '/' + bx.length; }
+      if (fn === 'leaders') return 'photos ' + v.rows.filter(function (r) { return r.player.photo; }).length + '/' + v.rows.length + '; team logos ' + v.rows.filter(function (r) { return r.team && r.team.logo; }).length + '/' + v.rows.length;
+      if (fn === 'unrivaled') return 'preseason ' + v.preseason + '; standings ' + (v.standings ? v.standings.length + ' rows' : 'null') + '; next night: ' + v.hub.nextNights.map(function (s) { return s.city + ', ' + s.arena + ' (' + s.day.day + '): ' + s.games.map(function (g) { return g.away.short + '-' + g.home.short; }).join(', '); }).join(' | ');
+      if (fn === 'search') { var un = function (u) { return u.school + ' [' + u.teams.map(function (t) { return t.team.gender || t.team.leagueLabel; }).join(', ') + ']'; };
+        return v.kind + '; best: ' + (v.best ? v.best.teams.map(function (t) { return t.team.displayName + ' ' + (t.record ? t.record.text : 'no record') + ', next ' + nx(t.next, t.team.id); }).join(' + ') : 'none') + '; which one: ' + (v.whichOne.map(un).join(', ') || 'none') + '; also: ' + (v.teams.map(un).join(', ') || 'none') + '; players: ' + (v.players.map(function (p) { return p.player.name.full; }).join(', ') || 'none'); }
+    } catch (e) { return 'digest failed: ' + e; }
+    return '';
+  };
   var bad = 0;
   for (var i = 0; i < cases.length; i++) {
     var c = cases[i], v, err = null, t0 = performance.now();
@@ -49,7 +72,8 @@
     var ok = !err && v && !fails.length && !stray.length; if (!ok) bad++;
     results.push({ fn: c.fn, args: c.args, label: c.label, ok: ok, empty: v ? v.empty : null, error: err || (v && v.error) || null, fails: fails, strays: stray.slice(0, 5), checked: checks.length, ms: Math.round(performance.now() - t0) });
     var d = el('details'), s = el('summary', (ok ? 'PASS ' : 'FAIL ') + 'RV.' + c.fn + '(' + (c.args || []).map(function (a) { return JSON.stringify(a); }).join(', ') + ')  ' + c.label + '  [' + (checks.length - fails.length) + '/' + checks.length + ' fields' + (v && v.empty ? ', empty' : '') + (v && v.error ? ', error ' + v.error.code : '') + ']', ok ? 'ok' : 'bad');
-    d.appendChild(s); var ul = el('ul');
+    d.appendChild(s); var dg = digest(c.fn, v); results[results.length - 1].digest = dg; if (dg) out.appendChild(el('p', dg)).style.cssText = 'margin:0 0 2px 16px;font:12px ui-monospace,monospace;color:#444';
+    var ul = el('ul');
     if (err) ul.appendChild(el('li', 'threw: ' + err, 'bad'));
     stray.slice(0, 5).forEach(function (p) { ul.appendChild(el('li', 'FAIL empty string or undefined at ' + p, 'bad')); });
     checks.forEach(function (k) { ul.appendChild(el('li', (k.ok ? 'pass ' : 'FAIL ') + k.path + (k.notNull ? ' (not null)' : '') + '  x' + k.checked + (k.detail ? '  ' + k.detail : ''), k.ok ? 'ok' : 'bad')); });
