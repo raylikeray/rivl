@@ -4,31 +4,27 @@
 
 Open `index.html` (hub). `?fx=1` is sample data. `?theme=light|dark` is for review only; the app follows the phone.
 
-## Fix round after the judge's review (6.5, "life" 5)
+## Second fix round (judge 2: 7.4, "life" 6.5)
 
-All changes are rules in tokens and components. No screen has its own styles.
+All rules live in tokens and components.
 
-**Colour rules, the main fix**
-1. **The loud panel belongs to a team when it can.** `AR.panel` draws a game's panel as that team's colour field when exactly one side is a followed team (Today's lead game, the game header). The neutral board is kept for games with no followed team or two followed teams, so two team colours never sit side by side. Team and Player pages already had a field; Stats has the leader's.
-2. **No grey discs.** Every avatar disc is the player's team colour (ink when no team is known). With no photo it shows the jersey number, then initials, in the ink the contrast rule picks. Applies to leaders, roster, injuries, recruits, search recents, story circles.
-3. **Team colour marks in rows.** Score rows keep their colour keys. Team stats on a game page carry flat proportional bars in each team's colour. The two charts are drawn in team colour.
-4. **Dark board.** The near white board was too harsh. In dark it is now a raised #2D2D31 panel with a 2 px ink outline; in light it stays black.
+- **Logo rule, stated once (`AR.crest` in `components.js`).** A logo is only ever drawn on a neutral surface. On a light block it is plain. On any dark neutral surface (dark theme blocks, the board) it gets a hard 1 px light contour. Inside a team colour field or team tile every crest sits on a small dark plate with the same contour, so a logo in the team's own colour stays visible. Checked with drawn stand-in logos (a solid Duke blue mark on the Duke field, black marks on dark blocks): all stayed visible. Real logos are still unseen.
+- **One neutral panel in dark.** A team or player with no usable colour now gets the same #2D2D31 board with the 2 px outline. The near white field is gone.
+- **Zoom and narrow layouts.** Hero score is `min(72px, 18vw)`. Under 340 px the game header stacks name above score, score rows move their status under the teams, the player photo shrinks, the day switch wraps. Names never break inside a word: each word is its own box, lines break between words or after a hyphen, and a word wider than its line ends in an ellipsis. Table name and PTS columns are sized in rem so they grow with the text.
+- **Charts.** Drawn at the real container width, so tick text is always 12 px and values 13 px. Game flow uses its full height (the empty band is gone).
+- **One photo fallback.** Jersey number where known, otherwise initials, on team colour. Numbers seen on any page (roster, box score, player page) are remembered for the session, so Leaders and Roster agree.
+- **Nothing followed.** A new user gets: the lead game on the home team's colour field, a compact "Pick your teams" row with Follow buttons, and tonight's games straight under it. A session follow adds a row to My teams and to the My teams page; an unfollow removes it. Order: live, today, upcoming, off-season last.
+- **Where colour comes from, in order.** A game's loud panel is the followed side's colour; if neither side is followed, the home team's; the neutral board only when both sides are followed or the owner has no usable colour.
+- **No grey pages.** Search shows followed teams, school answers and "Which one?" as solid team colour tiles. Watch opens on the latest missed game as a colour panel with its reel. Unrivaled clubs are colour tiles. Standings rows carry colour keys.
+- **Motion that is felt.** Moving between pages uses cross-document view transitions: the loud panel carries over from Today to a game or a team, the bottom bar stays put, the rest cross-fades in 180 ms. Browsers without it simply cut. Off under Reduce Motion. The rest of the set is unchanged (digit roll, pulse, press, section rise, segment swap, field wipe, chart draw).
+- **Today first screen.** My teams rows are 66 px (name, record, time, then one line with the next game and the last result with its play mark). With a team in the panel two rows show, otherwise three.
 
-**Must-fix items**
-- Team header is stacked: crest and Follow on one row, name on its own full width line (two lines, then an ellipsis), quiet line under.
-- One wrapping rule in tokens (`--wrap`, `--lines`; classes `.clamp2` and `.cut`): names break between words or at a hyphen, never inside a word; two lines, then an ellipsis. The game header drops names to 17 px when either is over 10 characters. Season averages use short labels (FG%, 3P%, FT%). Box score names end in an ellipsis.
-- Search tiles on 360 by 640: the "Search" title hides while the field has text and the game lines are one line each.
+## Fix round after the first review (6.5, "life" 5)
 
-**Shared rules**
-- Today: My teams is compact (three rows, two on a short phone, then "All N"); Highlights moved below Games; the lead panel has no separate title.
-- Search: the query lives in the address, so Back from a result returns to the same query and results; the bottom bar links to Search with no query, so a tab return is empty.
-- Follow saves for the session under `arena-next:follows` in sessionStorage. The live app's `hw:` keys are never written (checked: none written).
-- No betting lines are drawn anywhere. Win chance is behind `AR.SHOW_WIN_CHANCE`, off.
-- From Ledger: `AR.flow` (game flow, under the score on live and final games) and `AR.bars` (last games against the season average, on the player page), both flat and in team colour. No other chart types.
-- Motion set: digit roll (load, and on a score change on Game and on Today's lead), live pulse, press (rows darken, panels and tiles scale), section rise on first paint only, segment content swap (180 ms), field wipe, chart draw. Transform, opacity and clip-path only, so nothing shifts layout. All off under Reduce Motion.
-- Numerals: system face only, weight 800, tabular lining figures, tracking -0.02 to -0.045 em by size, units (PM, %) small and semibold, and a thin regular-weight dash inside score pairs and records ("83 - 76", "17 - 5").
-- Dead ends closed: the gear opens My teams (`mine.html`), the calendar opens a date sheet (one sheet style), browse doors open Stats (Leaders, Standings, Recruits), the Watch tab is a real page (`watch.html`). The story viewer has hold to pause and words under Pause, Sound and Close (52 px).
-- Line score: Total is the pinned first number column, so it fits at 360.
+- The loud panel takes a team's colour; avatar discs are team colour; team stat bars and the two charts (game flow, last games) are in team colour.
+- Stacked team header; one wrapping rule; Search keeps its query for Back and clears on a tab return; follows save for the session under `arena-next:follows` (the live app's `hw:` keys are never written); no betting lines; win chance behind `AR.SHOW_WIN_CHANCE`, off.
+- The gear opens My teams, the calendar opens a date sheet, browse doors open Stats (Leaders, Standings, Recruits), Watch is a real page, the story viewer has hold to pause and words under its buttons.
+- Numerals: system face, weight 800, tabular, tight tracking, small units, a thin dash in score pairs.
 
 ## Tokens (`tokens.css`)
 
@@ -46,7 +42,7 @@ All changes are rules in tokens and components. No screen has its own styles.
 
 ## Team colour rule (`AR.field`, `AR.key`, `AR.keys`, `AR.owner`)
 
-- **Field:** the team colour if it stands off the ground by 1.3 to 1; else the second colour; else, for a real hue, lightness is moved until it does; else a neutral ink field. Ink is white when white reaches 4.5 to 1, otherwise near black. Inside a field, fallback crests and keys are drawn in the field's ink, so no second colour touches it.
+- **Field:** the team colour if it stands off the ground by 1.3 to 1; else the second colour; else, for a real hue, lightness is moved until it does; else the neutral board. Ink is white when white reaches 4.5 to 1, otherwise near black. Inside a field, crests sit on dark plates and keys are drawn in the field's ink, so no second colour touches it.
 - **Key, fallback crest, avatar disc** (on a block): 1.6 to 1 against the block; a real hue is lightened or darkened, otherwise the second colour.
 - **Two similar teams** (Lab distance under 28): the away side takes its second colour, otherwise its key is hollow.
 
@@ -58,19 +54,19 @@ All changes are rules in tokens and components. No screen has its own styles.
 |---|---|---|
 | Block against ground | 1.30 to 1 | 1.29 to 1 |
 | Block outline against ground / block | 1.36 / 1.77 | 2.01 / 1.55 |
-| Board against ground | 15.18 | 1.52, plus a 2 px ink outline at 19 to 1 |
+| Board (and neutral field) against ground | 15.18 | 1.52, plus a 2 px ink outline at 19 to 1 |
 
 Section gap 32 px on every page; largest inner gap 16. Blur sheets: `shots/blur-light.png`, `shots/blur-dark.png`.
 
 **Rule 4.** Text on block 19.7 light, 14.8 dark; quiet text 7.4 and 6.9; live red 6.6 and 5.1. On team colour (ink / quiet): California 18.5 / 12.0 (gold in dark, 12.3 / 8.1), Aces 8.3 / 6.0, Clemson 6.4 / 5.0, Lakers 9.6 / 6.7, Texas 4.6 / 4.6 (worst found).
 
-**Audit this round.** 26 pages (every screen and state, the hub and the kit) at 360, 390 and 430 wide, light and dark: no text under 12 px, no tap target under 44 px, no sideways scroll, no block overflow, no console errors. The only contrast finding was the new thin dash at 55 percent opacity (4.36 to 1); it is now full strength.
+**Audit this round.** 27 pages (every screen and state, the hub and the kit) in light and dark at 360, 390 and 430 wide, at a 300 px layout (130 percent page zoom) and at 130 percent text size. Checked: text under 12 px, contrast, tap targets under 44 px, sideways scroll, block overflow, the hero score overlapping a name, chart text scale, table name running under PTS, page errors. The first pass found a figures block 7 px too wide on Player at 300 px, a game label running under PTS on one player table, and kit charts scaled down; all three are fixed and re-checked.
 
-**Positions**
-- "Games" heading on Today with six followed teams: y 669 at 390 by 844 (bar top 787); y 538 at 360 by 640 (bar top 583). Visible on both. It was 1,136.
-- South Carolina tiles at 360 by 640: end at y 291, keyboard top 340. They were 45 px under it.
-- Search "duke", open the team, Back: field reads "duke", results shown. Leave by Today, return by the Search tab: field empty.
-- Follow, reload: still Following.
+**Positions on Today, six followed teams**
+- 390 by 844: "Games" heading at y 530 to 557; the first game row at y 680 to 776; bar top 787. One full row is in view.
+- 360 by 640: "Games" heading at y 530 to 557; bar top 583. The heading is in view; the first row is not.
+- New user, 390 by 844: heading at 541; first row at y 691 to 787, ending exactly at the bar top (787).
+- South Carolina tiles at 360 by 640 end at y 291; keyboard top 340.
 
 ## Data
 
@@ -80,20 +76,20 @@ Review stand-ins, never used in live mode: `standin-search.js` (**invented** Sou
 
 ## Could not verify
 
-- A real phone: no iPhone, no Samsung, no SF Pro, no real safe areas or keyboard, no phone text size setting.
-- Real logos and photos. The sandbox cannot reach the image hosts, so every crest and face in the screenshots is the fallback, and the "with photo" player uses a drawn stand-in. Unseen and most at risk: a team's real logo sitting on its own colour field in the Today and Game panels, cut-out photos on colour discs, logos on the black board.
-- Live data, the 20 and 30 second refresh, and the roll on a real score change.
-- Video playback, auto advance and hold to pause against real clips.
+- A real phone: no iPhone, no Samsung, no SF Pro, no real safe areas or keyboard. Zoom and text size were emulated, not set on a phone.
+- Real logos and photos. Every crest and face in the screenshots is the fallback; the logo rule was checked only with drawn stand-ins. Four stacked contour shadows on every logo in dark theme may cost scrolling speed on an old phone.
+- View transitions between pages: Chrome here supports them, but they were not watched on a phone; Safari needs 18.2 or later.
+- Live data, the 20 and 30 second refresh, the roll on a real score change, video playback and hold to pause.
+- One sample recruit photo address in the data returns 404 and falls back cleanly.
 - The `impeccable` launcher would not run (permission denied); its written guidance was followed by hand.
 
 ## Honest weaknesses
 
-- Colour now depends on following teams. A person who follows nothing gets the black board and coloured chips only.
-- Followed teams are still read from RV. A session follow changes the button, the search tile order and the panel colour, but does not add a row to My teams.
-- The lead team is left out of the My teams rows because it is the panel above. Some may look for it in the list.
-- Highlights sits below the day's games on Today, the price of getting tonight's games onto the first screen.
+- The dark plate under every crest inside a colour panel is safe, but with real logos it may read as "boxes behind logos". If the owner dislikes it, the alternative is ESPN's dark logo variant, which could not be tested here.
+- Search and Unrivaled now show several colour tiles at once. That is a deliberate break of "one loud panel", kept to pages where teams are the answer.
+- A neutral-site or unfollowed game takes the listed home team's colour, which is a convention, not a fact about the game.
+- Highlights sits below the day's games on Today.
 - No condensed display face; the numerals rely on weight, tracking and the thin dash.
-- The neutral field (a team with no usable colour) is black in light and near white in dark, which is brighter than the new dark board.
-- On the player chart a value can sit on the average line.
-- Story viewer has no swipe between accounts and no shrink-to-circle close. Standings and Recruits are plain lists; there is no History.
+- On a 640 px tall phone only the Games heading, not a row, is in the first view.
+- Story viewer has no swipe between accounts. Standings and Recruits are plain lists; there is no History.
 - Tables swipe sideways with only a "Swipe for more" note as the hint.

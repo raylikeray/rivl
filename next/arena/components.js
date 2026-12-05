@@ -15,7 +15,15 @@ AR.SHOW_WIN_CHANCE = false;
 var FKEY = 'arena-next:follows';
 function fstore() { try { return JSON.parse(sessionStorage.getItem(FKEY) || '{}'); } catch (e) { return {}; } }
 AR.followed = function (key, dflt) { var m = fstore(); return key in m ? !!m[key] : !!dflt; };
-AR.setFollow = function (key, on) { var m = fstore(); m[key] = !!on; try { sessionStorage.setItem(FKEY, JSON.stringify(m)); } catch (e) {} };
+AR.setFollow = function (key, on) { var m = fstore(); m[key] = !!on; try { sessionStorage.setItem(FKEY, JSON.stringify(m));
+  var t = JSON.parse(sessionStorage.getItem(FKEY + ':teams') || '{}'); if (on && AR.seen[key]) t[key] = AR.seen[key]; else delete t[key]; sessionStorage.setItem(FKEY + ':teams', JSON.stringify(t)); } catch (e) {} };
+AR.seen = {};
+/* teams followed in this session that RV does not list */
+AR.sessionTeams = function () { try { var t = JSON.parse(sessionStorage.getItem(FKEY + ':teams') || '{}'), m = fstore(); return Object.keys(t).filter(function (k) { return m[k] && /^team:/.test(k); }).map(function (k) { return t[k]; }); } catch (e) { return []; } };
+/* jersey numbers seen anywhere this session, so one player gets one fallback on every page */
+var JKEY = 'arena-next:jerseys', jmap = null;
+function jerseys() { if (!jmap) { try { jmap = JSON.parse(sessionStorage.getItem(JKEY) || '{}'); } catch (e) { jmap = {}; } } return jmap; }
+AR.know = function (players) { var m = jerseys(), ch = false; (players || []).forEach(function (p) { if (p && p.id && p.jersey && m[p.league + ':' + p.id] !== p.jersey) { m[p.league + ':' + p.id] = p.jersey; ch = true; } }); if (ch) try { sessionStorage.setItem(JKEY, JSON.stringify(m)); } catch (e) {} };
 AR.fkey = function (kind, league, id) { return kind + ':' + league + ':' + id; };
 AR.theme = function () { return root.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); };
 function tok(name, el) { return getComputedStyle(el || AR.scope || root).getPropertyValue(name).trim(); }
@@ -59,9 +67,9 @@ AR.field = function (team) {
   if (ok(c)) { bg = c; how = 'team colour'; }
   else if (ok(a) && hsl(a)[1] > 0.15) { bg = a; how = 'second colour'; }
   else if (c && hsl(c)[1] > 0.2) { bg = shift(c, g, 1.3); how = 'lightness moved'; }
-  else { bg = norm(tok('--ink')); how = 'neutral'; }
+  else { bg = norm(tok('--board')); how = 'neutral'; }
   var ink = inkOn(bg), quiet = mix(ink, bg, 0.8); if (contrast(quiet, bg) < 4.5) quiet = ink;
-  return { bg: bg, ink: ink, quiet: quiet, how: how, ratio: contrast(bg, ink), edge: contrast(bg, g), style: '--f-bg:' + bg + ';--f-ink:' + ink + ';--f-quiet:' + quiet };
+  return { bg: bg, ink: ink, quiet: quiet, how: how, ratio: contrast(bg, ink), edge: contrast(bg, g), style: '--f-bg:' + bg + ';--f-ink:' + ink + ';--f-quiet:' + quiet + (how === 'neutral' ? ';--f-out:var(--board-edge) solid var(--ink)' : '') };
 };
 /* A small colour key or fallback crest on a block. Needs 1.6 to 1 against the block. */
 AR.key = function (team) {
@@ -99,6 +107,11 @@ var ICON = {
 AR.ico = function (name, cls) { var fill = name === 'play'; return '<svg class="ico' + (fill ? ' ico--fill' : '') + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (ICON[name] || '') + '</svg>'; };
 AR.miss = function (img) { var p = img.parentNode; if (!p) return; img.remove(); p.classList.add('is-empty'); };
 function fb3(team) { var a = team && team.abbr; if (a && a.length <= 3) return a; var w = String(team && (team.location || team.short || team.name) || '?').split(/\s+/); return w.map(function (x) { return x.charAt(0); }).join('').slice(0, 3).toUpperCase(); }
+/* LOGO RULE, stated once. A logo is only ever drawn on a neutral surface, never straight on a team colour.
+   1. On a light block it is drawn plain.  2. On any dark neutral surface (dark theme blocks, the board) it gets a
+   hard 1 px light contour (--logo-contour), so a dark logo keeps its shape.  3. Inside a team colour field every
+   crest sits on a small dark plate (--plate) with the same contour, so a logo in the team's own colour stays visible.
+   When there is no logo the same box holds the team's letters. */
 AR.crest = function (team, size) {
   team = team || {}; var k = AR.key(team), st = k.color ? ' style="--k:' + k.color + ';--k-ink:' + inkOn(k.color) + '"' : '';
   return '<span class="crest' + (size ? ' crest--' + size : '') + (team.logo ? '' : ' is-empty') + '" data-fb="' + esc(fb3(team)) + '"' + st + '>' +
@@ -107,7 +120,7 @@ AR.crest = function (team, size) {
 /* Avatar. The disc is the team colour (ink when no team is known), never grey. With no photo it shows the
    jersey number, then initials, in the ink the contrast rule picks. Initials never sit behind a face. */
 AR.av = function (p, size, team) {
-  p = p || {}; var name = p.name || {}, f = p.jersey ? '#' + p.jersey : (name.initials || '');
+  p = p || {}; var name = p.name || {}, jn = p.jersey || (p.id ? jerseys()[p.league + ':' + p.id] : null), f = jn ? '#' + jn : (name.initials || '');
   var k = team ? AR.key(team).color : null, st = k ? ' style="--k:' + k + ';--k-ink:' + inkOn(k) + '"' : '';
   return '<span class="av' + (size ? ' av--' + size : '') + (p.photo ? '' : ' is-empty') + '" data-fb="' + esc(f) + '"' + st + '>' +
     (p.photo ? '<img src="' + esc(p.photo) + '" alt="" loading="lazy" onerror="AR.miss(this)">' : '') + '</span>';
@@ -127,10 +140,12 @@ AR.roll = function (el, text) {
   el.classList.remove('is-in');
   el.innerHTML = text.split('').map(function (ch, i) { var was = old[i - pad]; return '<span class="d' + (ch === '-' ? ' sep' : '') + (was !== ch ? ' is-roll' : '') + '">' + esc(ch) + '</span>'; }).join('');
 };
+AR.words = function (text) { return String(text == null ? '' : text).split(/\s+/).filter(Boolean).map(function (w) { return w.split(/(?<=-)/).map(function (x) { return '<span class="w">' + esc(x) + '</span>'; }).join(''); }).join(' '); };
 AR.live = function (text) { return '<span class="live"><i class="pulse"></i>' + esc(text) + '</span>'; };
 AR.watch = function (href, label) { return '<a class="watch" href="' + href + '">' + AR.ico('play') + esc(label || 'Watch') + '</a>'; };
 AR.follow = function (on, what, key) {
   if (key) on = AR.followed(key, on);
+  if (key && arguments[3]) AR.seen[key] = arguments[3];
   return '<button class="follow" data-follow' + (key ? ' data-fkey="' + esc(key) + '"' : '') + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc((on ? 'Following ' : 'Follow ') + (what || '')) + '">' + AR.ico(on ? 'check' : 'plus', 'ico--s') + '<span>' + (on ? 'Following' : 'Follow') + '</span></button>'; };
 AR.btn = function (label, href, cls) { return '<a class="btn ' + (cls || '') + '" href="' + href + '">' + label + '</a>'; };
 
@@ -152,6 +167,9 @@ AR.find = function (o) {
   return '<label class="find">' + AR.ico('search') + '<span class="vh">Search</span><input id="find" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search teams and players" value="' + esc(o.value || '') + '">' +
     (o.value ? '<button class="find-x" data-clear aria-label="Clear search">' + AR.ico('x', 'ico--s') + '</button>' : '') + '</label>';
 };
+
+/* A team tile: a solid team colour tile, used where the team itself is the answer. */
+AR.teamTile = function (team, inner, href, cls) { var f = AR.field(team || {}); return '<a class="tile tile--team ' + (cls || '') + '" style="' + f.style + '" href="' + href + '">' + inner + '</a>'; };
 
 /* ============================== section block ============================== */
 AR.sec = function (title, body, o) {
@@ -202,7 +220,7 @@ AR.scoreRow = function (g, o) {
     var lost = fin && !t.winner && other.winner, score = (live || fin) && t.score != null ? AR.n(t.score, nsize, { roll: size !== 'row', id: o.ids ? o.ids + (t === g.home ? 'h' : 'a') : null }) : '';
     var rk = t.rank ? '<span class="rk">' + t.rank + '</span>' : '', rec = t.record && (pre || size === 'hero') ? '<span class="rec">' + esc(t.record) + '</span>' : '';
     return '<div class="sr-t' + (lost ? ' is-lost' : '') + (o.owner && String(o.owner.id) === String(t.id) ? ' is-own' : '') + '">' + keyEl(k) + AR.crest(t, size === 'hero' ? '48' : size === 'plate' ? '40' : '') +
-      '<span class="sr-name">' + (size === 'hero' ? '<span class="clamp2">' + rk + (rk ? ' ' : '') + esc(nm(t).length > 26 && t.abbr ? t.abbr : nm(t)) + '</span>' + rec : rk + '<span class="cut">' + esc(nm(t)) + '</span>' + rec) + '</span>' + score + '</div>';
+      '<span class="sr-name">' + (size === 'hero' ? '<span class="clamp2">' + rk + (rk ? ' ' : '') + AR.words(nm(t).length > 26 && t.abbr ? t.abbr : nm(t)) + '</span>' + rec : rk + '<span class="cut">' + esc(nm(t)) + '</span>' + rec) + '</span>' + score + '</div>';
   }
   AR.surface = null; var st = '', top = '', tvl = g.tv && g.tv.label ? (g.tv.national && g.tv.national[0] || g.tv.local && g.tv.local[0] || g.tv.label) : null;
   if (size === 'row') {
@@ -228,11 +246,14 @@ AR.scoreRow = function (g, o) {
     top + '<div class="sr-teams">' + lines + '</div>' + st + meta + '</div>';
 };
 
-/* The one loud panel of a game. If exactly one side is a followed team, the panel is that team's colour field.
-   Otherwise it is the neutral board, so two team colours never sit side by side. */
+/* The one loud panel of a game is a solid team colour field: the followed side's colour, or the home team's when
+   neither side is followed (their floor, their colour). It is the neutral board only when both sides are followed
+   or the owner has no usable colour. Two team colours never sit side by side. */
 AR.owner = function (g) {
   var h = g.home || {}, a = g.away || {}, fh = h.id != null && AR.followed(AR.fkey('team', h.league || g.league, h.id), h.followed), fa = a.id != null && AR.followed(AR.fkey('team', a.league || g.league, a.id), a.followed);
-  return fh && !fa ? h : fa && !fh ? a : null;
+  if (fh && fa) return null;
+  var own = fh ? h : fa ? a : (h.id != null ? h : null);
+  return own && AR.field(own).how !== 'neutral' ? own : null;
 };
 AR.panel = function (g, o) {
   o = Object.assign({ size: 'plate' }, o || {}); var own = AR.owner(g);
@@ -253,26 +274,27 @@ AR.cmp = function (label, a, h, o) {
 
 /* ============================== charts: two only, flat, in team colour ============================== */
 /* Game flow: the lead through the game as solid steps. Above the line the away team leads, below it the home team. */
+function chartW() { return AR.chartWidth || Math.max(200, Math.min(430, window.innerWidth || 390) - 66); }
 AR.flow = function (game) {
   var g = game.header, plays = (game.plays || []).filter(function (p) { return p.homeScore != null && p.awayScore != null; }); if (!g || plays.length < 8) return '';
-  var ks = AR.keys(g.away, g.home), ink2 = tok('--ink2'), ca = ks[0].color || ink2, ch = ks[1].color || ink2, W = 326, H = 132, mid = 66;
+  var ks = AR.keys(g.away, g.home), ink2 = tok('--ink2'), ca = ks[0].color || ink2, ch = ks[1].color || ink2, W = chartW(), H = 116;
   var len = {}; plays.forEach(function (p) { var m = /^(\d+):(\d+)/.exec(p.clock || ''), sec = m ? +m[1] * 60 + +m[2] : parseFloat(p.clock) || 0; p._s = sec; len[p.period] = Math.max(len[p.period] || 0, sec); });
   var periods = Object.keys(len).map(Number).sort(function (a, b) { return a - b; }), start = {}, total = 0;
   periods.forEach(function (n) { len[n] = Math.ceil(len[n] / 300) * 300 || 300; start[n] = total; total += len[n]; });
   var pts = plays.map(function (p) { return [start[p.period] + len[p.period] - p._s, p.awayScore - p.homeScore]; });
-  var hi = Math.max.apply(0, pts.map(function (p) { return p[1]; })), lo = Math.min.apply(0, pts.map(function (p) { return p[1]; })), span = Math.max(hi, -lo, 6);
-  var x = function (t) { return (t / total * W).toFixed(1); }, y = function (d) { return (mid - d / span * (mid - 16)).toFixed(1); };
+  var hi = Math.max.apply(0, pts.map(function (p) { return p[1]; })), lo = Math.min.apply(0, pts.map(function (p) { return p[1]; })), top = Math.max(hi, 3), bot = Math.min(lo, -3), plotH = H - 24, mid = +(4 + top / (top - bot) * plotH).toFixed(1);
+  var x = function (t) { return (t / total * W).toFixed(1); }, y = function (d) { return (4 + (top - d) / (top - bot) * plotH).toFixed(1); };
   var d = 'M0,' + mid, last = 0; pts.forEach(function (p) { d += 'H' + x(p[0]) + 'V' + y(p[1]); last = p[1]; }); d += 'H' + x(pts[pts.length - 1][0]) + 'V' + mid + 'Z';
   var id = 'fl' + String(game.id || g.id).replace(/\W/g, '');
-  var ticks = periods.map(function (n) { var p = plays.filter(function (q) { return q.period === n; })[0]; return (start[n] ? '<line x1="' + x(start[n]) + '" x2="' + x(start[n]) + '" y1="8" y2="' + (H - 18) + '" class="ax"/>' : '') + '<text x="' + ((+x(start[n]) + +x(start[n] + len[n])) / 2).toFixed(1) + '" y="' + (H - 2) + '" text-anchor="middle" class="tk">' + esc(p && p.periodLabel || n) + '</text>'; }).join('');
+  var ticks = periods.map(function (n) { var p = plays.filter(function (q) { return q.period === n; })[0]; return (start[n] ? '<line x1="' + x(start[n]) + '" x2="' + x(start[n]) + '" y1="4" y2="' + (H - 20) + '" class="ax"/>' : '') + '<text x="' + ((+x(start[n]) + +x(start[n] + len[n])) / 2).toFixed(1) + '" y="' + (H - 2) + '" text-anchor="middle" class="tk">' + esc(p && p.periodLabel || n) + '</text>'; }).join('');
   var words = [hi > 0 ? (g.away.short || 'Away') + ' led by as many as ' + hi : null, lo < 0 ? (g.home.short || 'Home') + ' by as many as ' + (-lo) : null].filter(Boolean).join(', ');
-  return '<figure class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc('Game flow. ' + words) + '"><defs><clipPath id="' + id + 'a"><rect width="' + W + '" height="' + mid + '"/></clipPath><clipPath id="' + id + 'b"><rect y="' + mid + '" width="' + W + '" height="' + mid + '"/></clipPath></defs>' + ticks +
+  return '<figure class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc('Game flow. ' + words) + '"><defs><clipPath id="' + id + 'a"><rect width="' + W + '" height="' + mid + '"/></clipPath><clipPath id="' + id + 'b"><rect y="' + mid + '" width="' + W + '" height="' + H + '"/></clipPath></defs>' + ticks +
     '<g class="chart-in"><path d="' + d + '" fill="' + ca + '" clip-path="url(#' + id + 'a)"/><path d="' + d + '" fill="' + ch + '" clip-path="url(#' + id + 'b)"/></g><line x1="0" x2="' + W + '" y1="' + mid + '" y2="' + mid + '" class="base"/></svg>' +
     '<figcaption class="chart-cap"><span>' + keyEl(ks[0]) + esc((g.away.short || 'Away') + (hi > 0 ? ' led by up to ' + hi : ' never led')) + '</span><span>' + keyEl(ks[1]) + esc((g.home.short || 'Home') + (lo < 0 ? ' led by up to ' + (-lo) : ' never led')) + '</span></figcaption></figure>';
 };
 /* Last games: one solid bar a game, the value on the bar, the opponent under it, the season average as a labelled line. */
 AR.bars = function (items, team, o) {
-  o = o || {}; if (!items.length) return ''; var k = AR.key(team || {}).color || tok('--ink'), W = 326, H = 150, base = 112, top = 22, n = items.length, slot = W / n, bw = Math.min(34, slot - 8);
+  o = o || {}; if (!items.length) return ''; var k = AR.key(team || {}).color || tok('--ink'), W = chartW(), H = 150, base = 112, top = 22, n = items.length, slot = W / n, bw = Math.min(34, slot - 8);
   var mx = Math.max.apply(0, items.map(function (i) { return i.value || 0; }).concat(o.avg || 0)) || 1, y = function (v) { return base - (v / mx) * (base - top); };
   var bars = items.map(function (it, i) { var cx = slot * i + slot / 2, yy = y(it.value || 0);
     return '<rect class="chart-bar" style="--i:' + i + '" x="' + (cx - bw / 2).toFixed(1) + '" y="' + yy.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, base - yy).toFixed(1) + '" rx="2" fill="' + k + '"/><text x="' + cx.toFixed(1) + '" y="' + (yy - 5).toFixed(1) + '" text-anchor="middle" class="val">' + esc(it.text) + '</text><text x="' + cx.toFixed(1) + '" y="' + (base + 15) + '" text-anchor="middle" class="tk">' + esc(it.label || '') + '</text>' + (it.sub ? '<text x="' + cx.toFixed(1) + '" y="' + (base + 31) + '" text-anchor="middle" class="tk' + (it.sub === 'W' ? ' b' : '') + '">' + esc(it.sub) + '</text>' : ''); }).join('');
@@ -298,7 +320,7 @@ AR.table = function (cols, rows, o) {
   function cell(c, r) { var v = r.stats ? r.stats[c.key] : null; if (v == null) return '0' === String(v) ? '0' : '<span class="q">-</span>'; var t = fmt ? fmt(v, c.unit) : v; return esc(t == null ? v : t); }
   var head = '<tr><th class="c-name">' + esc(o.first || 'Player') + '</th>' + (pts ? '<th class="c-pts" title="' + esc(pts.long || 'Points') + '">' + esc(pts.label || 'PTS') + '</th>' : '') + rest.map(function (c) { return '<th title="' + esc(c.long || c.label) + '">' + esc(c.label) + '</th>'; }).join('') + '</tr>';
   var body = rows.map(function (r) {
-    var name = '<td class="c-name">' + (r.href ? '<a href="' + r.href + '">' : '') + '<span class="cut">' + esc(r.name) + '</span>' + (r.sub ? '<span class="q cut">' + esc(r.sub) + '</span>' : '') + (r.href ? '</a>' : '') + '</td>';
+    var name = '<td class="c-name">' + (r.href ? '<a href="' + r.href + '">' : '') + '<span class="cut">' + (r.key ? keyEl(r.key) : '') + esc(r.name) + '</span>' + (r.sub ? '<span class="q cut">' + esc(r.sub) + '</span>' : '') + (r.href ? '</a>' : '') + '</td>';
     if (r.wide) return '<tr>' + name + '<td class="c-wide" colspan="' + (rest.length + (pts ? 1 : 0)) + '">' + esc(r.wide) + '</td></tr>';
     return '<tr' + (r.sum ? ' class="is-sum"' : '') + '>' + name + (pts ? '<td class="c-pts">' + cell(pts, r) + '</td>' : '') + rest.map(function (c) { return '<td>' + cell(c, r) + '</td>'; }).join('') + '</tr>';
   }).join('');
@@ -343,7 +365,7 @@ document.addEventListener('click', function (e) {
   } else if (t.hasAttribute('data-follow')) {
     /* saved for the session under our own key; RV's follow lists are read only and are not written */
     var on = t.getAttribute('aria-pressed') !== 'true'; t.setAttribute('aria-pressed', on ? 'true' : 'false');
-    if (t.getAttribute('data-fkey')) AR.setFollow(t.getAttribute('data-fkey'), on);
+    if (t.getAttribute('data-fkey')) { AR.setFollow(t.getAttribute('data-fkey'), on); document.dispatchEvent(new CustomEvent('arena:follow')); }
     t.innerHTML = AR.ico(on ? 'check' : 'plus', 'ico--s') + '<span>' + (on ? 'Following' : 'Follow') + '</span>';
   } else if (t.hasAttribute('data-back')) {
     if (history.length > 1 && document.referrer) history.back(); else location.href = AR.to('today.html');

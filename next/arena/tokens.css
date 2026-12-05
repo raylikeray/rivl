@@ -14,7 +14,7 @@
   --t-c: 0.75rem;     /* 12 smallest, column labels only */
 
   /* Numerals: the scoreboard set. Always heavy, tabular, tight. */
-  --n-hero: 4.5rem;   /* 72 game header score */
+  --n-hero: min(4.5rem, 18vw);   /* 72 game header score, smaller on a narrow or zoomed layout */
   --n-plate: 2.75rem; /* 44 the answer on a plate */
   --n-row: 1.75rem;   /* 28 score in a list */
   --n-cell: 1.25rem;  /* 20 key value in a row or table */
@@ -39,8 +39,13 @@
 
   /* One wrapping rule for names: break between words, never inside one; at most two lines, then an ellipsis.
      One-line text ends in an ellipsis. Used by .clamp2 and .cut, and nothing else truncates. */
-  --wrap: break-word;
+  --wrap: normal;
   --lines: 2;
+
+  /* Logos. A dark plate for a logo inside a team colour field, and a hard 1 px light contour for a logo on any
+     dark neutral surface. See the logo rule in components.js. */
+  --plate: #0B0B0C;
+  --contour: drop-shadow(1px 0 0 #F4F4F2) drop-shadow(-1px 0 0 #F4F4F2) drop-shadow(0 1px 0 #F4F4F2) drop-shadow(0 -1px 0 #F4F4F2);
 
   --tap: 44px;
   --bar-h: 56px;
@@ -60,6 +65,7 @@
   --on-live: #FFFFFF;
   --on-ink: #FFFFFF;     /* text on an ink-filled control */
   --press: rgba(11, 11, 12, .06);
+  --logo-contour: none;
   --board: #0B0B0C;     /* the scoreboard panel, used once per screen when no single team owns it */
   --board-edge: 1px;
 }
@@ -76,6 +82,7 @@
   --on-live: #000000;
   --on-ink: #0B0B0C;
   --press: rgba(244, 244, 242, .08);
+  --logo-contour: var(--contour);
   --board: #2D2D31;     /* a raised panel with an ink outline: the near white board was too harsh at night */
   --board-edge: 2px;
 }
@@ -93,12 +100,13 @@
     --on-live: #000000;
     --on-ink: #0B0B0C;
     --press: rgba(244, 244, 242, .08);
+  --logo-contour: var(--contour);
     --board: #2D2D31;
     --board-edge: 2px;
   }
 }
 
 /* The board. In light it is the ink colour and the inks flip inside it. In dark it is a raised panel with an ink outline. */
-.board, [data-theme="light"] .board { --block: #0B0B0C; --inset: #26262A; --ink: #F4F4F2; --ink2: #B4B4BA; --line: #34343A; --edge: #0B0B0C; --live: #FF5347; --on-ink: #0B0B0C; }
+.board, [data-theme="light"] .board { --logo-contour: var(--contour); --block: #0B0B0C; --inset: #26262A; --ink: #F4F4F2; --ink2: #B4B4BA; --line: #34343A; --edge: #0B0B0C; --live: #FF5347; --on-ink: #0B0B0C; }
 [data-theme="dark"] .board { --block: #2D2D31; --inset: #3D3D43; --line: #4A4A51; --edge: #F4F4F2; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme]) .board { --block: #2D2D31; --inset: #3D3D43; --line: #4A4A51; --edge: #F4F4F2; } }

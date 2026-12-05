@@ -31,6 +31,7 @@ h1, h2, h3, p { margin: 0; }
 .f { font-size: var(--t-f); }
 .b { font-weight: var(--w-s); }
 .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.w { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .clamp2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); line-clamp: var(--lines); overflow: hidden; overflow-wrap: var(--wrap); hyphens: manual; min-width: 0; }
 
 /* ---------- numerals ---------- */
@@ -100,7 +101,7 @@ h1, h2, h3, p { margin: 0; }
 /* ---------- the colour field: one per screen, only on a page about one team or player ---------- */
 .field {
   position: relative; overflow: hidden; border-radius: var(--r3); padding: var(--s4);
-  background: var(--f-bg, var(--ink)); color: var(--f-ink, var(--on-ink));
+  background: var(--f-bg, var(--ink)); color: var(--f-ink, var(--on-ink)); border: var(--f-out, 0);
   --f-line: color-mix(in srgb, var(--f-ink, var(--on-ink)) 30%, transparent);
   animation: ar-wipe var(--d3) var(--e-out) both;
 }
@@ -120,7 +121,9 @@ h1, h2, h3, p { margin: 0; }
 .field .sr-top, .field .sr-meta { border-color: var(--f-line); }
 .field .sr-meta, .field .sr-name .rec, .field .sr-name .rk { color: var(--f-quiet, var(--f-ink)); }
 .field .sr-t.is-lost .sr-name, .field .sr-t.is-lost .n { color: var(--f-quiet, var(--f-ink)); }
-.field .crest.is-empty { background: var(--f-ink); color: var(--f-bg); }
+.field .crest { background: var(--plate); border-radius: var(--r2); padding: 5px; }
+.field .crest img { filter: var(--contour); }
+.field .crest.is-empty { background: var(--plate); color: var(--f-white); }
 .field .key { background: none; box-shadow: inset 0 0 0 1px var(--f-ink); }
 .field .is-own .key { background: var(--f-ink); }
 
@@ -147,7 +150,7 @@ h1, h2, h3, p { margin: 0; }
 
 /* ---------- crest and avatar ---------- */
 .crest { --z: 28px; width: var(--z); height: var(--z); flex: none; display: grid; place-items: center; position: relative; }
-.crest img { width: 100%; height: 100%; object-fit: contain; }
+.crest img { width: 100%; height: 100%; object-fit: contain; filter: var(--logo-contour); }
 .crest--40 { --z: 40px; } .crest--48 { --z: 48px; } .crest--56 { --z: 56px; }
 .crest.is-empty { background: var(--k, var(--inset)); color: var(--k-ink, var(--ink)); border-radius: var(--r1); }
 .crest.is-empty::after { content: attr(data-fb); font-size: var(--t-c); font-weight: var(--w-x); letter-spacing: -0.01em; }
@@ -255,16 +258,18 @@ h1, h2, h3, p { margin: 0; }
 .tbl table { border-collapse: separate; border-spacing: 0; min-width: 100%; font-variant-numeric: tabular-nums; }
 .tbl th, .tbl td { height: 48px; padding: 0 var(--s2); text-align: right; white-space: nowrap; background: var(--block); border-top: 1px solid var(--line); font-size: var(--t-s); min-width: 48px; }
 .tbl th { height: 36px; font-size: var(--t-c); font-weight: var(--w-s); color: var(--ink2); background: var(--inset); border-top: 0; }
-.tbl .c-name { position: sticky; left: 0; z-index: 2; text-align: left; padding-left: var(--s4); width: 136px; min-width: 136px; max-width: 136px; font-size: var(--t-s); font-weight: var(--w-s); overflow: hidden; text-overflow: ellipsis; }
+.tbl .c-name { position: sticky; left: 0; z-index: 2; text-align: left; padding-left: var(--s4); width: 8.5rem; min-width: 8.5rem; max-width: 8.5rem; font-size: var(--t-s); font-weight: var(--w-s); overflow: hidden; text-overflow: ellipsis; }
 .tbl .c-name a { display: flex; flex-direction: column; justify-content: center; min-height: 47px; min-width: 44px; }
 .tbl .c-name .q { font-size: var(--t-f); display: block; overflow: hidden; text-overflow: ellipsis; }
-.tbl .c-pts { position: sticky; left: 136px; z-index: 2; width: 56px; min-width: 56px; border-right: 1px solid var(--line); padding-right: var(--s3); }
+.tbl .c-name .cut { display: block; }
+.tbl .c-pts { position: sticky; left: 8.5rem; z-index: 2; width: 3.5rem; min-width: 3.5rem; border-right: 1px solid var(--line); padding-right: var(--s3); }
 .tbl td.c-pts { font-size: var(--n-cell); font-weight: var(--w-x); letter-spacing: -0.02em; }
 .tbl td:last-child, .tbl th:last-child { padding-right: var(--s4); }
 .tbl tr.is-sum td { font-weight: var(--w-s); background: var(--inset); }
 .tbl td.c-wide { text-align: left; color: var(--ink2); }
-.tbl--narrow .c-name { width: 104px; min-width: 104px; max-width: 104px; }
-.tbl--narrow .c-pts { left: 104px; }
+.tbl--narrow .c-name { width: 6.5rem; min-width: 6.5rem; max-width: 6.5rem; }
+.tbl--narrow .c-pts { left: 6.5rem; }
+.tbl .c-name .key { display: inline-block; height: 16px; margin-right: var(--s2); vertical-align: -3px; }
 
 /* ---------- compare rows (two teams, one stat) ---------- */
 .cmp { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: var(--s2); min-height: 48px; padding: var(--s2) var(--s4); font-variant-numeric: tabular-nums; }
@@ -330,13 +335,19 @@ h1, h2, h3, p { margin: 0; }
 .sv-bot .btn { background: #fff; color: #000; }
 .sv .q { color: rgba(255, 255, 255, .78); }
 
-.lr--team { min-height: 64px; }
+.lr--team { min-height: 64px; padding-top: var(--s2); padding-bottom: var(--s2); row-gap: 0; }
+.lr--team .lr-below { min-height: 20px; margin-top: -10px; }
+.lr-below > :last-child:not(:first-child) { flex: none; white-space: nowrap; }
+.after-ctl > .sec:first-child { margin-top: var(--s4); }
 .lr--team .lr-end { align-items: flex-end; }
 /* My teams shows three rows (two on a short phone); the rest sit behind "All my teams" */
-.rows--cap > :nth-child(n+4) { display: none; }
-@media (max-height: 700px) { .rows--cap > :nth-child(n+3), .lr--team .lr-below { display: none; } }
+.rows--cap > :nth-child(n+4), .rows--cap2 > :nth-child(n+3) { display: none; }
+@media (max-height: 700px) { .rows--cap > :nth-child(n+3) { display: none; } }
+.lr--team .watch { min-height: 0; margin: 0; padding: 0; position: relative; z-index: 2; gap: var(--s2); flex: none; }
+.lr--team .watch::before { content: ""; position: absolute; inset: -14px -8px; }
 .sec-a { display: inline-flex; align-items: center; gap: 2px; min-height: var(--tap); margin: -12px 0; padding-left: var(--s3); font-size: var(--t-s); font-weight: var(--w-s); color: var(--ink); white-space: nowrap; }
-.ph--tight { margin-bottom: var(--s2); }
+.ph--tight { margin-bottom: var(--s1); }
+.sr--plate .sr-top { min-height: 40px; padding-top: var(--s2); padding-bottom: var(--s2); }
 .ph--tight .ph-title { display: flex; align-items: baseline; gap: var(--s2); }
 
 /* ---------- charts: game flow and last games ---------- */
@@ -368,6 +379,45 @@ h1, h2, h3, p { margin: 0; }
 .is-swap { animation: ar-swap var(--d2) var(--e-out); }
 @keyframes ar-swap { from { transform: translateX(8px); opacity: 0; } to { transform: none; opacity: 1; } }
 
+/* ---------- team tiles: a solid team colour tile for a team that is the answer (search) ---------- */
+.tile--team { background: var(--f-bg); color: var(--f-ink); border: var(--f-out, 0); }
+.tile--team .q, .tile--team .fig-l { color: var(--f-quiet, var(--f-ink)); }
+.tile--team .crest { background: var(--plate); border-radius: var(--r2); padding: 5px; }
+.tile--team .crest img { filter: var(--contour); }
+.tile--team .crest.is-empty { background: var(--plate); color: var(--f-white); }
+.picks { display: flex; gap: var(--s2); overflow-x: auto; padding: var(--s3) var(--s4); scrollbar-width: none; }
+.picks::-webkit-scrollbar { display: none; }
+.pick { flex: none; width: 104px; display: flex; flex-direction: column; align-items: center; gap: var(--s2); text-align: center; font-size: var(--t-s); font-weight: var(--w-s); }
+.pick .cut { max-width: 100%; }
+
+/* ---------- narrow or zoomed layouts (130 percent zoom gives a 300 px layout) ---------- */
+.sr-name .rec { white-space: nowrap; }
+.sr--hero .sr-name { min-width: 96px; }
+@media (max-width: 339px) {
+  .sr--hero .sr-t { grid-template-columns: 4px auto minmax(0, 1fr); row-gap: var(--s1); }
+  .sr--hero .sr-t > .n { grid-column: 2 / -1; justify-self: start; }
+  .sr--row { grid-template-columns: minmax(0, 1fr); }
+  .sr--row .sr-st { flex-direction: row; align-items: baseline; justify-content: space-between; gap: var(--s3); border-left: 0; border-top: 1px solid var(--line); padding: var(--s2) 0 0; margin-top: var(--s2); min-width: 0; }
+  .plate-top { grid-template-columns: minmax(0, 1fr) 88px; }
+  .plate-shot { height: 96px; } .plate-shot img { height: 96px; } .plate-jersey { font-size: 5.5rem; }
+  .n--plate { font-size: min(var(--n-plate), 11vw); }
+  .figs:not(.figs--wrap) .fig { padding-left: var(--s2); padding-right: var(--s1); }
+  .tiles { grid-template-columns: 1fr; }
+  .segrow { flex-wrap: wrap; } .segrow .seg { flex: 1 1 100%; } .segrow .iconbtn { width: 100%; height: var(--tap); }
+  .sec-h { flex-wrap: wrap; }
+  .blk .figs.figs--wrap { grid-template-columns: repeat(2, 1fr); }
+  .blk .figs.figs--wrap .fig:nth-child(n) { border-top: 1px solid var(--line); border-left: 0; }
+  .blk .figs.figs--wrap .fig:nth-child(-n+2) { border-top: 0; }
+  .blk .figs.figs--wrap .fig:nth-child(even) { border-left: 1px solid var(--line); }
+}
+
+/* ---------- moving between pages: the loud panel carries over (browsers without this simply cut) ---------- */
+@view-transition { navigation: auto; }
+.app > .field, .app > .board { view-transition-name: panel; }
+.bar { view-transition-name: bar; }
+::view-transition-group(panel) { animation-duration: 300ms; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; }
+
 /* ---------- kit page helpers (review only) ---------- */
 .kit-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0; max-width: 860px; margin: 0 auto; }
 .kit-2 > section { background: var(--ground); color: var(--ink); padding: var(--s4); min-width: 0; }
@@ -378,6 +428,7 @@ h1, h2, h3, p { margin: 0; }
 @media (max-width: 700px) { .kit-2 { grid-template-columns: 1fr; } }
 
 @media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .sv-prog i.is-on b { width: 50%; }
 }
