@@ -97,6 +97,19 @@ Still not seen: this build on a phone with live data. The fixes above were check
 
 Checked with sample data at 360, 390 and 430 wide, light and dark: 0 contrast failures (lowest 4.59), 0 tap targets under 44 px, smallest text 13 px, 0 px overflow, section gap 32 against 12. With every image failing, ten screens keep identical positions and sizes. Left as is: at 360 wide one row in a list can show the short form ("SCST Women") beside a full name that fits.
 
+## Live recheck round (Dec 5)
+
+| Item | Change |
+|---|---|
+| Dates | Injury rows lead with a short date ("Back Dec 9") and the line wraps to two; no date is cut |
+| Schedule rows | The channel is dropped before anything is cut; the opponent shortens next |
+| One source per number | The player's season line and the current season row of the career table are made the same: the feed with more games played wins, and the games count is printed from it |
+| Watch | Clip titles and game titles wrap to two lines. Story labels follow the name rule on two lines. A team name is only abbreviated when it does not fit |
+| Faces never blank | A card face and an avatar start as the no-photo face; the photo takes over only when it has loaded. A slow or missing photo leaves the designed face |
+| Long single words | A word wider than its line breaks once with a hyphen, both halves showing (Mamukelash-vili on a tile). Sub lines in rows and tile captions wrap to two lines |
+
+Scan for cut text on 25 sample screens at 360, 390 and 430 wide: 0 at 390 and 430; 1 at 360 (a clip title longer than two lines). Other measured checks unchanged: 0 contrast failures, 0 small tap targets, 0 px overflow, layout identical with every image failing. Today is 2,975 px tall at 390. Sample data only: the long real names tested are the ones in the fixtures.
+
 ## Token table (all in `tokens.css`)
 | Kind | Values |
 |---|---|

@@ -185,6 +185,15 @@ function fit(root) {
     const cut = n.dataset.lines === '1' ? n.scrollWidth > n.clientWidth + 1 : (n.scrollHeight > n.clientHeight + 2 || Array.from(n.children).some(w => w.scrollWidth > w.clientWidth + 1));
     if (cut) shorten(n);
   });
+  /* a single word wider than its line (Mamukelashvili on a tile) breaks once with a hyphen, at least four letters
+     a side. Nothing is hidden: both halves show. */
+  Array.from((root || D).querySelectorAll('.name:not(.name--1) > .name__w')).forEach(w => {
+    if (w.dataset.split || !w.clientWidth || w.scrollWidth <= w.clientWidth + 1) return;
+    const t = w.textContent, cs = getComputedStyle(w), cv = fit.cv || (fit.cv = D.createElement('canvas').getContext('2d')); cv.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+    let k = t.length - 4; while (k > 4 && cv.measureText(t.slice(0, k) + '-').width > w.clientWidth - 1) k--;
+    if (k < 4 || t.length - k < 3) return;
+    const rest = h('span.name__w', { text: t.slice(k), 'data-split': '1' }); w.textContent = t.slice(0, k) + '-'; w.dataset.split = '1'; w.after(rest);
+  });
   /* names that belong together (the two sides of one game) take the same form: if one is short, all are */
   const groups = {}; all.forEach(n => { if (n.dataset.group) (groups[n.dataset.group] = groups[n.dataset.group] || []).push(n); });
   Object.keys(groups).forEach(k => { if (groups[k].some(n => n.dataset.fit)) groups[k].forEach(shorten); });
@@ -224,21 +233,23 @@ function art(text, unit) {
 }
 /* fills a face with the photo when one loads, the fact otherwise; the corner number shows only beside a photo.
    Returns nothing; calls onArt(true) when the fact took the face so the plate can drop its copy of it. */
-function picture(face, player, corner, fact, unit, onArt) {
-  const fallback = () => { face.classList.add('is-jersey'); if (has(fact)) face.appendChild(art(fact, unit)); if (onArt) onArt(); };
-  if (!player || !player.photo) { fallback(); return; }
-  const img = h('img.card__photo', { alt: '', decoding: 'async' });
-  img.onerror = () => { img.remove(); const c = face.querySelector('.card__num'); if (c) c.remove(); fallback(); };
-  if (has(corner)) face.appendChild(h('span.card__num.num', { text: corner }));
-  img.src = player.photo; face.appendChild(img);
+/* A face starts as the no-photo face (the fact, never blank). The photo takes over only once it has loaded; a
+   photo that is slow, missing or broken leaves the designed face in place. onState(true) means the fact is showing. */
+function picture(face, player, corner, fact, unit, onState) {
+  const a = has(fact) ? art(fact, unit) : null; face.classList.add('is-jersey'); if (a) face.appendChild(a); if (onState) onState(true);
+  if (!player || !player.photo) return;
+  const img = h('img.card__photo', { alt: '', decoding: 'async' }); img.hidden = true;
+  img.onload = () => { if (!img.naturalWidth) return; img.hidden = false; face.classList.remove('is-jersey'); if (a) a.remove(); if (has(corner)) face.insertBefore(h('span.card__num.num', { text: corner }), img); if (onState) onState(false); };
+  img.onerror = () => img.remove();
+  face.appendChild(img); img.src = player.photo;
 }
 
 /* ------------------------------------------------------------------ avatar: a person in a circle (rows, story circles) */
 function avatar(player, team, size) {
   const p = paint(team), box = h('span.avatar.avatar--' + (size || 44), { style: paintVars(p) });
   const txt = () => box.appendChild(h('span.avatar__txt.num', { text: jerseyText(player) }));
-  if (player && player.photo) { const img = h('img.avatar__img', { alt: '', decoding: 'async' }); img.onerror = () => { img.remove(); txt(); }; img.src = player.photo; box.appendChild(img); }
-  else txt();
+  const t0 = txt();      /* the made mark shows until a photo has really loaded */
+  if (player && player.photo) { const img = h('img.avatar__img', { alt: '', decoding: 'async' }); img.hidden = true; img.onload = () => { if (img.naturalWidth) { img.hidden = false; t0.remove(); } }; img.onerror = () => img.remove(); box.appendChild(img); img.src = player.photo; }
   return box;
 }
 
@@ -297,7 +308,7 @@ function row(o) {
   return h(tag + '.row' + (o.foot ? '.row--foot' : ''), { href: o.href },
     o.rank != null ? h('span.row__rank.num', { text: o.rank }) : null,
     o.lead || null,
-    h('span.row__body', null, name(o.title, 'row__title', 1, o.titleAlt), o.sub ? name(o.sub, 'row__sub', 1, o.subAlt) : null),
+    h('span.row__body', null, name(o.title, 'row__title', o.titleLines || 1, o.titleAlt), o.sub ? name(o.sub, 'row__sub', o.subLines || (o.subAlt ? 1 : 2), o.subAlt) : null),
     o.value != null ? h('span.row__value' + (o.plain ? '' : '.num'), { text: o.value }) : null,
     o.trail || null,
     o.href && !o.trail && o.value == null ? h('span.row__go', null, icon('next')) : null);
@@ -362,9 +373,9 @@ function tile(o) {
   const fact = has(o.fact) ? o.fact : (jersey || (has(o.value) ? o.value : (has(o.corner) ? o.corner : (o.player && o.player.position) || null)));
   const factUnit = has(o.fact) ? o.factUnit : (jersey ? null : (has(o.value) && !/%$/.test(String(o.value)) ? o.unit : null));
   const valueNode = !has(o.value) && has(o.note) ? h('span.card__value.card__value--note', { text: o.note }) : has(o.value) ? h('span.card__value', null, h('b.num', { text: o.value }), o.unit && !/%$/.test(String(o.value)) ? ' ' + o.unit : null) : null;
-  picture(face, o.player, o.corner != null ? o.corner : jersey, fact, factUnit, () => { if (valueNode && String(fact) === String(o.value)) { valueNode.classList.add('is-onface'); valueNode.setAttribute('aria-hidden', 'true'); } });
+  picture(face, o.player, o.corner != null ? o.corner : jersey, fact, factUnit, onface => { if (valueNode && String(fact) === String(o.value)) { valueNode.classList.toggle('is-onface', onface); if (onface) valueNode.setAttribute('aria-hidden', 'true'); else valueNode.removeAttribute('aria-hidden'); } });
   const c = h((o.href ? 'a' : 'div') + '.card.card--tile', { href: o.href, style: paintVars(p) }, face,
-    h('span.card__plate', null, name(n ? (n.last || n.full) + (n.suffix ? ' ' + n.suffix : '') : 'Unknown', 'card__name'), o.meta ? name(o.meta, 'card__meta', 1) : null, valueNode));
+    h('span.card__plate', null, name(n ? (n.last || n.full) + (n.suffix ? ' ' + n.suffix : '') : 'Unknown', 'card__name'), o.meta ? name(o.meta, 'card__meta') : null, valueNode));
   return o.href ? lift(c) : c;
 }
 /* ticket: a team in a list. A paper badge with the logo, then three lines. No colour band: the logo carries the colour.
@@ -493,7 +504,7 @@ function story(sub, o) {
   const inner = isTeam ? crest({ logo: sub.image, abbr: sub.team && sub.team.abbr, short: sub.short, color: sub.color }, 44)
     : avatar({ photo: sub.image, name: { initials: (sub.name || '?').split(' ').map(w => w[0]).join('').slice(0, 2) } }, { color: sub.color }, 64);
   return h('a.story' + (sub.unseen ? '.is-new' : ''), { href: link.story(sub.key), 'aria-label': sub.name + (sub.unseen ? ', new highlights' : ', watched') },
-    h('span.story__ring' + (isTeam ? '.story__ring--team' : ''), null, inner), isTeam && sub.team ? teamNode(sub.team, 'story__name', 1) : h('span.story__name', { text: sub.short || sub.name }));
+    h('span.story__ring' + (isTeam ? '.story__ring--team' : ''), null, inner), isTeam && sub.team ? teamNode(sub.team, 'story__name', 2) : name(sub.short || sub.name, 'story__name', 2));
 }
 
 /* ------------------------------------------------------------------ stat table: name pinned, Points pinned beside it, the rest scrolls */
