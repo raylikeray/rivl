@@ -41,6 +41,7 @@ They need Python 3 with Playwright (`pip install playwright pillow`, then `playw
 | `p516_margin.py` | v516: college Margin is points a game (team page, the Search comparison), the NBA's is untouched |
 | `p516_wide.py` | v516: the page stays as wide as the screen through league taps on Scores and Standings, both designs, light and dark, with a control run that shows the fault when the fix is off |
 | `p516_field.py` | v516: the Search field: empty when opened fresh, kept through a result and Back, empty after another tab or a relaunch, the 44px clear X, Recent |
+| `p516_ledger.py` | v516 review: the finals ledger asked directly: wins and losses home and away, a final first seen after the app was closed, a wrong pregame snapshot, a corrected final, postponed and tied games, preseason, playoffs, the Cup rounds, All-Star teams, a school with no standings row, an exhibition, two games in two days and in one, the day roll, a reload, storage that refuses writes, two tabs, other time zones; and an empty polls list on the college screens |
 
 Screenshots land in `tests/ui` and `tests/ui/audit` and are not committed.
 

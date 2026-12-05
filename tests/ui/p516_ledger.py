@@ -1,7 +1,7 @@
 # v516 review: the finals ledger and the record overlay, asked the awkward questions.
 # Every case drives HW.finals.see() with scoreboard games as parseEvent would hand them over, then reads the record back
 # through HW.standings() against a stand-in standings feed. Nothing reaches the network.
-# Run from tests/ui: python3 p516_review.py
+# Run from tests/ui: python3 p516_ledger.py
 import sys
 from p516_lib import *
 E = []; C = Check()

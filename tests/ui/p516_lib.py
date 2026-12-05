@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 # These scripts serve this very checkout themselves, on a port of their own, so a server someone else left running on
 # 8777 (perhaps from another copy of the repo) can never be what gets tested. RIVL_PORT changes the port.
 PORT = int(os.environ.get('RIVL_PORT', '8516'))
-REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+REPO = os.environ.get('RIVL_REPO') or os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))   # RIVL_REPO: serve another checkout (to compare with main)
 class _H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a, **k): pass
     def translate_path(self, path):          # the app lives at /rivl/ whatever the checkout's folder is called
