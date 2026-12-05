@@ -144,7 +144,7 @@ function prepare(result) {
   const { out, attrs, where } = scan(result.strings);
   const tpl = document.createElement('template');
   // static strings of our own source code only; values are never part of this string
-  tpl.innerHTML = result.kind === 'svg' ? '<svg>' + out + '</svg>' : out;
+  tpl.innerHTML = result.kind === 'svg' ? '<svg>' + out + '</svg>' : out; // lint-allow html: the template's own static strings, never a value
   if (result.kind === 'svg') {
     const s = tpl.content.firstChild;
     while (s.firstChild) tpl.content.insertBefore(s.firstChild, s);
