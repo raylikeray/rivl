@@ -225,6 +225,7 @@ function parseTeamSide(x, L) {
     color: hx(t.color), alt: hx(t.alternateColor), logo: t.logo || (t.logos && t.logos[0] && t.logos[0].href) || logoUrl(L, t.abbreviation),
     score: sc != null && sc !== '' ? +sc : null, rank,
     rec: (x.records && x.records[0] && x.records[0].summary) || (x.record && x.record[0] && (x.record[0].displayValue || x.record[0].summary)) || '',
+    recIn: !!(x.records && x.records[0] && /^game$/i.test(x.records[0].abbreviation || '')),   // v516: ESPN marks the overall record "Game" once it includes this game ("Total" before)
     winner: !!x.winner, lines: (x.linescores || []).map(l => l.displayValue ?? l.value), leaders: x.leaders || [], conf: t.conferenceId,
     tbd: !t.id || +t.id < 0 || /^tbd$/i.test(t.abbreviation || t.displayName || '')   // a side not decided yet: ESPN files it as team -1 / -2, 'TBD'
   };
@@ -246,7 +247,7 @@ function parseEvent(e, L) {
   const offWord = /postpone/i.test(t.name || t.description || t.shortDetail || '') ? 'Postponed' : /cancel/i.test(t.name || t.description || t.shortDetail || '') ? 'Cancelled' : /suspend/i.test(t.name || t.description || t.shortDetail || '') ? 'Suspended' : /delay/i.test(t.name || t.description || '') ? 'Delayed' : '';
   return {
     lk: L.key, id: String(e.id), date: e.date, state: t.state || 'pre', detail: prettyDetail(t.shortDetail || t.detail || '', L, t.name), status: t.name || '', completed: !!t.completed, off: offWord,
-    timeValid: c.timeValid !== false, tbd: !!(home.tbd || away.tbd),
+    timeValid: c.timeValid !== false, tbd: !!(home.tbd || away.tbd), stype: (e.season && +e.season.type) || 0,
     period: st.period || 0, clock: st.displayClock || '', home, away,
     venue: c.venue && c.venue.fullName, city: c.venue && c.venue.address && [c.venue.address.city, c.venue.address.state].filter(Boolean).join(', '),
     tv: tvOf(c), neutral: !!c.neutralSite, confGame: !!c.conferenceCompetition,
@@ -341,6 +342,14 @@ function parseStandingRow(en, L, grp) {
   let diff = val('differential') ?? val('pointDifferential') ?? (val('avgPointsFor') != null && val('avgPointsAgainst') != null ? val('avgPointsFor') - val('avgPointsAgainst') : null);
   let ppg = val('avgPointsFor'), opp = val('avgPointsAgainst');
   if (L.diffIsTotal) { if (diff != null && gp) diff = +(diff / gp).toFixed(1); if (ppg == null && val('pointsFor') != null && gp) ppg = +(val('pointsFor') / gp).toFixed(1); if (opp == null && val('pointsAgainst') != null && gp) opp = +(val('pointsAgainst') / gp).toFixed(1); }
+  /* v516: the NBA feed sends "differential" as points a game and "pointDifferential" as the season's total; the college
+     feed has only the total (Duke +172 after nine games), and that total was being printed as the margin. The margin is
+     points for minus points against a game whenever the row has both and the figure in hand does not match them; with
+     no averages, a figure that came from the total is divided by the games played. */
+  else if (diff != null) {
+    if (ppg != null && opp != null) { if (Math.abs(diff - (ppg - opp)) > 0.2) diff = +(ppg - opp).toFixed(1); }
+    else if (val('differential') == null && val('pointDifferential') != null && gp) diff = +(diff / gp).toFixed(1);
+  }
   return {
     id: String(t.id), abbr: t.abbreviation, name: t.displayName, short: t.shortDisplayName || t.name, loc: t.location,
     logo: (t.logos && t.logos[0] && t.logos[0].href) || logoUrl(L, t.abbreviation),
@@ -350,12 +359,102 @@ function parseStandingRow(en, L, grp) {
     group: grp.name, groupAbbr: grp.abbr
   };
 }
+/* ---------- v516: a record moves the moment a game ends ----------
+   The finals ledger: what the scoreboard said about each of the last two days' games, kept on the phone so a game that
+   ended while the app was closed still counts. For each game: both teams, each side's record before the tip (read while
+   the game was still to come, or at first sight if it was already on), and once it is over the score and the record the
+   scoreboard then prints. standings() lays this over the standings feed (below), so every screen that reads a record gets
+   tonight's result without waiting for the standings feed to catch up. */
+const FIN_KEY = 'v5:finals';
+/* how long a record worked out here (the pregame record plus the result) is believed with nothing from ESPN to back it.
+   The scoreboard prints the new record with the final and the standings follow within minutes; past this, a game that
+   neither has counted is one that does not count (an exhibition) or one whose pregame record was read wrong, and only
+   ESPN's own figures are shown. */
+const FIN_GRACE = 30 * 60000;
+const recOf = s => { const m = /^(\d+)-(\d+)$/.exec(String(s || '').trim()); return m ? { w: +m[1], l: +m[2] } : null; };
+const gpOf = r => r.w + r.l;
+const finals = {
+  m: null, dirty: false, prov: {}, read: {},
+  load() {
+    const t = todayCT(), y = addDays(t, -1);
+    if (!this.m) { const k = store.get(FIN_KEY, null); this.m = k && typeof k === 'object' ? k : {}; }
+    for (const d of Object.keys(this.m)) if (d !== t && d !== y) { delete this.m[d]; this.dirty = true; }   // two basketball days are kept, no more
+    return this.m;
+  },
+  save() { if (!this.dirty) return; this.dirty = false; store.set(FIN_KEY, this.m); },
+  find(lk, id) { const m = this.load(); for (const d of Object.keys(m)) { const e = m[d][lk] && m[d][lk][id]; if (e) return e; } return null; },
+  /* a pro game moves the standings only in the regular season, and a Cup final never does; every college game counts */
+  counts(g) { const L = LEAGUES[g.lk]; if (!L || L.sport !== 'basketball') return false; if (L.standingsMode === 'conferences') return true; if (g.stype && g.stype !== 2) return false; const n = g.note || ''; return !(/cup/i.test(n) && /championship|\bfinals?\b/i.test(n) && !/semi|quarter/i.test(n)); },   // "NBA Cup - Semifinals" and "Quarterfinals" do count; only the title game does not
+  /* one game from today's scoreboard. True when this call is the first to record it as over. */
+  see(lk, g) {
+    if (!g || !g.id || g.off || g.tbd || !g.home || !g.away) return false;
+    let e = this.find(lk, g.id);
+    const make = () => { const m = this.load(), t = todayCT(); m[t] = m[t] || {}; m[t][lk] = m[t][lk] || {}; this.dirty = true; return (m[t][lk][g.id] = { h: String(g.home.id), a: String(g.away.id), d: g.date || '' }); };
+    if (g.state === 'pre' || g.state === 'in') {
+      if (e && e.f) return false;   // the feed has been seen to step back from Final for a pass; what was recorded stands
+      if (!e) e = make();
+      /* the record before the game: refreshed while it is still to come; once it is on, only if none was caught earlier */
+      [['ph', g.home.rec], ['pa', g.away.rec]].forEach(([k, r]) => { if (recOf(r) && e[k] !== r && (g.state === 'pre' || !e[k])) { e[k] = r; this.dirty = true; } });
+      return false;
+    }
+    if (!isDone(g) || g.home.score === g.away.score) return false;
+    const first = !e || !e.f;
+    if (!e) e = make();
+    if (first) { Object.assign(e, { f: 1, t: Date.now(), c: g.confGame ? 1 : 0, n: g.neutral ? 1 : 0, x: this.counts(g) ? 0 : 1 }); this.dirty = true; }
+    if (e.hs !== +g.home.score || e.as !== +g.away.score) { e.hs = +g.home.score; e.as = +g.away.score; this.dirty = true; }   // a final ESPN later corrects (or one that went back to live and ended again) is followed
+    /* the scoreboard's own record after the game, whenever it prints one; gh / ga once ESPN marks it as including this game */
+    [['qh', 'gh', g.home], ['qa', 'ga', g.away]].forEach(([k, m, s]) => { if (recOf(s.rec) && e[k] !== s.rec) { e[k] = s.rec; this.dirty = true; } if (s.recIn && recOf(s.rec) && !e[m]) { e[m] = 1; this.dirty = true; } });
+    return first;
+  },
+  /* the finished games of a league that count, oldest first */
+  list(lk) { const m = this.load(), out = []; for (const d of Object.keys(m).sort()) { const g = m[d][lk] || {}; for (const id of Object.keys(g)) if (g[id].f && !g[id].x) out.push(g[id]); } return out.sort((a, b) => String(a.d).localeCompare(String(b.d)) || (a.t || 0) - (b.t || 0)); },
+  /* Lay the ledger over a freshly parsed standings table. For each team with a finished game there are three records to
+     choose from: the standings row, the record the scoreboard printed after the game, and the pregame record plus the
+     result. A record only ever grows, so the one with the most games played is the newest. The row is only ever replaced
+     by a record with more games than it has, so a game the standings already count is never counted twice, and nothing
+     is remembered between reads: the moment the feed's row has as many games, the row stands as sent. */
+  apply(L, st) {
+    const by = {}; this.list(L.key).forEach(e => { (by[e.h] = by[e.h] || []).push([e, 1]); (by[e.a] = by[e.a] || []).push([e, 0]); });
+    let n = 0; const now = Date.now();
+    for (const id of Object.keys(by)) {
+      const row = st.byId[id]; if (!row || row.t) continue;
+      let cur = null; const steps = [];
+      by[id].forEach(([e, home]) => {
+        const won = home ? e.hs > e.as : e.as > e.hs;
+        let pre = recOf(home ? e.ph : e.pa); const post = recOf(home ? e.qh : e.qa);
+        let after = null;
+        if (post && (home ? e.gh : e.ga)) after = post;   // ESPN's own count, marked as including this game: nothing is worked out here, so a wrong pregame snapshot cannot count the game twice
+        else {
+          if (cur && (!pre || gpOf(cur) > gpOf(pre))) pre = cur;   // an earlier game in the ledger already took the record past this snapshot
+          if (pre && now - (e.t || 0) < FIN_GRACE) after = { w: pre.w + (won ? 1 : 0), l: pre.l + (won ? 0 : 1) };
+          if (post && (!after || gpOf(post) >= gpOf(after))) after = post;   // level on games: the scoreboard's figure, not ours
+        }
+        if (!after || (cur && gpOf(after) <= gpOf(cur))) return;
+        cur = after; steps.push({ e, home, won, gp: gpOf(after) });
+      });
+      if (!cur || gpOf(cur) <= gpOf(row)) continue;   // the standings feed has caught up (or was never behind)
+      const had = gpOf(row);
+      steps.filter(s => s.gp > had).forEach(s => {   // the splits move only for the games the row is missing
+        const bump = (k, on) => { const r = on && recOf(row[k]); if (r) row[k] = `${r.w + (s.won ? 1 : 0)}-${r.l + (s.won ? 0 : 1)}`; };
+        bump('conf', s.e.c); bump(s.home ? 'home' : 'road', !s.e.n);
+        const m = /^([WL])(\d+)$/.exec(row.strk || ''); if (m) row.strk = (s.won ? 'W' : 'L') + (m[1] === (s.won ? 'W' : 'L') ? +m[2] + 1 : 1);
+      });
+      row.w = cur.w; row.l = cur.l; row.pct = (cur.w / (cur.w + cur.l)).toFixed(3).replace(/^0/, '');
+      row.prov = true; row.asOf = Math.max(...steps.map(s => s.e.t || 0)); n++;
+    }
+    if (n) st.groups.forEach(g => { g.rows.sort(standSort).forEach((r, i) => { r.pos = i + 1; }); });
+    st.prov = n; this.prov[L.key] = n; this.read[L.key] = Date.now();
+    this.save();
+    return st;
+  }
+};
+const standSort = (a, b) => (a.seed || 99) - (b.seed || 99) || (b.w - b.l) - (a.w - a.l) || (b.diff || 0) - (a.diff || 0);
 async function standings(L, season) {
   const url = `${API2(L)}/standings${season ? '?season=' + season : ''}${L.standingsMode === 'conferences' ? (season ? '&' : '?') + `group=${L.standingsGroup || 50}&level=3` : ''}`;
   const d = await j(url, 600000);
   const groups = [], byId = {};
   const addGroup = (name, abbr, entries) => {
-    const rows = (entries || []).map(en => parseStandingRow(en, L, { name, abbr })).sort((a, b) => (a.seed || 99) - (b.seed || 99) || (b.w - b.l) - (a.w - a.l) || (b.diff || 0) - (a.diff || 0));
+    const rows = (entries || []).map(en => parseStandingRow(en, L, { name, abbr })).sort(standSort);
     rows.forEach((r, i) => { r.pos = i + 1; byId[r.id] = r; });
     groups.push({ name, abbr, rows });
   };
@@ -366,10 +465,12 @@ async function standings(L, season) {
   };
   walk(d);
   if (!groups.length && d.standings) addGroup(L.label, L.short, d.standings.entries);
-  return { groups, byId, season: d.seasonDisplayName || '' };
+  const out = { groups, byId, season: d.seasonDisplayName || '' };
+  if (!season) { try { finals.apply(L, out); } catch (e) { console.error(e); } }   // v516: tonight's finals, laid over this season's table
+  return out;
 }
 async function priorStandings(L) { try { return await standings(L, seasonYear() - 1); } catch { return null; } }
-async function rankings(L) { if (!L.hasRankings) return null; const d = await jSoft(`${API(L)}/rankings`, 1800000); if (!d || !d.rankings) return null; const ap = d.rankings.find(r => /AP/i.test(r.name)) || d.rankings[0]; return { name: ap.name, week: ap.headline || ap.shortHeadline || '', ranks: (ap.ranks || []).map(r => ({ rank: r.current, prev: r.previous, trend: r.trend, team: (() => { const t = r.team || {}; const loc = t.location || t.nickname || t.name || ''; const mascot = t.name && t.name !== loc ? t.name : ''; return { id: String(t.id), name: mascot ? `${loc} ${mascot}` : loc, short: t.nickname || loc, abbr: t.abbreviation, logo: t.logos && t.logos[0] && t.logos[0].href }; })(), rec: r.recordSummary, pts: r.points, first: r.firstPlaceVotes })) }; }
+async function rankings(L) { if (!L.hasRankings) return null; const d = await jSoft(`${API(L)}/rankings`, 1800000); if (!d || !Array.isArray(d.rankings) || !d.rankings.length) return null; const ap = d.rankings.find(r => /AP/i.test(r.name || '')) || d.rankings[0]; if (!ap) return null; return { name: ap.name, week: ap.headline || ap.shortHeadline || '', ranks: (ap.ranks || []).map(r => ({ rank: r.current, prev: r.previous, trend: r.trend, team: (() => { const t = r.team || {}; const loc = t.location || t.nickname || t.name || ''; const mascot = t.name && t.name !== loc ? t.name : ''; return { id: String(t.id), name: mascot ? `${loc} ${mascot}` : loc, short: t.nickname || loc, abbr: t.abbreviation, logo: t.logos && t.logos[0] && t.logos[0].href }; })(), rec: r.recordSummary, pts: r.points, first: r.firstPlaceVotes })) }; }
 async function ratings(L) { return jSoft(`${HW.DATA || 'data/'}${L.key}/ratings.json?d=${todayCT()}`, 900000); }
 async function record(L) { return jSoft(`${HW.DATA || 'data/'}${L.key}/record.json?d=${todayCT()}`, 900000); }
 async function params(L) { return jSoft(`${HW.DATA || 'data/'}${L.key}/params.json?d=${todayCT()}`, 900000); }
@@ -378,22 +479,95 @@ async function teamStats(L) { if (L.key !== 'nba' && L.key !== 'wnba') return nu
 async function injuries(L) { if (!L.hasInjuries) return null; const d = await jSoft(`${API(L)}/injuries`, 600000); if (!d || !d.injuries) return null; const byTeam = {}; d.injuries.forEach(t => { const id = String(t.id || (t.injuries && t.injuries[0] && t.injuries[0].athlete && t.injuries[0].athlete.team && t.injuries[0].athlete.team.id) || ''); byTeam[id] = { name: t.displayName, list: t.injuries || [] }; }); return { teams: d.injuries, byTeam }; }
 
 /* ---------- forecast model ----------
-   Ratings come from data/<league>/ratings.json (margin-based Elo, rebuilt nightly by tools/nightly.mjs).
-   Fallback when that file is missing: this season's point margin blended with last season's.
-   Projected margin = rating gap + home court + rest + star-out adjustment (+ form in fallback).
-   Win probability = normal CDF of margin / league SD; in-game it updates from score and time left. */
-function strengthFallback(id, cur, prior) {
-  const r = cur && cur.byId[id]; const p = prior && prior.byId[id];
-  const gp = r ? r.w + r.l : 0; const curDiff = r && r.diff != null ? r.diff : 0; const priorDiff = p && p.diff != null ? p.diff * 0.65 : 0;
+   Who is expected to win, and why. Inputs, all from feeds the app already reads:
+   - RIVL's ratings: data/<league>/ratings.json (margin-based Elo, rebuilt nightly by the tipoff job), with the tuned home
+     court, rest, spread and calibration in params.json. When the file is missing: this season's points a game for and
+     against (standings) blended with last season's.
+   - Injuries (ESPN's injury report, weighted by what each missing player produces) and rest (played yesterday).
+   - The market's point spread when ESPN carries one: it is the best single forecast there is, so it anchors the number and
+     RIVL's own margin pulls it. It is used here only; nothing in the app ever prints it.
+   - ESPN's own pregame chance when the caller has the game's summary (opts.espn): it helps most where there is no spread
+     (women's college).
+   Everything is put on one scale, the points a game is expected to be won by (the "line scale", whose spread per league is
+   MODEL[league].lineSd), before it is blended; the chance is the normal curve over that margin. In a game the chance follows
+   the score and the time left.
+   The constants below were fit on the tipoff record through 2026-12-03 (fit on each season's first half, checked on the
+   second; see the model report). */
+const MODEL = {
+  nba:   { lineSd: 13.5, wEarly: 0.95, wSettled: 0.6, stretch: 1,   nonD1: 0,  espnLine: 0.25, espnNone: 0.5 },
+  wnba:  { lineSd: 12,   wEarly: 0.8,  wSettled: 0.7, stretch: 1,   nonD1: 0,  espnLine: 0.25, espnNone: 0.5 },
+  ncaam: { lineSd: 12.5, wEarly: 0.95, wSettled: 0.7, stretch: 0.8, nonD1: 28, nonD1Pts: 35, espnLine: 0.1,  espnNone: 0.7 },
+  ncaaw: { lineSd: 12,   wEarly: 0.9,  wSettled: 0.75, stretch: 0.8, nonD1: 12, nonD1Pts: 30, espnLine: 0.25, espnNone: 0.7 }
+};
+const modelOf = L => MODEL[L && L.key] || { lineSd: (L && L.sd) || 12, wEarly: 0.9, wSettled: 0.6, stretch: 1, nonD1: 0, espnLine: 0.25, espnNone: 0.5 };
+/* the inverse of the normal curve (Acklam's rational approximation, good to about 1e-9) */
+function PhiInv(p) {
+  p = Math.min(1 - 1e-9, Math.max(1e-9, p));
+  const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239];
+  const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+  const c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+  const d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+  const lo = 0.02425;
+  if (p < lo) { const q = Math.sqrt(-2 * Math.log(p)); return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+  if (p > 1 - lo) { const q = Math.sqrt(-2 * Math.log(1 - p)); return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+  const q = p - 0.5, r = q * q;
+  return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+}
+/* College: a team outside Division I (a D2, D3 or NAIA school on a D1 team's schedule). The nightly job starts every team it
+   has never seen at an average rating and they lose by 40 for weeks before it catches up, so they are spotted here instead:
+   not in the Division I standings, and either not rated at all or rated only because they turned up ("unrated"). When the
+   standings did not load, the nightly file (which lists every Division I team) decides. */
+function isNonD1(L, id, ctx) {
+  if (!L || L.standingsMode !== 'conferences') return false;
+  const R = ctx && ctx.ratings && ctx.ratings.teams && ctx.ratings.teams[id];
+  const byId = ctx && ctx.cur && ctx.cur.byId; const loaded = !!(byId && Object.keys(byId).length > 50);
+  if (loaded && byId[id]) return false;
+  if (R && R.prior !== 'unrated') return false;
+  if (loaded) return true;
+  // no standings: the nightly file lists every Division I team, so a team it does not list, or marks unrated, is outside it
+  return !!(ctx && ctx.ratings && ctx.ratings.teams && Object.keys(ctx.ratings.teams).length > 50);
+}
+/* With no nightly ratings: this season's points a game for and against, blended with last season's by games played.
+   A college row may carry the season's total margin rather than points a game (Duke +172 after nine games read as +172 a
+   game made every college forecast 99 to 1): points for less points against wins whenever the row has both, a figure no
+   team could average is divided by the games played, and what is left is held inside 30 points a game. */
+function perGameDiff(L, r) {
+  if (!r) return null;
+  if (r.ppg != null && r.opp != null && isFinite(r.ppg) && isFinite(r.opp)) return +r.ppg - +r.opp;
+  if (r.diff == null || !isFinite(r.diff)) return null;
+  let d = +r.diff; const gp = (r.w || 0) + (r.l || 0) + (r.t || 0);
+  if (L && L.standingsMode === 'conferences' && !r.diffPerGame && gp > 1 && Math.abs(d) > 35) d = d / gp;
+  return Math.max(-30, Math.min(30, d));
+}
+function strengthFallback(L, id, cur, prior) {
+  const r = cur && cur.byId && cur.byId[id]; const p = prior && prior.byId && prior.byId[id];
+  const gp = r ? (r.w || 0) + (r.l || 0) : 0; const curDiff = perGameDiff(L, r) || 0; const pd = perGameDiff(L, p); const priorDiff = pd != null ? pd * 0.65 : 0;
   const w = gp / (gp + 10);
   const l10 = r && r.l10 && /^(\d+)-(\d+)$/.test(r.l10) ? r.l10.split('-').map(Number) : null;
   const form = l10 && (l10[0] + l10[1]) >= 5 ? ((l10[0] / (l10[0] + l10[1])) - 0.5) * 3 : 0;
-  return { rating: w * curDiff + (1 - w) * priorDiff, gp, weight: w, form, source: 'margin' };
+  return { rating: w * curDiff + (1 - w) * priorDiff, gp, weight: w, form, source: 'margin', known: !!(r || p), l10: l10 ? l10.join('-') : '' };
+}
+/* the average Division I (or league) rating in a published ratings file, on the ratings' own scale, kept per file */
+const meanBase = new WeakMap();
+function ratingsMean(L, rt) {
+  if (!rt || !rt.teams) return 0; if (meanBase.has(rt)) return meanBase.get(rt);
+  const v = Object.values(rt.teams).filter(t => t && t.elo != null && t.prior !== 'unrated').map(t => (t.elo - 1500) / L.eloPerPoint);
+  const m = v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; meanBase.set(rt, m); return m;
 }
 function strength(L, id, ctx) {
+  const M = modelOf(L);
   const R = ctx.ratings && ctx.ratings.teams && ctx.ratings.teams[id];
-  if (R && R.elo != null) return { rating: (R.elo - 1500) / L.eloPerPoint, gp: R.gp || 0, weight: 1, form: 0, source: 'elo', elo: R.elo };
-  return strengthFallback(id, ctx.cur, ctx.prior);
+  const non = isNonD1(L, id, ctx);
+  if (R && R.elo != null) { const base = (R.elo - 1500) / L.eloPerPoint; return { rating: base - (non ? M.nonD1 : 0), base, gp: R.gp || 0, weight: 1, form: 0, source: 'elo', elo: R.elo, nonD1: non, known: true }; }
+  const f = strengthFallback(L, id, ctx.cur, ctx.prior);
+  if (ctx.ratings && ctx.ratings.teams && Object.keys(ctx.ratings.teams).length) {
+    /* the file is there but this team is not in it (a school outside Division I that has barely played, a program new to
+       the division): it is put on the ratings' own scale so the two sides compare like for like */
+    const P = paramsOf(L, ctx);
+    const base = non ? -1.5 : ratingsMean(L, ctx.ratings) + f.rating * P.sd / M.lineSd;
+    return { rating: base - (non ? M.nonD1 : 0), base, gp: f.gp, weight: f.weight, form: 0, source: 'elo', nonD1: non, known: non || f.known, estimated: true };
+  }
+  return Object.assign(f, { base: f.rating, rating: f.rating - (non ? (M.nonD1Pts || 30) : 0), nonD1: non });
 }
 /* players ruled out, weighted by their scoring: about 0.18 points of margin per point per game, capped at 8.
    (The nightly record is scored without this, since injury reports aren't kept historically.) */
@@ -437,54 +611,92 @@ function starOut(L, side, ctx) {
 const paramsOf = (L, ctx) => { const P = ctx && ctx.params; return { hca: P && P.hca != null ? P.hca : L.hca, b2b: P && P.b2b != null ? P.b2b : L.b2b, sd: P && P.sd != null ? P.sd : L.sd, calib: P && P.calib ? P.calib : null }; };
 const logit = p => Math.log(p / (1 - p)), sigm = z => 1 / (1 + Math.exp(-z));
 const calibrate = (p, c) => { if (!c || !isFinite(c.a) || !isFinite(c.b)) return p; const q = Math.min(.995, Math.max(.005, p)); return sigm(c.a * logit(q) + c.b); };
+const stretchP = (p, s) => (s == null || s === 1) ? p : sigm(s * logit(Math.min(.999, Math.max(.001, p))));
 const AVG_TOTAL = { nba: 228, wnba: 166, ncaam: 146, ncaaw: 132 };
-const EARLY_GP = 8, EARLY_W = 0.9;   // the line's weight before both teams have this many games; shared with the Record page
-function forecast(L, g, ctx) {
+const EARLY_GP = 8, EARLY_W = 0.9;   // kept for older callers; the weights in use are MODEL[league].wEarly / wSettled
+/* the home side's spread from a line ESPN wrote as text ("BOS -5.5", "EVEN"), for the record and the game summary */
+function spreadFromText(det, homeAbbr, awayAbbr) {
+  const s = String(det || '').trim(); if (!s) return null;
+  if (/^(EVEN|PK|PICK)$/i.test(s)) return 0;
+  const m = s.match(/^([A-Z0-9&.'-]{2,6})\s*([+-]?\d+(?:\.\d+)?)$/i); if (!m) return null;
+  const v = Math.abs(parseFloat(m[2])); const ab = m[1].toUpperCase();
+  if (ab === String(homeAbbr || '').toUpperCase()) return -v;
+  if (ab === String(awayAbbr || '').toUpperCase()) return v;
+  return null;
+}
+/* RIVL's pregame number from its parts, home side. Shared by the live forecast and the Record page's replay of the record. */
+function blendPre(M, { q, own, mkt, early, wSettled, espn }) {
+  // own: RIVL's margin on the line scale (ratings, home court, rest, injuries); q: the chance from the ratings alone
+  const w = mkt == null ? 0 : early ? M.wEarly : (wSettled != null ? wSettled : M.wSettled);
+  const margin = mkt == null ? own : w * mkt + (1 - w) * own;
+  let p = Phi(margin / M.lineSd);
+  let v = 0;
+  if (espn != null && isFinite(espn) && espn > 0 && espn < 1) { v = mkt == null ? M.espnNone : M.espnLine; p = sigm(v * logit(Math.min(.995, Math.max(.005, espn))) + (1 - v) * logit(Math.min(.999, Math.max(.001, p)))); }
+  return { p, margin, w, v };
+}
+function forecast(L, g, ctx, opts) {
+  opts = opts || {};
+  const M = modelOf(L);
   const H = strength(L, g.home.id, ctx), A = strength(L, g.away.id, ctx);
   const P = paramsOf(L, ctx);
   const hca = g.neutral ? 0 : P.hca;
   const restH = ctx.b2b && ctx.b2b.has(g.home.id) ? -P.b2b : 0, restA = ctx.b2b && ctx.b2b.has(g.away.id) ? -P.b2b : 0;
   const soH = starOut(L, g.home, ctx), soA = starOut(L, g.away, ctx);
   const inj = (soH ? soH.pts : 0) - (soA ? soA.pts : 0);
-  const own = (H.rating - A.rating) + hca + (restH - restA) + (H.form - A.form) + inj;   // RIVL's own margin, home side
-  /* the market anchor: the closing line is the best single forecast there is, so when a line exists the margin starts
-     there and RIVL's own number pulls it (the line may not have moved for a late injury report or a rest edge) */
-  const mkt = g.odds && g.odds.spread != null ? -g.odds.spread : null;
-  /* Early in a season the ratings have seen a handful of games and the line has seen everything, so the line carries more
-     until both sides have eight games behind them (on the 2026 WNBA season and the first NBA weeks, the best weight for those
-     games was 0.9–1.0; over a full season anything from 0.5 to 0.8 scores the same, and 0.6 is kept). */
+  /* the ratings' chance, exactly as the nightly job scores and calibrates it (rating gap, home court, rest), then put on the
+     line scale; college ratings run a little over-sure and are eased by MODEL.stretch. Injuries and recent form are real
+     points and are added after. */
+  const elo = H.source === 'elo' && A.source === 'elo';
+  const ratingGap = H.rating - A.rating;
+  const sdR = elo ? P.sd : M.lineSd;   // the fallback's figures are real points a game, already on the line scale
+  /* the calibration's intercept carries what home teams win beyond the ratings; on a neutral floor only its slope applies */
+  const cal = elo && P.calib ? (g.neutral ? { a: P.calib.a, b: 0 } : P.calib) : null;
+  const q = stretchP(calibrate(Phi((ratingGap + hca + (restH - restA)) / sdR), cal), elo ? M.stretch : 1);
+  const toLine = M.lineSd / sdR;   // a point of the ratings' own margin, in line-scale points (for the reasons)
+  const own = M.lineSd * PhiInv(q) + (H.form - A.form) + inj;
+  const odds = opts.odds || g.odds || null;
+  const mkt = odds && odds.spread != null && isFinite(odds.spread) ? -odds.spread : null;
+  /* Early in a season the ratings have seen a handful of games and the market has seen everything, so the market carries
+     more until both sides have eight games behind them. */
   const early = (H.gp || 0) < EARLY_GP || (A.gp || 0) < EARLY_GP;
-  const w = mkt == null ? 0 : early ? EARLY_W : (ctx.params && ctx.params.mkt != null ? ctx.params.mkt : 0.6);
-  const margin = mkt == null ? own : w * mkt + (1 - w) * own;
-  // a projected score: the market total when there is one, else both teams' scoring, else the league's typical game
+  const espn = opts.espn != null && isFinite(opts.espn) ? +opts.espn : null;
+  const pre = blendPre(M, { q, own, mkt, early, wSettled: ctx.params && ctx.params.mkt != null ? ctx.params.mkt : null, espn });
+  const margin = pre.margin;
+  // a projected score: both teams' scoring when the standings carry it, else the market total, else the league's typical game
   const rH = ctx.cur && ctx.cur.byId && ctx.cur.byId[g.home.id], rA = ctx.cur && ctx.cur.byId && ctx.cur.byId[g.away.id];
   const pace = rH && rA && rH.ppg && rA.ppg && rH.opp && rA.opp ? ((+rH.ppg + +rA.opp) / 2 + (+rA.ppg + +rH.opp) / 2) : null;
-  const total = g.odds && g.odds.total ? g.odds.total : pace || AVG_TOTAL[L.key] || 150;
-  const proj = { home: Math.round((total + margin) / 2), away: Math.round((total - margin) / 2) };
-  let p = calibrate(Phi(margin / P.sd), P.calib), live = false;
+  const total = pace || (odds && odds.total) || AVG_TOTAL[L.key] || 150;
+  const pm = M.lineSd * PhiInv(pre.p);   // the pregame margin the chance stands for (ESPN's number folded in)
+  const proj = { home: Math.round((total + pm) / 2), away: Math.round((total - pm) / 2) };
+  let p = pre.p, live = false, frac = null;
   if (g.state === 'in' && g.home.score != null && g.away.score != null) {
-    const frac = fracLeft(L, g);
+    frac = fracLeft(L, g);
     const lead = g.home.score - g.away.score;
-    const sd = (P.sd + 2) * Math.sqrt(frac) + 1.5;
-    p = Phi((lead + margin * frac) / sd); live = true;
+    /* what is left of the game is a smaller game: the pregame edge shrinks with the time left and so does the spread of
+       what can still happen; a point and a bit of spread stays for the last possessions */
+    const sd = M.lineSd * Math.sqrt(frac) + 1.0;
+    p = Phi((lead + pm * frac) / sd); live = true;
   }   // finals keep the pregame estimate so cards can show hit/miss
-  return { pHome: p, margin, own, mkt, w, total, proj, odds: g.odds || null, live, H, A, hca, restH, restA, soH, soA, source: H.source === 'elo' && A.source === 'elo' ? 'elo' : 'margin' };
+  return { pHome: p, pPre: pre.p, margin, own, mkt, w: pre.w, espnW: pre.v, espn, total, proj, odds, live, frac, H, A, hca, restH, restA, soH, soA, early,
+    ratingGap, toLine, sdGame: M.lineSd, q, source: elo ? 'elo' : 'margin' };
 }
-/* Who wins the series. This game takes the game forecast as it stands — market line, live score and all. The games after it
-   are rated from team strength alone, played at whichever building the format sends them to: 2-2-1-1-1 for a best-of-seven,
-   2-2-1 for a best-of-five, 1-1-1 for a best-of-three — the NBA's and the WNBA's formats, which is where series exist.
-   Which team is the higher seed is read off this game: under the format, the team hosting game N. At 3-3 the series rides
-   on one game and the two forecasts are the same number, as they should be. */
+/* Who wins the series. This game takes the game forecast as it stands — market, live score and all. The games after it
+   are rated from the same pregame edge with home court moved to whichever building the format sends them to: 2-2-1-1-1 for
+   a best-of-seven, 2-2-1 for a best-of-five, 1-1-1 for a best-of-three — the NBA's and the WNBA's formats, which is where
+   series exist. Which team is the higher seed is read off this game: under the format, the team hosting game N. At 3-3 the
+   series rides on one game and the two forecasts are the same number, as they should be. */
 function seriesForecast(L, g, f, ctx) {
   const s = g.series; if (!s || s.done || !f || s.hw == null || s.aw == null) return null;
   const total = s.total || 7, need = Math.ceil(total / 2);
   if (s.hw >= need || s.aw >= need) return null;
   const fmt = total >= 7 ? 'AABBABA' : total >= 5 ? 'AABBA' : 'ABA';
   const n = Math.min(Math.max(s.game || (s.hw + s.aw + 1), 1), total);
-  const P = paramsOf(L, ctx); const hostIsA = fmt[n - 1] === 'A';
-  const m0 = f.margin - f.hca - (f.restH - f.restA);                      // tonight's blended margin (market and ratings), with court and rest taken out: the gap the rest of the series is played on
-  const cal = m => calibrate(Phi(m / P.sd), P.calib);
-  const atHome = cal(m0 + P.hca), away = cal(m0 - P.hca);                   // this game's home team, at home and on the road
+  const hostIsA = fmt[n - 1] === 'A';
+  const sdG = f.sdGame || paramsOf(L, ctx).sd;
+  const hcaLine = f.hca * (f.toLine || 1), restLine = (f.restH - f.restA);
+  const m0 = (f.sdGame ? sdG * PhiInv(f.pPre != null ? f.pPre : f.pHome) : f.margin) - hcaLine - restLine;   // tonight's edge with court and rest taken out
+  const hc = (paramsOf(L, ctx).hca) * (f.toLine || 1);
+  const atHome = Phi((m0 + hc) / sdG), away = Phi((m0 - hc) / sdG);       // this game's home team, at home and on the road
   const memo = new Map();
   const rec = (wh, wa, i) => {
     if (wh >= need) return 1; if (wa >= need) return 0; if (i >= total) return wh > wa ? 1 : 0;
@@ -495,15 +707,124 @@ function seriesForecast(L, g, f, ctx) {
   };
   return { pHome: rec(s.hw, s.aw, n - 1), need, total, game: n, atHome, away };
 }
-/* share of the game still to be played, by sport */
+/* share of the game still to be played, by sport. Under a minute ESPN writes the clock as seconds ("33.9"), which is
+   seconds, not 33.9 minutes. */
+function clockMinutes(c) {
+  const s = String(c == null ? '' : c).trim(); if (!s) return 0;
+  if (s.includes(':')) { const [mm, ss] = s.split(':').map(Number); return (isFinite(mm) ? mm : 0) + (isFinite(ss) ? ss : 0) / 60; }
+  const v = parseFloat(s); return isFinite(v) ? v / 60 : 0;
+}
 function fracLeft(L, g) {
   const per = g.period || 1;
   if (L.sport === 'baseball') return Math.max(0, (L.periods - Math.min(per, L.periods) + 0.5)) / L.periods;
-  const [mm, ss] = String(g.clock || '0:00').split(':').map(Number);
-  const left = isFinite(mm) ? (mm + (ss || 0) / 60) : 0;
   const perLen = L.minutes / L.periods;
+  const left = Math.min(clockMinutes(g.clock), per <= L.periods ? perLen : 5);
   const rem = per <= L.periods ? (L.periods - per) * perLen + left : left;
   return Math.max(rem, 0) / L.minutes;
+}
+/* ---------- win chance: the stable shape the screens read ----------
+   HW.winChance(L, g, ctx, opts) → null, or
+   { version: 2, homePct, awayPct, favorite: 'home' | 'away' | null, live, final, margin, reasons: [{ key, text, side }],
+     basis: 'model' | 'ratings' | 'estimate', confidence: 'normal' | 'low' }
+   homePct + awayPct = 100, each 1 to 99. margin: the points the home side is expected to win by (negative: lose by), one
+   decimal; in a game, the expected final margin. reasons: up to three short plain-language lines, strongest first, each
+   for the side named in `side`; they come from RIVL's own inputs and never mention the market. final: the game is over;
+   the numbers are then the pregame call (for a hit or a miss). opts.espn (ESPN's pregame chance for the home side, 0 to 1)
+   and opts.odds (a line from the game summary when the scoreboard had none) are optional; forecastExtras(summary) reads
+   both from a game summary. Returns null for a game with an undecided side, a postponed or cancelled game, or no context. */
+const NUMW = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];
+const ordP = n => n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`;
+function liveWhen(L, g, frac) {
+  const per = +g.period || 0; const st = String(g.status || ''), d = String(g.detail || '');
+  const halves = L.periods === 2;
+  if (/HALFTIME/.test(st) || /^half/i.test(d)) return 'at halftime';
+  if (per > L.periods) return 'in overtime';
+  const name = per ? `${ordP(per)} ${halves ? 'half' : 'quarter'}` : '';
+  if (/END_PERIOD/.test(st) || /^end/i.test(d)) return name ? `after the ${name}` : '';
+  const mins = clockMinutes(g.clock);
+  if (per === L.periods && mins < 5 && mins > 0) { const m = Math.floor(mins), s = Math.round((mins - m) * 60); return `with ${m}:${String(s === 60 ? 59 : s).padStart(2, '0')} left`; }
+  return name ? `in the ${name}` : '';
+}
+function reasonsOf(L, g, f, favSide) {
+  const out = []; if (!favSide) return [{ key: 'even', text: 'Even matchup', side: null }];
+  const sgn = favSide === 'home' ? 1 : -1;
+  const fav = favSide === 'home' ? g.home : g.away, opp = favSide === 'home' ? g.away : g.home;
+  const FS = favSide === 'home' ? f.H : f.A, OS = favSide === 'home' ? f.A : f.H;
+  const oppName = opp.short || opp.name || 'The other team';
+  const add = (key, pts, text) => { if (pts > 0) out.push({ key, text, side: favSide, pts }); };
+  if (OS.nonD1 && !FS.nonD1) add('division', 30, `${oppName} is not a Division I team`);
+  const gap = sgn * ((FS.base != null ? FS.base : FS.rating) - (OS.base != null ? OS.base : OS.rating)) * (f.toLine || 1);
+  const gapPts = Math.round(Math.abs(gap));
+  if (gap >= 1.5 && !OS.nonD1) add('rating', gap, `Better rating by ${gapPts} point${gapPts === 1 ? '' : 's'}`);
+  if (favSide === 'home' && !g.neutral && f.hca > 0) { const h = f.hca * (f.toLine || 1); if (h >= 1 || Math.abs(f.margin) < h + 0.5) add('home', Math.max(h, 1), 'Home court'); }
+  const rest = sgn * (f.restH - f.restA);
+  if (rest > 0) add('rest', rest, `${oppName} played last night`);
+  const so = favSide === 'home' ? f.soA : f.soH;
+  if (so && so.pts <= -1) {
+    const d = (so.detail || []).filter(x => x.w >= 0.75).sort((a, b) => a.pts - b.pts);
+    const n = d.length || (so.names || []).length;
+    const text = n === 1 ? `${oppName} without ${(d[0] && d[0].name) || so.names[0]}` : `${NUMW[Math.min(n, 6)] || n} key players out for ${oppName}`;
+    add('injuries', -so.pts, text);
+  }
+  const form = sgn * ((f.H.form || 0) - (f.A.form || 0));
+  if (form >= 0.9 && FS.l10) { const [w, l] = FS.l10.split('-').map(Number); add('form', form, `Won ${w} of the last ${w + l}`); }
+  out.sort((a, b) => b.pts - a.pts);
+  const top = out.slice(0, 3);
+  const exp = Math.abs(f.live ? f.margin : (f.sdGame || 12) * PhiInv(f.pPre)); const e = Math.round(exp);
+  if (!top.length && e >= 1) top.push({ key: 'projected', text: `Projected to win by ${e}`, side: favSide, pts: 0 });
+  return top.map(({ key, text, side }) => ({ key, text, side }));
+}
+function winChance(L, g, ctx, opts) {
+  if (!L || !g || !g.home || !g.away || !ctx || g.tbd || g.off) return null;
+  if (!g.home.id || !g.away.id) return null;
+  let f; try { f = forecast(L, g, ctx, opts); } catch (e) { return null; }
+  if (!f || !isFinite(f.pHome) || !isFinite(f.pPre)) return null;
+  const final = isDone(g);
+  const p = final ? f.pPre : f.pHome;
+  const h = Math.min(99, Math.max(1, Math.round(p * 100)));
+  const favorite = h > 50 ? 'home' : h < 50 ? 'away' : null;
+  const sdG = f.sdGame || 12;
+  const expMargin = f.live ? (g.home.score - g.away.score) + sdG * PhiInv(f.pPre) * (f.frac || 0) : sdG * PhiInv(f.pPre);
+  let reasons;
+  if (f.live && !final) {
+    const lead = g.home.score - g.away.score; const when = liveWhen(L, g, f.frac);
+    const side = favorite || (lead > 0 ? 'home' : lead < 0 ? 'away' : null);
+    const mine = side === 'home' ? lead : -lead;
+    const scoreText = lead === 0 ? `Tied${when ? ' ' + when : ''}` : mine > 0 ? `Up ${mine}${when ? ' ' + when : ''}` : `Down ${-mine}${when ? ' ' + when : ''}`;
+    const preSide = f.pPre > 0.5 ? 'home' : f.pPre < 0.5 ? 'away' : null;
+    const pre = side && preSide === side ? reasonsOf(L, g, Object.assign({}, f, { live: false }), side).filter(r => r.key !== 'projected' && r.key !== 'even') : [];
+    reasons = [{ key: 'score', text: scoreText, side }, ...pre].slice(0, 3);
+  } else reasons = reasonsOf(L, g, f, favorite);
+  const lowInfo = f.source !== 'elo' || f.H.known === false || f.A.known === false;
+  const basis = f.mkt != null || f.espn != null ? 'model' : f.source === 'elo' ? 'ratings' : 'estimate';
+  const confidence = lowInfo && f.mkt == null && f.espn == null ? 'low' : (f.early && f.mkt == null && f.espn == null ? 'low' : 'normal');
+  return { version: 2, homePct: h, awayPct: 100 - h, favorite, live: !!(f.live && !final), final, margin: Math.round(expMargin * 10) / 10, reasons, basis, confidence };
+}
+/* what a game summary adds: ESPN's pregame chance for the home side (predictor.homeTeam.gameProjection, or 100 less the away
+   side's), and the first line in pickcenter, parsed like the scoreboard's */
+function forecastExtras(summary, g) {
+  const out = { espn: null, odds: null }; if (!summary) return out;
+  const pr = summary.predictor;
+  const num = v => { const x = parseFloat(v); return isFinite(x) ? x : null; };
+  if (pr) { const h = num(pr.homeTeam && (pr.homeTeam.gameProjection ?? pr.homeTeam.teamPredWinPct)); const a = num(pr.awayTeam && (pr.awayTeam.gameProjection ?? pr.awayTeam.teamPredWinPct)); const v = h != null ? h : a != null ? 100 - a : null; if (v != null && v > 0 && v < 100) out.espn = v / 100; }
+  if (g && g.home && Array.isArray(summary.pickcenter) && summary.pickcenter.length) out.odds = oddsOf(summary.pickcenter, g.home, g.away);
+  return out;
+}
+/* The Record page's replay: what the app would have shown for one game on the record (the nightly keeps the ratings' chance
+   `p`, the line seen that morning `line0` and at the close `line`, and each side's games played) */
+function recordChance(L, r, params, ratings) {
+  if (!r || r.p == null) return null;
+  const M = modelOf(L); const P = paramsOf(L, { params });
+  const ln = r.line0 || r.line; const mkt = ln ? (() => { const s = spreadFromText(ln, r.h, r.a); return s == null ? null : -s; })() : null;
+  let q = r.p;
+  const nonOf = id => { if (L.standingsMode !== 'conferences' || !ratings || !ratings.teams) return false; const R = ratings.teams[id]; return !R || R.prior === 'unrated'; };
+  const nh = nonOf(r.hid), na = nonOf(r.aid);
+  const cal = P.calib && r.n ? { a: P.calib.a, b: 0 } : P.calib;
+  if (nh !== na && r.m != null) q = calibrate(Phi((r.m + M.nonD1 * ((na ? 1 : 0) - (nh ? 1 : 0))) / P.sd), cal);
+  else if (r.n && P.calib && r.m != null) q = calibrate(Phi(r.m / P.sd), cal);
+  q = stretchP(q, M.stretch);
+  const early = r.gh != null && r.ga != null ? (r.gh < EARLY_GP || r.ga < EARLY_GP) : !!r.early;
+  return blendPre(M, { q, own: M.lineSd * PhiInv(q), mkt, early, wSettled: params && params.mkt != null ? params.mkt : null, espn: null }).p;
 }
 const ctxCache = new Map();
 async function forecastCtx(L, ymd) {
@@ -638,6 +959,40 @@ function watchFor(g, L) {
 }
 const watchLink = (name, L) => watchFor({ tv: { national: [name], local: [] } }, L)[0] || null;
 
+/* ---------- v516: dropping what a finished game made old ----------
+   HW.invalidate({ lk, teamIds, eventId, minAge, teamMinAge, only }) forgets the answers that game changed: the league's
+   standings (kept if they were read from the network less than minAge ms ago, so a night of finals cannot turn into a
+   stream of standings requests; the ledger above corrects the copy in hand meanwhile), each team's schedule and team
+   record (kept if younger than teamMinAge), the game's summary, the forecast context, and the league's player list once
+   it is a quarter of an hour old. only: 'standings' touches the standings and nothing else; soft: true leaves the
+   forecast context and the player list alone.
+   HW.flushAll() is pull to refresh: every memory of every feed goes, here and in the files that registered with HW.onFlush. */
+const flushers = [];
+function dropPlayers(lk, minAge) {
+  const pre = `v5:lp:${lk}`;
+  for (const k of Object.keys(lpMem)) if (k === pre || k.startsWith(pre + ':')) { if (!minAge || Date.now() - lpMem[k].t > minAge) delete lpMem[k]; }
+  try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k === 'hw:' + pre || (k && k.startsWith('hw:' + pre + ':'))) { const v = minAge ? store.get(k.slice(3), null) : null; if (!v || !v.t || Date.now() - v.t > minAge) localStorage.removeItem(k); } } } catch { }
+}
+function invalidate(o) {
+  o = o || {}; const L = LEAGUES[o.lk]; if (!L) return;
+  const path = '/' + L.path + '/', ids = (o.teamIds || []).map(String), now = Date.now();
+  for (const [k, hit] of [...cache]) {
+    if (!k.includes(path)) continue;
+    if (/\/standings(\?|$)/.test(k)) { if (!/[?&]season=/.test(k) && (!o.minAge || now - hit.t > o.minAge)) cache.delete(k); continue; }
+    if (o.only) continue;
+    if (o.eventId && k.includes(`/summary?event=${encodeURIComponent(o.eventId)}`)) { cache.delete(k); continue; }
+    if (ids.some(id => k.includes(`/teams/${id}/schedule`) || k.endsWith(`/teams/${id}`)) && (!o.teamMinAge || now - hit.t > o.teamMinAge)) cache.delete(k);
+  }
+  if (o.only || o.soft) return;   // soft: the request answers above only; the forecast context and the player list stay
+  for (const k of [...ctxCache.keys()]) if (k.startsWith(L.key + '2')) ctxCache.delete(k);   // keys are league + date, and a date starts with the year
+  dropPlayers(L.key, 15 * 60000);
+}
+function flushAll() {
+  cache.clear(); flying.clear(); ctxCache.clear();
+  ORDER.forEach(k => dropPlayers(k, 0));
+  flushers.forEach(f => { try { f(); } catch (e) { console.error(e); } });
+}
+
 /* ---------- shared state ---------- */
 const S = { today: {}, todayYmd: null, lastOk: 0, err: false, timer: null, route: null, open: new Set(), prevScores: {}, league: 'nba' };
 ORDER.forEach(k => S.today[k] = []);
@@ -645,5 +1000,5 @@ const allToday = () => ORDER.flatMap(k => S.today[k]);
 
 function clockOf(g, L) { const per = +g.period || 0, d = String(g.detail || ''), st = String(g.status || ''); if (!per) return d || 'Live'; if (/HALFTIME/.test(st) || /^half/i.test(d)) return 'Halftime'; const reg = L && L.periods === 2 ? 2 : 4; const ord = n => n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`; const nm = per <= reg ? (reg === 2 ? `${ord(per)} half` : ord(per)) : (per - reg > 1 ? `${per - reg}OT` : 'OT'); if (/END_PERIOD/.test(st) || /^end/i.test(d)) return `End of ${nm}`; const c = String(g.clock || '').trim(); return c && !/^0{1,2}(?::00)?(?:\.0)?$/.test(c) ? `${nm} ${c}` : nm; }
 Object.assign(HW, { clockOf, watchLink, watchFor, SERVICES, SERVICE_GROUPS, myServices, serviceHref, launchTries, IS_ANDROID, sportOf, fracLeft, statCategory, STAT_CATS, esc, j, jSoft, cache, todayCT, addDays, compact, expand, ymdOf, dayLabel, relDay, tip, tipOf, TZLABEL, dateShort, timeCT, ago, pct, sign, ordinal, hx, darkOf, Phi, store, carry, API, API2, WEB, logoUrl, seasonYear, favs,
-  EARLY_GP, EARLY_W, parseEvent, prettyDetail, isLive, isDone, finalWord, isFav, isWire, readable, wireTeams, wirePlayers, wikiPage, wikiFacts, wikiPerson, isRanked, order, interest, scoreboard, standings, priorStandings, rankings, ratings, record, params, teamStats, injuries, forecast, seriesForecast, forecastCtx, leaguePlayers, S, allToday, strength, paramsOf, calibrate });
+  EARLY_GP, EARLY_W, parseEvent, prettyDetail, isLive, isDone, finalWord, isFav, isWire, readable, wireTeams, wirePlayers, wikiPage, wikiFacts, wikiPerson, isRanked, order, interest, scoreboard, standings, priorStandings, rankings, ratings, record, params, teamStats, injuries, forecast, seriesForecast, forecastCtx, leaguePlayers, S, allToday, strength, paramsOf, calibrate, finals, invalidate, flushAll, winChance, forecastExtras, recordChance, MODEL, modelOf, PhiInv, oddsOf, spreadFromText, isNonD1, onFlush: f => { flushers.push(f); } });
 })();

@@ -433,7 +433,7 @@
     const mg = box.querySelector('svg'), h1 = pg.querySelector('.xtitle'); if (mg && h1) { mg.addEventListener('pointerdown', () => h1.dispatchEvent(new Event('pointerdown'))); ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => mg.addEventListener(ev, () => h1.dispatchEvent(new Event(ev)))); }
   }
   $main.addEventListener('click', e => { const b = e.target.closest('[data-q27]'); if (!b || !b.closest('.xpage')) return; e.preventDefault(); const k = b.dataset.q27;
-    if (k === 'cancel') { store.set('v5:xq', ''); if (history.length > 1) history.back(); else location.hash = '#home'; return; }
+    if (k === 'cancel') { try { history.replaceState(Object.assign({}, history.state, { xq: '' }), ''); } catch (e) {} if (history.length > 1) history.back(); else location.hash = '#home'; return; }   // v516: the query rides on the history entry (ask.js); Cancel empties it
     if (k === 'recruits') { store.set('v5:lk', 'ncaam'); store.set('v5:ldrec', true); if (V.applyAccent) V.applyAccent(); location.hash = '#stats'; return; }
     if (k === 'rookies') { store.set('v5:lk', 'nba'); store.set('v5:ldrec', false); const st = store.get('v5:ld27', {}) || {}; st.who = 'rookies'; store.set('v5:ld27', st); if (V.applyAccent) V.applyAccent(); location.hash = '#stats'; return; } });
   new MutationObserver(() => searchDecorate()).observe($main, { childList: true });
