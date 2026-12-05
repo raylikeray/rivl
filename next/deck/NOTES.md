@@ -15,7 +15,7 @@ Every "must fix" item and the coordinator's shared rules, done as token or compo
 |---|---|
 | Answer on the face | A tile with no photo shows its fact at 40 px: the stat value with its unit (leaders), the rank (recruits), the jersey number (roster). Never initials. Shots with every image blocked: `shots/no-images/` |
 | One loud panel per screen | Today leads with a full card for the followed team that is live or plays today: 40 px score (or the tip time at 28). Nothing else in the first screen is over 28 except the page title at 34. Team and Player: the header card. Game: the two score cards |
-| Calm stubs | Tickets are one height (88 px) with a 44 px logo badge. Record moved to the name line. Off-season and no-colour teams get a paper badge with an outline, no grey stub |
+| Calm stubs | Superseded in the second round below |
 | Game hierarchy | Tile numbers are capped at 40 px, so the 56 px score is the largest thing |
 | Team order | Header, Record, Leaders, Injuries, Schedule (compact rows, 8 showing), Roster (all players) |
 | Games in the first screen | "Games" title sits at y 620 to 648 on 390 by 844 (bar top 786), 524 to 552 on 360 by 640 (bar top 582), 598 to 626 on 430 by 932. On phones under 700 px tall My teams shows the lead card plus one ticket instead of two. Highlights moved below Games to make this possible |
@@ -30,6 +30,36 @@ Every "must fix" item and the coordinator's shared rules, done as token or compo
 | Today height | 2,957 px at 390 wide (was 3,322 in the judge's run) |
 
 Also fixed from the judge's "later" list: avatar discs use computed ink (no contrast failures), whole ticket is one link (no small targets), the view transition error no longer reaches the console, logos are asked for once at the address RV gives (no guessed dark address; dark gets a light contour instead), radii 8 px and 28 percent removed, line score fits at 360, containers documented as two: the card (full, tile, ticket cuts) and the paper group.
+
+## Second fix round, after judge 2 (Dec 5)
+
+| Item | Change |
+|---|---|
+| My teams stubs | Gone. Every ticket has a paper badge with the logo at 32 px and no contour. No colour band on any list row; the logo is the colour. Tickets are 76 px. The lead card keeps its colour band as the one loud panel |
+| Logos | Never on their own team colour, never a contour on a face. The lead card's band carries words only; its logos sit on the paper beside the score. Search "My teams and players" are plain 44 px crests with a name, no ring |
+| Fallback mark | The team abbreviation on a flat team colour chip at every size (LAL, LV, DUKE) |
+| Face numbers | Second colour only when its saturation is over 40 percent and it reaches 4.5 to 1; otherwise ink. Rule written in `tokens.css` |
+| Unrivaled | Game rows and club cards are plain elements, not links, until a page exists |
+| Sizes | Every size in both CSS files is a multiple of one unit token `--u` (one sixteenth of a rem; one seventeenth on iPhone, where the page follows Dynamic Type). Type and layout scale together |
+| Narrow layouts | Team header: crest and Follow on one row, standing line under. Score rows: name keeps 96 px, status drops under the teams, in a container query. Figures go two by two. Lead score line and day row wrap |
+| Tidy | Bold inside heavy text no longer becomes 900. The auto margins that made 20 and 23 px gaps in tiles and school cards are removed. Top "My teams" button removed. My teams sorts live, today, upcoming, off-season last. Date button sits in the day switch row |
+| New user | With nothing followed, Today opens with "Pick your teams": a shelf of six teams from tonight's games in their colours, each with Follow, then Games. Review link: hub, "Today, new user" (`?new=1`) |
+
+Measured in this round (same at light and dark):
+
+| Check | 390 by 844 | 360 by 640 | 430 by 932 |
+|---|---|---|---|
+| Games title, six teams followed | y 524 to 552 | y 438 to 466 | y 524 to 552 |
+| First full game row | y 672 to 748 | 586 to 662 | 672 to 748 |
+| Bottom bar starts at | 786 | 582 | 874 |
+| New user: Games title / first row | 320 / 468 to 544 | 320 / 468 to 544 | 320 / 468 to 544 |
+| Today height | 2,857 | 2,821 | 2,857 |
+
+So at 390 by 844 one whole game row is in the first view, and at 360 by 640 the heading is (the first row starts 4 px under the bar). Other numbers: paper on ground 1.36 light and 1.34 dark, lowest coloured face on ground 1.52 and 1.61, lowest text contrast 4.59, 0 contrast failures, 0 tap targets under 44 px, smallest text 13 px, 6 text sizes at most, section gap 32 against 12, 0 px sideways overflow, at all three sizes.
+
+Zoom: at a 300 px wide layout (130 percent page zoom) and at 130 percent text size on 390 and 360 wide, light and dark, nine screens each: 0 px sideways overflow, 0 overlaps (Follow against the standing line, names against scores, record cells), 0 names cut below six letters. Shots in `shots/zoom-130/`. The day switch labels wrap the Date button to its own row at 300 px.
+
+Not re-measured: the judge's own nested gap probe (I removed the cause but did not run his script), and the weight count by his method.
 
 ## Token table (all in `tokens.css`)
 | Kind | Values |
@@ -87,12 +117,13 @@ Blur test was looked at in the first round only (sections countable, dark cleare
 - Sample data gives no games for other days, so the day sheet shows empty leagues there.
 
 ## Remaining weaknesses
-1. Nothing has been seen with a real logo, a real photo or playing video, on any phone. I would score this round about 8.5 against the judge's nine criteria, not 9, for that reason.
-2. The logo on a team colour badge is new in this round and untested with real logos. If it reads badly, the fallback is the paper badge with an outline that off-season teams already use.
-3. Slate cards remain: teams with no colour and uncommitted recruits share one dark grey face.
-4. Tiles still cost height. A 17 player roster is six rows of cards, now at the foot of the Team page.
-5. On phones under 700 px tall Today shows two followed teams before Games, not three.
-6. The lead card's colour band is only 44 px tall. It is calm, and less of a poster than the Team and Player headers.
-7. Type sizes are in px, so the phone's text size setting is not followed. Not tested either way.
-8. System font only. No self hosted numeral face was added, because none could be fetched in the sandbox.
+1. Nothing has been seen with a real logo, a real photo or playing video, on any phone. Judge 2's list in his section 8 stands in full.
+2. The iPhone Dynamic Type rule (`font: -apple-system-body` with a 17 unit base) is written from memory and untested on an iPhone. If it misbehaves, delete that one line in `tokens.css` and the page falls back to plain rem.
+3. My teams is now white rows with logos. With real logos that is the calm reading the judges asked for; with fallback chips it is plainer than before.
+4. Today shows three followed teams (one lead card and two tickets); the rest are behind "All 6".
+5. In the no-logo fallback the lead score line shows the abbreviation twice (chip and text).
+6. Slate cards remain for teams with no colour and uncommitted recruits.
+7. Tiles still cost height: a 17 player roster is six rows of cards.
+8. System font only; iPhone gets rounded numerals and Samsung does not, so the two phones will not match.
 9. Light theme separation (1.36 to 1) passes but is weaker than dark.
+10. Day switch labels still shorten with an ellipsis if a phone is both narrow and at large text.

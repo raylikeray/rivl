@@ -5,7 +5,7 @@ const DK = window.DK, { h, section, group, row, seg, pageHeader, note } = DK;
 const fx = () => sessionStorage.getItem('dk:data') !== 'live';
 const L = (title, sub, page, p) => () => row({ title: title, sub: sub, href: (() => { const q = new URLSearchParams(p || {}); if (fx()) q.set('fx', '1'); const s = q.toString(); return page + '.html' + (s ? '?' + s : ''); })() });
 const S = [
-  ['First screen', [L('Today', 'A live game, finals, games to come, top scorers, top recruits', 'today')]],
+  ['First screen', [L('Today', 'A live game, finals, games to come, top scorers, top recruits', 'today'), L('Today, new user', 'Nothing followed: pick your teams, then tonight\'s games', 'today', { new: '1' })]],
   ['Game', [L('Final', 'Lakers at Hawks: line score, highlights, leaders, box score, team stats, injuries', 'game', { league: 'nba', id: '401909952' }), L('Live', 'Third quarter', 'game', { league: 'nba', id: '401910201' }), L('Before the game', 'Thunder at Mavericks', 'game', { league: 'nba', id: '401910203' })]],
   ['Team', [L('Lakers', 'Playing now, full roster with photos', 'team', { league: 'nba', id: '13' }), L('Duke', 'Next game at a neutral site, two players with no photo', 'team', { league: 'ncaam', id: '150' }), L('Mercyhurst', 'No logo, no colour, no photos', 'team', { league: 'ncaam', id: '2385' })]],
   ['Player', [L('Jalen Brunson', 'With a photo, real career table', 'player', { league: 'nba', id: '3934672' }), L('Kiyoko Proctor', 'No photo, no team colour', 'player', { league: 'ncaaw', id: '5315599' }), L('Shai Gilgeous-Alexander', 'A long name, followed', 'player', { league: 'nba', id: '4278073' }), L('Michael Porter Jr.', 'A suffix and an injury', 'player', { league: 'nba', id: '4278104' })]],

@@ -38,7 +38,7 @@ function href(page, params) {
   const s = p.toString(); return page + '.html' + (s ? '?' + s : '');
 }
 const link = {
-  team: tm => (!tm || tm.tbd || !tm.id ? null : tm.league === 'unrivaled' ? href('unrivaled', { club: tm.id }) : tm && tm.id ? href('team', { league: tm.league, id: tm.id }) : null),
+  team: tm => (!tm || tm.tbd || !tm.id || tm.league === 'unrivaled' ? null : href('team', { league: tm.league, id: tm.id })),
   player: p => (p && p.id && p.league !== 'unrivaled' ? href('player', { league: p.league, id: p.id }) : null),
   game: g => (g && g.id && g.league !== 'unrivaled' ? href('game', { league: g.league, id: g.id }) : null),
   reel: g => href('story', { reel: g.league + '/' + g.id }),
@@ -52,7 +52,8 @@ const link = {
       navy). Too light: the second colour is used when it fits, otherwise the colour is lowered toward black.
    2. Ink on the face is white when white reaches 4.5 to 1, otherwise black. One of the two always does.
    3. Quiet ink is the ink mixed toward the face, kept at 4.5 to 1 or better. Never grey.
-   4. The jersey number art takes the team's second colour when that reaches 4.5 to 1 on the face, otherwise ink.
+   4. A number on a face takes the team's second colour only when that is a strong hue (HSL saturation over 40
+      percent) and reaches 4.5 to 1 on the face. Otherwise it is the ink. Silver and grey never qualify.
    5. No colour at all: the slate face.
    6. Two teams in one game: if the two faces are closer than 0.14 in OKLab, the away team moves to its second colour
       when that fits and is far enough, otherwise its face is shifted lighter or darker until it is. */
@@ -68,6 +69,7 @@ function oklab(c) {
   return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
 }
 const apart = (a, b) => { const x = oklab(a), y = oklab(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
+const sat = c => { const mx = Math.max(c[0], c[1], c[2]) / 255, mn = Math.min(c[0], c[1], c[2]) / 255, l = (mx + mn) / 2; return mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1)); };
 const WHITE = [255, 255, 255], BLACK = [0, 0, 0], SLATE = [46, 49, 56];
 const LO = 0.035, HI = 0.5;
 const fits = c => { const y = lum(c); return y >= LO && y <= HI; };
@@ -88,7 +90,7 @@ function inks(face, alt) {
   const ink = ratio(WHITE, face) >= 4.5 ? WHITE : BLACK;
   let soft = mix(ink, face, 0.28), k = 0.28;
   while (ratio(soft, face) < 4.5 && k > 0) { k -= 0.04; soft = mix(ink, face, Math.max(k, 0)); }
-  const art = alt && ratio(alt, face) >= 4.5 ? alt : ink;   /* the number on a face is an answer, so it meets the text rule */
+  const art = alt && sat(alt) > 0.4 && ratio(alt, face) >= 4.5 ? alt : ink;   /* the number on a face is an answer, so it meets the text rule */
   const tone = mix(face, ink === WHITE ? BLACK : WHITE, 0.16);
   return { ink, soft, art, tone };
 }
@@ -142,10 +144,10 @@ function icon(name) {
 }
 
 /* ------------------------------------------------------------------ crest: a team logo, always on paper, with a made fallback */
+/* the fallback mark: the team abbreviation on a flat team colour chip. Same text at every size (LAL, LV, DUKE). */
 function mono(team, cls, size) {
-  const p = paint(team); let label = (team && (team.abbr || (team.short || team.name || '?').slice(0, 3)) || '?').toUpperCase().slice(0, 4);
-  if ((size || 32) < 44) label = label.slice(0, 1);     /* a small mark carries one letter, so no text falls under 13 px */
-  return h('span.' + cls + (label.length > 3 ? '.is-long' : ''), { style: paintVars(p), 'aria-hidden': 'true', text: label });
+  const p = paint(team), label = (team && (team.abbr || (team.short || team.name || '?').slice(0, 3)) || '?').toUpperCase().slice(0, 4);
+  return h('span.' + cls, { style: paintVars(p), 'aria-hidden': 'true', text: label });
 }
 function crest(team, size) {
   const box = h('span.crest.crest--' + (size || 32));
@@ -277,9 +279,9 @@ const teamName = tm => (tm && !tm.tbd && (tm.short || tm.name)) || 'To be decide
 function side(tm, g) {
   tm = tm || { tbd: true };
   const final = g.status === 'final', lost = final && !tm.winner, show = played(g) && tm.score != null;
-  return h('span.score__team' + (lost ? '.is-lost' : ''), null, tm.tbd || !tm.id ? h('span.crest.crest--24') : crest(tm, 24),
+  return h('span.score__team' + (lost ? '.is-lost' : ''), null, tm.tbd || (!tm.id && !tm.name) ? h('span.crest.crest--24') : crest(tm, 24),
     h('span.score__name', null, tm.rank ? h('span.score__rank.num', { text: tm.rank }) : null, name(teamName(tm))),
-    show ? score(tm.score, 'score__pts', g.id + ':' + (tm.id || 'x')) : (tm.record && !tm.tbd ? h('span.score__rec.num', { text: tm.record }) : null));
+    show ? score(tm.score, 'score__pts', g.id + ':' + (tm.id || 'x')) : (tm.record && !tm.tbd ? h('span.score__rec.num', { text: tm.record }) : h('span.score__rec')));
 }
 function statusOf(g) {
   const tv = g.tv && g.tv.label ? t('score__tv', g.tv.label) : null;
@@ -291,7 +293,7 @@ function statusOf(g) {
 function scoreRow(g, o) {
   o = o || {};
   const notes = o.bare ? '' : [o.day && g.start ? g.start.day : null, g.note, g.neutral ? 'Neutral site' : null].filter(Boolean).join(', ');
-  return h('a.score' + (g.status === 'live' ? '.is-live' : '') + (o.big ? '.score--big' : ''), { href: link.game(g) },
+  return h((link.game(g) ? 'a' : 'div') + '.score' + (g.status === 'live' ? '.is-live' : '') + (o.big ? '.score--big' : ''), { href: link.game(g) },
     h('span.score__teams', null, side(g.away, g), side(g.home, g), notes ? t('score__note', notes) : null), statusOf(g));
 }
 
@@ -323,17 +325,22 @@ function tile(o) {
     h('span.card__plate', null, name(n ? (n.last || n.full) + (n.suffix ? ' ' + n.suffix : '') : 'Unknown', 'card__name'), o.meta ? name(o.meta, 'card__meta', 1) : null, valueNode));
   return o.href ? lift(c) : c;
 }
-/* ticket: a team in a list. A 44 px badge in the team colour with the logo, then three lines on paper.
-   o = {team, title, record, side (node at the right of line 1), line (node or text), last (text), play (href), href, plain} */
+/* ticket: a team in a list. A paper badge with the logo, then three lines. No colour band: the logo carries the colour.
+   o = {team, title, record, side (node at the right of line 1), line (node or text), last (text), play (href), href} */
 function ticket(o) {
-  const tm = o.team, p = paint(tm), plain = o.plain || !tm || !tm.color;
-  return h('article.card.card--ticket' + (plain ? '.is-plain' : ''), { style: paintVars(p) },
+  const tm = o.team;
+  return h('article.card.card--ticket', null,
     h('a.card__hit', { href: o.href || link.team(tm), 'aria-label': o.title || (tm && tm.name) || 'Team' }),
-    h('span.card__face', null, crest(tm, 32)),
+    h('span.card__badge', null, crest(tm, 32)),
     h('div.card__plate', null,
       h('div.card__row', null, name(o.title || tm.short || tm.name, 'card__name', 1), o.record ? h('span.card__rec.num', { text: o.record }) : null, o.side ? h('span.card__side', null, o.side) : null),
       typeof o.line === 'string' ? name(o.line, 'card__line', 1) : (o.line || null),
       o.play ? h('a.card__last.card__play', { href: o.play, 'aria-label': 'Play highlights. ' + (o.last || '') }, icon('play'), name(o.last || 'Highlights', null, 1)) : (o.last ? name(o.last, 'card__last', 1) : null)));
+}
+/* pick: a team to follow, for a first visit. Name on the colour, logo and Follow on paper. */
+function pick(tm, onchange) {
+  return h('div.card.card--pick', { style: paintVars(paint(tm)) }, h('span.card__face', null, name(tm.short || tm.name, 'card__big', 1)),
+    h('div.card__plate', null, crest(tm, 32), follow(false, tm.name, { key: follows.key('team', tm), model: tm, onchange: onchange })));
 }
 /* lead: the full cut for one game of a followed team. This is the one loud panel on Today.
    o = {team, record, tag, body: nodes, href, play: {href, label}} */
@@ -341,7 +348,7 @@ function lead(o) {
   const tm = o.team, p = paint(tm);
   return h('article.card.card--full.card--lead', { style: paintVars(p) },
     h('a.card__hit', { href: o.href, 'aria-label': o.aria || tm.name }),
-    h('div.card__face', null, crest(tm, 32), name(tm.short || tm.name, 'card__title', 1), o.record ? h('span.card__stamp', null, h('b.num', { text: o.record }), o.tag ? h('span.card__tag', { text: o.tag }) : null) : null),
+    h('div.card__face', null, name(tm.short || tm.name, 'card__title', 1), o.side ? h('span.card__side', null, o.side) : null, o.record ? h('span.card__stamp', null, h('b.num', { text: o.record }), o.tag ? h('span.card__tag', { text: o.tag }) : null) : null),
     h('div.card__plate', null, o.body, o.play ? h('a.card__last.card__play', { href: o.play.href, 'aria-label': 'Play highlights. ' + o.play.label }, icon('play'), name(o.play.label, null, 1)) : null));
 }
 /* one side of a game header. The number sits on the colour, the logo and the words on paper. */
@@ -551,7 +558,7 @@ const recent = {
   clear: () => sessionStorage.removeItem('dk:recent')
 };
 
-Object.assign(DK, { h, add, t, has, href, link, icon, crest, avatar, live, button, follow, follows, name, score, roll, lead, choice, flow, bars, sheet, mark, seg, section, group, row, more, figures, note, scoreRow, tile, ticket, scoreCard, duel, hero, answer,
+Object.assign(DK, { h, add, t, has, href, link, icon, crest, avatar, live, button, follow, follows, name, score, roll, lead, pick, choice, flow, bars, sheet, mark, seg, section, group, row, more, figures, note, scoreRow, tile, ticket, scoreCard, duel, hero, answer,
   story, table, pageHeader, searchField, bottomBar, skeleton, empty, stamp, theme, boot, ask, mount, recent, paintVars, jerseyText, played, clockText, teamName });
 root.DK = DK;
 })(window);

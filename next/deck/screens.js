@@ -2,7 +2,7 @@
    Nothing here draws its own element styles, and no number is written by hand: every value comes from RV. */
 (function (root) {
 'use strict';
-const DK = root.DK, RV = root.RV, { h, add, has, href, link, icon, crest, avatar, live, button, follow, follows, name, score, lead, choice, flow, bars, sheet, seg, section, group, row, figures, note, scoreRow, tile, ticket, scoreCard, duel, hero, answer, story, table, pageHeader, searchField, skeleton, empty, stamp } = DK;
+const DK = root.DK, RV = root.RV, { h, add, has, href, link, icon, crest, avatar, live, button, follow, follows, name, score, lead, pick, choice, flow, bars, sheet, seg, section, group, row, figures, note, scoreRow, tile, ticket, scoreCard, duel, hero, answer, story, table, pageHeader, searchField, skeleton, empty, stamp } = DK;
 const Q = DK.q;
 const defs = () => { const o = {}; RV.stats.defs().forEach(d => { o[d.key] = d; }); return o; };
 const longDate = ymd => new Date(ymd + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
@@ -37,27 +37,41 @@ function teamTicket(m) {
 }
 /* the one loud panel on Today: a followed team that is playing now, or plays today */
 function leadCard(m) {
-  const tm = m.team, g = m.state === 'live' && m.live ? m.live : m.next, body = [];
-  if (g.status === 'live') {
-    body.push(h('span.card__sub', null, live(DK.clockText(g)), g.tv && g.tv.label ? ', ' + g.tv.label : null));
-    body.push(h('span.card__scoreline', null, ab(g.away), score(g.away.score != null ? g.away.score : 0, null, g.id + ':' + g.away.id), ab(g.home), score(g.home.score != null ? g.home.score : 0, null, g.id + ':' + g.home.id)));
-  } else {
-    body.push(h('span.card__sub', { text: 'Plays today' }));
-    body.push(h('span.card__words.num', { text: g.start && g.start.time ? g.start.time : 'Time not set' }));
-    body.push(name([versus(g, tm.id), g.tv && g.tv.label, g.neutral ? 'neutral site' : null].filter(Boolean).join(', '), 'card__sub', 1));
-  }
-  return lead({ team: tm, record: m.record && m.record.text, tag: tm.gender || tm.leagueLabel, body: body, href: link.game(g), aria: tm.name + ', open game',
+  const tm = m.team, g = m.state === 'live' && m.live ? m.live : m.next, body = [], isLive = g.status === 'live';
+  const sc = x => [x && !x.tbd ? crest(x, 24) : null, ab(x), score(x && x.score != null ? x.score : 0, null, g.id + ':' + (x && x.id))];
+  if (isLive) body.push(h('span.card__scoreline', null, sc(g.away), sc(g.home)));
+  else { body.push(h('span.card__words.num', { text: g.start && g.start.time ? g.start.time : 'Time not set' })); body.push(name([versus(g, tm.id), g.tv && g.tv.label, g.neutral ? 'neutral site' : null].filter(Boolean).join(', '), 'card__sub', 1)); }
+  return lead({ team: tm, record: m.record && m.record.text, side: isLive ? [live(DK.clockText(g)), g.tv && g.tv.label ? h('span', { text: g.tv.label }) : null] : h('span', { text: 'Plays today' }), body: body, href: link.game(g), aria: tm.name + ', open game',
     play: m.last && m.last.hasHighlights ? { href: link.reel(m.last.game), label: lastText(m.last, tm) } : null });
 }
-/* followed teams as RV reports them, minus any unfollowed in this visit, plus any followed in this visit */
+/* followed teams as RV reports them, minus any unfollowed in this visit, plus any followed in this visit.
+   Order: playing now, plays today, a game to come, then teams with nothing scheduled (off-season last).
+   ?new=1 is a review switch: it ignores RV's follows, to show the screen a new user gets. */
+const fresh = () => Q.get('new') === '1';
 async function myTeams(td) {
-  const list = (td.myTeams || []).filter(x => follows.is(follows.key('team', x.team), true)).map(x => { const l = (td.leagues || []).find(k => k.league === x.team.league); return Object.assign({ note: l && !l.inSeason ? 'Off-season' : null }, x); });
+  const list = fresh() ? [] : (td.myTeams || []).filter(x => follows.is(follows.key('team', x.team), true)).map(x => { const l = (td.leagues || []).find(k => k.league === x.team.league); return Object.assign({ note: l && !l.inSeason ? 'Off-season' : null }, x); });
   for (const tm of follows.added('team')) {
     if (list.some(x => x.team.league === tm.league && x.team.id === tm.id)) continue;
     const t = await RV.team(tm.league, tm.id);
-    list.push(t.empty || !t.header.team ? { team: tm, record: null, state: 'idle', live: null, next: null, last: null } : { team: t.header.team, record: t.record, state: t.live ? 'live' : (t.next ? 'upcoming' : 'idle'), live: t.live, next: t.next, last: t.last });
+    if (!t.empty && t.header.team) { list.push({ team: t.header.team, record: t.record, state: t.live ? 'live' : (t.next ? 'upcoming' : 'idle'), live: t.live, next: t.next, last: t.last }); continue; }
+    /* no team page answer: use tonight's game from the scoreboard when there is one */
+    let g = null; (td.leagues || []).forEach(l => l.games.forEach(x => { if (!g && ((x.home && x.home.id === tm.id && x.home.league === tm.league) || (x.away && x.away.id === tm.id && x.away.league === tm.league))) g = x; }));
+    const me = g ? (g.home.id === tm.id ? g.home : g.away) : null;
+    list.push({ team: tm, record: me && me.record ? { text: me.record } : null, state: g && g.status === 'live' ? 'live' : (g && g.status === 'pre' ? 'upcoming' : 'idle'), live: g && g.status === 'live' ? g : null, next: g && g.status === 'pre' ? g : null, last: null });
   }
-  return list;
+  const rank = x => (x.state === 'live' && x.live ? 0 : isToday(x.next) ? 1 : x.next ? 2 : x.note ? 4 : 3);
+  return list.map((x, i) => ({ x: x, i: i })).sort((a, b) => rank(a.x) - rank(b.x) || a.i - b.i).map(o => o.x);
+}
+/* teams worth offering to someone who follows nothing: ranked and featured teams playing tonight, then the rest */
+function suggestions(td, n) {
+  const out = [], seen = new Set(); const add1 = tm => { if (tm && tm.id && !tm.tbd && tm.color && !seen.has(tm.league + tm.id)) { seen.add(tm.league + tm.id); out.push(tm); } };
+  const games = (td.leagues || []).reduce((a, l) => a.concat(l.games), []);
+  games.filter(g => g.featured || (g.home && g.home.rank) || (g.away && g.away.rank)).forEach(g => { add1(g.home); add1(g.away); });
+  games.forEach(g => { add1(g.home); add1(g.away); });
+  /* one from each league first, so the row is not all one league */
+  const by = {}; out.forEach(t => { (by[t.league] = by[t.league] || []).push(t); }); const mixed = []; let more = true;
+  while (more && mixed.length < n) { more = false; Object.keys(by).forEach(k => { const t = by[k].shift(); if (t && mixed.length < n) { mixed.push(t); more = true; } }); }
+  return mixed;
 }
 /* a league's games as one paper block. A college Saturday can hold 150 games, so a long list opens with the
    followed, featured and live games and the rest wait behind one button inside the block. */
@@ -75,36 +89,38 @@ function leagueBlock(l) {
 async function today() {
   const m = await DK.ask(() => RV.today({}));
   const st = await DK.ask(() => RV.stories());
-  const out = [pageHeader({ large: true, title: 'Today', sub: longDate(m.date), action: button('My teams', { icon: 'sliders', kind: 'paper', href: href('teams') }) }),
-    searchField({ link: href('search', { focus: '1' }) })];
+  const out = [pageHeader({ large: true, title: 'Today', sub: longDate(m.date) }), searchField({ link: href('search', { focus: '1' }) })];
   if (m.error && m.empty) { out.push(section('Games', null, empty({ title: 'Scores did not load', text: 'Check the connection and try again.', action: { label: 'Try again', onclick: () => location.reload() } }))); return out; }
 
-  /* My teams: one lead card when a followed team plays today, then compact tickets. Three rows show; the rest are one tap away. */
+  /* My teams: one lead card when a followed team plays today, then compact tickets. Three rows show at most; the rest are one tap away. */
   const mine = await myTeams(m);
   if (mine.length) {
-    const li = mine.findIndex(x => x.state === 'live' && x.live), ti = li >= 0 ? li : mine.findIndex(x => isToday(x.next) && x.next.status === 'pre');
-    const first = ti >= 0 ? mine[ti] : null, rest = mine.filter(x => x !== first), shown = rest.slice(0, first ? 2 : 3);
-    out.push(section('My teams', { aside: mine.length > shown.length + (first ? 1 : 0) ? button('All ' + mine.length, { kind: 'paper', href: href('teams'), aria: 'All ' + mine.length + ' of my teams' }) : null }, first ? leadCard(first) : null, h('div.stack' + (first ? '.stack--lead' : ''), null, shown.map(teamTicket))));
-  } else out.push(section('My teams', null, empty({ icon: 'star', title: 'Follow a team to see it here', text: 'Its record, next game and last result will sit at the top of this screen.', action: { label: 'Find a team', href: href('search') } })));
+    const first = (mine[0].state === 'live' && mine[0].live) || (isToday(mine[0].next) && mine[0].next.status === 'pre') ? mine[0] : null, rest = mine.filter(x => x !== first), shown = rest.slice(0, first ? 2 : 3);
+    out.push(section('My teams', { aside: button(mine.length > shown.length + (first ? 1 : 0) ? 'All ' + mine.length : 'Edit', { kind: 'paper', href: href('teams'), aria: 'All my teams' }) }, first ? leadCard(first) : null, shown.length ? h('div.stack.stack--lead', null, shown.map(teamTicket)) : null));
+  } else {
+    /* a first visit: a compact row of teams to follow, in their colours, with tonight's games right under it */
+    const sug = suggestions(m, 6), done = button('Show my teams', { kind: 'primary', block: true, onclick: () => location.reload() }); done.hidden = true;
+    out.push(section('Pick your teams', { aside: button('Search', { icon: 'search', kind: 'paper', href: href('search', { focus: '1' }) }) }, sug.length ? h('div.shelf', null, sug.map(tm => pick(tm, () => { done.hidden = !follows.added('team').length; }))) : group(note('Search for a team and press Follow. Its next game and last result will sit here.')), done));
+  }
 
   /* Games: one day switch, then one paper block per league. A change of day redraws this section in place. */
   const anchor = m.date, holder = h('div.stack'), days = [['-1', 'Yesterday'], ['0', 'Today'], ['1', 'Tomorrow']].map(d => ({ key: d[0], label: d[1] }));
-  const dateBtn = button(m.day.weekday + ', ' + m.day.date, { icon: 'calendar', kind: 'paper', onclick: () => pick() });
+  const dateBtn = button('Date', { kind: 'paper', onclick: () => pickDay() }), dateText = h('span.sec__aside', { text: m.day.weekday + ', ' + m.day.date });
   let segBox = seg(days, '0', k => show(shiftDay(anchor, +k)), 'Day');
   const setSeg = ymd => { const k = ymd === anchor ? '0' : ymd === shiftDay(anchor, -1) ? '-1' : ymd === shiftDay(anchor, 1) ? '1' : null; segBox.querySelectorAll('.seg__item').forEach((b, i) => { const on = days[i].key === k; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); }); };
   async function show(ymd) {
     const d = ymd === anchor ? m : await DK.ask(() => RV.today({ date: ymd }));
-    dateBtn.querySelector('span').textContent = d.day.weekday + ', ' + d.day.date; dateBtn.setAttribute('aria-label', 'Pick a day. Showing ' + d.day.weekday + ', ' + d.day.date); setSeg(ymd);
+    dateText.textContent = d.day.weekday + ', ' + d.day.date; dateBtn.setAttribute('aria-label', 'Pick a day. Showing ' + d.day.weekday + ', ' + d.day.date); setSeg(ymd);
     swap(holder, d.leagues.length ? d.leagues.map(leagueBlock) : empty({ title: 'No games this day' }));
   }
-  function pick() {
+  function pickDay() {
     const rows = []; let sh = null;
     for (let n = -7; n <= 7; n++) { const ymd = shiftDay(anchor, n), w = RV.fmt.whenDay(ymd); rows.push(h('button.row', { type: 'button', onclick: () => { sh.close(); show(ymd); } }, h('span.row__body', null, name(w.relative || longDate(ymd), 'row__title', 1), w.relative ? name(longDate(ymd), 'row__sub', 1) : null), h('span.row__go', null, icon('next')))); }
     sh = sheet('Pick a day', group(rows)); const now = sh.el.querySelectorAll('.row')[7]; if (now) now.scrollIntoView({ block: 'center' });
   }
   dateBtn.setAttribute('aria-label', 'Pick a day. Showing ' + m.day.weekday + ', ' + m.day.date);
   swap(holder, m.leagues.map(leagueBlock)); holder.classList.remove('is-swapped');
-  out.push(section('Games', { aside: dateBtn }, segBox, holder));
+  out.push(section('Games', { aside: dateText }, h('div.segrow', null, segBox, dateBtn), holder));
 
   if (st.subjects && st.subjects.length) out.push(section('Highlights', { aside: plural(st.subjects.filter(s => s.unseen).length, 'new', 'new') }, h('div.shelf', null, st.subjects.map(s => story(s)))));
 
@@ -314,8 +330,8 @@ async function search() {
       : group(note('Teams, players and games you open will be listed here.'))));
     const mine = ix.today.myTeams || [];
     if (mine.length || (fol.players || []).length) out.push(section('My teams and players', null, h('div.shelf', null,
-      mine.map(x => h('a.story', { href: link.team(x.team) }, h('span.story__ring.story__ring--team', null, crest(x.team, 44)), h('span.story__name', { text: x.team.short }))),
-      (fol.players || []).map(p => h('a.story', { href: link.player(p) }, h('span.story__ring', null, avatar({ photo: p.photo, name: RV.fmt.name(p.name) }, { color: p.color }, 64)), h('span.story__name', { text: RV.fmt.name(p.name).last }))))));
+      mine.map(x => h('a.story.story--plain', { href: link.team(x.team) }, crest(x.team, 44), h('span.story__name', { text: x.team.short }))),
+      (fol.players || []).map(p => h('a.story.story--plain', { href: link.player(p) }, avatar({ photo: p.photo, name: RV.fmt.name(p.name) }, { color: p.color }, 44), h('span.story__name', { text: RV.fmt.name(p.name).last }))))));
     out.push(section('Browse', null, doors()));
     out.push(section('Try', null, group(['South Carolina', 'Carolina', 'Duke'].map(x => h('button.row', { type: 'button', onclick: () => { field.querySelector('input').value = x; field.classList.add('has-text'); set(x); } }, h('span.row__go', null, icon('search')), h('span.row__body', null, name(x, 'row__title', 1)))))));
     return out;
