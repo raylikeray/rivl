@@ -90,7 +90,7 @@ self.addEventListener('fetch', e => {
     e.respondWith((async () => {
       const c = await caches.open(MEDIA); const hit = await c.match(req);
       const tKey = (() => { const u = new URL(req.url); u.searchParams.set('__rivlt', '1'); return u.href; })();
-      const refresh = async () => { try { const r = await fetch(req); if (r.ok || r.type === 'opaque') { await c.put(req, r.clone()); await c.put(tKey, new Response(String(Date.now()))); } return r; } catch { return null; } };
+      const refresh = async () => { let r; try { r = await fetch(req); } catch { return null; } if (r.ok || r.type === 'opaque') { try { await c.put(req, r.clone()); await c.put(tKey, new Response(String(Date.now()))); } catch { /* a full or refused cache must not cost the picture that was just fetched */ } } return r; };
       if (hit) {
         if (/headshots/.test(url.href)) { const t = await c.match(tKey); const at = t ? +(await t.text()) : 0; if (Date.now() - at > 3 * 86400000) e.waitUntil(refresh()); }
         return hit;
