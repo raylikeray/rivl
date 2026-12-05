@@ -111,12 +111,13 @@ with sync_playwright() as p:
     t = pg.evaluate(TXT); C.ok(has_rec(t, '5-0') and not has_rec(t, '6-0'), '[closed] never seen live and no feed has the result: the record is left as sent (5-0)', t[:140])
 
     # ---- 4. the rules against a double count, asked of standings() directly ----
+    NOW = int(datetime.datetime.now().timestamp() * 1000)   # review: a record worked out here is believed for half an hour after the final, so the stand-in finals are fresh ones
     day = TODAY; yday = (datetime.datetime.strptime(TODAY, '%Y-%m-%d') - datetime.timedelta(days=1)).strftime('%Y-%m-%d')
     def rec(ledger, stand, lk='nba', tid='25'):
         W['stand'][lk].update(stand)
         pg.evaluate("m => { HW.finals.m = m; HW.finals.dirty = true; }", ledger)
         return pg.evaluate(REC, [lk, tid, True])
-    G = lambda **k: dict(dict(h='25', a='7', d=day + 'T23:00Z', f=1, hs=103, as_=99, t=1, c=0, n=0, x=0), **k)
+    G = lambda **k: dict(dict(h='25', a='7', d=day + 'T23:00Z', f=1, hs=103, as_=99, t=NOW, c=0, n=0, x=0), **k)
     fix = lambda e: {('as' if k == 'as_' else k): v for k, v in e.items()}
     L1 = lambda **k: {day: {'nba': {'9001': fix(G(**k))}}}
     C.ok(rec(L1(ph='5-0', pa='3-2'), {'25': [5, 0]}) == '6-0*', 'rule: feed behind, pregame 5-0 plus a win: 6-0, marked provisional')

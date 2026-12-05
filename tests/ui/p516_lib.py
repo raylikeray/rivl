@@ -125,7 +125,7 @@ def answer(url):
         if sub == '/roster': return {'team': team_obj(lk, tid), 'athletes': [{'id': f'{tid}0{i}', 'displayName': f'Player {i}', 'jersey': str(i), 'position': {'abbreviation': 'G'}, 'injuries': []} for i in range(1, 6)]}
         return {'team': team_obj(lk, tid)}
     if 'byathlete' in url: return {'athletes': [], 'categories': [], 'pagination': {'pages': 1}}
-    if '/rankings' in url: return {}
+    if '/rankings' in url: return W.get('rankings', {})   # a test can set what the polls answer (ESPN has sent an empty list)
     if '/injuries' in url: return {'injuries': []}
     if '/news' in url: return {'articles': []}
     return {}

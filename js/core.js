@@ -225,6 +225,7 @@ function parseTeamSide(x, L) {
     color: hx(t.color), alt: hx(t.alternateColor), logo: t.logo || (t.logos && t.logos[0] && t.logos[0].href) || logoUrl(L, t.abbreviation),
     score: sc != null && sc !== '' ? +sc : null, rank,
     rec: (x.records && x.records[0] && x.records[0].summary) || (x.record && x.record[0] && (x.record[0].displayValue || x.record[0].summary)) || '',
+    recIn: !!(x.records && x.records[0] && /^game$/i.test(x.records[0].abbreviation || '')),   // v516: ESPN marks the overall record "Game" once it includes this game ("Total" before)
     winner: !!x.winner, lines: (x.linescores || []).map(l => l.displayValue ?? l.value), leaders: x.leaders || [], conf: t.conferenceId,
     tbd: !t.id || +t.id < 0 || /^tbd$/i.test(t.abbreviation || t.displayName || '')   // a side not decided yet: ESPN files it as team -1 / -2, 'TBD'
   };
@@ -365,6 +366,11 @@ function parseStandingRow(en, L, grp) {
    scoreboard then prints. standings() lays this over the standings feed (below), so every screen that reads a record gets
    tonight's result without waiting for the standings feed to catch up. */
 const FIN_KEY = 'v5:finals';
+/* how long a record worked out here (the pregame record plus the result) is believed with nothing from ESPN to back it.
+   The scoreboard prints the new record with the final and the standings follow within minutes; past this, a game that
+   neither has counted is one that does not count (an exhibition) or one whose pregame record was read wrong, and only
+   ESPN's own figures are shown. */
+const FIN_GRACE = 30 * 60000;
 const recOf = s => { const m = /^(\d+)-(\d+)$/.exec(String(s || '').trim()); return m ? { w: +m[1], l: +m[2] } : null; };
 const gpOf = r => r.w + r.l;
 const finals = {
@@ -378,7 +384,7 @@ const finals = {
   save() { if (!this.dirty) return; this.dirty = false; store.set(FIN_KEY, this.m); },
   find(lk, id) { const m = this.load(); for (const d of Object.keys(m)) { const e = m[d][lk] && m[d][lk][id]; if (e) return e; } return null; },
   /* a pro game moves the standings only in the regular season, and a Cup final never does; every college game counts */
-  counts(g) { const L = LEAGUES[g.lk]; if (!L || L.sport !== 'basketball') return false; if (L.standingsMode === 'conferences') return true; if (g.stype && g.stype !== 2) return false; return !(/cup/i.test(g.note || '') && /championship|final/i.test(g.note || '')); },
+  counts(g) { const L = LEAGUES[g.lk]; if (!L || L.sport !== 'basketball') return false; if (L.standingsMode === 'conferences') return true; if (g.stype && g.stype !== 2) return false; const n = g.note || ''; return !(/cup/i.test(n) && /championship|\bfinals?\b/i.test(n) && !/semi|quarter/i.test(n)); },   // "NBA Cup - Semifinals" and "Quarterfinals" do count; only the title game does not
   /* one game from today's scoreboard. True when this call is the first to record it as over. */
   see(lk, g) {
     if (!g || !g.id || g.off || g.tbd || !g.home || !g.away) return false;
@@ -394,8 +400,10 @@ const finals = {
     if (!isDone(g) || g.home.score === g.away.score) return false;
     const first = !e || !e.f;
     if (!e) e = make();
-    if (first) { Object.assign(e, { f: 1, hs: +g.home.score, as: +g.away.score, t: Date.now(), c: g.confGame ? 1 : 0, n: g.neutral ? 1 : 0, x: this.counts(g) ? 0 : 1 }); this.dirty = true; }
-    [['qh', g.home.rec], ['qa', g.away.rec]].forEach(([k, r]) => { if (recOf(r) && e[k] !== r) { e[k] = r; this.dirty = true; } });   // the scoreboard's own record after the game, whenever it prints one
+    if (first) { Object.assign(e, { f: 1, t: Date.now(), c: g.confGame ? 1 : 0, n: g.neutral ? 1 : 0, x: this.counts(g) ? 0 : 1 }); this.dirty = true; }
+    if (e.hs !== +g.home.score || e.as !== +g.away.score) { e.hs = +g.home.score; e.as = +g.away.score; this.dirty = true; }   // a final ESPN later corrects (or one that went back to live and ended again) is followed
+    /* the scoreboard's own record after the game, whenever it prints one; gh / ga once ESPN marks it as including this game */
+    [['qh', 'gh', g.home], ['qa', 'ga', g.away]].forEach(([k, m, s]) => { if (recOf(s.rec) && e[k] !== s.rec) { e[k] = s.rec; this.dirty = true; } if (s.recIn && recOf(s.rec) && !e[m]) { e[m] = 1; this.dirty = true; } });
     return first;
   },
   /* the finished games of a league that count, oldest first */
@@ -407,16 +415,20 @@ const finals = {
      is remembered between reads: the moment the feed's row has as many games, the row stands as sent. */
   apply(L, st) {
     const by = {}; this.list(L.key).forEach(e => { (by[e.h] = by[e.h] || []).push([e, 1]); (by[e.a] = by[e.a] || []).push([e, 0]); });
-    let n = 0;
+    let n = 0; const now = Date.now();
     for (const id of Object.keys(by)) {
       const row = st.byId[id]; if (!row || row.t) continue;
       let cur = null; const steps = [];
       by[id].forEach(([e, home]) => {
         const won = home ? e.hs > e.as : e.as > e.hs;
         let pre = recOf(home ? e.ph : e.pa); const post = recOf(home ? e.qh : e.qa);
-        if (cur && (!pre || gpOf(cur) > gpOf(pre))) pre = cur;   // an earlier game in the ledger already took the record past this snapshot
-        let after = pre ? { w: pre.w + (won ? 1 : 0), l: pre.l + (won ? 0 : 1) } : null;
-        if (post && (!after || gpOf(post) > gpOf(after))) after = post;
+        let after = null;
+        if (post && (home ? e.gh : e.ga)) after = post;   // ESPN's own count, marked as including this game: nothing is worked out here, so a wrong pregame snapshot cannot count the game twice
+        else {
+          if (cur && (!pre || gpOf(cur) > gpOf(pre))) pre = cur;   // an earlier game in the ledger already took the record past this snapshot
+          if (pre && now - (e.t || 0) < FIN_GRACE) after = { w: pre.w + (won ? 1 : 0), l: pre.l + (won ? 0 : 1) };
+          if (post && (!after || gpOf(post) >= gpOf(after))) after = post;   // level on games: the scoreboard's figure, not ours
+        }
         if (!after || (cur && gpOf(after) <= gpOf(cur))) return;
         cur = after; steps.push({ e, home, won, gp: gpOf(after) });
       });
@@ -458,7 +470,7 @@ async function standings(L, season) {
   return out;
 }
 async function priorStandings(L) { try { return await standings(L, seasonYear() - 1); } catch { return null; } }
-async function rankings(L) { if (!L.hasRankings) return null; const d = await jSoft(`${API(L)}/rankings`, 1800000); if (!d || !d.rankings) return null; const ap = d.rankings.find(r => /AP/i.test(r.name)) || d.rankings[0]; return { name: ap.name, week: ap.headline || ap.shortHeadline || '', ranks: (ap.ranks || []).map(r => ({ rank: r.current, prev: r.previous, trend: r.trend, team: (() => { const t = r.team || {}; const loc = t.location || t.nickname || t.name || ''; const mascot = t.name && t.name !== loc ? t.name : ''; return { id: String(t.id), name: mascot ? `${loc} ${mascot}` : loc, short: t.nickname || loc, abbr: t.abbreviation, logo: t.logos && t.logos[0] && t.logos[0].href }; })(), rec: r.recordSummary, pts: r.points, first: r.firstPlaceVotes })) }; }
+async function rankings(L) { if (!L.hasRankings) return null; const d = await jSoft(`${API(L)}/rankings`, 1800000); if (!d || !Array.isArray(d.rankings) || !d.rankings.length) return null; const ap = d.rankings.find(r => /AP/i.test(r.name || '')) || d.rankings[0]; if (!ap) return null; return { name: ap.name, week: ap.headline || ap.shortHeadline || '', ranks: (ap.ranks || []).map(r => ({ rank: r.current, prev: r.previous, trend: r.trend, team: (() => { const t = r.team || {}; const loc = t.location || t.nickname || t.name || ''; const mascot = t.name && t.name !== loc ? t.name : ''; return { id: String(t.id), name: mascot ? `${loc} ${mascot}` : loc, short: t.nickname || loc, abbr: t.abbreviation, logo: t.logos && t.logos[0] && t.logos[0].href }; })(), rec: r.recordSummary, pts: r.points, first: r.firstPlaceVotes })) }; }
 async function ratings(L) { return jSoft(`${HW.DATA || 'data/'}${L.key}/ratings.json?d=${todayCT()}`, 900000); }
 async function record(L) { return jSoft(`${HW.DATA || 'data/'}${L.key}/record.json?d=${todayCT()}`, 900000); }
 async function params(L) { return jSoft(`${HW.DATA || 'data/'}${L.key}/params.json?d=${todayCT()}`, 900000); }
