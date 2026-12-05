@@ -7,6 +7,7 @@ Plain data for the redesign. Every screen asks `RV` for an object and draws it. 
 | Path | What it is |
 |---|---|
 | `vm.js` | The layer. One global, `window.RV`. Return shapes are documented in the comment block at the top. |
+| `search.js` | `RV.search(query)`. Load it after `vm.js`. Its answer shapes are documented at the top of the file and in `SEARCH.md`. |
 | `fixtures/` | Script-loadable sample answers. Generated, do not edit by hand. |
 | `index.html` | Developer check page. Calls every function, prints the object and a pass or fail line per required field. Not a design. |
 | `tools/build-fixtures.mjs` | Rebuilds `fixtures/`. `TZ=America/Chicago node next/tools/build-fixtures.mjs` from the repo root. |
@@ -21,6 +22,7 @@ Plain data for the redesign. Every screen asks `RV` for an object and draws it. 
 <script src="../js/core.js"></script>
 <script src="../js/rating.js"></script>   <!-- optional: adds the player rating -->
 <script src="vm.js"></script>
+<script src="search.js"></script>              <!-- adds RV.search -->
 <script>
   RV.useFixtures(true);                    // offline. Leave out on a phone to fetch live.
   RV.today().then(function (t) { /* draw t */ });
@@ -31,7 +33,7 @@ Do not load `../js/hub.js` from a page in `next/`: it reads `data/` relative to 
 
 ## Functions
 
-`RV.today({date, league})`, `RV.game(league, id)`, `RV.team(league, id)`, `RV.player(league, id)`, `RV.leaders(league, {stat, rookies, limit})`, `RV.standings(league, {group})`, `RV.recruits({cls, gender})`, `RV.unrivaled({club, player, game})`, `RV.stories()`, `RV.gameReel(league, id)`, `RV.search(query)`.
+`RV.today({date, league})`, `RV.game(league, id)`, `RV.team(league, id)`, `RV.player(league, id)`, `RV.leaders(league, {stat, rookies, limit})`, `RV.standings(league, {group})`, `RV.recruits({cls, gender})`, `RV.unrivaled({club, player, game})`, `RV.stories()`, `RV.gameReel(league, id)`, and `RV.search(query)` from `search.js`.
 
 Round 2 (parity) adds `RV.recruit(id)`, `RV.injuries({league})`, `RV.watch({feed, limit})`, `RV.playerShots(league, id, {games})` and `RV.fmt.clipSource(clip)`, plus new keys on today, game, team, player, leaders and recruits. All of them are listed under "ROUND 2 PARITY ADDITIONS" at the top of `vm.js`. The checklist of everything the current app shows, and where RV has it, is `/home/claude/audit/parity.md` in the audit workspace.
 
@@ -100,7 +102,7 @@ The build runs the real live code path in Node with the clock frozen, `fetch` re
 - Every player model: `photo` and `photoGuessed`. A guessed photo (NBA only, when ESPN sent none) can fail to load, so keep the fallback on the image's error. College and WNBA players without a picture get `photo: null`.
 - `RV.unrivaled()`: `preseason` (true until a game is final), `standings` is null while it is true, and `hub.nextNights` is the next date split by arena and city (`hub.nextNight` is the first of them).
 - `RV.team().next` skips a game still marked as not started long after its time. `record` falls back to the schedule feed's own record line when the team has no standings row.
-- `RV.search(query)`: see the shape at the top of `vm.js`. `best` then `teams` then `players`, or `whichOne` when the person must choose.
+- `RV.search(query)`: now in `search.js`. It answers questions too (injuries, scores, schedules, standings, leaders, champions, recruits, Unrivaled and more): every answer is a typed model under `answer`, with `kind`. The kinds and how to draw them: top of `search.js` and `SEARCH.md`. `best` then `teams` then `players`, or `whichOne` when the person must choose.
 
 Pictures: the app's service worker (`sw.js`) answers every `espncdn.com` picture for pages under `/rivl/`, `next/` included. When its cache write fails (storage full, as in the cloud test browser) it returns an error in place of the picture it had just fetched, and the page falls back to letters. That is why logos and photos were missing live while RV returned correct addresses. The fix belongs in `sw.js`, outside this folder.
 
@@ -114,11 +116,14 @@ It runs the check page in Chrome five ways: fixtures in Central time, in UTC, in
 
 The sandbox cannot reach ESPN. The stand-in team, roster, schedule and scoreboard shapes were matched to real ESPN answers read on Dec 5 2026 (see the comment on `espnTeam` in `tools/build-fixtures.mjs`). Open `next/index.html?live=1` on the deployed copy to check the live path; it now also calls the team pages, the player and the searches that failed on the first live run.
 
+## Testing search
+
+`python3 next/tools/test_search.py` (add `--browser` for a fixture-mode pass in Chrome, `-v` to print each answer). It runs the live code path of `search.js` in Node against the stand-in world in `tools/search-run.mjs`, with the v516 search cases and the Dec 5 2026 breadth cases.
+
 ## Known gaps
 
 See `/home/claude/audit/next-vm-notes.md` in the audit workspace for the full list. The main ones:
 
-- `RV.search` ranks teams and players only. The question answers of `js/ask.js` (records, schedules, comparisons) are still HTML there.
 - No brackets, no History, no past seasons.
 - `stories` is clips only. It does not fetch a box score per game, so a play whose player is not in `data/leaders.json` is left out of a team's story.
 - Standings carry no tie-break notes and no season odds.
