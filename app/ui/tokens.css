@@ -1,0 +1,185 @@
+/* RIVL app tokens. The only file in app/ that holds raw values.
+   Source: research2/system.md 3.12, adjusted by the Dec 5 build brief:
+   light first, dark complete, neutral game stage that follows the theme, no Glow, no light drift,
+   score rows at least 72 px. Every other stylesheet and component uses var(--...) only.
+
+   Contrast, measured with the WCAG 2.x formula:
+     sheet on ground      light 1.28   dark 1.27   (rule: at least 1.25)
+     ink2 on sheet        light 6.29   dark 6.69
+     ink2 on ground       light 4.90   dark 8.53
+     ink3 on sheet        light 3.32   dark 3.33   (digits 24 px and up only: the loser's score)
+     live on sheet        light 6.54   dark 5.58
+     edge on sheet        light 1.64   dark 1.78   (floating bars, outlined controls) */
+
+@layer reset, tokens, base, components, state, motion-off;
+
+@font-face {
+  /* Roboto (Google, SIL OFL 1.1) instanced at wdth 75, wght 500, subset to digits . : % + - / and space.
+     Self hosted, 5.9 KB. Digits are equal width (1030 of 2048 units), so no tnum lookup is needed.
+     Drop a different face in by replacing the file; nothing else changes. */
+  font-family: "RIVL Numerals";
+  src: url("fonts/rivl-num.woff") format("woff");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0020, U+0025, U+002B, U+002D-002F, U+0030-003A, U+2212;
+}
+
+@layer tokens {
+  :root {
+    /* Type: five word sizes on the phone's font, three numeral sizes on the numeral face. */
+    --font-text: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-num: "RIVL Numerals", var(--font-text);
+    --num-stretch: 75%;          /* fallback width when the face is missing (honoured by variable system fonts) */
+
+    --t-title: 1.75rem;   --lh-title: 2.125rem;   /* 28 / 34 */
+    --t-sec: 1.25rem;     --lh-sec: 1.5625rem;    /* 20 / 25 */
+    --t-body: 1.0625rem;  --lh-body: 1.375rem;    /* 17 / 22 */
+    --t-2: 0.9375rem;     --lh-2: 1.25rem;        /* 15 / 20 */
+    --t-cap: 0.8125rem;   --lh-cap: 1rem;         /* 13 / 16 */
+    --n-xl: 3.75rem;      /* 60 */
+    --n-fig: 2.25rem;     /* 36 */
+    --n-row: 1.5rem;      /* 24 */
+    --lh-num: 1;
+    --w-reg: 400; --w-semi: 600; --w-bold: 700;
+    --track-title: -0.01em; --track-sec: -0.005em; --track-cap: 0.01em; --track-0: 0;
+
+    /* Space: 4 pt base, seven steps. */
+    --s0: 0;
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+    --gutter: 16px;
+    --sheet-lift: 24px;          /* the sheet rides this far up over a stage */
+
+    /* Shape */
+    --r-ctl: 8px; --r-panel: 20px; --r-round: 999px; --r-0: 0;
+    --r-bar: 2px;                /* top of a chart bar only */
+    --hair: 1px; --focus-w: 2px; --focus-gap: 2px; --story-ring: 3px; --chance-h: 8px; --chance-gap: 2px;
+
+    /* Sizes */
+    --ico-xs: 12px; --ico-s: 16px; --ico-m: 20px; --ico-l: 24px;
+    --tap: 44px;
+    --row-score: 72px; --row-list: 56px; --row-list2: 64px; --row-table: 44px;
+    --ctl-h: 44px; --pill-h: 36px; --seg-h: 36px;
+    --bar-h: 56px; --topbar-h: 56px;
+    --status-col: 76px;          /* status column of a score row */
+    --rank-col: 24px;
+    --logo-xs: 20px; --logo-s: 28px; --logo-m: 40px; --logo-l: 56px; --logo-xl: 72px;
+    --av-s: 32px; --av-m: 40px; --av-l: 56px; --av-xl: 80px;
+    --story: 64px;
+    --tile-w: 132px; --tile-h: 176px; --tile-band: 52px;
+    --tile-sm-w: 112px; --tile-sm-h: 148px;
+    --stage-team: 176px; --stage-player-a: 168px; --stage-player-b: 304px; --stage-game: 196px;
+    --photo-stage-b: 272px;
+    --feature-h: 168px;          /* No. 1 leader feature row */
+    --col-name: 8.5rem; --col-num: 44px; --col-pts: 52px; --fade-w: 24px; --more-w: 44px;
+    --chart-h: 96px; --flow-h: 64px; --bar-gap: 6px; --shot-dot: 8px; --shot-x: 8px; --shot-x-w: 2px;
+    --bar-label-h: 20px;
+    --dot: 8px;
+    --wm-size: 240px;            /* faint logo behind a Set B stage */
+    --wm-opacity: 0.14;
+    --dim: 0.45;                 /* loser logo */
+    --press-scale: 0.97;
+    --skel-w1: 40%; --skel-w2: 64%; --skel-w3: 24%;
+    --full: 100%;
+    --face-num: 0.45;            /* jersey number size as a share of its disc */
+    --kit-w: 390px;
+
+    /* Motion: three durations, two easings. */
+    --d-press: 100ms; --d-state: 200ms; --d-move: 400ms; --d-pulse: 2s; --d-skel: 1.2s;
+    --ease-out: cubic-bezier(.22, 1, .36, 1);
+    --spring: linear(0, .044, .147, .275, .405, .527, .635, .725, .798, .856, .900, .933, .957, .974, .986, .994, .999, 1.002, 1.003, 1.004, 1.004, 1.003, 1.003, 1.002, 1.002);
+    --roll-from: 0.6em;
+    --photo-rise: 8px;
+
+    /* Layers */
+    --z-sticky: 10; --z-bar: 20; --z-sheet: 30;
+
+    color-scheme: light dark;
+  }
+
+  @media (min-width: 400px) { :root { --gutter: 20px; } }
+
+  /* Light, the default. */
+  :root, [data-theme="light"] {
+    color-scheme: light;
+    --ground: #E2E3E6;
+    --sheet: #FFFFFF;
+    --raised: #F3F3F5;
+    --ink: #000000;
+    --ink2: #5E6066;
+    --ink3: #8B8D93;
+    --line: #E3E4E7;
+    --edge: #C9CACF;
+    --live: #B3261E;
+    --on-live: #FFFFFF;
+    --stage: var(--sheet);       /* the neutral game stage follows the theme */
+    --on-stage: var(--ink);
+    --field: #E9EAED;            /* search field and quiet controls: a fill, never an outline */
+    --chip: #FFFFFF;
+    --chip-on: #000000;
+    --on-chip-on: #FFFFFF;
+    --mark-neutral: #8B8D93;     /* chart mark for a team with no usable colour (3.32 on sheet) */
+    --team-none: #5E6066;        /* stage for a team with no colour (white ink 6.29) */
+    --team-none-ink: #FFFFFF;
+    --team-none-deep: #4A4C51;
+    --skel: #E9EAED;
+    --selection: #C9D7F2;
+    --float: 0 1px 0 var(--edge), 0 8px 24px rgb(0 0 0 / .08);
+    --on-photo-wm: #FFFFFF;
+  }
+
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --ground: #000000;
+    --sheet: #1E1F22;
+    --raised: #2A2B2F;
+    --ink: #FFFFFF;
+    --ink2: #A3A5AB;
+    --ink3: #6E7076;
+    --line: #34353A;
+    --edge: #46474D;
+    --live: #FF6159;
+    --on-live: #000000;
+    --stage: var(--sheet);
+    --on-stage: var(--ink);
+    --field: #2A2B2F;
+    --chip: #1E1F22;
+    --chip-on: #FFFFFF;
+    --on-chip-on: #000000;
+    --mark-neutral: #6E7076;
+    --team-none: #46474D;
+    --team-none-ink: #FFFFFF;
+    --team-none-deep: #393A3F;
+    --skel: #2A2B2F;
+    --selection: #2E4470;
+    --float: 0 0 0 1px var(--edge);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --ground: #000000;
+      --sheet: #1E1F22;
+      --raised: #2A2B2F;
+      --ink: #FFFFFF;
+      --ink2: #A3A5AB;
+      --ink3: #6E7076;
+      --line: #34353A;
+      --edge: #46474D;
+      --live: #FF6159;
+      --on-live: #000000;
+      --stage: var(--sheet);
+      --on-stage: var(--ink);
+      --field: #2A2B2F;
+      --chip: #1E1F22;
+      --chip-on: #FFFFFF;
+      --on-chip-on: #000000;
+      --mark-neutral: #6E7076;
+      --team-none: #46474D;
+      --team-none-ink: #FFFFFF;
+      --team-none-deep: #393A3F;
+      --skel: #2A2B2F;
+      --selection: #2E4470;
+      --float: 0 0 0 1px var(--edge);
+    }
+  }
+}
