@@ -193,6 +193,7 @@
   }
 
   const memo = {};
+  if (HW.onFlush) HW.onFlush(() => { [memo, last, done].forEach(o => { for (const k of Object.keys(o)) delete o[k]; }); });   // v516: pull to refresh works the ratings out again
   async function league(L) { if (!L || L.sport !== 'basketball') return null; await get(L, '__'); return memo[L.key] ? memo[L.key].p : null; }
   async function get(L, id) {
     if (!L || L.sport !== 'basketball') return null;

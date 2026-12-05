@@ -36,11 +36,18 @@ They need Python 3 with Playwright (`pip install playwright pillow`, then `playw
 | `audit2.py`, `audit3.py` | Start-up timing on a slowed processor, and what Home asks for |
 | `audit4.py` | The app with the score feeds cut off, and as a new visitor |
 | `shots.py`, `tapbox.py` | Clean screenshots; the box score column heads' touch area |
+| `p516_final.py` | v516: a game going final between two polls moves both teams' records on the team page, Standings, You's tiles, Home's feed and a Search answer with no reload, while the stand-in standings still say the old record; no double count when they catch up; a final that happened while the app was closed; the one re-check 30 s later. `quick` skips the 32 s wait |
+| `p516_fresh.py` | v516: pull to refresh empties every store and asks again; coming back after a minute away refreshes the screen in view; Home's feed lease cannot be renewed by repaints |
+| `p516_margin.py` | v516: college Margin is points a game (team page, the Search comparison), the NBA's is untouched |
+| `p516_wide.py` | v516: the page stays as wide as the screen through league taps on Scores and Standings, both designs, light and dark, with a control run that shows the fault when the fix is off |
+| `p516_field.py` | v516: the Search field: empty when opened fresh, kept through a result and Back, empty after another tab or a relaunch, the 44px clear X, Recent |
 
 Screenshots land in `tests/ui` and `tests/ui/audit` and are not committed.
 
 ## Running the job tests
 `sh tests/job/run.sh` from the repo root. Needs Node 20 or newer. It also dry-runs the nightly job (`scripts/night.mjs`) over seven made-up nights, twice, to show nothing is counted twice.
+
+The `p516_*` scripts print one line per check (`ok` or `FAIL`), end with a count, and exit non-zero on any failure. They serve this checkout themselves on port 8516 (`RIVL_PORT` changes it) and use the system Chrome when Playwright has no browser of its own (`RIVL_CHROME` sets the path). `p516_lib.py` is their stand-in ESPN: a scoreboard and standings a test can change between polls.
 
 ## Helpers
 `srv.py` starts the local server for you if none is running. `fixtures.py`, `feedfx.py`, `feedfx3.py` and `tourney.py` are the stand-in feeds.

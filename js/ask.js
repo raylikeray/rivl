@@ -540,9 +540,19 @@
       reset() { store.set(K, null); }
     };
   })();
+  /* v516: what is typed lives with this visit to Search, not in permanent storage. It rides on the Search entry in the
+     browser's history: Back from a result finds it there and gets the same query and results; opening Search any other
+     way (the Home field, a tab, the magnifier) is a new entry with nothing on it, so the field is empty; and a relaunch
+     or reload never matches this page load's stamp, so it opens empty too. HW.xqSeed is a query handed over by another
+     screen (a compare chip on Stats), used once. */
+  const XQ_BOOT = Date.now() + ':' + Math.random().toString(36).slice(2, 8);
+  const xqKeep = v => { try { history.replaceState(Object.assign({}, history.state, { xq: v, xb: XQ_BOOT }), ''); } catch { } };
+  const xqKept = () => { try { const s = history.state; return s && s.xb === XQ_BOOT && typeof s.xq === 'string' ? s.xq : ''; } catch { return ''; } };
+  if (store.get('v5:xq', '')) store.set('v5:xq', '');   // the query older versions left in storage
   async function searchV() {
     const $main = document.getElementById('main');
-    const q0 = store.get('v5:xq', '') || '', f0 = 'all';
+    const seed = HW.xqSeed || ''; HW.xqSeed = ''; if (seed) xqKeep(seed);
+    const q0 = seed || xqKept(), f0 = 'all';
     const recent = (store.get('v5:xrecent', []) || []).slice(0, 6);
     $main.innerHTML = `<div class="xpage"><div class="xthead"><h1 class="xtitle">Search</h1><a class="xgear" href="#settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a></div>
       <label class="xbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><input id="xq" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Players, teams, schools, questions" value="${esc(q0)}" aria-label="Search">${SR ? `<button class="xmic" data-act="xmic" aria-label="Speak your search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>` : ''}<button class="xclr" data-act="xclear" aria-label="Clear"${q0 ? '' : ' hidden'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></label>
@@ -552,7 +562,7 @@
         <div class="sec"><h2>Try asking</h2></div>${TRY.map(([h, qs]) => `<div class="xtryg"><p class="xtryh">${esc(h)}</p><div class="xtry">${qs.map(t => `<button class="chip" data-xq="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`).join('')}
         </div></div>`;
     const inp = $main.querySelector('#xq'); let t = null, filter = f0;
-    const go = v => { store.set('v5:xq', v); clearTimeout(t); t = setTimeout(() => run(v, filter), 140); };
+    const go = v => { xqKeep(v); clearTimeout(t); t = setTimeout(() => run(v, filter), 140); };
     const remember = v => { v = String(v || '').trim(); if (v.length < 2) return; const a = (store.get('v5:xrecent', []) || []).filter(x => x.toLowerCase() !== v.toLowerCase()); a.unshift(v); store.set('v5:xrecent', a.slice(0, 8)); };
     /* the five name rows come with the keystroke itself when the index is ready; only the answer and the web wait for the pause */
     inp.addEventListener('input', () => { const v = inp.value; if (IDX && norm(v)) { const res = document.getElementById('xres'), br = document.getElementById('xbrowse'); if (br) br.hidden = true; const sug = suggest(IDX.ents, v, filter).slice(0, 5); if (res && sug.length) res.innerHTML = `<div class="xlist">${sug.map(rowOf).join('')}</div>`; } XS.key(v); go(v); });
@@ -565,7 +575,7 @@
       if (!document.getElementById('xq')) return;
       const qb = e.target.closest('[data-xq]'); if (qb) { e.preventDefault(); inp.value = qb.dataset.xq; remember(inp.value); go(inp.value); return; }
       const fb = e.target.closest('[data-xf]'); if (fb) { filter = fb.dataset.xf; store.set('v5:xf', filter); $main.querySelectorAll('[data-xf]').forEach(b => { const on = b === fb; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); run(inp.value, filter); return; }
-      if (e.target.closest('[data-act="xclear"]')) { e.preventDefault(); inp.value = ''; store.set('v5:xq', ''); run('', filter); inp.focus(); return; }
+      if (e.target.closest('[data-act="xclear"]')) { e.preventDefault(); inp.value = ''; xqKeep(''); run('', filter); inp.focus(); return; }
       if (e.target.closest('[data-act="xrclear"]')) { e.preventDefault(); store.set('v5:xrecent', []); searchV.noFocus = true; searchV(); return; }
       const rd = e.target.closest('[data-act="xrdel"]'); if (rd) { e.preventDefault(); store.set('v5:xrecent', (store.get('v5:xrecent', []) || []).filter(x => x !== rd.dataset.q)); rd.closest('.xrq').remove(); if (!$main.querySelector('.xrq')) { const sec = $main.querySelector('#xbrowse .sec'); if (sec && /Recent/.test(sec.textContent)) sec.remove(); } return; }
       if (e.target.closest('[data-act="xmic"]')) { e.preventDefault(); listen(inp, v => { inp.value = v; remember(v); go(v); }); return; }

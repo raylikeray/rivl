@@ -782,6 +782,10 @@ button.injhd[aria-expanded="false"] .chev svg{transform:rotate(0)}
 .injhd span{font-weight:700}
 /* ---- pull to refresh, update notice ---- */
 body{overscroll-behavior-y:none}
+/* v516: a league tab slides #main in from the side; nothing clipped it, so on a phone the page itself grew wider than the
+   screen (390 to 507px) and stayed that way until a reload. The container the page slides in now clips it. clip (not
+   hidden) makes no scroll box, so the sticky header and the page's own scroll are untouched */
+.app{overflow-x:clip}
 .ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translate(-50%,calc(-60px + var(--p,0) * 70px));width:40px;height:40px;border-radius:50%;background:var(--surf);box-shadow:var(--edge);display:grid;place-items:center;z-index:60;opacity:min(1,var(--p,0));transition:transform .12s,opacity .12s;pointer-events:none}
 .ptr i{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--ink-3);border-top-color:var(--ink);transform:rotate(calc(var(--p,0) * 300deg));transition:transform .08s}
 .ptr.arm i{border-color:var(--ink);border-top-color:var(--ink)}
@@ -2623,7 +2627,7 @@ html:root body .xgloss .xgw:last-child p{border-bottom:0}
 .xchr i{display:block;font-style:normal;font-size:12.5px;font-weight:500;color:var(--ink-3);margin-top:1px}
 .xans .xline a{color:inherit;text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:3px}
 /* the X in the search box sat 8px low: another screen's .xclr rule reached it */
-html:root body .xbox .xclr{display:grid!important;place-items:center;flex-direction:row;margin:0!important;gap:0;width:38px;height:38px;font-size:inherit}
+html:root body .xbox .xclr{display:grid!important;place-items:center;flex-direction:row;margin:0!important;gap:0;width:44px;height:44px;flex:none;font-size:inherit}   /* v516: a 44px touch area (was 38) */
 html:root body .xbox .xclr[hidden]{display:none!important}
 
 /* ===== Stats, drawn in this build's own idiom =====

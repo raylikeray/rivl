@@ -246,7 +246,7 @@ function parseEvent(e, L) {
   const offWord = /postpone/i.test(t.name || t.description || t.shortDetail || '') ? 'Postponed' : /cancel/i.test(t.name || t.description || t.shortDetail || '') ? 'Cancelled' : /suspend/i.test(t.name || t.description || t.shortDetail || '') ? 'Suspended' : /delay/i.test(t.name || t.description || '') ? 'Delayed' : '';
   return {
     lk: L.key, id: String(e.id), date: e.date, state: t.state || 'pre', detail: prettyDetail(t.shortDetail || t.detail || '', L, t.name), status: t.name || '', completed: !!t.completed, off: offWord,
-    timeValid: c.timeValid !== false, tbd: !!(home.tbd || away.tbd),
+    timeValid: c.timeValid !== false, tbd: !!(home.tbd || away.tbd), stype: (e.season && +e.season.type) || 0,
     period: st.period || 0, clock: st.displayClock || '', home, away,
     venue: c.venue && c.venue.fullName, city: c.venue && c.venue.address && [c.venue.address.city, c.venue.address.state].filter(Boolean).join(', '),
     tv: tvOf(c), neutral: !!c.neutralSite, confGame: !!c.conferenceCompetition,
@@ -341,6 +341,14 @@ function parseStandingRow(en, L, grp) {
   let diff = val('differential') ?? val('pointDifferential') ?? (val('avgPointsFor') != null && val('avgPointsAgainst') != null ? val('avgPointsFor') - val('avgPointsAgainst') : null);
   let ppg = val('avgPointsFor'), opp = val('avgPointsAgainst');
   if (L.diffIsTotal) { if (diff != null && gp) diff = +(diff / gp).toFixed(1); if (ppg == null && val('pointsFor') != null && gp) ppg = +(val('pointsFor') / gp).toFixed(1); if (opp == null && val('pointsAgainst') != null && gp) opp = +(val('pointsAgainst') / gp).toFixed(1); }
+  /* v516: the NBA feed sends "differential" as points a game and "pointDifferential" as the season's total; the college
+     feed has only the total (Duke +172 after nine games), and that total was being printed as the margin. The margin is
+     points for minus points against a game whenever the row has both and the figure in hand does not match them; with
+     no averages, a figure that came from the total is divided by the games played. */
+  else if (diff != null) {
+    if (ppg != null && opp != null) { if (Math.abs(diff - (ppg - opp)) > 0.2) diff = +(ppg - opp).toFixed(1); }
+    else if (val('differential') == null && val('pointDifferential') != null && gp) diff = +(diff / gp).toFixed(1);
+  }
   return {
     id: String(t.id), abbr: t.abbreviation, name: t.displayName, short: t.shortDisplayName || t.name, loc: t.location,
     logo: (t.logos && t.logos[0] && t.logos[0].href) || logoUrl(L, t.abbreviation),
@@ -350,12 +358,91 @@ function parseStandingRow(en, L, grp) {
     group: grp.name, groupAbbr: grp.abbr
   };
 }
+/* ---------- v516: a record moves the moment a game ends ----------
+   The finals ledger: what the scoreboard said about each of the last two days' games, kept on the phone so a game that
+   ended while the app was closed still counts. For each game: both teams, each side's record before the tip (read while
+   the game was still to come, or at first sight if it was already on), and once it is over the score and the record the
+   scoreboard then prints. standings() lays this over the standings feed (below), so every screen that reads a record gets
+   tonight's result without waiting for the standings feed to catch up. */
+const FIN_KEY = 'v5:finals';
+const recOf = s => { const m = /^(\d+)-(\d+)$/.exec(String(s || '').trim()); return m ? { w: +m[1], l: +m[2] } : null; };
+const gpOf = r => r.w + r.l;
+const finals = {
+  m: null, dirty: false, prov: {}, read: {},
+  load() {
+    const t = todayCT(), y = addDays(t, -1);
+    if (!this.m) { const k = store.get(FIN_KEY, null); this.m = k && typeof k === 'object' ? k : {}; }
+    for (const d of Object.keys(this.m)) if (d !== t && d !== y) { delete this.m[d]; this.dirty = true; }   // two basketball days are kept, no more
+    return this.m;
+  },
+  save() { if (!this.dirty) return; this.dirty = false; store.set(FIN_KEY, this.m); },
+  find(lk, id) { const m = this.load(); for (const d of Object.keys(m)) { const e = m[d][lk] && m[d][lk][id]; if (e) return e; } return null; },
+  /* a pro game moves the standings only in the regular season, and a Cup final never does; every college game counts */
+  counts(g) { const L = LEAGUES[g.lk]; if (!L || L.sport !== 'basketball') return false; if (L.standingsMode === 'conferences') return true; if (g.stype && g.stype !== 2) return false; return !(/cup/i.test(g.note || '') && /championship|final/i.test(g.note || '')); },
+  /* one game from today's scoreboard. True when this call is the first to record it as over. */
+  see(lk, g) {
+    if (!g || !g.id || g.off || g.tbd || !g.home || !g.away) return false;
+    let e = this.find(lk, g.id);
+    const make = () => { const m = this.load(), t = todayCT(); m[t] = m[t] || {}; m[t][lk] = m[t][lk] || {}; this.dirty = true; return (m[t][lk][g.id] = { h: String(g.home.id), a: String(g.away.id), d: g.date || '' }); };
+    if (g.state === 'pre' || g.state === 'in') {
+      if (e && e.f) return false;   // the feed has been seen to step back from Final for a pass; what was recorded stands
+      if (!e) e = make();
+      /* the record before the game: refreshed while it is still to come; once it is on, only if none was caught earlier */
+      [['ph', g.home.rec], ['pa', g.away.rec]].forEach(([k, r]) => { if (recOf(r) && e[k] !== r && (g.state === 'pre' || !e[k])) { e[k] = r; this.dirty = true; } });
+      return false;
+    }
+    if (!isDone(g) || g.home.score === g.away.score) return false;
+    const first = !e || !e.f;
+    if (!e) e = make();
+    if (first) { Object.assign(e, { f: 1, hs: +g.home.score, as: +g.away.score, t: Date.now(), c: g.confGame ? 1 : 0, n: g.neutral ? 1 : 0, x: this.counts(g) ? 0 : 1 }); this.dirty = true; }
+    [['qh', g.home.rec], ['qa', g.away.rec]].forEach(([k, r]) => { if (recOf(r) && e[k] !== r) { e[k] = r; this.dirty = true; } });   // the scoreboard's own record after the game, whenever it prints one
+    return first;
+  },
+  /* the finished games of a league that count, oldest first */
+  list(lk) { const m = this.load(), out = []; for (const d of Object.keys(m).sort()) { const g = m[d][lk] || {}; for (const id of Object.keys(g)) if (g[id].f && !g[id].x) out.push(g[id]); } return out.sort((a, b) => String(a.d).localeCompare(String(b.d)) || (a.t || 0) - (b.t || 0)); },
+  /* Lay the ledger over a freshly parsed standings table. For each team with a finished game there are three records to
+     choose from: the standings row, the record the scoreboard printed after the game, and the pregame record plus the
+     result. A record only ever grows, so the one with the most games played is the newest. The row is only ever replaced
+     by a record with more games than it has, so a game the standings already count is never counted twice, and nothing
+     is remembered between reads: the moment the feed's row has as many games, the row stands as sent. */
+  apply(L, st) {
+    const by = {}; this.list(L.key).forEach(e => { (by[e.h] = by[e.h] || []).push([e, 1]); (by[e.a] = by[e.a] || []).push([e, 0]); });
+    let n = 0;
+    for (const id of Object.keys(by)) {
+      const row = st.byId[id]; if (!row || row.t) continue;
+      let cur = null; const steps = [];
+      by[id].forEach(([e, home]) => {
+        const won = home ? e.hs > e.as : e.as > e.hs;
+        let pre = recOf(home ? e.ph : e.pa); const post = recOf(home ? e.qh : e.qa);
+        if (cur && (!pre || gpOf(cur) > gpOf(pre))) pre = cur;   // an earlier game in the ledger already took the record past this snapshot
+        let after = pre ? { w: pre.w + (won ? 1 : 0), l: pre.l + (won ? 0 : 1) } : null;
+        if (post && (!after || gpOf(post) > gpOf(after))) after = post;
+        if (!after || (cur && gpOf(after) <= gpOf(cur))) return;
+        cur = after; steps.push({ e, home, won, gp: gpOf(after) });
+      });
+      if (!cur || gpOf(cur) <= gpOf(row)) continue;   // the standings feed has caught up (or was never behind)
+      const had = gpOf(row);
+      steps.filter(s => s.gp > had).forEach(s => {   // the splits move only for the games the row is missing
+        const bump = (k, on) => { const r = on && recOf(row[k]); if (r) row[k] = `${r.w + (s.won ? 1 : 0)}-${r.l + (s.won ? 0 : 1)}`; };
+        bump('conf', s.e.c); bump(s.home ? 'home' : 'road', !s.e.n);
+        const m = /^([WL])(\d+)$/.exec(row.strk || ''); if (m) row.strk = (s.won ? 'W' : 'L') + (m[1] === (s.won ? 'W' : 'L') ? +m[2] + 1 : 1);
+      });
+      row.w = cur.w; row.l = cur.l; row.pct = (cur.w / (cur.w + cur.l)).toFixed(3).replace(/^0/, '');
+      row.prov = true; row.asOf = Math.max(...steps.map(s => s.e.t || 0)); n++;
+    }
+    if (n) st.groups.forEach(g => { g.rows.sort(standSort).forEach((r, i) => { r.pos = i + 1; }); });
+    st.prov = n; this.prov[L.key] = n; this.read[L.key] = Date.now();
+    this.save();
+    return st;
+  }
+};
+const standSort = (a, b) => (a.seed || 99) - (b.seed || 99) || (b.w - b.l) - (a.w - a.l) || (b.diff || 0) - (a.diff || 0);
 async function standings(L, season) {
   const url = `${API2(L)}/standings${season ? '?season=' + season : ''}${L.standingsMode === 'conferences' ? (season ? '&' : '?') + `group=${L.standingsGroup || 50}&level=3` : ''}`;
   const d = await j(url, 600000);
   const groups = [], byId = {};
   const addGroup = (name, abbr, entries) => {
-    const rows = (entries || []).map(en => parseStandingRow(en, L, { name, abbr })).sort((a, b) => (a.seed || 99) - (b.seed || 99) || (b.w - b.l) - (a.w - a.l) || (b.diff || 0) - (a.diff || 0));
+    const rows = (entries || []).map(en => parseStandingRow(en, L, { name, abbr })).sort(standSort);
     rows.forEach((r, i) => { r.pos = i + 1; byId[r.id] = r; });
     groups.push({ name, abbr, rows });
   };
@@ -366,7 +453,9 @@ async function standings(L, season) {
   };
   walk(d);
   if (!groups.length && d.standings) addGroup(L.label, L.short, d.standings.entries);
-  return { groups, byId, season: d.seasonDisplayName || '' };
+  const out = { groups, byId, season: d.seasonDisplayName || '' };
+  if (!season) { try { finals.apply(L, out); } catch (e) { console.error(e); } }   // v516: tonight's finals, laid over this season's table
+  return out;
 }
 async function priorStandings(L) { try { return await standings(L, seasonYear() - 1); } catch { return null; } }
 async function rankings(L) { if (!L.hasRankings) return null; const d = await jSoft(`${API(L)}/rankings`, 1800000); if (!d || !d.rankings) return null; const ap = d.rankings.find(r => /AP/i.test(r.name)) || d.rankings[0]; return { name: ap.name, week: ap.headline || ap.shortHeadline || '', ranks: (ap.ranks || []).map(r => ({ rank: r.current, prev: r.previous, trend: r.trend, team: (() => { const t = r.team || {}; const loc = t.location || t.nickname || t.name || ''; const mascot = t.name && t.name !== loc ? t.name : ''; return { id: String(t.id), name: mascot ? `${loc} ${mascot}` : loc, short: t.nickname || loc, abbr: t.abbreviation, logo: t.logos && t.logos[0] && t.logos[0].href }; })(), rec: r.recordSummary, pts: r.points, first: r.firstPlaceVotes })) }; }
@@ -638,6 +727,40 @@ function watchFor(g, L) {
 }
 const watchLink = (name, L) => watchFor({ tv: { national: [name], local: [] } }, L)[0] || null;
 
+/* ---------- v516: dropping what a finished game made old ----------
+   HW.invalidate({ lk, teamIds, eventId, minAge, teamMinAge, only }) forgets the answers that game changed: the league's
+   standings (kept if they were read from the network less than minAge ms ago, so a night of finals cannot turn into a
+   stream of standings requests; the ledger above corrects the copy in hand meanwhile), each team's schedule and team
+   record (kept if younger than teamMinAge), the game's summary, the forecast context, and the league's player list once
+   it is a quarter of an hour old. only: 'standings' touches the standings and nothing else; soft: true leaves the
+   forecast context and the player list alone.
+   HW.flushAll() is pull to refresh: every memory of every feed goes, here and in the files that registered with HW.onFlush. */
+const flushers = [];
+function dropPlayers(lk, minAge) {
+  const pre = `v5:lp:${lk}`;
+  for (const k of Object.keys(lpMem)) if (k === pre || k.startsWith(pre + ':')) { if (!minAge || Date.now() - lpMem[k].t > minAge) delete lpMem[k]; }
+  try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k === 'hw:' + pre || (k && k.startsWith('hw:' + pre + ':'))) { const v = minAge ? store.get(k.slice(3), null) : null; if (!v || !v.t || Date.now() - v.t > minAge) localStorage.removeItem(k); } } } catch { }
+}
+function invalidate(o) {
+  o = o || {}; const L = LEAGUES[o.lk]; if (!L) return;
+  const path = '/' + L.path + '/', ids = (o.teamIds || []).map(String), now = Date.now();
+  for (const [k, hit] of [...cache]) {
+    if (!k.includes(path)) continue;
+    if (/\/standings(\?|$)/.test(k)) { if (!/[?&]season=/.test(k) && (!o.minAge || now - hit.t > o.minAge)) cache.delete(k); continue; }
+    if (o.only) continue;
+    if (o.eventId && k.includes(`/summary?event=${encodeURIComponent(o.eventId)}`)) { cache.delete(k); continue; }
+    if (ids.some(id => k.includes(`/teams/${id}/schedule`) || k.endsWith(`/teams/${id}`)) && (!o.teamMinAge || now - hit.t > o.teamMinAge)) cache.delete(k);
+  }
+  if (o.only || o.soft) return;   // soft: the request answers above only; the forecast context and the player list stay
+  for (const k of [...ctxCache.keys()]) if (k.startsWith(L.key + '2')) ctxCache.delete(k);   // keys are league + date, and a date starts with the year
+  dropPlayers(L.key, 15 * 60000);
+}
+function flushAll() {
+  cache.clear(); flying.clear(); ctxCache.clear();
+  ORDER.forEach(k => dropPlayers(k, 0));
+  flushers.forEach(f => { try { f(); } catch (e) { console.error(e); } });
+}
+
 /* ---------- shared state ---------- */
 const S = { today: {}, todayYmd: null, lastOk: 0, err: false, timer: null, route: null, open: new Set(), prevScores: {}, league: 'nba' };
 ORDER.forEach(k => S.today[k] = []);
@@ -645,5 +768,5 @@ const allToday = () => ORDER.flatMap(k => S.today[k]);
 
 function clockOf(g, L) { const per = +g.period || 0, d = String(g.detail || ''), st = String(g.status || ''); if (!per) return d || 'Live'; if (/HALFTIME/.test(st) || /^half/i.test(d)) return 'Halftime'; const reg = L && L.periods === 2 ? 2 : 4; const ord = n => n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`; const nm = per <= reg ? (reg === 2 ? `${ord(per)} half` : ord(per)) : (per - reg > 1 ? `${per - reg}OT` : 'OT'); if (/END_PERIOD/.test(st) || /^end/i.test(d)) return `End of ${nm}`; const c = String(g.clock || '').trim(); return c && !/^0{1,2}(?::00)?(?:\.0)?$/.test(c) ? `${nm} ${c}` : nm; }
 Object.assign(HW, { clockOf, watchLink, watchFor, SERVICES, SERVICE_GROUPS, myServices, serviceHref, launchTries, IS_ANDROID, sportOf, fracLeft, statCategory, STAT_CATS, esc, j, jSoft, cache, todayCT, addDays, compact, expand, ymdOf, dayLabel, relDay, tip, tipOf, TZLABEL, dateShort, timeCT, ago, pct, sign, ordinal, hx, darkOf, Phi, store, carry, API, API2, WEB, logoUrl, seasonYear, favs,
-  EARLY_GP, EARLY_W, parseEvent, prettyDetail, isLive, isDone, finalWord, isFav, isWire, readable, wireTeams, wirePlayers, wikiPage, wikiFacts, wikiPerson, isRanked, order, interest, scoreboard, standings, priorStandings, rankings, ratings, record, params, teamStats, injuries, forecast, seriesForecast, forecastCtx, leaguePlayers, S, allToday, strength, paramsOf, calibrate });
+  EARLY_GP, EARLY_W, parseEvent, prettyDetail, isLive, isDone, finalWord, isFav, isWire, readable, wireTeams, wirePlayers, wikiPage, wikiFacts, wikiPerson, isRanked, order, interest, scoreboard, standings, priorStandings, rankings, ratings, record, params, teamStats, injuries, forecast, seriesForecast, forecastCtx, leaguePlayers, S, allToday, strength, paramsOf, calibrate, finals, invalidate, flushAll, onFlush: f => { flushers.push(f); } });
 })();

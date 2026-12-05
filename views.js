@@ -548,10 +548,23 @@
   const nightEnd = (d, at) => at ? at + 2.4 * 36e5 : Date.parse(d + 'T23:30:00-05:00');   // when a night's line became true: after its game, or late that evening
   const NOTE_K = { hot: 'Streak', dd: 'Streak', win: 'Streak', loss: 'Streak', high: 'Season high', big: 'Big night', td: 'Triple-double', 2020: 'Big night' };
   const lineSay = l => { const parts = [[l.pts, 'points'], [l.reb, 'rebounds'], [l.ast, 'assists']].filter(v => v[0] > 0).map(v => `${v[0]} ${v[1]}`); return `${l.n} had ${parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0] || 'a quiet line'}.`; };
+  const FEED_LEASE = 10 * 60000;
+  const feedStale = s => !!s && (s.dirty || Date.now() - s.loadedAt > FEED_LEASE);
+  /* a finished game (its two team ids) or a return to the app (no ids): the league's source, if a followed team is in it, reloads on its next refresh */
+  const feedDirty = (lk, ids) => (lk ? [lk] : ORDER).forEach(k => { const s = feedSrc[k]; if (!s) return; if (ids && !ids.some(id => (favs.all()[k] || []).includes(String(id)))) return; s.dirty = true; });
+  const feedHas = lk => !!feedSrc[lk] && (favs.all()[lk] || []).length > 0;
+  /* reload every source that is due, and wait for it: You has no listener on the sources, so it asks and then repaints */
+  async function feedSync() { for (let i = 0; i < 2; i++) { const due = ORDER.map(k => feedSrc[k]).filter(s => s && s.refresh && (feedStale(s) || s.busy)); if (!due.length) return; await Promise.all(due.map(s => (s.busy || s.refresh()).catch(() => { }))); } }   // a reload already under way is waited for too
+  if (HW.onFlush) HW.onFlush(() => { ORDER.forEach(k => { delete feedSrc[k]; }); nightP = null; nightAt = playsAt = storiesAt = feedAt = oldAt = 0; });   // pull to refresh: the sources and every "read it lately" gate
   function feedSource(lk) {
     const today = todayCT(); let s = feedSrc[lk];
-    if (s && s.day === today && Date.now() - s.at < 10 * 60000 && s.sig === JSON.stringify([favs.all()[lk] || [], fplayers.all().filter(p => p.lk === lk).map(p => p.id), prefs.all()])) return s;
-    s = feedSrc[lk] = { lk, day: today, at: Date.now(), sig: JSON.stringify([favs.all()[lk] || [], fplayers.all().filter(p => p.lk === lk).map(p => p.id), prefs.all()]), out: null, subs: new Set(), refresh: null };
+    /* v516: the source used to be reused while it had painted in the last ten minutes, and every paint renewed that, so on
+       an open Home its standings and team records were never read again until the day turned. The lease now runs from
+       when the standings were last LOADED (a repaint cannot renew it), and a finished game or a return to the app marks
+       the source dirty. A source past its lease or dirty is not thrown away (the screens holding it would be left with a
+       dead one): it reloads its standings and team records in place, in s.refresh, and repaints whoever is listening. */
+    if (s && s.day === today && s.sig === JSON.stringify([favs.all()[lk] || [], fplayers.all().filter(p => p.lk === lk).map(p => p.id), prefs.all()])) { if (feedStale(s) && s.refresh) s.refresh().catch(() => { }); return s; }
+    s = feedSrc[lk] = { lk, day: today, at: Date.now(), loadedAt: Date.now(), dirty: false, busy: null, sig: JSON.stringify([favs.all()[lk] || [], fplayers.all().filter(p => p.lk === lk).map(p => p.id), prefs.all()]), out: null, subs: new Set(), refresh: null };
     s.ready = loadFeed(s).catch(err => { console.error(err); s.failed = true; s.subs.forEach(f => f()); });
     return s;
   }
@@ -806,7 +819,8 @@
 
     // ----- while the app sits on Home: scores every pass, the rest every few minutes, patched quietly -----
     let quietAt = Date.now();
-    s.refresh = async () => {
+    s.refresh = () => s.busy || (s.busy = refreshNow().finally(() => { s.busy = null; }));   // v516: one pass at a time; a second caller waits on the first
+    const refreshNow = async () => {
       if (dead()) return;
       S0.games = S.today[lk] ? S.today[lk].filter(g => { const y = HW.ymdOf(g.date); return y >= yday && y <= addDays(today, 1); }) : S0.games;
       const due = Date.now() - quietAt > 180000;
@@ -818,6 +832,16 @@
         if (last2) S0.last = last2.filter(g => HW.ymdOf(g.date) === yday); if (inj2) S0.inj = inj2; if (news2) S0.news = news2;
         if (fp.length) { const ids = [...new Set(fp.map(p => { const is = teamOf(p); const g = S0.last.find(g => isDone(g) && (is(g.home) || is(g.away))); return g ? g.id : null; }).filter(Boolean))]; await Promise.all(ids.map(async id => { const d = await jSoft(`${API(L)}/summary?event=${encodeURIComponent(id)}`, 0); if (d) S0.sums[id] = d; })); }
         if (dead()) return;
+      }
+      /* v516: the standings, the forecast context and each followed team's record and schedule, read again when the
+         lease has run out or a game involving a followed team has ended (the requests themselves are still answered
+         from the request cache while that is fresh) */
+      if (feedStale(s)) {
+        s.dirty = false; s.loadedAt = Date.now();
+        const [st2, ctx2] = await Promise.all([standings(L).catch(() => null), forecastCtx(L, today).catch(() => null)]);
+        if (dead()) return;
+        if (st2) S0.st = st2; if (ctx2) S0.ctx = ctx2;
+        if (mine.length && S0.st) { const teams = await Promise.all(mine.map(id => teamInfo(L, id, { idx: tIdx, st: S0.st }).catch(() => null))); if (dead()) return; if (teams.some(Boolean)) S0.teams = teams; }
       }
       build();
     };
@@ -2279,6 +2303,6 @@
     window.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(run); }, { passive: true }); document.addEventListener('rivl:rendered', run); }
   /* v462: what the 2027 preview (js/v27.js) reads from here */
   const x27 = { feedSource, storySubjects, watchSubs, watchWarm, watchReady, watchOf, stLearn, stLikedItems, savedItems: () => stSaved().map(x => Object.assign({ kind: 'vid', L: LEAGUES[x.lk] || null }, x)), gameClips: gameAll, sbMeta, clipsOf: gid => { feedLoad(); return ((feedD && feedD.items) || []).filter(c => String(c.e) === String(gid)).length; }, follow: p => fplayers.toggle(p), follows: (lk, id) => fplayers.has(lk, id), athlete: (L, id) => jSoft(`${WEB(L)}/athletes/${id}`, 3600000), headshotOf: (L, id) => idHs(L, id), teamOf: (lk, id) => { const o = feedSrc[lk] && feedSrc[lk].out; return (o && o.tIdx && o.tIdx[String(id)]) || null; }, stSeen, stLike, stSave, stLikes, stSaved, onData(f) { homeRepaint = f; }, warm(its) { if (hlsOk()) (its || []).forEach(it => { if (it && it.kind === 'vid' && it.v9) v9Pick(it.v9); }); } };
-  HW.v5 = Object.assign(HW.v5 || {}, { x27, feedSrc, initDecks, unrivaledCard, unrivaledList, home, scores, todayPill, player, players, playerPicker, rosterOf, monthGames, lastName, fplayers, prefs, teamInfo, teamsIndex, gameCard, heroCard, storyOpen,
+  HW.v5 = Object.assign(HW.v5 || {}, { x27, feedSrc, feedDirty, feedHas, feedSync, initDecks, unrivaledCard, unrivaledList, home, scores, todayPill, player, players, playerPicker, rosterOf, monthGames, lastName, fplayers, prefs, teamInfo, teamsIndex, gameCard, heroCard, storyOpen,
     _: { pager, duelPair, panelLogo, nearPanel, duelCard, duelBlock, deepen, h: H, logo, headshot, chev, sec, empty, skeleton, href, safeF, gameCard, heroCard, teamInfo, teamsIndex, fplayers, prefs, starSvg, starLine, tvLabel, teamColor, teamAlt, playerColor, tcv, distinctPalette, tint, V_lift, V_deep, V_panel, V_vivid, pairColors, dragOrder, orderTools, foldToggle, learn, statusWord, seriesLine, seriesShort, seriesPick, seriesPickText, confName, dayUTC, athId, hsUrl, initials, retInfo, scVars, scoreColor, lift: V_lift, deep: V_deep, sized, imgSized, tagWord, scoreRow, mixTo, lumOf, rgbDist, clip, injRow, apHead, apIcons } });
 })();

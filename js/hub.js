@@ -12,6 +12,7 @@
     mem[k] = (HW.jSoft ? HW.jSoft(url, 30 * 60000) : fetch(url).then(r => r.ok ? r.json() : null)).catch(() => null);
     return mem[k];
   }
+  if (HW.onFlush) HW.onFlush(() => { for (const k of Object.keys(mem)) delete mem[k]; });   // v516: pull to refresh reads the files again
   async function leaders() { return (await file('leaders.json')) || null; }
   async function league(L) { const d = await leaders(); return d && d.leagues && d.leagues[L.key || L] || null; }
   async function recruits() { return (await file('recruits.json')) || null; }
