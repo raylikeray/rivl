@@ -155,7 +155,7 @@ const recruitTile = r => tile({ player: { name: r.name, photo: r.photo, jersey: 
 const UNIT = { pts: 'PTS', reb: 'REB', ast: 'AST', stl: 'STL', blk: 'BLK' };
 const POS = { G: 'Guard', F: 'Forward', C: 'Center', PG: 'Guard', SG: 'Guard', SF: 'Forward', PF: 'Forward' };
 function injuryRows(list, teamOf) {
-  return list.map(i => row({ lead: avatar(i.player, teamOf(i), 44), title: i.player.name.full, sub: [teamOf(i) && DK.teamName(teamOf(i)), i.detail, i.returnDate ? 'back ' + (i.returnDate.relative ? i.returnDate.day.toLowerCase() : i.returnDate.day) : null].filter(Boolean).join(', '), value: i.status, plain: true, href: link.player(i.player) }));
+  return list.map(i => row({ lead: avatar(i.player, teamOf(i), 44), title: i.player.name.full, sub: [i.returnDate ? 'Back ' + (i.returnDate.relative ? i.returnDate.relative.toLowerCase() : i.returnDate.date) : null, i.detail, teamOf(i) && DK.teamName(teamOf(i))].filter(Boolean).join(', '), subLines: 2, value: i.status, plain: true, href: link.player(i.player) }));
 }
 async function game() {
   const lk = (Q.get('league') || Q.get('l') || 'nba'), id = Q.get('id') || '401909952';
@@ -179,7 +179,7 @@ async function game() {
   }
   if (m.box && m.box.available) {
     const holder = h('div.group');
-    const draw = k => { const s = m.box[k]; swap(holder, table({ lead: 'Player', columns: m.box.columns, label: 'Box score, ' + s.team.name,
+    const draw = k => { const s = m.box[k]; swap(holder, table({ lead: 'Player', wide: true, columns: m.box.columns, label: 'Box score, ' + s.team.name,
       rows: s.players.map(p => ({ lead: p.player.name.short, sub: [p.player.position, p.starter ? 'starter' : null].filter(Boolean).join(', '), stats: p.stats, reason: p.played ? null : (p.reason || 'Did not play'), href: link.player(p.player) })).concat([{ lead: 'Team', stats: s.totals, strong: true, blank: ' ' }]) })); };
     draw('away');
     out.push(section('Box score', { aside: 'Swipe for more' }, seg([{ key: 'away', label: g.away.short }, { key: 'home', label: g.home.short }], 'away', draw, 'Team'), holder));
@@ -232,7 +232,7 @@ async function team() {
   if (m.schedule && m.schedule.length) {
     const sc = m.schedule, at = sc.findIndex(s => s.game.status !== 'final'), from = Math.max(0, Math.min((at < 0 ? sc.length : at) - 3, sc.length - 8));
     const one = s => { const g = s.game, res = g.status === 'final' ? (s.result ? s.result.text : 'Final') : g.status === 'live' ? 'Live ' + (g.away.score != null ? g.away.score : 0) + '-' + (g.home.score != null ? g.home.score : 0) : g.status === 'pre' ? (g.start && g.start.time ? g.start.time : 'Time not set') : (g.statusText || g.status);
-      return row({ lead: s.opponent && !s.opponent.tbd ? crest(s.opponent, 32) : null, title: versus(g, tm.id), sub: [g.start && g.start.day, g.status === 'pre' && g.tv ? g.tv.label : null, g.neutral ? 'neutral site' : null].filter(Boolean).join(', '), value: res, plain: true, href: link.game(g) }); };
+      return row({ lead: s.opponent && !s.opponent.tbd ? crest(s.opponent, 32) : null, title: versus(g, tm.id), sub: [g.start && g.start.day, g.status === 'pre' && g.tv ? g.tv.label : null, g.neutral ? 'neutral site' : null].filter(Boolean).join(', '), subAlt: [g.start && g.start.day, g.neutral ? 'neutral site' : null].filter(Boolean).join(', '), titleAlt: versus(g, tm.id, true), value: res, plain: true, href: link.game(g) }); };
     const holder = h('div.group'); const draw = all => swap(holder, (all ? sc : sc.slice(from, from + 8)).map(one));
     draw(false); holder.classList.remove('is-swapped'); const btn = sc.length > 8 ? foot('All ' + sc.length + ' games', null, () => { draw(true); btn.remove(); }) : null;
     out.push(section('Schedule', { aside: plural(sc.length, 'game') }, holder, btn));
@@ -249,9 +249,17 @@ async function player() {
   if (m.empty || !m.header.player) return notFound('This player', m);
   const p = m.header.player, tm = m.header.team, d = defs();
   DK.recent.push({ kind: 'player', title: p.name.full, sub: [m.header.positionLabel, tm && DK.teamName(tm)].filter(Boolean).join(', '), href: location.pathname.split('/').pop() + location.search, player: p, team: tm });
-  const season = (m.seasonAverages && m.seasonAverages.stats) || [], get = k => season.find(s => s.key === k);
+  /* One source for this season's numbers. The season line and the career table come from two feeds that can be a
+     game apart: the one with more games played wins, and both places print from it. */
+  let season = (m.seasonAverages && m.seasonAverages.stats) || [];
+  const cur = m.career && m.seasonAverages && (m.career.seasons || []).find(x => x.season === m.seasonAverages.season), gpOf = l => { const g = l.find(x => x.key === 'gp'); return g ? +g.value : 0; };
+  if (cur && cur.perGame) {
+    if ((+cur.perGame.gp || 0) > gpOf(season)) season = season.map(st => (cur.perGame[st.key] != null ? Object.assign({}, st, { value: cur.perGame[st.key], text: String(cur.perGame[st.key]) }) : st));
+    else if (season.length) season.forEach(st => { cur.perGame[st.key] = st.value; });
+  }
+  const get = k => season.find(s => s.key === k), gp = get('gp');
   const line = ['pts', 'reb', 'ast'].map(k => get(k)).filter(Boolean).map(s => ({ label: s.long || s.label, value: statText(s) }));
-  const ans = line.length ? answer('This season' + (m.seasonAverages.season ? ', ' + m.seasonAverages.season : '') + ', per game', figures(line, { primary: true, columns: 3 })) : answer('This season', h('p.card__sub', { text: 'No games played yet.' }));
+  const ans = line.length ? answer('This season' + (m.seasonAverages.season ? ', ' + m.seasonAverages.season : '') + ', per game' + (gp ? ', ' + plural(Math.round(gp.value), 'game') : ''), figures(line, { primary: true, columns: 3 })) : answer('This season', h('p.card__sub', { text: 'No games played yet.' }));
   if (m.header.injury) ans.push(h('p.card__sub', { text: [m.header.injury.status, m.header.injury.detail, m.header.injury.comment].filter(Boolean).join(', ') }));
   const out = [pageHeader({ title: tm ? DK.teamName(tm) : null, back: tm ? link.team(tm) : null }), hero({ player: p, team: tm, sub: [m.header.positionLabel, tm && (DK.genderOf(tm) ? DK.teamName(tm) : tm.name)].filter(Boolean).join(', '), followed: p.followed, answer: ans })];
 
@@ -407,9 +415,9 @@ async function watch() {
   const out = [pageHeader({ large: true, title: 'Watch' })], subs = st.subjects || [];
   if (subs.length) out.push(section('Highlights', { aside: plural(subs.filter(s => s.unseen).length, 'new', 'new') }, h('div.shelf', null, subs.map(s => story(s)))));
   const games = []; (td.myTeams || []).forEach(x => { if (x.last && x.last.hasHighlights) games.push(x.last.game); }); (td.leagues || []).forEach(l => l.games.forEach(g => { if (g.hasHighlights && !games.some(k => k.id === g.id)) games.push(g); }));
-  out.push(section('Games you missed', null, games.length ? group(games.map(g => row({ lead: crest(g.home.winner ? g.home : g.away, 32), title: DK.teamName(g.away) + ' ' + g.away.score + ', ' + DK.teamName(g.home) + ' ' + g.home.score, titleAlt: DK.teamAbbr(g.away) + ' ' + g.away.score + ', ' + DK.teamAbbr(g.home) + ' ' + g.home.score, sub: [g.start && g.start.day, 'the game in order'].filter(Boolean).join(', '), href: link.reel(g), trail: h('span.row__go', null, icon('play')) }))) : group(note('A reel shows up here soon after one of your teams finishes a game.'))));
+  out.push(section('Games you missed', null, games.length ? group(games.map(g => row({ lead: crest(g.home.winner ? g.home : g.away, 32), title: DK.teamName(g.away) + ' ' + g.away.score + ', ' + DK.teamName(g.home) + ' ' + g.home.score, titleLines: 2, sub: [g.start && g.start.day, 'the game in order'].filter(Boolean).join(', '), href: link.reel(g), trail: h('span.row__go', null, icon('play')) }))) : group(note('A reel shows up here soon after one of your teams finishes a game.'))));
   const clips = []; subs.forEach(s => s.clips.slice(0, 3).forEach((c, i) => clips.push({ s: s, c: c, i: i })));
-  if (clips.length) out.push(section('Latest clips', null, group(clips.slice(0, 8).map(x => row({ lead: x.s.kind === 'team' ? crest({ logo: x.s.image, short: x.s.short, color: x.s.color }, 32) : avatar({ photo: x.s.image, name: RV.fmt.name(x.s.name) }, { color: x.s.color }, 32), title: x.c.title || 'Highlight', sub: [x.s.kind === 'team' && x.s.team ? DK.teamName(x.s.team) : x.s.short, x.c.at && x.c.at.day].filter(Boolean).join(', '), subAlt: [x.s.kind === 'team' && x.s.team ? DK.teamAbbr(x.s.team) : x.s.short, x.c.at && x.c.at.day].filter(Boolean).join(', '), href: href('story', { subject: x.s.key, at: x.i }), trail: h('span.row__go', null, icon('play')) })))));
+  if (clips.length) out.push(section('Latest clips', null, group(clips.slice(0, 8).map(x => row({ lead: x.s.kind === 'team' ? crest({ logo: x.s.image, short: x.s.short, color: x.s.color }, 32) : avatar({ photo: x.s.image, name: RV.fmt.name(x.s.name) }, { color: x.s.color }, 32), title: x.c.title || 'Highlight', titleLines: 2, sub: [x.s.kind === 'team' && x.s.team ? DK.teamName(x.s.team) : x.s.short, x.c.at && x.c.at.day].filter(Boolean).join(', '), subAlt: [x.s.kind === 'team' && x.s.team ? DK.teamAbbr(x.s.team) : x.s.short, x.c.at && x.c.at.day].filter(Boolean).join(', '), href: href('story', { subject: x.s.key, at: x.i }), trail: h('span.row__go', null, icon('play')) })))));
   if (!subs.length && !games.length) out.push(empty({ icon: 'watch', title: 'No highlights yet', text: 'Follow a team and its clips will show up here.', action: { label: 'Find a team', href: href('search') } }));
   out.push(stamp(st));
   return out;
