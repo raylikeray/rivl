@@ -166,6 +166,10 @@ const tzOf = () => CFG.timeZone || HW.TZ || 'America/Chicago';
 const fmts = {};
 const F = (k, o) => { const z = tzOf(), key = z + k; return fmts[key] || (fmts[key] = new Intl.DateTimeFormat(k === 'ymd' ? 'en-CA' : 'en-US', Object.assign({ timeZone: z }, o))); };
 const ymdIn = d => F('ymd', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+/* ESPN keeps its schedule on Eastern time and files a game whose time is not set at midnight Eastern. West of there
+   that instant is the evening before, so the day of such a game is read in Eastern time. */
+const etFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
+const ymdEastern = d => etFmt.format(d);
 const addDays = (ymd, n) => { const [y, m, d] = ymd.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
 const dayDiff = (a, b) => Math.round((Date.UTC(...a.split('-').map((v, i) => (i === 1 ? +v - 1 : +v))) - Date.UTC(...b.split('-').map((v, i) => (i === 1 ? +v - 1 : +v)))) / 864e5);
 function zoneLabel() {
@@ -186,7 +190,7 @@ function dayParts(ymd, ref) {
 function when(iso, o) {
   if (iso == null || iso === '') return null;
   const d = new Date(iso); if (isNaN(d)) return null;
-  const ref = (o && o.ref) || todayYmd(); const ymd = ymdIn(d); const p = dayParts(ymd, ref);
+  const ref = (o && o.ref) || todayYmd(); const ymd = o && o.timeTbd ? ymdEastern(d) : ymdIn(d); const p = dayParts(ymd, ref);
   const time = o && o.timeTbd ? null : F('time', { hour: 'numeric', minute: '2-digit' }).format(d);
   return { iso: d.toISOString(), ymd, weekday: p.weekday, date: p.date, day: p.day, relative: p.relative, time, zone: time ? zoneLabel() : null, timeTbd: !time, text: time ? `${p.day}, ${time}` : p.day };
 }
@@ -223,6 +227,7 @@ function cell(key, raw) {
 }
 function fmtStat(v, unit) {
   if (v == null || v === '') return null;
+  if (unit !== 'made-att' && !isFinite(+v)) return null;   // never the text "NaN"
   if (unit === 'pct') return (Math.round(+v * 10) / 10).toFixed(1) + '%';
   if (unit === 'plusminus') return (+v > 0 ? '+' : '') + (Number.isInteger(+v) ? String(+v) : (+v).toFixed(1));
   if (unit === 'made-att') return String(v);
@@ -244,7 +249,7 @@ const BAD_COLOR = new Set(['#55606e', '#2a2d33']);   // the two "no colour" stan
 function colorOrNull(c) { if (!c) return null; let s = String(c).trim().toLowerCase(); if (!s.startsWith('#')) s = '#' + s; return /^#[0-9a-f]{6}$/.test(s) && !BAD_COLOR.has(s) ? s : null; }
 /* core.js fills a missing college logo with an address built from the abbreviation, which does not exist for
    college teams. That guess is dropped so a missing logo reads as null. */
-function logoOrNull(L, logo, abbr) { if (!logo || typeof logo !== 'string') return null; if (L && /^ncaa/.test(L.key) && abbr && logo === HW.logoUrl(L, abbr)) return null; return logo; }
+function logoOrNull(L, logo, abbr) { if (!logo || typeof logo !== 'string' || /\/500\/\.png$/.test(logo)) return null; if (L && /^ncaa/.test(L.key) && abbr && logo === HW.logoUrl(L, abbr)) return null; return logo; }
 const fromEspnTeam = t => (t ? { id: String(t.id), abbr: t.abbreviation, name: t.displayName || t.name, short: t.shortDisplayName || t.name || t.displayName, loc: t.location, color: t.color, alt: t.alternateColor, logo: (t.logos && t.logos[0] && t.logos[0].href) || t.logo || null } : null);
 function teamModel(L, b, ctx) {
   if (!b || b.id == null || b.id === '') return null;
@@ -258,7 +263,9 @@ function teamModel(L, b, ctx) {
     color: colorOrNull(b.color) || colorOrNull(ix.color), altColor: colorOrNull(b.alt) || colorOrNull(ix.alt), logo: given || byId, logoGuessed: !given && !!byId, followed: hasTeam(ctx, L.key, id) };
 }
 function teamByAbbr(L, abbr, ctx, nameHint) {
-  const ix = ctx && ctx.idx && ctx.idx[L.key] && ctx.idx[L.key].byAbbr[String(abbr || '').toUpperCase()];
+  const li = ctx && ctx.idx && ctx.idx[L.key], K = String(abbr || '').toUpperCase(); let ix = li && li.byAbbr[K];
+  const same = (li && li.shared && li.shared[K]) || [];
+  if (same.length > 1 && nameHint) { const want = slug(nameHint); ix = same.find(t => slug(t.name) === want || slug(t.name).endsWith('-' + want) || slug(t.short) === want) || ix; }
   if (ix) return teamModel(L, ix, ctx);
   if (!abbr && !nameHint) return null;
   return { id: null, league: L.key, leagueLabel: LEAGUE_LABEL[L.key], gender: genderOf(L.key), name: nameHint || null, short: nameHint || null, abbr: abbr || null, location: null, color: null, altColor: null, logo: null, logoGuessed: false, followed: false };
@@ -294,7 +301,7 @@ function dataFile(name) {
    wrong for a page inside next/, so when it is not loaded RV stands in with the same four readers. */
 if (!HW.hub) HW.hub = { file: dataFile, leaders: () => dataFile('leaders.json'), league: async L => { const d = await dataFile('leaders.json'); return (d && d.leagues && d.leagues[L.key || L]) || null; }, recruits: () => dataFile('recruits.json'), everyone: async () => [] };
 const idxMemo = {};
-function indexFrom(byId) { const byAbbr = {}; Object.values(byId).forEach(t => { const k = String(t.abbr || '').toUpperCase(); if (k && !byAbbr[k]) byAbbr[k] = t; }); return { byId, byAbbr }; }
+function indexFrom(byId) { const byAbbr = {}, shared = {}; Object.values(byId).forEach(t => { const k = String(t.abbr || '').toUpperCase(); if (!k) return; (shared[k] = shared[k] || []).push(t); if (!byAbbr[k]) byAbbr[k] = t; }); return { byId, byAbbr, shared }; }
 async function teamsIndex(L) {
   if (FX.on && root.RVFIX) return indexFrom((root.RVFIX.teams && root.RVFIX.teams[L.key]) || {});
   if (idxMemo[L.key]) return idxMemo[L.key];
@@ -319,9 +326,14 @@ async function baseCtx(lks, o) {
 const shape = {};
 const perLabel = (L, n) => (L.periods === 2 ? (n === 1 ? '1H' : n === 2 ? '2H' : `OT${n - 2 > 1 ? n - 2 : ''}`) : (n <= 4 ? `Q${n}` : `OT${n - 4 > 1 ? n - 4 : ''}`));
 const statusOf = g => (g.off ? g.off.toLowerCase() : g.state === 'in' ? 'live' : g.state === 'post' ? 'final' : 'pre');
-function sideModel(L, s, other, final, ctx) {
-  const t = teamModel(L, s, ctx) || { id: null, league: L.key, leagueLabel: LEAGUE_LABEL[L.key], gender: genderOf(L.key), name: s.name || 'TBD', short: s.short || 'TBD', abbr: s.abbr || null, location: null, color: null, altColor: null, logo: null, logoGuessed: false, followed: false };
-  return Object.assign(t, { score: s.score == null ? null : +s.score, record: str(s.rec), rank: s.rank || null, winner: !!s.winner || !!(final && s.score != null && other.score != null && +s.score > +other.score), tbd: !!s.tbd });
+/* `shown` is false for a game that has not been played (not started, postponed, cancelled): ESPN's scoreboard sends
+   "0" for those, which is not a score. A side that is not decided yet (ESPN's team -1 / -2, or no team at all) is
+   "TBD" with no id and no logo, never the text "undefined". */
+function sideModel(L, s, other, final, ctx, shown) {
+  const open = !!s.tbd || s.id == null || s.id === '' || s.id === 'undefined' || s.id === 'null' || +s.id < 0;
+  const t = (!open && teamModel(L, s, ctx)) || { id: null, league: L.key, leagueLabel: LEAGUE_LABEL[L.key], gender: genderOf(L.key), name: s.name || 'TBD', short: s.short || s.name || 'TBD', abbr: (!open && s.abbr) || null, location: null, color: null, altColor: null, logo: null, logoGuessed: false, followed: false };
+  const has = v => shown !== false && v != null && v !== '';
+  return Object.assign(t, { score: has(s.score) ? +s.score : null, record: str(s.rec), rank: s.rank || null, winner: !!(final && (s.winner || (has(s.score) && has(other.score) && +s.score > +other.score))), tbd: open });
 }
 function chanceFrom(f) {
   if (!f || !isFinite(f.pHome)) return null; const h = Math.min(99, Math.max(1, Math.round(f.pHome * 100)));
@@ -332,7 +344,8 @@ shape.gameRow = function (L, g, ctx, fctx) {
   const statusText = g.off ? g.off : status === 'live' ? (g.detail || 'Live') : final ? HW.finalWord(g) : (start && start.time ? start.time : 'Time TBD');
   let winChance = null;
   if (fctx && !g.tbd && (status === 'pre' || status === 'live')) { try { winChance = chanceFrom(HW.forecast(L, g, fctx)); } catch (e) { winChance = null; } }
-  const home = sideModel(L, g.home, g.away, final, ctx), away = sideModel(L, g.away, g.home, final, ctx);
+  const shown = status === 'live' || final || ((status === 'delayed' || status === 'suspended') && (g.period || 0) > 0);
+  const home = sideModel(L, g.home, g.away, final, ctx, shown), away = sideModel(L, g.away, g.home, final, ctx, shown);
   return { id: String(g.id), league: L.key, leagueLabel: LEAGUE_LABEL[L.key], status, statusText,
     clock: status === 'live' ? { period: g.period || null, periodLabel: g.period ? perLabel(L, g.period) : null, display: str(g.clock), text: g.detail || 'Live' } : null,
     start, home, away, neutral: !!g.neutral, conferenceGame: !!g.confGame, note: str(g.note),
@@ -488,12 +501,16 @@ shape.game = function (L, id, d, x) {
 /* Margin per game. ESPN's college standings send "differential" as the season total; the NBA's is already per game.
    Points for and against per game are the same in both, so their gap is used whenever they are there. When they are
    not, a differential too large to be a per-game figure is divided by games played. */
-function perGameMargin(r) {
+function perGameMargin(r, L) {
   if (!r) return { value: null, source: null };
   if (r.ppg != null && r.opp != null) return { value: round1(r.ppg - r.opp), source: 'points for and against' };
   if (r.diff == null) return { value: null, source: null };
+  if (r.diffPerGame) return { value: round1(r.diff), source: r.diffPerGame === true ? 'differential' : r.diffPerGame };
   const gp = (r.w || 0) + (r.l || 0);
-  if (gp > 1 && Math.abs(r.diff) > 40) return { value: round1(r.diff / gp), source: 'season total divided by games' };
+  /* college rows carry the season total (the engine reads pointDifferential; config has no diffIsTotal for them). Once
+     the engine divides for itself (L.diffIsTotal) the figure is already per game. Without a league, the old size test. */
+  const total = L ? (L.standingsMode === 'conferences' && !L.diffIsTotal) : (gp > 1 && Math.abs(r.diff) > 40);
+  if (total && gp > 0) return { value: round1(r.diff / gp), source: 'season total divided by games' };
   return { value: round1(r.diff), source: 'differential' };
 }
 const streakOf = s => { const m = /^([WL])(\d+)$/.exec(String(s || '')); return m ? { type: m[1], count: +m[2], text: m[1] + m[2] } : null; };
@@ -501,7 +518,7 @@ const CLINCH = { x: 'Clinched playoff spot', y: 'Clinched division', z: 'Clinche
 function zoneFor(L, pos) { const pl = L.playoffLine || []; if (!pl.length || L.standingsMode === 'conferences') return null; if (pos <= pl[0]) return 'playoff'; if (pl[1] && pos <= pl[1]) return 'play-in'; return 'out'; }
 const ordinal = n => { n = +n; if (!n) return null; const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 function standingRow(L, r, ctx) {
-  const m = perGameMargin(r);
+  const m = perGameMargin(r, L);
   return { position: r.pos, team: teamModel(L, r, ctx), wins: r.w, losses: r.l, pct: { value: r.w + r.l ? Math.round(r.w / (r.w + r.l) * 1000) / 1000 : null, text: r.w + r.l ? (r.w / (r.w + r.l)).toFixed(3).replace(/^0/, '') : null },
     gamesBehind: str(r.gb) === '-' ? '0' : str(r.gb), home: str(r.home), road: str(r.road), conference: str(r.conf), last10: str(r.l10), streak: streakOf(r.strk), pointsFor: round1(r.ppg), pointsAgainst: round1(r.opp),
     margin: m.value, marginSource: m.source, seed: r.seed || null, zone: zoneFor(L, r.pos), clinch: r.clinch ? { code: r.clinch, label: CLINCH[String(r.clinch).toLowerCase()] || null } : null };
@@ -539,7 +556,10 @@ shape.team = function (L, id, raw, ctx) {
   const whole = played > 0 && (!r || played === r.w + r.l); const pr = v => { const m = /^(\d+)-(\d+)$/.exec(String(v || '')); return m ? [+m[1], +m[2]] : null; };
   let home = null, road = null, neutral = null, splitSource = null;
   if (whole) { home = wl(tally.home); road = wl(tally.road); neutral = wl(tally.neutral); splitSource = 'schedule'; }
-  else if (r) { home = str(r.home); road = str(r.road); const h = pr(home), a = pr(road); if (h && a && r.w - h[0] - a[0] >= 0 && r.l - h[1] - a[1] >= 0) neutral = `${r.w - h[0] - a[0]}-${r.l - h[1] - a[1]}`; splitSource = 'standings'; }
+  else if (r) { home = str(r.home); road = str(r.road); const h = pr(home), a = pr(road);
+    if (h && a && h[0] + h[1] + a[0] + a[1] === 0 && r.w + r.l > 0) { home = null; road = null; }   // the feed gave no split: say nothing rather than "0-0, 0-0, all neutral"
+    else if (h && a && r.w - h[0] - a[0] >= 0 && r.l - h[1] - a[1] >= 0) neutral = `${r.w - h[0] - a[0]}-${r.l - h[1] - a[1]}`;
+    splitSource = home || road ? 'standings' : null; }
   const record = { text: recText, wins, losses, home, road, neutral, conference: (r && str(r.conf)) || null, last10, streak, splitSource };
   const liveRow = rows.find(x => x.status === 'live') || null; const nextRow = rows.find(x => x.status === 'pre') || null; const lastRow = rows.filter(x => x.status === 'final' && x.home.score != null).slice(-1)[0] || null;
   const hubPs = hubTeamPlayers(raw.hub, L, team.abbr); const hubById = {}; hubPs.forEach(p => { hubById[String(p.id)] = p; });
@@ -550,7 +570,7 @@ shape.team = function (L, id, raw, ctx) {
     return { player: p, height: str(a.displayHeight), weight: str(a.displayWeight), age: a.age || null, classYear: /^ncaa/.test(L.key) ? str(a.experience && (a.experience.displayValue || a.experience.abbreviation)) : null,
       stats: s ? { gp: num(s.gp), pts: num(s.pts), reb: num(s.reb), ast: num(s.ast) } : null, injury: injBy[String(a.id)] || null }; });
   const leaders = ['pts', 'reb', 'ast'].map(k => { const top = hubPs.filter(p => p.s && p.s[k] != null).sort((a, b) => b.s[k] - a.s[k])[0]; return top ? { key: k, label: STATS[k][1], player: hubPlayer(L, top, ctx), value: top.s[k], text: fmtStat(top.s[k], 'num') } : null; }).filter(Boolean);
-  const m = perGameMargin(r); const per = (key, label, v, unit) => ({ key, label, long: label, value: v, text: fmtStat(v, unit), unit });
+  const m = perGameMargin(r, L); const per = (key, label, v, unit) => ({ key, label, long: label, value: v, text: fmtStat(v, unit), unit });
   const teamStats = r ? [per('pointsFor', 'Points per game', round1(r.ppg), 'num'), per('pointsAgainst', 'Points allowed per game', round1(r.opp), 'num'), per('margin', 'Margin per game', m.value, 'plusminus')].filter(s => s.value != null) : [];
   const rk = raw.rankings && raw.rankings.ranks && raw.rankings.ranks.find(q => q.team.id === id); const grp = r && st.groups.find(g => g.name === r.group);
   const college = L.standingsMode === 'conferences';
@@ -603,7 +623,10 @@ shape.player = function (L, id, raw, ctx) {
   const gl = raw.gamelog || {}; const logRows = []; const logKeys = [];
   (gl.labels || []).forEach(l => { const k = LABEL_KEY[l]; if (k && !logKeys.includes(k)) logKeys.push(k); });
   (gl.seasonTypes || []).forEach(stp => { if (/pre/i.test(stp.displayName || '')) return; (stp.categories || []).forEach(c => (c.events || []).forEach(e => { const ev = (gl.events || {})[e.eventId]; if (!ev) return;
-    logRows.push({ gameId: String(e.eventId), when: when(ev.gameDate), seasonType: str(stp.displayName), opponent: ev.opponent ? teamModel(L, fromEspnTeam(ev.opponent), ctx) : null, isHome: ev.atVs !== '@', result: str(ev.gameResult), score: str(ev.score), stats: cellsFrom(gl.labels, e.stats) }); })); });
+    if (/all-star|rising stars/i.test(ev.eventNote || '') || (ev.team && ev.team.isAllStar)) return;
+    /* the log's opponent carries a full name and an abbreviation only; the short name comes from the team list */
+    const opp = ev.opponent ? teamModel(L, Object.assign(fromEspnTeam(ev.opponent), { short: ev.opponent.shortDisplayName || ev.opponent.name || null }), ctx) : null;
+    logRows.push({ gameId: String(e.eventId), when: when(ev.gameDate), seasonType: str(stp.displayName), opponent: opp, isHome: !/^(@|at)$/i.test(String(ev.atVs || '').trim()), result: str(ev.gameResult), score: str(ev.score), stats: cellsFrom(gl.labels, e.stats) }); })); });
   logRows.sort((x, y) => Date.parse((y.when || {}).iso || 0) - Date.parse((x.when || {}).iso || 0));
   const reg = logRows.filter(r => !/post|play/i.test(r.seasonType || ''));
   const cut = (key, label, rows) => { const s = averageRows(rows); return s ? { key, label, games: rows.length, stats: s } : null; };
@@ -631,7 +654,7 @@ shape.leaders = function (L, hub, opts, ctx) {
   const maxG = Math.max(1, ...ps.map(p => (p.s || {}).gp || 0)); const minGames = Math.max(1, Math.ceil(maxG * 0.5)), minMinutes = /^ncaa/.test(L.key) ? 10 : 12;
   const hk = HUB_KEY[stat]; const att = { fgPct: ['fga', 4], tpPct: ['tpa', 2], ftPct: ['fta', 2] }[stat];
   const qual = p => { const s = p.s || {}; return (s.gp || 0) >= minGames && (s.min || 0) >= minMinutes && s[hk] != null && (!att || (s[att[0]] || 0) >= att[1]); };
-  const limit = (opts && opts.limit) || 50; const unit = statDef(stat).unit;
+  const limit = Math.max(1, Math.floor(+(opts && opts.limit)) || 50); const unit = statDef(stat).unit;
   const rows = ps.filter(p => (!rookies || p.rookie) && qual(p)).sort((a, b) => b.s[hk] - a.s[hk]).slice(0, limit).map((p, i) => ({ rank: i + 1, player: hubPlayer(L, p, ctx), team: teamByAbbr(L, p.team, ctx, p.teamName), value: p.s[hk], text: fmtStat(p.s[hk], unit), unit, games: p.s.gp || null, line: lineFromHub(p.s), rookie: !!p.rookie }));
   return Object.assign(base, { season: str(lg.label), seasonFinal: !!lg.final, rookies, rookiesAvailable, qualifier: { minGames, minMinutes, text: `At least ${minGames} games and ${minMinutes} minutes a game` }, rows, empty: !rows.length, error: null, updatedAt: stamp(hub.updated, 'data/leaders.json') });
 };
@@ -748,7 +771,7 @@ shape.today = function (raw, ctx) {
    turns every forecast into a near certainty, so the rows are put on a per-game footing first. Safe to run twice. */
 async function forecastCtxFor(L, ymd) {
   const c = await soft(HW.forecastCtx(L, ymd)); if (!c) return null;
-  [c.cur, c.prior].forEach(st => { if (st && st.byId) Object.values(st.byId).forEach(r => { const m = perGameMargin(r); if (m.value != null) r.diff = m.value; }); });
+  [c.cur, c.prior].forEach(st => { if (st && st.byId) Object.values(st.byId).forEach(r => { const m = perGameMargin(r, L); if (m.value != null) { r.diff = m.value; r.diffPerGame = m.source; } }); });   // the mark keeps a second pass from dividing again
   return c;
 }
 
@@ -791,14 +814,23 @@ function fxGet(fn, key) { const set = (root.RVFIX.vm && root.RVFIX.vm[fn]) || {}
 const isEmptyAsk = (...a) => a.some(v => v === 'empty' || (isObj(v) && v.fixture === 'empty'));
 
 /* ============================== the public functions ============================== */
+const validYmd = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(v + 'T12:00:00Z').toISOString().slice(0, 10) === v;
 const leagueList = league => (league && league !== 'all' && LEAGUES[league] ? [league] : ORDER.slice());
 const fail = (fn, over, e) => finish(emptyOf(fn, over, 'error', String((e && e.message) || e)));
 
 async function today(opts) {
   opts = opts || {}; await FX.ready;
-  if (FX.on) return fxGet('today', isEmptyAsk(opts.league, opts) ? 'empty' : (opts.fixture || 'default'));
+  if (FX.on) {
+    const blank = isEmptyAsk(opts.league, opts); const v = fxGet('today', blank ? 'empty' : (opts.fixture || 'default'));
+    if (blank || opts.fixture) return v;
+    /* the league strip and the day switch must do something offline: another day has no games (the "quiet" slate), and
+       one league keeps only its own rows, as the live path does */
+    if (validYmd(opts.date) && opts.date !== v.date) { const q = fxGet('today', 'quiet'); if (!q.error) v.leagues = q.leagues; v.date = opts.date; v.day = whenDay(opts.date, { ref: realToday() }); v.isToday = false; }
+    if (opts.league && LEAGUES[opts.league]) { const lk = opts.league; v.league = lk; v.leagues = v.leagues.filter(l => l.league === lk || (lk === 'wnba' && l.league === 'unrivaled')); v.myTeams = v.myTeams.filter(m => m.team && m.team.league === lk); v.topScorers = v.topScorers.filter(s => s.league === lk); }
+    return v;
+  }
   try {
-    const now = realToday(), ymd = opts.date || now, lks = leagueList(opts.league); const follows = readFollows();
+    const now = realToday(), ymd = validYmd(opts.date) ? opts.date : now, lks = leagueList(opts.league); const follows = readFollows();
     const mine = follows.teams.filter(f => lks.includes(f.league)); const myLks = [...new Set(mine.map(f => f.league))];
     const [ctx, boards, todayBoards, standings, scheds, hub, recruits, feed, unr] = await Promise.all([
       baseCtx(lks),
