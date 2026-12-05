@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>RIVL next: view model check</title>
+<style>body{font:14px/1.4 system-ui,sans-serif;margin:12px}pre{white-space:pre-wrap;word-break:break-word;font-size:12px}.ok{color:#0a7a2f}.bad{color:#b00020;font-weight:600}li{font:12px ui-monospace,monospace}</style>
+</head>
+<body>
+<h1>RIVL next: view model check</h1>
+<p>A developer check page, not a design. It calls every RV function and lists each required field as pass or fail.
+<a href="?">Fixtures</a> | <a href="?live=1">Live (real ESPN and the app's saved follows)</a> | <a href="?tz=America/Chicago">Fixtures, Central time</a></p>
+<p id="mode"></p><p id="sum">Running...</p>
+<div id="out"></div>
+<script src="../config.js"></script>
+<script src="../js/core.js"></script>
+<script src="../js/rating.js"></script>
+<script src="vm.js"></script>
+<script>
+(async function () {
+  var q = new URLSearchParams(location.search), live = q.get('live') === '1', out = document.getElementById('out');
+  if (q.get('tz')) RV.config.timeZone = q.get('tz');
+  var el = function (tag, text, cls) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+  var results = [], cases;
+  window.RVCHECK = { done: false, live: live, results: results };
+  if (!live) { await RV.useFixtures(true); cases = RV.fixtureCases(); }
+  else {
+    /* live: start from Today and follow real ids out of it, so nothing here is hard coded to a season */
+    var t = await RV.today(), g = null, tm = null, pl = null;
+    t.leagues.forEach(function (l) { l.games.forEach(function (x) { if (!g && l.league !== 'unrivaled' && x.status !== 'pre') g = x; }); });
+    t.leagues.forEach(function (l) { if (!g && l.league !== 'unrivaled' && l.games[0]) g = l.games[0]; });
+    if (t.myTeams[0]) tm = t.myTeams[0].team; else if (g) tm = g.home;
+    if (t.topScorers[0] && t.topScorers[0].rows[0]) pl = t.topScorers[0].rows[0].player;
+    cases = [{ fn: 'today', args: [{}], label: 'Today', value: t }, { fn: 'today', args: [{ league: 'nba', date: RV._util.addDays(t.date, -1) }], label: 'Yesterday, NBA only' }];
+    if (g) cases.push({ fn: 'game', args: [g.league, g.id], label: g.away.short + ' at ' + g.home.short }, { fn: 'gameReel', args: [g.league, g.id], label: 'Reel for that game' });
+    if (tm) cases.push({ fn: 'team', args: [tm.league, tm.id], label: tm.name });
+    if (pl) cases.push({ fn: 'player', args: [pl.league, pl.id], label: pl.name.full });
+    ['nba', 'wnba', 'ncaam', 'ncaaw'].forEach(function (lk) { cases.push({ fn: 'leaders', args: [lk], label: lk }, { fn: 'standings', args: [lk], label: lk }); });
+    cases.push({ fn: 'leaders', args: ['nba', { stat: 'reb', rookies: true }], label: 'NBA rookies, rebounds' }, { fn: 'recruits', args: [{}], label: 'Boys' }, { fn: 'recruits', args: [{ gender: 'girls' }], label: 'Girls' }, { fn: 'unrivaled', args: [{}], label: 'Unrivaled' }, { fn: 'stories', args: [], label: 'Stories' });
+    cases.push({ fn: 'game', args: ['nba', '1'], label: 'A game that does not exist' }, { fn: 'team', args: ['nba', '99999'], label: 'A team that does not exist' }, { fn: 'player', args: ['nba', '1'], label: 'A player that does not exist' });
+  }
+  document.getElementById('mode').textContent = (live ? 'LIVE' : 'FIXTURES') + ' | time zone ' + (RV.config.timeZone || HW.TZ) + ' | follows: ' + JSON.stringify(RV.follows.all().teams.length) + ' teams, ' + RV.follows.all().players.length + ' players';
+  var bad = 0;
+  for (var i = 0; i < cases.length; i++) {
+    var c = cases[i], v, err = null, t0 = performance.now();
+    try { v = c.value || await RV[c.fn].apply(RV, c.args || []); } catch (e) { err = String(e && e.stack || e); v = null; }
+    var checks = v ? RV.check(c.fn, v) : [], stray = v ? RV.strays(v) : [], fails = checks.filter(function (k) { return !k.ok; });
+    var ok = !err && v && !fails.length && !stray.length; if (!ok) bad++;
+    results.push({ fn: c.fn, args: c.args, label: c.label, ok: ok, empty: v ? v.empty : null, error: err || (v && v.error) || null, fails: fails, strays: stray.slice(0, 5), checked: checks.length, ms: Math.round(performance.now() - t0) });
+    var d = el('details'), s = el('summary', (ok ? 'PASS ' : 'FAIL ') + 'RV.' + c.fn + '(' + (c.args || []).map(function (a) { return JSON.stringify(a); }).join(', ') + ')  ' + c.label + '  [' + (checks.length - fails.length) + '/' + checks.length + ' fields' + (v && v.empty ? ', empty' : '') + (v && v.error ? ', error ' + v.error.code : '') + ']', ok ? 'ok' : 'bad');
+    d.appendChild(s); var ul = el('ul');
+    if (err) ul.appendChild(el('li', 'threw: ' + err, 'bad'));
+    stray.slice(0, 5).forEach(function (p) { ul.appendChild(el('li', 'FAIL empty string or undefined at ' + p, 'bad')); });
+    checks.forEach(function (k) { ul.appendChild(el('li', (k.ok ? 'pass ' : 'FAIL ') + k.path + (k.notNull ? ' (not null)' : '') + '  x' + k.checked + (k.detail ? '  ' + k.detail : ''), k.ok ? 'ok' : 'bad')); });
+    d.appendChild(ul); d.appendChild(el('pre', v ? JSON.stringify(v, null, 1) : 'no value')); out.appendChild(d);
+  }
+  document.getElementById('sum').textContent = (cases.length - bad) + ' of ' + cases.length + ' calls passed every required field.';
+  document.getElementById('sum').className = bad ? 'bad' : 'ok';
+  window.RVCHECK.done = true; window.RVCHECK.bad = bad;
+})();
+</script>
+</body>
+</html>
