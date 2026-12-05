@@ -4,6 +4,22 @@
 
 Open `index.html` (hub). `?fx=1` is sample data. `?theme=light|dark` is for review only; the app follows the phone.
 
+## Last list before the owner's phone
+
+- **Hub** opens on live data; its links carry `fx=1` only after the reviewer switches to sample data.
+- **No id, no link.** A row, tile or table name whose player or team has no id is drawn as plain content (one check, `hasId`, behind `playerHref` and `teamHref`).
+- **Name rule for teams** (`AR.tname`, `AR.tnameHtml`): a college team always carries its gender word ("USC Men", "SC Women") and that word is never cut; the school drops to its abbreviation first. Applies to the Today hero, game header, Watch bubbles and cards, team page rows and a college player's header. Lists under a "Men's College" or "Women's College" heading leave the word to the heading.
+- **Name rule for people and rows:** a row title wraps to two lines instead of being cut; box score and game log names wrap or use the wider name column.
+- **Fit rule** (`AR.fit`, `data-fit`): text that may not fit carries shorter versions, tried in order after drawing: opponent's abbreviation, then no channel, then no weekday. Dates and times are never cut; an injury row leads with "Back Dec 9".
+- **Unrivaled hero** shows the first listed tip time; "TBD" only when no game has a time.
+- **Record card:** Neutral is hidden at 0-0, "Last 10" needs ten games played, a one game streak reads "Won 1".
+- **Player chart:** a value label the average line would cross moves inside its bar, or above the line when the bar is short.
+- **Skeletons** for Search (tiles) and Watch match their final layout, and Search shows the tile skeleton while it waits.
+- **Roster:** the points column shows only when at least half the roster has a figure; every row shows number and position; a player with none says "No games".
+- **One number formatter** (`AR.num`): per-game averages always one decimal ("16.0", "6.0"), whole counts whole, percentages one decimal.
+
+Checked with fixtures at 360, 390 and 430 and with every image forced to fail: no cut text in any of the named places, no link with a missing id.
+
 ## Live round (after the first look with real ESPN data)
 
 - **Live by default.** Every page fetches live data when opened by its address. Sample data is used only with `?fx=1`. Nothing stored by the hub is read. The cause of the failed team page: the link used `league=` while the pages read only `l=`, so it asked for NBA team 2579. Every page now reads both `l=` and `league=`. Separately, the old rule that switched a page to sample data after a failed live call is removed.

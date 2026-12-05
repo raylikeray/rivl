@@ -150,6 +150,27 @@ AR.roll = function (el, text) {
   el.innerHTML = text.split('').map(function (ch, i) { var was = old[i - pad]; return '<span class="d' + (ch === '-' ? ' sep' : '') + (was !== ch ? ' is-roll' : '') + '">' + esc(ch) + '</span>'; }).join('');
 };
 AR.words = function (text) { return String(text == null ? '' : text).split(/\s+/).filter(Boolean).map(function (w) { return w.split(/(?<=-)/).map(function (x) { return '<span class="w">' + esc(x) + '</span>'; }).join(''); }).join(' '); };
+/* ONE number formatter. avg: a per-game average, always one decimal. count: a whole number. pct: one decimal and a sign. */
+AR.num = function (v, kind) {
+  if (v == null || v === '') return null; var n = typeof v === 'number' ? v : parseFloat(String(v).replace('%', '')); if (!isFinite(n)) return String(v);
+  if (kind === 'count') return String(Math.round(n));
+  if (kind === 'pct') return n.toFixed(1) + '%';
+  if (kind === 'plusminus') return (n > 0 ? '+' : '') + n.toFixed(1);
+  return n.toFixed(1);
+};
+/* NAME RULE for teams. A college team always carries its gender word ("USC Men"), and that word is never the part
+   that gets cut: the school is shortened to its abbreviation first. A pro team shows its short name.
+   AR.tname gives the text; AR.tnameHtml gives a one-line form where only the school can end in an ellipsis. */
+AR.school = function (t, room) { var n = (t && (t.short || t.location || t.name)) || 'TBD'; return room && n.length > room && t.abbr ? t.abbr : n; };
+AR.tname = function (t, room) { t = t || {}; var g = t.gender ? ' ' + t.gender : ''; return AR.school(t, room ? room - g.length : 0) + g; };
+AR.tnameHtml = function (t, room) { t = t || {}; return '<span class="cut">' + esc(AR.school(t, room ? room - (t.gender ? t.gender.length + 1 : 0) : 0)) + '</span>' + (t.gender ? '<span class="gw">' + esc(t.gender) + '</span>' : ''); };
+/* FIT RULE. An element with data-fit holds shorter versions of its text, longest first. After drawing, the first
+   version that fits its box is used, so text is shortened by rule (abbreviation, then dropping the channel) and
+   only cut as the very last step. */
+AR.fit = function (root) { [].forEach.call((root || document).querySelectorAll('[data-fit]'), function (el) {
+  var list; try { list = JSON.parse(el.getAttribute('data-fit')); } catch (e) { return; }
+  for (var i = 0; i < list.length; i++) { el.textContent = list[i]; if (el.scrollWidth <= el.clientWidth + 1) break; } }); };
+AR.fitAttr = function (list) { var seen = {}, out = list.filter(function (x) { if (!x || seen[x]) return false; seen[x] = 1; return true; }); return ' data-fit="' + esc(JSON.stringify(out)) + '"'; };
 AR.live = function (text) { return '<span class="live"><i class="pulse"></i>' + esc(text) + '</span>'; };
 AR.watch = function (href, label) { return '<a class="watch" href="' + href + '">' + AR.ico('play') + esc(label || 'Watch') + '</a>'; };
 AR.follow = function (on, what, key) {
@@ -178,7 +199,7 @@ AR.find = function (o) {
 };
 
 /* A team tile: a solid team colour tile, used where the team itself is the answer. */
-AR.teamTile = function (team, inner, href, cls) { var f = AR.field(team || {}); if (typeof inner === 'function') { AR.onField = true; inner = inner(); AR.onField = false; } return '<a class="tile tile--team ' + (cls || '') + '" style="' + f.style + '" href="' + href + '">' + inner + '</a>'; };
+AR.teamTile = function (team, inner, href, cls) { var f = AR.field(team || {}); if (typeof inner === 'function') { AR.onField = true; inner = inner(); AR.onField = false; } return href ? '<a class="tile tile--team ' + (cls || '') + '" style="' + f.style + '" href="' + href + '">' + inner + '</a>' : '<div class="tile tile--team ' + (cls || '') + '" style="' + f.style + '">' + inner + '</div>'; };
 
 /* ============================== section block ============================== */
 AR.sec = function (title, body, o) {
@@ -207,8 +228,8 @@ AR.row = function (o) {
   return '<' + tag + ' class="lr' + (o.tall ? ' lr--tall' : '') + (o.cls ? ' ' + o.cls : '') + '"' + (o.href && !o.over ? ' href="' + o.href + '"' : '') + '>' +
     (o.over && o.href ? '<a class="sr-go" href="' + o.href + '" aria-label="' + esc(o.title) + '"></a>' : '') +
     (o.rank != null ? '<span class="lr-rank">' + esc(o.rank) + '</span>' : '') + (o.lead || '') +
-    '<span class="lr-main"><span class="lr-t cut" style="display:block">' + esc(o.title) + (o.titleNote ? ' <span class="q s">' + esc(o.titleNote) + '</span>' : '') + '</span>' +
-    (o.sub ? '<span class="lr-s cut" style="display:block">' + esc(o.sub) + '</span>' : '') + (o.extra || '') + '</span>' +
+    '<span class="lr-main">' + (o.titleHtml ? '<span class="lr-t lr-t--fx">' + o.titleHtml + (o.titleNote ? '<span class="q s gw">' + esc(o.titleNote) + '</span>' : '') + '</span>' : '<span class="lr-t clamp2">' + AR.words(o.title) + (o.titleNote ? ' <span class="q s">' + esc(o.titleNote) + '</span>' : '') + '</span>') +
+    (o.sub ? '<span class="lr-s cut" style="display:block"' + (o.subFit ? AR.fitAttr([o.sub].concat(o.subFit)) : '') + '>' + esc(o.sub) + '</span>' : '') + (o.extra || '') + '</span>' +
     (o.value != null || o.word || o.end ? '<span class="lr-end">' + (o.end || '') + (o.word ? '<span class="lr-word">' + esc(o.word) + '</span>' : '') + (o.value != null ? AR.n(o.value, 'cell') : '') + (o.valueNote ? '<span class="q">' + esc(o.valueNote) + '</span>' : '') + '</span>' : '') +
     (o.chev ? AR.ico('chev', 'ico--s chev') : '') + (o.below ? '<span class="lr-below">' + o.below + '</span>' : '') + '</' + tag + '>';
 };
@@ -222,14 +243,16 @@ AR.gameHref = function (g) { return AR.to('game.html', { l: g.league, id: g.id }
 AR.scoreRow = function (g, o) {
   o = o || {}; if (o.board) AR.surface = tok('--board'); if (o.onField) AR.surface = o.onField;
   g = Object.assign({}, g, { home: g.home || { tbd: true }, away: g.away || { tbd: true }, start: g.start || {} });
-  var nm = function (t) { var n = t.short || t.name || 'TBD'; return (o.size || 'row') === 'row' && n.length > 18 && t.abbr ? t.abbr : n; };
+  /* in a list under a league heading (o.ctx) the heading says Men or Women; everywhere else each college name carries the word */
+  var gw = function (t) { return t.gender && !o.ctx ? t.gender : ''; };
+  var nm = function (t) { var n = t.short || t.name || 'TBD'; return (o.size || 'row') === 'row' && (n + ' ' + gw(t)).length > 18 && t.abbr ? t.abbr : n; };
   var size = o.size || 'row', ks = AR.keys(g.away, g.home), live = g.status === 'live', fin = g.status === 'final', pre = !live && !fin;
   var nsize = size === 'row' ? 'row' : size;
   function line(t, k, other) {
     var lost = fin && !t.winner && other.winner, score = (live || fin) && t.score != null ? AR.n(t.score, nsize, { roll: size !== 'row', id: o.ids ? o.ids + (t === g.home ? 'h' : 'a') : null }) : '';
     var rk = t.rank ? '<span class="rk">' + t.rank + '</span>' : '', rec = t.record && (pre || size === 'hero') ? '<span class="rec">' + esc(t.record) + '</span>' : '';
     return '<div class="sr-t' + (lost ? ' is-lost' : '') + (o.owner && String(o.owner.id) === String(t.id) ? ' is-own' : '') + '">' + keyEl(k) + AR.crest(t, size === 'hero' ? '48' : size === 'plate' ? '40' : '') +
-      '<span class="sr-name">' + (size === 'hero' ? '<span class="clamp2">' + rk + (rk ? ' ' : '') + AR.words(nm(t).length > 26 && t.abbr ? t.abbr : nm(t)) + '</span>' + rec : rk + '<span class="cut">' + esc(nm(t)) + '</span>' + rec) + '</span>' + score + '</div>';
+      '<span class="sr-name">' + (size === 'hero' ? '<span class="clamp2">' + rk + (rk ? ' ' : '') + AR.words((nm(t).length > 26 && t.abbr ? t.abbr : nm(t)) + (gw(t) ? ' ' + gw(t) : '')) + '</span>' + rec : rk + '<span class="cut"' + (t.abbr && t.abbr !== nm(t) ? AR.fitAttr([nm(t), t.abbr]) : '') + '>' + esc(nm(t)) + '</span>' + (gw(t) ? '<span class="gw">' + esc(gw(t)) + '</span>' : '') + rec) + '</span>' + score + '</div>';
   }
   AR.surface = null; var st = '', top = '', tvl = g.tv && g.tv.label ? (g.tv.national && g.tv.national[0] || g.tv.local && g.tv.local[0] || g.tv.label) : null;
   if (size === 'row') {
@@ -250,7 +273,7 @@ AR.scoreRow = function (g, o) {
   var watch = fin && g.hasHighlights && o.watch !== false && size === 'row' ? AR.watch(AR.to('story.html', { l: g.league, game: g.id }), 'Highlights') : '';
   var meta = bits.length || watch ? '<div class="sr-meta"><span class="cut">' + esc(bits.join(', ')) + '</span>' + watch + '</div>' : '';
   if (o.board) AR.surface = tok('--board'); if (o.onField) AR.surface = o.onField; var lines = line(g.away, ks[0], g.home) + line(g.home, ks[1], g.away); AR.surface = null;
-  var long = size === 'hero' && Math.max(nm(g.away).length, nm(g.home).length) > 10;
+  var long = size === 'hero' && Math.max((nm(g.away) + ' ' + gw(g.away)).length, (nm(g.home) + ' ' + gw(g.home)).length) > 10;
   return '<div class="sr sr--' + size + (long ? ' is-long' : '') + '" data-game="' + esc(g.id) + '">' + (o.link === false ? '' : '<a class="sr-go" href="' + AR.gameHref(g) + '" aria-label="' + esc(nm(g.away) + ' at ' + nm(g.home) + ', ' + (g.statusText || '')) + '"></a>') +
     top + '<div class="sr-teams">' + lines + '</div>' + st + meta + '</div>';
 };
@@ -305,8 +328,12 @@ AR.flow = function (game) {
 AR.bars = function (items, team, o) {
   o = o || {}; if (!items.length) return ''; var k = AR.key(team || {}).color || tok('--ink'), W = chartW(), H = 150, base = 112, top = 22, n = items.length, slot = W / n, bw = Math.min(34, slot - 8);
   var mx = Math.max.apply(0, items.map(function (i) { return i.value || 0; }).concat(o.avg || 0)) || 1, y = function (v) { return base - (v / mx) * (base - top); };
-  var bars = items.map(function (it, i) { var cx = slot * i + slot / 2, yy = y(it.value || 0);
-    return '<rect class="chart-bar" style="--i:' + i + '" x="' + (cx - bw / 2).toFixed(1) + '" y="' + yy.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, base - yy).toFixed(1) + '" rx="2" fill="' + k + '"/><text x="' + cx.toFixed(1) + '" y="' + (yy - 5).toFixed(1) + '" text-anchor="middle" class="val">' + esc(it.text) + '</text><text x="' + cx.toFixed(1) + '" y="' + (base + 15) + '" text-anchor="middle" class="tk">' + esc(it.label || '') + '</text>' + (it.sub ? '<text x="' + cx.toFixed(1) + '" y="' + (base + 31) + '" text-anchor="middle" class="tk' + (it.sub === 'W' ? ' b' : '') + '">' + esc(it.sub) + '</text>' : ''); }).join('');
+  var ay = o.avg ? y(o.avg) : null, kink = inkOn(k);
+  var bars = items.map(function (it, i) { var cx = slot * i + slot / 2, yy = y(it.value || 0), ly = yy - 5, inside = false;
+    /* a label is 13 px tall and sits on the bar. If the dashed average line would cross it, it moves inside the bar
+       (in the ink the contrast rule picks), or above the line when the bar is too short to hold it. */
+    if (ay != null && ay > ly - 14 && ay < ly + 4) { if (base - yy >= 22 && ay < yy + 2) { ly = yy + 15; inside = true; } else if (base - yy >= 22 && ay >= yy + 2 && ay < yy + 19) { ly = Math.min(ay, yy) - 6; } else ly = Math.min(ay, yy) - 6; }
+    return '<rect class="chart-bar" style="--i:' + i + '" x="' + (cx - bw / 2).toFixed(1) + '" y="' + yy.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, base - yy).toFixed(1) + '" rx="2" fill="' + k + '"/><text x="' + cx.toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="middle" class="val"' + (inside ? ' style="fill:' + kink + '"' : '') + '>' + esc(it.text) + '</text><text x="' + cx.toFixed(1) + '" y="' + (base + 15) + '" text-anchor="middle" class="tk">' + esc(it.label || '') + '</text>' + (it.sub ? '<text x="' + cx.toFixed(1) + '" y="' + (base + 31) + '" text-anchor="middle" class="tk' + (it.sub === 'W' ? ' b' : '') + '">' + esc(it.sub) + '</text>' : ''); }).join('');
   var avg = o.avg ? '<line x1="0" x2="' + W + '" y1="' + y(o.avg).toFixed(1) + '" y2="' + y(o.avg).toFixed(1) + '" class="avg"/>' : '';
   return '<figure class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(o.label || 'Last games') + '">' + bars + avg + '<line x1="0" x2="' + W + '" y1="' + base + '" y2="' + base + '" class="base"/></svg>' + (o.avg ? '<figcaption class="chart-cap"><span><i class="avg-key"></i>' + esc(o.avgLabel || 'Season average') + '</span></figcaption>' : '') + '</figure>';
 };
@@ -320,27 +347,27 @@ AR.sheet = function (title, body) {
 };
 AR.closeSheet = function () { var el = document.querySelector('.sheet-wrap'); if (el) el.remove(); };
 /* swap the content under a segmented control with a short cross-slide */
-AR.swap = function (el, html) { if (!el) return; el.innerHTML = html; el.classList.remove('is-swap'); void el.offsetWidth; el.classList.add('is-swap'); };
+AR.swap = function (el, html) { if (!el) return; el.innerHTML = html; AR.fit(el); el.classList.remove('is-swap'); void el.offsetWidth; el.classList.add('is-swap'); };
 
 /* ============================== stat table ============================== */
 /* cols: RV columns. rows: [{name, sub, href, stats, wide, sum}]. Points is always the second, pinned column. */
 AR.table = function (cols, rows, o) {
   o = o || {}; var pts = cols.filter(function (c) { return c.key === 'pts'; })[0], rest = cols.filter(function (c) { return c.key !== 'pts'; }), fmt = window.RV && RV.fmt && RV.fmt.stat;
-  function cell(c, r) { var v = r.stats ? r.stats[c.key] : null; if (v == null) return '0' === String(v) ? '0' : '<span class="q">-</span>'; var t = fmt ? fmt(v, c.unit) : v; return esc(t == null ? v : t); }
+  function cell(c, r) { var v = r.stats ? r.stats[c.key] : null; if (v == null) return '<span class="q">-</span>'; var t = o.avg && c.unit === 'num' ? AR.num(v, 'avg') : fmt ? fmt(v, c.unit) : v; return esc(t == null ? v : t); }
   var head = '<tr><th class="c-name">' + esc(o.first || 'Player') + '</th>' + (pts ? '<th class="c-pts" title="' + esc(pts.long || 'Points') + '">' + esc(pts.label || 'PTS') + '</th>' : '') + rest.map(function (c) { return '<th title="' + esc(c.long || c.label) + '">' + esc(c.label) + '</th>'; }).join('') + '</tr>';
   var body = rows.map(function (r) {
-    var name = '<td class="c-name">' + (r.href ? '<a href="' + r.href + '">' : '') + '<span class="cut">' + (r.key ? keyEl(r.key) : '') + esc(r.name) + '</span>' + (r.sub ? '<span class="q cut">' + esc(r.sub) + '</span>' : '') + (r.href ? '</a>' : '') + '</td>';
+    var name = '<td class="c-name">' + (r.href ? '<a href="' + r.href + '">' : '') + '<span class="clamp2">' + (r.key ? keyEl(r.key) : '') + AR.words(r.name) + '</span>' + (r.sub ? '<span class="q cut">' + esc(r.sub) + '</span>' : '') + (r.href ? '</a>' : '') + '</td>';
     if (r.wide) return '<tr>' + name + '<td class="c-wide" colspan="' + (rest.length + (pts ? 1 : 0)) + '">' + esc(r.wide) + '</td></tr>';
     return '<tr' + (r.sum ? ' class="is-sum"' : '') + '>' + name + (pts ? '<td class="c-pts">' + cell(pts, r) + '</td>' : '') + rest.map(function (c) { return '<td>' + cell(c, r) + '</td>'; }).join('') + '</tr>';
   }).join('');
-  return '<div class="tbl' + (o.narrow ? ' tbl--narrow' : '') + '" tabindex="0" role="region" aria-label="' + esc(o.label || 'Stats table') + '"><table><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
+  return '<div class="tbl' + (o.narrow ? ' tbl--narrow' : '') + (o.wide ? ' tbl--wide' : '') + '" tabindex="0" role="region" aria-label="' + esc(o.label || 'Stats table') + '"><table><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
 };
 
 /* ============================== story circle ============================== */
 AR.story = function (s, href) {
   var team = s.team || { logo: s.kind === 'team' ? s.image : null, color: s.color, short: s.short };
   var inner = s.kind === 'player' ? AR.av({ photo: s.image, name: { initials: (s.name || '').split(/\s+/).map(function (w) { return w.charAt(0); }).join('').slice(0, 2) } }, null, team) : AR.crest(team);
-  return '<a class="story' + (s.unseen ? '' : ' is-seen') + '" href="' + href + '" aria-label="' + esc(s.name + ', ' + s.clips.length + ' clips') + '"><span class="story-ring"><span class="story-in">' + inner + '</span></span><span class="story-l cut">' + esc(s.short || s.name) + '</span></a>';
+  return '<a class="story' + (s.unseen ? '' : ' is-seen') + '" href="' + href + '" aria-label="' + esc(s.name + ', ' + s.clips.length + ' clips') + '"><span class="story-ring"><span class="story-in">' + inner + '</span></span><span class="story-l clamp2">' + AR.words(s.kind === 'team' && s.team ? AR.tname(s.team, 10) : (s.short || s.name)) + '</span></a>';
 };
 
 /* ============================== skeletons: same boxes as the real thing ============================== */
@@ -356,7 +383,10 @@ AR.sk = function (kind) {
   if (kind === 'game') return AR.ph({}) + box(300) + blk(1, 150, 'Game flow') + blk(2, 48, 'By quarter') + AR.bar('today');
   if (kind === 'field') return AR.ph({}) + '<div class="th"><div class="th-row">' + bar('48px', 48, 1) + bar('104px', 44, 1) + '</div>' + bar('70%', 30, 1) + '<div style="height:6px"></div>' + bar('50%', 18, 1) + '</div>' + box(168) + blk(1, 96) + blk(3) + AR.bar('today');
   if (kind === 'player') return AR.ph({}) + box(250) + '<p class="note">&nbsp;</p>' + blk(4, 48) + AR.bar('today');
-  if (kind === 'search') return AR.bigTitle('Search') + AR.find({}) + '<div style="height:var(--s4)"></div>' + blk(3) + AR.bar('search');
+  var tiles = '<section class="sec"><div class="sec-h">' + bar('45%', 28, 1) + '</div><div class="tiles"><div class="blk sk-box" style="height:154px"></div><div class="blk sk-box" style="height:154px"></div></div></section>';
+  AR.skTiles = tiles;
+  if (kind === 'search') return q.get('q') ? AR.find({ value: q.get('q') }) + '<div style="height:var(--s4)"></div>' + tiles + (q.get('kb') === '1' ? '' : AR.bar('search')) : AR.bigTitle('Search') + AR.find({}) + '<div style="height:var(--s4)"></div>' + blk(3, 60, 'My teams') + AR.bar('search');
+  if (kind === 'watch') return AR.bigTitle('Watch', 'Video only') + box(154) + '<div style="height:var(--s2)"></div><div class="blk rows">' + many(1, 72) + '</div>' + '<section class="sec"><div class="sec-h"><h2 class="sec-t">Highlights</h2></div><div class="blk" style="height:126px"></div></section>' + blk(3, 60, 'Latest clips') + AR.bar('watch');
   if (kind === 'none') return '';
   return '<div class="ph">' + bar('50%', 44, 1) + '</div>' + bar('100%', 52, 1) + blk(2) + blk(4) + AR.bar('today');
 };
@@ -375,6 +405,7 @@ AR.boot = async function (screen, o) {
   /* live by default. Sample data only when the address says ?fx=1. Nothing stored by the hub is read. */
   try { if (AR.fx) await RV.useFixtures(true); await screen(app); }
   catch (e) { console.error(e); app.innerHTML = AR.ph({}) + AR.blk(AR.empty('This page did not load', 'Check the connection and try again.', '<button class="btn" onclick="location.reload()">Try again</button>')); }
+  AR.fit(app);
   app.classList.add('is-first'); setTimeout(function () { app.classList.remove('is-first'); }, 900);
   document.documentElement.setAttribute('data-ready', '1');
 };
