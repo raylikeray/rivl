@@ -489,7 +489,7 @@
   async function viewAfter(lk, teams) {
     const r = current; if (!r) return;
     if (r.name === 'home' || r.name === 'settings') { if (V.feedSync) await V.feedSync(); if (current === r && r.name === 'settings' && V.refresh) { try { await V.refresh(); } catch { } } return; }
-    if (r.name === 'search') { const i = $main.querySelector('#xq'); if (i && i.value && document.activeElement !== i) { quietAt = 0; return quietRender(); } return; }   // an answer on screen is asked again; never while the field is being typed in
+    if (r.name === 'search') { const i = $main.querySelector('#xq'); if (i && i.value && document.activeElement !== i && (!teams || [...teams].some(id => $main.querySelector(`#xres a[href*="#team/${lk}/${id}"]`)))) { quietAt = 0; return quietRender(); } return; }   // an answer on screen is asked again, when it is about one of the two teams (a Saturday of college finals must not redraw every answer every poll); never while the field is being typed in
     if (r.lk !== lk) return;
     if (r.name === 'team') { if (!teams || teams.has(String(r.args[1]))) { quietAt = 0; return quietRender(); } return; }
     if (r.name === 'standings' || r.name === 'stats') return quietRender();
