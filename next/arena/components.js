@@ -173,30 +173,34 @@ AR.row = function (o) {
 };
 
 /* ============================== score row ============================== */
-function vs(g, teamId) { var home = String(g.home.id) === String(teamId), o = home ? g.away : g.home; return { opp: o, text: (g.neutral ? 'vs ' : home ? 'vs ' : 'at ') + o.short, home: home }; }
+function vs(g, teamId) { var H = g.home || {}, A = g.away || {}, home = H.id != null && String(H.id) === String(teamId), o = home ? A : H; return { opp: o, text: (g.neutral ? 'vs ' : home ? 'vs ' : 'at ') + (o.short || o.name || 'TBD'), home: home }; }
+/* the clock is built from its parts, never from a ready-made string */
+AR.clock = function (g) { var c = g && g.clock; return (c && [c.periodLabel, c.display].filter(Boolean).join(' ')) || (g && g.statusText) || 'Live'; };
 AR.vs = vs;
 AR.gameHref = function (g) { return AR.to('game.html', { l: g.league, id: g.id }); };
 AR.scoreRow = function (g, o) {
   o = o || {}; if (o.board) AR.surface = tok('--board');
+  g = Object.assign({}, g, { home: g.home || { tbd: true }, away: g.away || { tbd: true }, start: g.start || {} });
+  var nm = function (t) { return t.short || t.name || 'TBD'; };
   var size = o.size || 'row', ks = AR.keys(g.away, g.home), live = g.status === 'live', fin = g.status === 'final', pre = !live && !fin;
   var nsize = size === 'row' ? 'row' : size;
   function line(t, k, other) {
     var lost = fin && !t.winner && other.winner, score = (live || fin) && t.score != null ? AR.n(t.score, nsize, { roll: size !== 'row', id: o.ids ? o.ids + (t === g.home ? 'h' : 'a') : null }) : '';
     var rk = t.rank ? '<span class="rk">' + t.rank + '</span>' : '', rec = t.record && (pre || size === 'hero') ? '<span class="rec">' + esc(t.record) + '</span>' : '';
     return '<div class="sr-t' + (lost ? ' is-lost' : '') + '">' + keyEl(k) + AR.crest(t, size === 'hero' ? '48' : size === 'plate' ? '40' : '') +
-      '<span class="sr-name">' + (size === 'hero' ? '<span class="cut" style="max-width:100%">' + rk + (rk ? ' ' : '') + esc(t.short) + '</span>' + rec : rk + '<span class="cut">' + esc(t.short) + '</span>' + rec) + '</span>' + score + '</div>';
+      '<span class="sr-name">' + (size === 'hero' ? '<span class="cut" style="max-width:100%">' + rk + (rk ? ' ' : '') + esc(nm(t)) + '</span>' + rec : rk + '<span class="cut">' + esc(nm(t)) + '</span>' + rec) + '</span>' + score + '</div>';
   }
   AR.surface = null; var st = '', top = '', tvl = g.tv && g.tv.label ? (g.tv.national && g.tv.national[0] || g.tv.local && g.tv.local[0] || g.tv.label) : null;
   if (size === 'row') {
     var tv = tvl ? '<span class="q cut" style="max-width:96px">' + esc(tvl) + '</span>' : '';
-    if (live) st = AR.live(g.clock && g.clock.text || g.statusText) + tv;
+    if (live) st = AR.live(AR.clock(g)) + tv;
     else if (fin) st = '<span>' + esc(g.statusText) + '</span>' + (o.day ? '<span class="q">' + esc(g.start.date || g.start.day) + '</span>' : '');
     else if (g.status === 'pre') st = (o.day ? '<span class="q">' + esc(g.start.day) + '</span>' : '') + '<span>' + esc(g.start.timeTbd ? 'Time TBD' : g.start.time) + '</span>' + tv;
-    else st = '<span>' + esc(g.statusText) + '</span>';
+    else st = '<span>' + esc(g.statusText || 'No score') + '</span>' + (g.start.day ? '<span class="q">' + esc(g.start.date || g.start.day) + '</span>' : '');
     st = '<div class="sr-st">' + st + '</div>';
   } else {
     var right = [g.status === 'pre' || fin ? g.start.day : null, tvl].filter(Boolean).join(', ');
-    var left = live ? AR.live(g.clock && g.clock.text || g.statusText) : fin ? '<span>' + esc(g.statusText) + '</span>' :
+    var left = live ? AR.live(AR.clock(g)) : fin ? '<span>' + esc(g.statusText) + '</span>' :
       g.status === 'pre' ? (g.start.timeTbd ? '<span>Time TBD</span>' : AR.n(g.start.time, size, { roll: true })) : '<span>' + esc(g.statusText) + '</span>';
     top = '<div class="sr-top">' + left + '<span class="q cut">' + esc(right) + '</span></div>';
   }
@@ -205,12 +209,12 @@ AR.scoreRow = function (g, o) {
   var watch = fin && g.hasHighlights && o.watch !== false && size === 'row' ? AR.watch(AR.to('story.html', { l: g.league, game: g.id }), 'Highlights') : '';
   var meta = bits.length || watch ? '<div class="sr-meta"><span class="cut">' + esc(bits.join(', ')) + '</span>' + watch + '</div>' : '';
   if (o.board) AR.surface = tok('--board'); var lines = line(g.away, ks[0], g.home) + line(g.home, ks[1], g.away); AR.surface = null;
-  return '<div class="sr sr--' + size + '" data-game="' + esc(g.id) + '">' + (o.link === false ? '' : '<a class="sr-go" href="' + AR.gameHref(g) + '" aria-label="' + esc(g.away.short + ' at ' + g.home.short + ', ' + g.statusText) + '"></a>') +
+  return '<div class="sr sr--' + size + '" data-game="' + esc(g.id) + '">' + (o.link === false ? '' : '<a class="sr-go" href="' + AR.gameHref(g) + '" aria-label="' + esc(nm(g.away) + ' at ' + nm(g.home) + ', ' + (g.statusText || '')) + '"></a>') +
     top + '<div class="sr-teams">' + lines + '</div>' + st + meta + '</div>';
 };
 
 /* two sides, one stat: leaders and team stats on a game page */
-AR.cmpHead = function (away, home) { var ks = AR.keys(away, home); return '<div class="cmp-h"><span>' + keyEl(ks[0]) + esc(away.short) + '</span><span>' + esc(home.short) + keyEl(ks[1]) + '</span></div>'; };
+AR.cmpHead = function (away, home) { away = away || {}; home = home || {}; var ks = AR.keys(away, home); return '<div class="cmp-h"><span>' + keyEl(ks[0]) + esc(away.short || 'TBD') + '</span><span>' + esc(home.short || 'TBD') + keyEl(ks[1]) + '</span></div>'; };
 AR.cmp = function (label, a, h, o) {
   o = o || {}; var side = function (x, up) { return '<span class="cmp-s">' + AR.n(x.text, 'cell', { cls: up ? 'is-up' : '' }) + (x.name ? '<span class="q f cut">' + esc(x.name) + '</span>' : '') + '</span>'; };
   var au = o.up == null ? true : o.up === 'a' || o.up === 'both', hu = o.up == null ? true : o.up === 'h' || o.up === 'both';

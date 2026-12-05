@@ -104,7 +104,7 @@ h1, h2, h3, p { margin: 0; }
 .field .q { color: var(--f-quiet, var(--f-ink)); }
 .field-t { font-size: var(--t-s); font-weight: var(--w-s); margin-bottom: var(--s2); display: flex; align-items: center; gap: var(--s2); }
 .field-lead { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s3); }
-.field-l1 { font-size: var(--t-h); font-weight: var(--w-x); letter-spacing: -0.01em; margin-top: var(--s3); }
+.field-l1 { text-wrap: balance; font-size: var(--t-h); font-weight: var(--w-x); letter-spacing: -0.01em; margin-top: var(--s3); }
 .field-l2 { font-size: var(--t-s); margin-top: var(--s1); }
 .field .figs { margin: var(--s4) calc(var(--s4) * -1) calc(var(--s4) * -1); border-top: 1px solid var(--f-line); }
 .field .fig + .fig { border-left-color: var(--f-line); }

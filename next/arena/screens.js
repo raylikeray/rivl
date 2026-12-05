@@ -33,7 +33,7 @@ S.today = async function (app) {
   if (t.myTeams.length) {
     var list = t.myTeams.slice(0, 4).map(function (m) {
       var tm = m.team, g = m.live || m.next, v = g ? AR.vs(g, tm.id) : null, end = '', sub;
-      if (m.live) { var me = v.home ? g.home : g.away; end = AR.live(g.clock ? g.clock.text : g.statusText) + AR.n(me.score + '-' + v.opp.score, 'cell'); sub = v.text + (g.tv && g.tv.label ? ', ' + g.tv.label : ''); }
+      if (m.live) { var me = v.home ? g.home : g.away; end = AR.live(AR.clock(g)) + AR.n(me.score + '-' + v.opp.score, 'cell'); sub = v.text + (g.tv && g.tv.label ? ', ' + g.tv.label : ''); }
       else if (m.next) { end = AR.n(g.start.timeTbd ? 'TBD' : g.start.time, 'cell') + '<span class="q">' + esc(g.start.day) + '</span>'; sub = v.text + (g.tv && g.tv.label ? ', ' + g.tv.label : '') + (g.neutral ? ', neutral site' : ''); }
       else { sub = 'No game scheduled'; }
       var last = m.last ? '<span class="cut">Last game ' + result(m.last.text) + (m.last.game ? ' ' + esc(AR.vs(m.last.game, tm.id).text) : '') + '</span>' + (m.last.hasHighlights ? AR.watch(AR.to('story.html', { l: tm.league, game: m.last.game.id })) : '') : '';
@@ -51,12 +51,21 @@ S.today = async function (app) {
   h += AR.stamp(t) + AR.bar('today');
   app.innerHTML = t.empty && !lead && !t.myTeams.length ? AR.bigTitle('Today', longDate(t.day.ymd)) + AR.find({ link: AR.to('search.html', { kb: 1 }) }) + sec('Games', blk(AR.empty('No games today', 'Follow a team to see its next game here.', AR.btn('Find a team', AR.to('search.html'))))) + AR.stamp(t) + AR.bar('today') : h;
 
+  var open = {}, shown = t;
   function games(m) {
+    shown = m;
     var el = document.getElementById('games'); if (!el) return;
     var out = m.leagues.map(function (l) {
       if (!l.games.length) return l.note ? sec(l.label, blk(AR.note(l.note))) : '';
       var c = l.counts, note = c.total + (c.total === 1 ? ' game' : ' games') + (c.live ? ', ' + c.live + ' live' : '');
-      return sec(l.label, blk(rows(l.games.map(function (g) { return AR.scoreRow(g); }))), { note: note });
+      /* a college Saturday can hold 150 games: your teams, live games and ranked teams first, then the rest behind one button */
+      var list = l.games, rest = [];
+      if (list.length > 12 && !open[l.league]) {
+        var top = list.filter(function (g) { return g.followed || g.featured || g.status === 'live' || (g.home && g.home.rank) || (g.away && g.away.rank); }).slice(0, 12);
+        if (!top.length) top = list.slice(0, 8);
+        rest = list.filter(function (g) { return top.indexOf(g) < 0; }); list = top;
+      }
+      return sec(l.label, blk(rows(list.map(function (g) { return AR.scoreRow(g); })) + (rest.length ? '<button class="foot" data-more="' + l.league + '"><span>All ' + c.total + ' games</span>' + AR.ico('chev', 'ico--s') + '</button>' : '')), { note: note });
     }).join('');
     el.innerHTML = out || sec('No games', blk(AR.empty('No games on this day', AR.fx ? 'The sample data only holds today.' : 'Try another date.')));
   }
@@ -64,12 +73,14 @@ S.today = async function (app) {
     el.innerHTML = rows(x.rows.map(function (r) { return AR.row({ href: playerHref(r.player), rank: r.rank, lead: AR.av(r.player), title: r.player.name.full, sub: (r.team ? r.team.short + ', ' : '') + r.games + ' games', value: r.text, valueNote: 'PTS' }); })) + AR.foot('All ' + x.label + ' leaders' + (x.seasonFinal ? ', ' + x.season : ''), AR.to('stats.html', { l: x.league })); }
   function recruits(i) { var x = t.topRecruits[i], el = document.getElementById('recruits'); if (!el || !x) return;
     el.innerHTML = rows(x.rows.map(function (r) { return AR.row({ rank: r.rank, lead: AR.av({ photo: r.photo, name: r.name }), title: r.name.full, sub: [r.position, r.height, r.school].filter(Boolean).join(', '), end: '<span class="' + (r.committed ? 'lr-word' : 'q f') + '">' + esc(r.committed && r.committedTo ? r.committedTo.name : 'Uncommitted') + '</span>' }); })) + AR.foot('All ' + x.genderLabel.toLowerCase() + ' recruits, class of ' + x.cls, AR.to('stats.html', { v: 'recruits' })); }
+  if (q.get('state') === 'edge' && AR.edgeStates) t = shown = AR.edgeStates(t);
   games(t); scorers(0); recruits(0);
+  app.addEventListener('click', function (e) { var b = e.target.closest('[data-more]'); if (b) { open[b.getAttribute('data-more')] = true; games(shown); } });
   AR.on.scorers = function (v) { scorers(+v); }; AR.on.recruits = function (v) { recruits(+v); };
   AR.on.day = async function (v) {
     if (+v === 0) return games(t);
     var d = new Date(t.day.ymd + 'T12:00:00'); d.setDate(d.getDate() + (+v));
-    var m = await RV.today({ date: d.toISOString().slice(0, 10) }); games(m);
+    var m = await RV.today({ date: d.toISOString().slice(0, 10) }); open = {}; games(m);
   };
 };
 
@@ -141,7 +152,7 @@ S.team = async function (app) {
   if (g) {
     var v = AR.vs(g, tm.id), opp = (v.opp.rank ? 'No. ' + v.opp.rank + ' ' : '') + v.opp.short, where = [g.tv && g.tv.label, g.venue && g.venue.name, g.neutral ? 'neutral site' : null].filter(Boolean).join(', ');
     if (t.live) { var me = v.home ? g.home : g.away;
-      body = '<div class="field-t">' + AR.live('Live, ' + (g.clock ? g.clock.text : g.statusText)) + '</div>' + AR.n(me.score + '-' + v.opp.score, 'plate', { roll: true }) +
+      body = '<div class="field-t">' + AR.live('Live, ' + AR.clock(g)) + '</div>' + AR.n(me.score + '-' + v.opp.score, 'plate', { roll: true }) +
         '<p class="field-l1">' + esc(tm.short + ' ' + me.score + ', ' + v.opp.short + ' ' + v.opp.score) + '</p><p class="field-l2 q">' + esc(v.text + (where ? ', ' + where : '')) + '</p>';
     } else {
       body = '<div class="field-t">Next game</div>' + AR.n(g.start.timeTbd ? 'TBD' : g.start.time, 'plate', { roll: true }) +
@@ -227,7 +238,7 @@ S.search = async function (app) {
   }
   function tile(x) {
     var tm = x.team, g = x.next, line = '<span class="q">No game scheduled</span>';
-    if (g) { var v = AR.vs(g, tm.id); line = g.status === 'live' ? AR.live(g.clock ? g.clock.text : 'Live') + ' <span class="q">' + esc(v.text) + '</span>' : '<span class="b">' + esc(g.start.day + (g.start.time ? ' ' + g.start.time : '')) + '</span><br><span class="q">' + esc(v.text + (g.tv && g.tv.label ? ', ' + g.tv.label : '')) + '</span>'; }
+    if (g) { var v = AR.vs(g, tm.id); line = g.status === 'live' ? AR.live(AR.clock(g)) + ' <span class="q">' + esc(v.text) + '</span>' : '<span class="b">' + esc(g.start.day + (g.start.time ? ' ' + g.start.time : '')) + '</span><br><span class="q">' + esc(v.text + (g.tv && g.tv.label ? ', ' + g.tv.label : '')) + '</span>'; }
     return '<a class="tile" href="' + teamHref(tm) + '"><span class="tile-h"><span class="tile-w">' + esc(tm.gender || tm.leagueLabel) + '</span>' + (tm.followed ? AR.ico('check') + '<span class="vh">Following</span>' : '') + '</span>' +
       '<span class="tile-h" style="justify-content:flex-start;gap:var(--s3)">' + AR.crest(tm, '40') + '<span>' + AR.n(x.record || '0-0', 'row') + (x.rank ? '<span class="fig-l">No. ' + x.rank + '</span>' : '<span class="fig-l">Record</span>') + '</span></span><span class="tile-l">' + line + '</span></a>';
   }
@@ -267,7 +278,7 @@ S.unrivaled = async function (app) {
   var pre = q.get('state') === 'pre';
   var u = await AR.load(function () { return RV.unrivaled(AR.fx && !pre ? { fixture: 'inseason' } : {}); });
   if (u.empty) { app.innerHTML = AR.ph({ title: 'Unrivaled' }) + blk(AR.empty('Unrivaled is not available', 'Check the connection and try again.')) + AR.bar('stats'); return; }
-  var h = AR.ph({}) + '<div class="th"><div class="th-main"><h1 class="th-name">Unrivaled</h1><p class="th-sub">' + esc(u.season + ' season' + (u.inSeason ? '' : ', starts soon')) + ', three on three</p></div></div>';
+  var h = AR.ph({}) + '<div class="th"><div class="th-main"><h1 class="th-name">Unrivaled</h1><p class="th-sub">' + esc((u.season ? u.season + ' season' : 'Season') + (u.inSeason ? '' : ', starts soon')) + ', three on three</p></div></div>';
   var nn = u.hub && u.hub.nextNight;
   if (nn) h += sec('Next night', blk('<div class="sr-top">' + AR.n(nn.day.timeTbd ? 'TBD' : nn.day.time, 'plate', { roll: true }) + '<span class="q" style="text-align:right">' + esc(nn.day.day) + '<br>' + esc([nn.name, nn.arena].filter(Boolean).join(', ')) + '</span></div>', 'board') + '<div style="height:var(--s2)"></div>' + blk(rows(nn.games.map(function (g) { return AR.scoreRow(g, { link: false, meta: false }); }))), { note: nn.games.length + ' games' });
   if (u.hub && u.hub.recent && u.hub.recent.length) h += sec('Latest results', blk(rows(u.hub.recent.map(function (g) { return AR.scoreRow(g, { day: true, link: false, meta: false }); }))));
@@ -297,7 +308,7 @@ S.stats = async function (app) {
     if (m.empty || !m.rows.length) { el.innerHTML = sec('Leaders', blk(AR.empty('No leaders yet', 'They appear once the season has games.'))); return; }
     var top = m.rows[0], f = AR.field(top.team || {}), pick = (m.stats || []).filter(function (s) { return ['pts', 'reb', 'ast', 'stl', 'blk'].indexOf(s.key) >= 0; });
     var h = '<div style="margin-top:var(--s2)">' + AR.seg('stat', pick.map(function (s) { return { label: s.label, value: s.key }; }), m.stat.key) + '</div>';
-    h += sec(m.stat.long + (m.stat.unit === 'pct' ? '' : ' per game'), '<div class="field" style="' + f.style + '"><a class="field-go" href="' + playerHref(top.player) + '" aria-label="' + esc(top.player.name.full) + '"></a><div class="field-t">No. 1</div><div class="field-lead"><div>' + AR.n(top.text, 'plate', { roll: true }) + '<p class="field-l1">' + esc(top.player.name.full) + '</p><p class="field-l2 q">' + esc((top.team ? top.team.name + ', ' : '') + top.games + ' games') + '</p></div></div></div>', { note: m.label + ', ' + m.season });
+    h += sec(m.stat.long + (m.stat.unit === 'pct' ? '' : ' per game'), '<div class="field" style="' + f.style + '"><a class="field-go" href="' + playerHref(top.player) + '" aria-label="' + esc(top.player.name.full) + '"></a><div class="field-t">No. 1</div><div class="field-lead"><div>' + AR.n(top.text, 'plate', { roll: true }) + '<p class="field-l1">' + esc(top.player.name.full) + '</p><p class="field-l2 q">' + esc((top.team ? top.team.name + ', ' : '') + top.games + ' games') + '</p></div></div></div>', { note: [m.label, m.season].filter(Boolean).join(', ') });
     h += '<div class="blk" style="margin-top:var(--s2)">' + rows(m.rows.slice(1).map(function (r) { return AR.row({ href: playerHref(r.player), rank: r.rank, lead: AR.av(r.player), title: r.player.name.full, sub: (r.team ? r.team.short + ', ' : '') + r.games + ' games', value: r.text }); })) + '</div>';
     if (m.qualifier && m.qualifier.text) h += '<p class="note">' + esc(m.qualifier.text) + '</p>';
     h += sec('More', blk(rows([AR.row({ href: AR.to('unrivaled.html'), title: 'Unrivaled', sub: 'Three on three, hub', chev: true })]))) + AR.stamp(m);
@@ -313,7 +324,7 @@ S.story = async function (app) {
   if (q.get('game')) {
     var r = await AR.load(function () { return RV.gameReel(q.get('l') || 'nba', q.get('game')); });
     clips = r.clips || []; var g = r.game;
-    who = { name: g ? g.away.short + ' at ' + g.home.short : 'Game highlights', sub: g ? g.statusText + ', ' + g.start.day : '', lead: g ? AR.crest(g.home, '40') : '' };
+    who = { name: g && g.away && g.home ? (g.away.short || 'TBD') + ' at ' + (g.home.short || 'TBD') : 'Game highlights', sub: g && g.start ? [g.statusText, g.start.day].filter(Boolean).join(', ') : '', lead: g ? AR.crest(g.home, '40') : '' };
   } else {
     var st = await AR.load(function () { return RV.stories(); }), s = (st.subjects || []).filter(function (x) { return x.key === key; })[0] || (st.subjects || [])[0];
     if (s) { clips = s.clips; who = { name: s.name, sub: s.newestAt ? s.newestAt.day : '', lead: s.kind === 'player' ? AR.av({ photo: s.image, name: { initials: s.short.charAt(0) } }) : AR.crest(s.team || { logo: s.image, color: s.color, short: s.short }, '40') }; }
@@ -384,6 +395,7 @@ var AR = window.AR, S = AR.screens, esc = AR.esc, sec = AR.sec, blk = AR.blk, ro
 S.kit = async function (app) {
   var t = await AR.load(function () { return RV.today({}); }), g = await RV.game('nba', '401909952'), st = await RV.stories(), tm = await RV.team('ncaam', '150'), ld = await RV.leaders('nba', { limit: 3 });
   var all = [].concat.apply([], t.leagues.map(function (l) { return l.games; }));
+  var edge = AR.edgeStates ? AR.edgeStates(t, true) : [];
   var live = all.filter(function (x) { return x.status === 'live'; })[0], pre = all.filter(function (x) { return x.status === 'pre' && x.note; })[0], fin = all.filter(function (x) { return x.status === 'final'; })[0];
   var sample = [t.myTeams[0].team, t.myTeams[3].team, t.myTeams[1].team, t.leagues[0].games[3].home, t.leagues[2].games[0].away];
   app.className = ''; app.style.padding = '0';
@@ -400,13 +412,14 @@ S.kit = async function (app) {
     h += sec('Search field', AR.find({ link: '#' }));
     h += sec('The board, score row at plate size', blk(AR.scoreRow(live, { size: 'plate', board: true, link: false }), 'board'), { note: 'One per screen' });
     h += sec('Score row', blk(rows([live, pre, fin].filter(Boolean).map(function (x) { return AR.scoreRow(x, { link: false }); }))), { note: 'Live, before, final' });
+    if (edge.length) h += sec('Score row, other states', blk(rows(edge.map(function (x) { return AR.scoreRow(x, { link: false }); }))), { note: 'Halftime, postponed, team to be decided, long names' });
     h += sec('Score row at hero size', blk(AR.scoreRow(g.header, { size: 'hero', board: true, link: false }), 'board'));
     h += sec('Team colour field', sample.map(function (team) { var f = AR.field(team); return '<div class="field" style="' + f.style + ';margin-bottom:var(--s2)"><div class="field-t">' + esc(team.name) + '</div>' + AR.n('8:00 PM', 'plate') + '<p class="field-l2 q">Raw ' + esc(team.color || 'none') + ', ' + f.how + '. Ink ' + f.ratio.toFixed(1) + ' to 1, quiet ' + AR.color.contrast(f.quiet, f.bg).toFixed(1) + ', field on ground ' + f.edge.toFixed(2) + '.</p></div>'; }).join(''), { note: 'One per screen, single team only' });
     h += sec('Figures', blk(AR.figs([{ value: '8-1', label: 'Overall' }, { value: '5-0', label: 'Home' }, { value: '1-1', label: 'Road' }, { value: '2-0', label: 'Neutral' }])));
     h += sec('Segmented control', AR.seg('k' + th, [{ label: 'Yesterday' }, { label: 'Today' }, { label: 'Tomorrow' }], 'Today') + '<div style="height:var(--s2)"></div>' + blk(AR.seg('k2' + th, [{ label: 'NBA' }, { label: 'WNBA' }, { label: 'Men' }, { label: 'Women' }], 'NBA')));
     h += sec('Buttons and follow mark', blk('<div class="pad" style="display:flex;flex-wrap:wrap;gap:var(--s3);align-items:center">' + AR.btn('Open game', '#') + AR.btn('Try again', '#', 'btn--quiet') + AR.follow(false, '') + AR.follow(true, '') + AR.watch('#', 'Watch') + '<button class="iconbtn" aria-label="Back">' + AR.ico('back') + '</button></div>'));
     h += sec('Crest, avatar, colour key', blk('<div class="pad" style="display:flex;flex-wrap:wrap;gap:var(--s3);align-items:center">' + sample.map(function (x) { return AR.crest(x, '40'); }).join('') + sample.slice(0, 3).map(function (x) { return AR.crest(x); }).join('') + AR.av({ name: { initials: 'KP' }, jersey: '12' }) + AR.av({ name: { initials: 'JB' } }) + AR.av({ name: { initials: 'JB' } }, '64') + '</div>' + AR.note('With no logo the crest is a solid chip in the team colour. With no photo the avatar shows the jersey number, then initials. Initials never sit behind a face.', true)));
-    h += sec('List rows', blk(rows(ld.rows.map(function (r) { return AR.row({ rank: r.rank, lead: AR.av(r.player), title: r.player.name.full, sub: r.team.short + ', ' + r.games + ' games', value: r.text, valueNote: 'PTS' }); })) + AR.foot('All NBA leaders', '#')));
+    h += sec('List rows', blk(rows(ld.rows.map(function (r) { return AR.row({ rank: r.rank, lead: AR.av(r.player), title: r.player.name.full, sub: (r.team ? r.team.short + ', ' : '') + r.games + ' games', value: r.text, valueNote: 'PTS' }); })) + AR.foot('All NBA leaders', '#')));
     h += sec('Story circles', blk('<div class="stories">' + st.subjects.slice(0, 4).map(function (s, i) { var c = Object.assign({}, s, { unseen: i < 2 }); return AR.story(c, '#'); }).join('') + '</div>'), { note: 'New, then watched' });
     h += sec('Stat table', blk(AR.table(g.box.columns, g.box.away.players.slice(0, 3).map(function (p) { return { name: p.player.name.short, sub: p.player.position, stats: p.stats }; }).concat([{ name: 'Team', stats: g.box.away.totals, sum: true }]))), { note: 'Name and PTS stay put' });
     h += sec('Two sides, one stat', blk(AR.cmpHead(g.header.away, g.header.home) + rows(g.teamStats.slice(1, 4).map(function (s) { return AR.cmp(s.label, { text: s.away.text }, { text: s.home.text }, { up: s.away.value > s.home.value ? 'a' : 'h' }); }))));
