@@ -1,0 +1,89 @@
+/* RIVL base: reset, page, type roles, team colour resolution, browser surfaces. var() only. */
+
+@layer reset {
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body, h1, h2, h3, h4, p, ul, ol, li, figure, dl, dd, table { margin: 0; padding: 0; }
+  ul, ol { list-style: none; }
+  img, svg { display: block; }
+  button, input { font: inherit; color: inherit; margin: 0; }
+  button { background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  a { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+  table { border-collapse: collapse; border-spacing: 0; }
+  [hidden] { display: none; }
+}
+
+@layer base {
+  html {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--font-text);
+    font-size: 100%;
+    font-weight: var(--w-reg);
+    font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+  }
+  body { min-height: 100dvh; background: var(--ground); font-size: var(--t-body); line-height: var(--lh-body); }
+
+  /* Browser surfaces: built, not assembled. */
+  ::selection { background: var(--selection); color: var(--ink); }
+  :focus-visible { outline: var(--focus-w) solid var(--ink); outline-offset: var(--focus-gap); border-radius: var(--r-ctl); }
+  :focus:not(:focus-visible) { outline: none; }
+  input { caret-color: var(--ink); }
+  input::placeholder { color: var(--ink2); opacity: 1; }
+  input[type="search"]::-webkit-search-cancel-button { display: none; }
+
+  /* Type roles. Five word sizes and three numeral sizes; nothing else. */
+  .t-title { font-size: var(--t-title); line-height: var(--lh-title); font-weight: var(--w-bold); letter-spacing: var(--track-title); text-wrap: balance; }
+  .t-sec { font-size: var(--t-sec); line-height: var(--lh-sec); font-weight: var(--w-bold); letter-spacing: var(--track-sec); text-wrap: balance; }
+  .t-body { font-size: var(--t-body); line-height: var(--lh-body); }
+  .t-2 { font-size: var(--t-2); line-height: var(--lh-2); }
+  .t-cap { font-size: var(--t-cap); line-height: var(--lh-cap); letter-spacing: var(--track-cap); }
+  .w-semi { font-weight: var(--w-semi); }
+
+  /* Every number lines up: tabular figures wherever digits are data. Names keep the font's own spacing, so a
+     hyphen in "Gilgeous-Alexander" is not set at digit width. */
+  .tnum, .num, table, .sr-score, .sr-chance, .sr-status, .lp-n, .wc-pct, .lg, .ld-val, .lt-val, .lr-trail, .gs-status,
+  .ts-rec, .gf, .sc-key {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .ink2 { color: var(--ink2); }
+
+  /* The numeral face: digits only, 24 px and up. */
+  .num {
+    font-family: var(--font-num);
+    font-stretch: var(--num-stretch);
+    font-weight: var(--w-reg);
+    letter-spacing: var(--track-0);
+    line-height: var(--lh-num);
+    font-variant-numeric: tabular-nums lining-nums;
+    text-box: trim-both cap alphabetic;
+  }
+  .n-xl { font-size: var(--n-xl); }
+  .n-fig { font-size: var(--n-fig); }
+  .n-row { font-size: var(--n-row); }
+  .unit { font-family: var(--font-text); font-size: var(--t-cap); line-height: var(--lh-cap); font-weight: var(--w-semi); letter-spacing: var(--track-cap); font-stretch: normal; }
+
+  /* Team colour: color.js sets both themes inline (--team-l, --team-d, ...); the .tc element picks its theme here. */
+  .tc {
+    --team: var(--team-l); --team-ink: var(--team-ink-l); --team-deep: var(--team-deep-l); --team-chart: var(--team-chart-l);
+  }
+  [data-theme="dark"] .tc, [data-theme="dark"].tc {
+    --team: var(--team-d); --team-ink: var(--team-ink-d); --team-deep: var(--team-deep-d); --team-chart: var(--team-chart-d);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) .tc {
+      --team: var(--team-d); --team-ink: var(--team-ink-d); --team-deep: var(--team-deep-d); --team-chart: var(--team-chart-d);
+    }
+  }
+
+  /* Icons: one sprite, two weights, three sizes. Gaps inside filled icons take the surface colour. */
+  .ico { width: var(--ico-m); height: var(--ico-m); flex: none; fill: none; color: inherit; --ico-knock: var(--sheet); }
+  .ico--s { width: var(--ico-s); height: var(--ico-s); }
+  .ico--l { width: var(--ico-l); height: var(--ico-l); }
+  .ico--xs { width: var(--ico-xs); height: var(--ico-xs); }
+
+  .vh { position: absolute; width: var(--hair); height: var(--hair); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}

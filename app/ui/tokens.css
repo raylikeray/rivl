@@ -60,15 +60,14 @@
     --row-score: 72px; --row-list: 56px; --row-list2: 64px; --row-table: 44px;
     --ctl-h: 44px; --pill-h: 36px; --seg-h: 36px;
     --bar-h: 56px; --topbar-h: 56px;
-    --status-col: 76px;          /* status column of a score row */
+    --status-col: 84px;          /* status column of a score row */
     --rank-col: 24px;
     --logo-xs: 20px; --logo-s: 28px; --logo-m: 40px; --logo-l: 56px; --logo-xl: 72px;
     --av-s: 32px; --av-m: 40px; --av-l: 56px; --av-xl: 80px;
     --story: 64px;
     --tile-w: 132px; --tile-h: 176px; --tile-band: 52px;
     --tile-sm-w: 112px; --tile-sm-h: 148px;
-    --stage-team: 176px; --stage-player-a: 168px; --stage-player-b: 304px; --stage-game: 196px;
-    --photo-stage-b: 272px;
+    --stage-player-b: 340px;
     --feature-h: 168px;          /* No. 1 leader feature row */
     --col-name: 8.5rem; --col-num: 44px; --col-pts: 52px; --fade-w: 24px; --more-w: 44px;
     --chart-h: 96px; --flow-h: 64px; --bar-gap: 6px; --shot-dot: 8px; --shot-x: 8px; --shot-x-w: 2px;
@@ -82,6 +81,8 @@
     --full: 100%;
     --face-num: 0.45;            /* jersey number size as a share of its disc */
     --kit-w: 390px;
+    --sec-gap: var(--s6);
+    --panel-inset: var(--gutter);
 
     /* Motion: three durations, two easings. */
     --d-press: 100ms; --d-state: 200ms; --d-move: 400ms; --d-pulse: 2s; --d-skel: 1.2s;

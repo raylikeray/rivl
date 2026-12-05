@@ -17,7 +17,7 @@ export const BOX = {
   tile: { w: 132, h: 176, band: 52 },                    // MLS roster and My players tile, name band laid over
   'tile-sm': { w: 112, h: 148, band: 44 },
   feature: { w: 358, h: 168 },                           // No. 1 leader row
-  'stage-b': { w: 390, h: 304, band: 52 },               // Set B player stage: photo stands on the pills band
+  'stage-b': { w: 390, h: 340, band: 52 },               // Set B player stage: photo stands on the pills band
 };
 
 // Placement presets: fractions of the box. h is the picture's height, b its bottom offset (negative sinks it),
@@ -26,8 +26,8 @@ const PRESET = {
   disc: { h: 0.99, b: -0.04, anchor: 'center' },
   tile: { h: 0.92, b: 0, anchor: 'center' },
   'tile-sm': { h: 0.92, b: 0, anchor: 'center' },
-  feature: { h: 0.96, b: 0, anchor: 'left', x: 0.08 },
-  'stage-b': { h: 0.80, b: 0.171, anchor: 'right', x: -0.02 },
+  feature: { h: 0.90, b: 0, anchor: 'left', x: 0.08 },
+  'stage-b': { h: 0.70, b: 0.1529, anchor: 'right', x: -0.15 },
 };
 
 // Where the picture lands, in box px, for checking.
