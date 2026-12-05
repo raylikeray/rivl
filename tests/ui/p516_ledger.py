@@ -144,6 +144,17 @@ with sync_playwright() as p:
         r = pg.evaluate("async () => { T.wipe(); T.s('nba', 1, 'pre', { rh: '5-0', ra: '3-2' }); T.s('nba', 1, 'post', { rh: '5-0', ra: '3-2', hs: 103, as: 99 }); HW.finals.save(); HW.finals.m = null; return [await T.rec('nba', '25'), Object.keys(HW.finals.load()).length]; }")
         C.ok(r == ['6-0*', 1], f'{tz}: recorded, saved, read back', r)
         ctx.close()
+    # ---- a final redraws a Search answer only when the answer is about one of the two teams ----
+    reset(); ctx = context(b); pg = page(ctx, E); pg.goto(BASE + '#search'); pg.wait_for_timeout(2500)
+    pg.fill('#xq', 'celtics'); pg.wait_for_timeout(3000); pg.evaluate("() => { document.activeElement.blur(); document.querySelector('#xres').dataset.mark = '1'; }")
+    W['games']['nba'][0].update(state='post', hs=103, as_=99); poll(pg, 2500)
+    C.ok(pg.evaluate("document.querySelector('#xres') && document.querySelector('#xres').dataset.mark") == '1', 'Search showing the Celtics is left alone when the Thunder and Nuggets finish')
+    reset(); pg.goto(BASE + '#home'); pg.wait_for_timeout(1500); pg.goto(BASE + '#search'); pg.wait_for_timeout(1500); pg.evaluate("() => { HW.finals.m = {}; HW.finals.dirty = true; HW.cache.clear(); }"); poll(pg, 1500)
+    pg.fill('#xq', 'thunder record'); pg.wait_for_timeout(3000); pg.evaluate("() => { document.activeElement.blur(); document.querySelector('#xres').dataset.mark = '1'; }")
+    W['games']['nba'][0].update(state='post', hs=103, as_=99); poll(pg, 3000)
+    t = pg.evaluate("document.querySelector('#xres').innerText.replace(/\\s+/g, ' ')")
+    C.ok(has_rec(t, '6-0') and pg.evaluate("document.querySelector('#xres').dataset.mark") != '1', 'Search showing the Thunder is asked again and answers 6-0', t[:120])
+    ctx.close()
     # ---- the polls answering with an empty list (ESPN does this) must not take the college Standings and team screens down ----
     for rk in ({'rankings': []}, {'rankings': [{}]}, {'rankings': None}):
         reset(); W['rankings'] = rk; ctx = context(b); pg = page(ctx, E); pg.goto(BASE + '#standings/ncaam'); pg.wait_for_timeout(3500)
