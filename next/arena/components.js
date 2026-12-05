@@ -9,6 +9,8 @@ if (q.get('theme') === 'light' || q.get('theme') === 'dark') root.setAttribute('
 
 function esc(s) { return s == null ? '' : String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 AR.esc = esc;
+/* page parameters. The league may arrive as l= or league= */
+AR.p = function (name) { return q.get(name) || (name === 'l' ? q.get('league') : null); };
 /* Win chance stays off unless this is turned on. Betting lines are never drawn. */
 AR.SHOW_WIN_CHANCE = false;
 /* Follows saved for the session only, under a key of our own. The live app's follow keys are never written. */
@@ -25,7 +27,7 @@ var JKEY = 'arena-next:jerseys', jmap = null;
 function jerseys() { if (!jmap) { try { jmap = JSON.parse(sessionStorage.getItem(JKEY) || '{}'); } catch (e) { jmap = {}; } } return jmap; }
 AR.know = function (players) { var m = jerseys(), ch = false; (players || []).forEach(function (p) { if (p && p.id && p.jersey && m[p.league + ':' + p.id] !== p.jersey) { m[p.league + ':' + p.id] = p.jersey; ch = true; } }); if (ch) try { sessionStorage.setItem(JKEY, JSON.stringify(m)); } catch (e) {} };
 AR.fkey = function (kind, league, id) { return kind + ':' + league + ':' + id; };
-AR.theme = function () { return root.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); };
+AR.theme = function (el) { var t = el && el.closest ? el.closest('[data-theme]') : null; return (t && t.getAttribute('data-theme')) || root.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); };
 function tok(name, el) { return getComputedStyle(el || AR.scope || root).getPropertyValue(name).trim(); }
 AR.tok = tok;
 /* links keep the review switches (sample data, forced theme) */
@@ -105,17 +107,25 @@ var ICON = {
   cap: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c2 2 10 2 12 0v-5"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
 };
 AR.ico = function (name, cls) { var fill = name === 'play'; return '<svg class="ico' + (fill ? ' ico--fill' : '') + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (ICON[name] || '') + '</svg>'; };
-AR.miss = function (img) { var p = img.parentNode; if (!p) return; img.remove(); p.classList.add('is-empty'); };
+/* every image has a way to fail: a second address if it has one, then the designed fallback in the same box */
+AR.miss = function (img) { var p = img.parentNode; if (!p) return; var alt = img.getAttribute('data-alt'); if (alt) { img.removeAttribute('data-alt'); img.src = alt; return; } img.remove(); p.classList.add('is-empty'); p.classList.remove('crest--ct'); p.classList.remove('crest--cd'); };
+AR.sweep = function () { [].forEach.call(document.querySelectorAll('.crest img, .av img, .plate-shot img'), function (img) { if (!img.complete || !img.naturalWidth) { if (img.closest('.plate-shot') && AR.shotMiss) AR.shotMiss(img); else { img.removeAttribute('data-alt'); AR.miss(img); } } }); };
 function fb3(team) { var a = team && team.abbr; if (a && a.length <= 3) return a; var w = String(team && (team.location || team.short || team.name) || '?').split(/\s+/); return w.map(function (x) { return x.charAt(0); }).join('').slice(0, 3).toUpperCase(); }
-/* LOGO RULE, stated once. A logo is only ever drawn on a neutral surface, never straight on a team colour.
-   1. On a light block it is drawn plain.  2. On any dark neutral surface (dark theme blocks, the board) it gets a
-   hard 1 px light contour (--logo-contour), so a dark logo keeps its shape.  3. Inside a team colour field every
-   crest sits on a small dark plate (--plate) with the same contour, so a logo in the team's own colour stays visible.
-   When there is no logo the same box holds the team's letters. */
+/* LOGO RULE, stated once. A crest is always one chip of one size and one corner radius.
+   1. Light neutral ground (light blocks, the page): the logo, plain.
+   2. Dark neutral ground (dark theme, the board): the feed's dark logo (team.logoDark) when it exists; otherwise the
+      normal logo with a hard 1 px light contour so a dark mark keeps its shape.
+   3. On a team colour field or tile: the normal logo on a small WHITE rounded chip. No dark plates. The chip is the
+      same shape as the lettered chip a team with no logo gets, so every crest reads as one kind of thing.
+   On light grounds and on the white chip the logo also carries a faint dark hairline, so a white mark never vanishes.
+   4. No logo, or the image fails: the same chip holds the team's letters (team colour on neutral ground, white on a field). */
 AR.crest = function (team, size) {
   team = team || {}; var k = AR.key(team), st = k.color ? ' style="--k:' + k.color + ';--k-ink:' + inkOn(k.color) + '"' : '';
-  return '<span class="crest' + (size ? ' crest--' + size : '') + (team.logo ? '' : ' is-empty') + '" data-fb="' + esc(fb3(team)) + '"' + st + '>' +
-    (team.logo ? '<img src="' + esc(team.logo) + '" alt="" loading="lazy" onerror="AR.miss(this)">' : '') + '</span>';
+  var onField = !!AR.onField, dark = !onField && (AR.surface ? lum(AR.surface) < 0.2 : AR.theme(AR.scope) === 'dark');
+  var src = team.logo, alt = null, ct = false;
+  if (dark && team.logoDark) { src = team.logoDark; alt = team.logo; } else if (dark) ct = true;
+  return '<span class="crest' + (size ? ' crest--' + size : '') + (src ? '' : ' is-empty') + (ct && src ? ' crest--ct' : '') + (!dark && src ? ' crest--cd' : '') + '" data-fb="' + esc(fb3(team)) + '"' + st + '>' +
+    (src ? '<img src="' + esc(src) + '"' + (alt && alt !== src ? ' data-alt="' + esc(alt) + '"' : '') + ' alt="" decoding="async" onerror="AR.miss(this)">' : '') + '</span>';
 };
 /* Avatar. The disc is the team colour (ink when no team is known), never grey. With no photo it shows the
    jersey number, then initials, in the ink the contrast rule picks. Initials never sit behind a face. */
@@ -123,7 +133,7 @@ AR.av = function (p, size, team) {
   p = p || {}; var name = p.name || {}, jn = p.jersey || (p.id ? jerseys()[p.league + ':' + p.id] : null), f = jn ? '#' + jn : (name.initials || '');
   var k = team ? AR.key(team).color : null, st = k ? ' style="--k:' + k + ';--k-ink:' + inkOn(k) + '"' : '';
   return '<span class="av' + (size ? ' av--' + size : '') + (p.photo ? '' : ' is-empty') + '" data-fb="' + esc(f) + '"' + st + '>' +
-    (p.photo ? '<img src="' + esc(p.photo) + '" alt="" loading="lazy" onerror="AR.miss(this)">' : '') + '</span>';
+    (p.photo ? '<img src="' + esc(p.photo) + '" alt="" decoding="async" onerror="AR.miss(this)">' : '') + '</span>';
 };
 /* A numeral. size: hero, plate, row, cell. roll: digits get their own boxes so one digit can move alone. */
 AR.n = function (text, size, o) {
@@ -169,7 +179,7 @@ AR.find = function (o) {
 };
 
 /* A team tile: a solid team colour tile, used where the team itself is the answer. */
-AR.teamTile = function (team, inner, href, cls) { var f = AR.field(team || {}); return '<a class="tile tile--team ' + (cls || '') + '" style="' + f.style + '" href="' + href + '">' + inner + '</a>'; };
+AR.teamTile = function (team, inner, href, cls) { var f = AR.field(team || {}); if (typeof inner === 'function') { AR.onField = true; inner = inner(); AR.onField = false; } return '<a class="tile tile--team ' + (cls || '') + '" style="' + f.style + '" href="' + href + '">' + inner + '</a>'; };
 
 /* ============================== section block ============================== */
 AR.sec = function (title, body, o) {
@@ -181,7 +191,7 @@ AR.rows = function (list) { return '<div class="rows">' + list.join('') + '</div
 AR.foot = function (label, href) { return '<a class="foot" href="' + href + '"><span>' + esc(label) + '</span>' + AR.ico('chev', 'ico--s') + '</a>'; };
 AR.note = function (text, top) { return '<p class="note' + (top ? ' note--top' : '') + '">' + esc(text) + '</p>'; };
 AR.empty = function (title, text, btn) { return '<div class="empty"><p class="empty-t">' + esc(title) + '</p>' + (text ? '<p class="q s">' + esc(text) + '</p>' : '') + (btn || '') + '</div>'; };
-AR.stamp = function (m) { var u = m && m.updatedAt; return '<p class="stamp">' + esc(u && u.text ? u.text : '') + (AR.fx ? (AR.fellBack ? '. No connection, showing sample data.' : '. Sample data.') : '') + '</p>'; };
+AR.stamp = function (m) { var u = m && m.updatedAt; return '<p class="stamp">' + esc(u && u.text ? u.text : '') + (AR.fx ? '. Sample data.' : '') + '</p>'; };
 AR.seg = function (name, items, active) {
   return '<div class="seg" role="group" data-segname="' + name + '">' + items.map(function (it) {
     var v = it.value != null ? it.value : it.label; return '<button data-seg="' + name + '" data-v="' + esc(v) + '" aria-pressed="' + (String(v) === String(active) ? 'true' : 'false') + '">' + esc(it.label) + '</button>'; }).join('') + '</div>';
@@ -213,7 +223,7 @@ AR.gameHref = function (g) { return AR.to('game.html', { l: g.league, id: g.id }
 AR.scoreRow = function (g, o) {
   o = o || {}; if (o.board) AR.surface = tok('--board'); if (o.onField) AR.surface = o.onField;
   g = Object.assign({}, g, { home: g.home || { tbd: true }, away: g.away || { tbd: true }, start: g.start || {} });
-  var nm = function (t) { return t.short || t.name || 'TBD'; };
+  var nm = function (t) { var n = t.short || t.name || 'TBD'; return (o.size || 'row') === 'row' && n.length > 18 && t.abbr ? t.abbr : n; };
   var size = o.size || 'row', ks = AR.keys(g.away, g.home), live = g.status === 'live', fin = g.status === 'final', pre = !live && !fin;
   var nsize = size === 'row' ? 'row' : size;
   function line(t, k, other) {
@@ -257,7 +267,7 @@ AR.owner = function (g) {
 };
 AR.panel = function (g, o) {
   o = Object.assign({ size: 'plate' }, o || {}); var own = AR.owner(g);
-  if (own) { var f = AR.field(own); AR.surface = f.bg; o.owner = own; o.onField = f.bg; var inner = AR.scoreRow(g, o); AR.surface = null; return '<div class="field field--flush" style="' + f.style + '">' + inner + '</div>'; }
+  if (own) { var f = AR.field(own); AR.surface = f.bg; o.owner = own; o.onField = f.bg; AR.onField = true; var inner = AR.scoreRow(g, o); AR.surface = null; AR.onField = false; return '<div class="field field--flush" style="' + f.style + '">' + inner + '</div>'; }
   o.board = true; return '<div class="blk board">' + AR.scoreRow(g, o) + '</div>';
 };
 
@@ -337,24 +347,37 @@ AR.story = function (s, href) {
 /* ============================== skeletons: same boxes as the real thing ============================== */
 AR.sk = function (kind) {
   var bar = function (w, h, g) { return '<div class="sk' + (g ? ' sk--g' : '') + '" style="width:' + w + ';height:' + h + 'px"></div>'; };
-  var row = '<div class="lr">' + '<div class="sk" style="width:40px;height:40px;border-radius:50%"></div><div class="lr-main" style="display:grid;gap:8px">' + bar('60%', 16) + bar('40%', 12) + '</div></div>';
-  var blk = function (n) { return '<section class="sec"><div class="sec-h">' + bar('40%', 28, 1) + '</div><div class="blk rows">' + new Array(n + 1).join(row) + '</div></section>'; };
-  if (kind === 'field') return '<div class="ph">' + bar('44px', 44, 1) + '</div><div class="th">' + bar('48px', 48, 1) + '<div class="th-main" style="display:grid;gap:8px">' + bar('70%', 28, 1) + bar('40%', 16, 1) + '</div></div><div class="blk" style="height:196px"></div>' + blk(1) + blk(3);
-  return '<div class="ph">' + bar('50%', 44, 1) + '</div>' + bar('100%', 52, 1) + blk(2) + blk(4);
+  var row = function (h) { return '<div class="lr" style="min-height:' + (h || 60) + 'px"><div class="sk" style="width:40px;height:40px;border-radius:50%"></div><div class="lr-main" style="display:grid;gap:8px">' + bar('60%', 16) + bar('40%', 12) + '</div></div>'; };
+  var many = function (n, h) { var o = ''; for (var i = 0; i < n; i++) o += row(h); return o; };
+  var blk = function (n, h, title) { return '<section class="sec"><div class="sec-h">' + (title ? '<h2 class="sec-t">' + title + '</h2>' : bar('40%', 28, 1)) + '</div><div class="blk rows">' + many(n, h) + '</div></section>'; };
+  var box = function (h) { return '<div class="blk sk-box" style="height:' + h + 'px"></div>'; };
+  /* each skeleton holds the same boxes at the same heights as the page it stands in for, and the real fixed chrome */
+  if (kind === 'today') return '<header class="ph ph--tight"><div class="ph-title"><h1 class="ph-big">Today</h1></div><span class="iconbtn">' + AR.ico('gear') + '</span></header>' + AR.find({ link: AR.to('search.html', { kb: 1 }) }) + '<div style="height:var(--s4)"></div>' + box(168) + blk(2, 66, 'My teams') +
+    '<section class="sec"><div class="sec-h"><h2 class="sec-t">Games</h2></div><div class="blk" style="height:54px"></div></section><div class="after-ctl">' + blk(3, 96) + '</div>' + AR.bar('today');
+  if (kind === 'game') return AR.ph({}) + box(300) + blk(1, 150, 'Game flow') + blk(2, 48, 'By quarter') + AR.bar('today');
+  if (kind === 'field') return AR.ph({}) + '<div class="th"><div class="th-row">' + bar('48px', 48, 1) + bar('104px', 44, 1) + '</div>' + bar('70%', 30, 1) + '<div style="height:6px"></div>' + bar('50%', 18, 1) + '</div>' + box(168) + blk(1, 96) + blk(3) + AR.bar('today');
+  if (kind === 'player') return AR.ph({}) + box(250) + '<p class="note">&nbsp;</p>' + blk(4, 48) + AR.bar('today');
+  if (kind === 'search') return AR.bigTitle('Search') + AR.find({}) + '<div style="height:var(--s4)"></div>' + blk(3) + AR.bar('search');
+  if (kind === 'none') return '';
+  return '<div class="ph">' + bar('50%', 44, 1) + '</div>' + bar('100%', 52, 1) + blk(2) + blk(4) + AR.bar('today');
 };
 
 /* ============================== boot and events ============================== */
-AR.load = async function (fn) {
-  var m = await fn();
-  if (m && m.error && m.empty && !AR.fx && m.error.code !== 'not-found') { await RV.useFixtures(true); AR.fx = true; AR.fellBack = true; m = await fn(); }
-  return m;
+AR.load = async function (fn) { return await fn(); };
+/* a team, player or game that cannot be shown: a designed state with a way back, the same on every page */
+AR.gone = function (what, m) {
+  var off = m && m.error && m.error.code && m.error.code !== 'not-found';
+  return AR.ph({ title: what }) + AR.blk(AR.empty(off ? 'This ' + what.toLowerCase() + ' did not load' : 'This ' + what.toLowerCase() + ' is not available', off ? 'Check the connection and try again.' : 'It may have moved, or the season has not started.',
+    '<div style="display:flex;gap:var(--s2);flex-wrap:wrap;justify-content:center">' + (off ? '<button class="btn" onclick="location.reload()">Try again</button>' : '') + '<button class="btn' + (off ? ' btn--quiet' : '') + '" data-back>Go back</button>' + AR.btn('Search', AR.to('search.html'), 'btn--quiet') + '</div>')) + AR.bar('today');
 };
 AR.boot = async function (screen, o) {
   o = o || {}; var app = document.getElementById('app');
   app.innerHTML = AR.sk(o.sk);
-  try { if (AR.fx || !navigator.onLine) { AR.fx = true; await RV.useFixtures(true); } await screen(app); }
+  /* live by default. Sample data only when the address says ?fx=1. Nothing stored by the hub is read. */
+  try { if (AR.fx) await RV.useFixtures(true); await screen(app); }
   catch (e) { console.error(e); app.innerHTML = AR.ph({}) + AR.blk(AR.empty('This page did not load', 'Check the connection and try again.', '<button class="btn" onclick="location.reload()">Try again</button>')); }
   app.classList.add('is-first'); setTimeout(function () { app.classList.remove('is-first'); }, 900);
+  setTimeout(AR.sweep, 8000);
   document.documentElement.setAttribute('data-ready', '1');
 };
 document.addEventListener('click', function (e) {

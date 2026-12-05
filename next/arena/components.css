@@ -121,9 +121,8 @@ h1, h2, h3, p { margin: 0; }
 .field .sr-top, .field .sr-meta { border-color: var(--f-line); }
 .field .sr-meta, .field .sr-name .rec, .field .sr-name .rk { color: var(--f-quiet, var(--f-ink)); }
 .field .sr-t.is-lost .sr-name, .field .sr-t.is-lost .n { color: var(--f-quiet, var(--f-ink)); }
-.field .crest { background: var(--plate); border-radius: var(--r2); padding: 5px; }
-.field .crest img { filter: var(--contour); }
-.field .crest.is-empty { background: var(--plate); color: var(--f-white); }
+.field .crest, .tile--team .crest { background: var(--plate); border-radius: var(--r2); padding: 4px; }
+.field .crest.is-empty, .tile--team .crest.is-empty { background: var(--plate); color: var(--f-bg); }
 .field .key { background: none; box-shadow: inset 0 0 0 1px var(--f-ink); }
 .field .is-own .key { background: var(--f-ink); }
 
@@ -150,7 +149,9 @@ h1, h2, h3, p { margin: 0; }
 
 /* ---------- crest and avatar ---------- */
 .crest { --z: 28px; width: var(--z); height: var(--z); flex: none; display: grid; place-items: center; position: relative; }
-.crest img { width: 100%; height: 100%; object-fit: contain; filter: var(--logo-contour); }
+.crest img { width: 100%; height: 100%; object-fit: contain; }
+.crest--ct img { filter: var(--contour); }
+.crest--cd img { filter: var(--contour-dk); }
 .crest--40 { --z: 40px; } .crest--48 { --z: 48px; } .crest--56 { --z: 56px; }
 .crest.is-empty { background: var(--k, var(--inset)); color: var(--k-ink, var(--ink)); border-radius: var(--r1); }
 .crest.is-empty::after { content: attr(data-fb); font-size: var(--t-c); font-weight: var(--w-x); letter-spacing: -0.01em; }
@@ -300,8 +301,9 @@ h1, h2, h3, p { margin: 0; }
 .bar a[aria-current="page"]::before { content: ""; position: absolute; top: -1px; left: 25%; right: 25%; height: 3px; background: var(--ink); border-radius: 0 0 var(--r1) var(--r1); }
 
 /* ---------- skeleton and empty ---------- */
-.sk { background: var(--inset); border-radius: var(--r1); animation: ar-sk 1.2s var(--e-out) infinite alternate; }
-.sk--g { background: var(--block); }
+.sk { background: var(--line); border-radius: var(--r1); animation: ar-sk 1.2s var(--e-out) infinite alternate; }
+.sk--g { background: var(--edge); }
+.sk-box { background: var(--inset); animation: ar-sk 1.2s var(--e-out) infinite alternate; }
 @keyframes ar-sk { from { opacity: 1; } to { opacity: .55; } }
 .empty { padding: var(--s6) var(--s4); text-align: center; display: grid; gap: var(--s2); justify-items: center; }
 .empty-t { font-size: var(--t-b); font-weight: var(--w-s); }
@@ -382,9 +384,6 @@ h1, h2, h3, p { margin: 0; }
 /* ---------- team tiles: a solid team colour tile for a team that is the answer (search) ---------- */
 .tile--team { background: var(--f-bg); color: var(--f-ink); border: var(--f-out, 0); }
 .tile--team .q, .tile--team .fig-l { color: var(--f-quiet, var(--f-ink)); }
-.tile--team .crest { background: var(--plate); border-radius: var(--r2); padding: 5px; }
-.tile--team .crest img { filter: var(--contour); }
-.tile--team .crest.is-empty { background: var(--plate); color: var(--f-white); }
 .picks { display: flex; gap: var(--s2); overflow-x: auto; padding: var(--s3) var(--s4); scrollbar-width: none; }
 .picks::-webkit-scrollbar { display: none; }
 .pick { flex: none; width: 104px; display: flex; flex-direction: column; align-items: center; gap: var(--s2); text-align: center; font-size: var(--t-s); font-weight: var(--w-s); }

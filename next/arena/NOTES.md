@@ -4,11 +4,22 @@
 
 Open `index.html` (hub). `?fx=1` is sample data. `?theme=light|dark` is for review only; the app follows the phone.
 
+## Live round (after the first look with real ESPN data)
+
+- **Live by default.** Every page fetches live data when opened by its address. Sample data is used only with `?fx=1`. Nothing stored by the hub is read. The cause of the "not in the sample data" page: the address used `league=` while the pages read only `l=`, so the team was asked for in the wrong league, the live call failed, and a rule then switched the page to sample data. Both are fixed: `league=` and `l=` are both read, and a live failure never switches to sample data.
+- **Not available is a designed state** (`AR.gone`): what happened in plain words, Try again when it was a load failure, Go back, Search. No mention of sample data.
+- **Crest rule reworked, no dark plates** (`AR.crest`). Light neutral ground: the logo, plain. Dark neutral ground: the feed's `logoDark` when it exists, otherwise the logo with a hard 1 px light contour. On a team colour field or tile: the logo on a small white rounded chip, the same shape as the lettered chip a team with no logo gets. On light grounds and on the chip a faint dark hairline keeps a white mark visible. Checked with drawn stand-ins: a logo the same colour as its field, a white logo and a dark logo all stay visible in light and dark.
+- **Search runs through one function, `AR.searchFn(text)`,** which returns `{pair, whichOne, teams, players}`. It calls `RV.search` when that exists and a local index of RV team models when it does not. Tiles then ask `RV.team` for the record and next game, so a tile no longer says "No game scheduled" just because the index had no game. Checked both ways (with a mock `RV.search`, and without).
+- **Fit rule on Today:** the full line if it is short; else the opponent's abbreviation; else drop the weekday. Score rows use the abbreviation before a long name would be cut. TV shows the national channel name.
+- **Skeletons match the final layout.** Today's skeleton holds the real title, search field, bar and the same boxes; measured tops of the first six blocks are identical before and after data (8, 56, 108, 124, 324, 530).
+- **Unrivaled before the season:** Standings shows "Season starts Jan 8" (the date comes from the model) instead of rows of zeros; games are grouped under the venue each game carries.
+- **Images.** Every image has an error path to the designed fallback in the same box, a dark logo falls back to the normal logo first, and any image still not loaded after 8 seconds is swapped for the fallback. The player header uses the model's `photo` whenever it is present.
+
 ## Second fix round (judge 2: 7.4, "life" 6.5)
 
 All rules live in tokens and components.
 
-- **Logo rule, stated once (`AR.crest` in `components.js`).** A logo is only ever drawn on a neutral surface. On a light block it is plain. On any dark neutral surface (dark theme blocks, the board) it gets a hard 1 px light contour. Inside a team colour field or team tile every crest sits on a small dark plate with the same contour, so a logo in the team's own colour stays visible. Checked with drawn stand-in logos (a solid Duke blue mark on the Duke field, black marks on dark blocks): all stayed visible. Real logos are still unseen.
+- **Logos:** first rule used dark plates in colour fields. Replaced in the live round above.
 - **One neutral panel in dark.** A team or player with no usable colour now gets the same #2D2D31 board with the 2 px outline. The near white field is gone.
 - **Zoom and narrow layouts.** Hero score is `min(72px, 18vw)`. Under 340 px the game header stacks name above score, score rows move their status under the teams, the player photo shrinks, the day switch wraps. Names never break inside a word: each word is its own box, lines break between words or after a hyphen, and a word wider than its line ends in an ellipsis. Table name and PTS columns are sized in rem so they grow with the text.
 - **Charts.** Drawn at the real container width, so tick text is always 12 px and values 13 px. Game flow uses its full height (the empty band is gone).
@@ -77,7 +88,7 @@ Review stand-ins, never used in live mode: `standin-search.js` (**invented** Sou
 ## Could not verify
 
 - A real phone: no iPhone, no Samsung, no SF Pro, no real safe areas or keyboard. Zoom and text size were emulated, not set on a phone.
-- Real logos and photos. Every crest and face in the screenshots is the fallback; the logo rule was checked only with drawn stand-ins. Four stacked contour shadows on every logo in dark theme may cost scrolling speed on an old phone.
+- Real logos and photos inside this sandbox. Every crest and face in the screenshots is the fallback; the crest rule was checked only with drawn stand-ins. The live paths could not be run here (ESPN is blocked), so the live fixes were checked only as far as: the page stays in live mode, reads the right league, and shows the designed state when the call fails. Four stacked contour shadows on every logo in dark theme may cost scrolling speed on an old phone.
 - View transitions between pages: Chrome here supports them, but they were not watched on a phone; Safari needs 18.2 or later.
 - Live data, the 20 and 30 second refresh, the roll on a real score change, video playback and hold to pause.
 - One sample recruit photo address in the data returns 404 and falls back cleanly.
@@ -85,7 +96,9 @@ Review stand-ins, never used in live mode: `standin-search.js` (**invented** Sou
 
 ## Honest weaknesses
 
-- The dark plate under every crest inside a colour panel is safe, but with real logos it may read as "boxes behind logos". If the owner dislikes it, the alternative is ESPN's dark logo variant, which could not be tested here.
+- Inside a colour panel each logo sits on a small white chip. It is consistent with the lettered chips, but it is still a chip behind a logo; only the phone will say whether it reads as a box.
+- Dark and light logo variants are chosen when the page is drawn, so flipping the phone's theme with a page open needs a reload to swap them.
+- The 8 second image sweep will replace a photo that is merely slow.
 - Search and Unrivaled now show several colour tiles at once. That is a deliberate break of "one loud panel", kept to pages where teams are the answer.
 - A neutral-site or unfollowed game takes the listed home team's colour, which is a convention, not a fact about the game.
 - Highlights sits below the day's games on Today.
