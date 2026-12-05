@@ -162,6 +162,21 @@ function detail(html, base) {
 }
 
 const prev = (() => { try { return JSON.parse(readFileSync(OUT, 'utf8')); } catch { return null; } })();
+const FAIL_STOP = 5;
+/* A profile that could not be read today keeps what yesterday's run read from it (hometown, region, services, stars,
+   position rank), so one bad night never blanks a player's page. Today's list row wins for rank, school, size and
+   commitment; top schools and the commit date are only kept when the commitment has not changed. */
+const prevBySlug = {};
+if (prev) for (const gg of ['boys', 'girls']) for (const rows of Object.values(prev[gg] || {})) for (const r of rows || []) if (r && r.slug && (!r.err || r.profileFrom)) prevBySlug[gg + r.slug] = r;
+function keepPrev(list, i, g) {
+  const p = prevBySlug[g + list[i].slug]; if (!p) return false;
+  const r = list[i]; const same = (p.commitTo || null) === (r.commitTo || null);
+  for (const k of ['home', 'region', 'svc', 'stars', 'posRank', 'profileRank']) if (r[k] == null && p[k] != null) r[k] = p[k];
+  if (same) for (const k of ['top', 'commitSince', 'commitMonth', 'commitLogo']) if (r[k] == null && p[k] != null) r[k] = p[k];
+  if (!r.img && p.img) r.img = p.img;
+  r.profileFrom = p.profileFrom || prev.updated || null;   // when the profile was last read
+  return true;
+}
 const result = { updated: new Date().toISOString(), source: 'PrepRanks', url: SITE, boys: {}, girls: {}, missing: [], stale: [] };
 for (const [g, sport] of Object.entries(SPORTS)) {
   for (const y of YEARS) {
@@ -172,14 +187,28 @@ for (const [g, sport] of Object.entries(SPORTS)) {
       const { rows: list, skipped } = fromList(html, sport, y);
       debug[key] = { bytes: html.length, rows: list.length };
       if (!list.length) throw new Error('no recruit rows found on the list page');
+      // A list far shorter than yesterday's is a page that did not load whole (or changed shape): keep yesterday's.
+      const was = prev && prev[g] && prev[g][y] ? prev[g][y].length : 0;
+      // (one day only: when yesterday's was itself kept this way, today's shorter list is taken as PrepRanks' own)
+      if (!FIX && was >= 20 && list.length < was / 2 && !(prev.stale || []).includes(key)) throw new Error(`only ${list.length} rows on the list page, ${was} yesterday`);
       for (const s of skipped) { result.missing.push({ gender: g, cls: y, url, error: 'list row without a profile link', row: s }); log(`MISSING ${key} list row without a profile link: ${s}`); }
+      let failRun = 0;   // profiles failed in a row in this class
       for (let i = 0; i < Math.min(list.length, PROFILES_PER_CLASS); i++) {
         const purl = SITE + list[i].slug + '/';
-        try { const { html: ph, tries } = await getRetry(purl); list[i] = detail(ph, list[i]); if (tries > 1) log(`retry ok ${key} ${list[i].n} after ${tries} tries`); }
+        // The site is failing (five profiles in a row, each tried three times): stop asking it for this class.
+        if (failRun >= FAIL_STOP) {
+          list[i].err = 'not asked: the site failed ' + FAIL_STOP + ' profiles in a row';
+          keepPrev(list, i, g); result.missing.push({ gender: g, cls: y, rank: list[i].rank, listPos: list[i].listPos, name: list[i].n, url: purl, error: list[i].err, tries: 0 });
+          continue;
+        }
+        try { const { html: ph, tries } = await getRetry(purl); list[i] = detail(ph, list[i]); failRun = 0; if (tries > 1) log(`retry ok ${key} ${list[i].n} after ${tries} tries`); }
         catch (e) {
+          if (e.status !== 404) failRun++;
           list[i].err = String(e.message || e);
+          const kept = keepPrev(list, i, g);
           result.missing.push({ gender: g, cls: y, rank: list[i].rank, listPos: list[i].listPos, name: list[i].n, url: purl, error: list[i].err, tries: e.tries });
-          log(`MISSING ${key} #${list[i].rank} ${list[i].n} ${purl} :: ${list[i].err} (${e.tries} ${e.tries === 1 ? 'try' : 'tries'}; kept with list-page data only)`);
+          log(`MISSING ${key} #${list[i].rank} ${list[i].n} ${purl} :: ${list[i].err} (${e.tries} ${e.tries === 1 ? 'try' : 'tries'}; kept with list-page data${kept ? ' and yesterday\'s profile' : ' only'})`);
+          if (failRun === FAIL_STOP) log(`stop ${key}: ${FAIL_STOP} profiles failed in a row; the rest of this class keeps list data and yesterday's profiles`);
         }
         await sleep(PAUSE.profile);
       }
@@ -199,6 +228,16 @@ for (const [g, sport] of Object.entries(SPORTS)) {
       debug[key] = { error: err };
     }
     await sleep(PAUSE.list);
+  }
+}
+// Stars are read from icon markup that was not checked against the raw page. If every star in the run reads 5, the
+// filled and empty icons look alike to the reader and the counts mean nothing: they are dropped (null) rather than shipped.
+{
+  const vals = []; const each = fn => { for (const gg of ['boys', 'girls']) for (const [yy, rows] of Object.entries(result[gg])) if (!result.stale.includes(gg + yy)) for (const r of rows) fn(r); };
+  each(r => { if (r.stars != null) vals.push(r.stars); if (r.compStars != null) vals.push(r.compStars); for (const v of Object.values(r.svc || {})) if (v && v.stars != null) vals.push(v.stars); });
+  if (vals.length >= 20 && vals.every(v => v === 5)) {
+    each(r => { r.stars = null; r.compStars = null; for (const v of Object.values(r.svc || {})) if (v) v.stars = null; });
+    log(`WARN stars: all ${vals.length} star counts read 5, so the star markup was not understood; stars left out of this run`);
   }
 }
 mkdirSync(dirname(OUT), { recursive: true });
