@@ -28,7 +28,7 @@
   const CITY = { la: 'los angeles', ny: 'new york', nyc: 'new york' };
   const ALSO = { usc: ['south carolina'] };
   /* the words that say which of a school's two teams is meant; a lone w or m counts only after a school's name */
-  const GWORD = { women: 'w', womens: 'w', woman: 'w', wbb: 'w', lady: 'w', ladies: 'w', men: 'm', mens: 'm', mbb: 'm' };
+  const GWORD = { women: 'w', womens: 'w', woman: 'w', wbb: 'w', lady: 'w', ladies: 'w', girls: 'w', men: 'm', mens: 'm', mbb: 'm' };
   const TEAMNICK = { mavs: 'mavericks', cavs: 'cavaliers', sixers: '76ers', dubs: 'warriors', wolves: 'timberwolves', blazers: 'trail blazers', okc: 'thunder', nola: 'pelicans', celts: 'celtics', knicks: 'knicks', heat: 'heat', zags: 'gonzaga', uconn: 'uconn', unc: 'north carolina', uk: 'kentucky', lsu: 'lsu' };
   const STOP = new Set('son sons daughter daughters kid kids child children dating girlfriend boyfriend partner family mother father mom dad parents brother sister worth salary contract nickname won win finals championship who vs versus v compare compared against and or with to the a an of is are was were how when where what whos which did does do in on at for from show me my stats stat statistics averages career season this year team teams players player roster many old age tall height weight college school high university go went graduate graduated attend attended drafted draft pick traded trade married wife husband spouse born hometown injury injured hurt status schedule next game games standings standing rank record seed play plays playing tonight today coach coaches coached better best leader leaders rookie rookies'.split(' '));
   const PERSONAL = /\b(son|sons|daughter|daughters|kid|kids|child|children|wife|husband|married|dating|girlfriend|boyfriend|partner|engaged|fiance|family|mother|father|mom|dad|parents|brother|sister|religion|worth|salary|contract|tattoo)\b/;
@@ -46,8 +46,9 @@
           /* v516 the mascot on its own ("Gamecocks", "Lady Vols"), and a pro team's city by its initials ("LA") */
           const pro = !lk.startsWith('ncaa'), nl = norm(t.loc), nn = norm(t.name); let masc = nl && nn.startsWith(nl + ' ') ? nn.slice(nl.length + 1) : '';
           if (masc) { al.add(masc); const bare = masc.replace(/^lady /, ''); if (bare !== masc) al.add(bare); Object.entries(MASCOTNICK).forEach(([k, v]) => { if (bare === v) { al.add(k); if (bare !== masc) al.add('lady ' + k); } }); }
-          if (pro) Object.entries(CITY).forEach(([k, v]) => { if (nl === v) al.add(k); });
-          ents.push({ type: 't', lk, id: String(t.id), name: t.name || t.short, t, al: [...al], city: pro ? nl : '' }); }); }));
+          /* review: both ways round, so "Los Angeles" lists the Clippers too (their feed location is "LA") */
+          if (pro) Object.entries(CITY).forEach(([k, v]) => { if (nl === v) al.add(k); if (nl === k) al.add(v); });
+          ents.push({ type: 't', lk, id: String(t.id), name: t.name || t.short, t, al: [...al], city: pro ? (CITY[nl] || nl) : '' }); }); }));
       /* v516 a school's two teams are paired by the school (the feed gives both the same id), never by the name being
          spelled the same: Tennessee's Volunteers and Lady Volunteers are one school */
       const col = ents.filter(e => e.type === 't' && e.lk.startsWith('ncaa')), same = (a, b, k) => norm(a.t[k]) && norm(a.t[k]) === norm(b.t[k]);
@@ -99,18 +100,32 @@
     (extra || []).forEach(e => { if (!U[e.sk]) U[e.sk] = { e, tier: 0, fol: followed(e) || !!(e.twin && followed(e.twin)), pro: !isCol(e), len: 99 }; });
     const us = Object.values(U).sort((a, b) => b.tier - a.tier || (b.fol - a.fol) || (b.pro - a.pro) || (a.pro && b.pro ? (a.e.lk === 'nba' ? 0 : 1) - (b.e.lk === 'nba' ? 0 : 1) : 0) || a.len - b.len || String(a.e.t.loc || a.e.name).localeCompare(String(b.e.t.loc || b.e.name)));
     const clear = us.length < 2 ? 'one' : us[0].tier > us[1].tier ? 'tier' : us[0].fol && !us[1].fol ? 'follow' : '';
-    return { e: us[0].e, alts: us.slice(1).map(u => u.e), clear };
+    return { e: us[0].e, alts: us.slice(1).map(u => u.e), clear, core: us.filter(u => u.tier > 0).map(u => u.e) };
   }
   function findAll(ents, q) {
     const all = norm(q).split(' ').filter(Boolean), hits = [], used = {}, skip = {}; let g = null, soft = null;
     const has = e => hits.some(h => h.e === e || (e.sk && h.e.sk === e.sk));
+    /* review: a second word that names a team already in the running is the same team, not a second one: "NY Knicks" is
+       the Knicks (not a choice of Knicks and Liberty), "Georgia Dawgs" is Georgia (not Georgia against the first Bulldogs
+       in the alphabet), "South Carolina Cocks" is South Carolina. The first hit is narrowed to the teams both words name.
+       With "vs", "and", "or" in the words two names stay two teams. */
+    const vsQ = /\b(vs|versus|v|against|compare|compared|and|or)\b/.test(norm(q));
+    const same = n => { if (n.e.type !== 't' || vsQ) return has(n.e); const b = n.core || [n.e];
+      for (const h of hits) { if (h.e.type !== 't') continue; const a = h.core || [h.e], both = a.filter(x => b.some(y => y.sk === x.sk)); if (!both.length) continue;
+        if (both.length < a.length) { const lead = both[0] === h.e; h.e = both[0]; h.alts = both.slice(1); h.core = both; h.clear = both.length < 2 ? 'one' : lead ? h.clear : ''; }
+        h.m = (h.m || 0) + (n.n || 1); return true; }
+      return false; };
     const also = w => (ALSO[w] || []).flatMap(n => ents.filter(e => e.type === 't' && norm(e.t.short) === n));
     /* whole names first, over every word typed, so "Texas A&M" and "Tennessee Lady Volunteers" are read as names before
        any of their words is read as a gender or dropped as a stray letter */
     for (let n = 5; n >= 2; n--) for (let i = 0; i + n <= all.length; i++) { if ([...Array(n).keys()].some(k => used[i + k])) continue; const ws = all.slice(i, i + n), ph = ws.join(' ');
       const cs = ents.filter(e => e.al.includes(ph)); if (!cs.length) continue; const ts = cs.filter(e => e.type === 't');
       const hit = ts.length ? { ...rankTeams(ts, ph), pos: i, n, score: 4 + n } : { e: cs[0], pos: i, n, score: 4 + n };
-      if (!has(hit.e)) { hits.push(hit); for (let k = 0; k < n; k++) used[i + k] = 1; ws.forEach(w => { if (GWORD[w]) g = g || GWORD[w]; }); } }
+      if (!same(hit)) { hits.push(hit); for (let k = 0; k < n; k++) used[i + k] = 1; ws.forEach(w => { if (GWORD[w]) g = g || GWORD[w]; }); } }
+    /* review: "A&M" and "A&T" on their own are names (every A&M school), not two stray letters */
+    for (let i = 0; i + 1 < all.length; i++) { if (used[i] || used[i + 1] || all[i] !== 'a' || !/^[mt]$/.test(all[i + 1])) continue; const ph = 'a ' + all[i + 1];
+      const ts = ents.filter(e => e.type === 't' && e.al.some(a => (' ' + a + ' ').includes(' ' + ph + ' '))); if (!ts.length) continue;
+      const hit = { ...rankTeams(ts, ph), pos: i, n: 2, score: 6 }; if (!same(hit)) hits.push(hit); used[i] = used[i + 1] = 1; }
     /* then the gender words among what is left (see gsplit), which are never looked up as names */
     if (all.length > 1) all.forEach((t, i) => { if (used[i]) return; if (GWORD[t]) { g = g || GWORD[t]; skip[i] = 1; } else if (t === 'w' || t === 'm') { soft = soft || t; skip[i] = 1; } else if (i === all.length - 1 && /^wo(m|me)?$/.test(t)) { soft = soft || 'w'; skip[i] = 1; } else if (t.length === 1 && !/\d/.test(t)) skip[i] = 1; });
     const toks = all.filter((t, i) => !skip[i]), alone = toks.length === 1; let lastI = all.length - 1; while (lastI > 0 && skip[lastI]) lastI--;
@@ -129,7 +144,7 @@
           const sc2 = sc + pri; if (!best || sc2 > best.score || (sc2 === best.score && e.type === 't' && best.e.type === 't' && String(e.name) < String(best.e.name))) best = { e, pos: i, n: 1, score: sc2, base: sc }; } }
       /* a whole word of several team names: all of them are candidates, not just the first in the feed */
       if (best && best.e.type === 't' && best.base >= 2.6) { const ex = best.base >= 3 ? also(tok) : []; Object.assign(best, rankTeams(tc.filter(x => x.sc === best.base).map(x => x.e), tok, ex)); }
-      if (best && !has(best.e)) hits.push(best);
+      if (best && !same(best)) hits.push(best);
     });
     hits.sort((a, b) => a.pos - b.pos);
     /* a typo match is only trusted next to something spelled right: in a sentence with no exact or started name anywhere
@@ -145,7 +160,7 @@
     hits.forEach(h => { if (h.e.type !== 't') return;
       if (out && h.alts) { const us = [h.e, ...h.alts], keep = us.filter(x => x.lk !== out); if (keep.length && keep.length < us.length) { if (keep[0] !== h.e) h.clear = ''; h.e = keep[0]; h.alts = keep.slice(1); if (!h.alts.length) h.clear = 'one'; } }
       h.e = prog(h.e, g); if (h.alts) h.alts = h.alts.map(x => prog(x, g)); });
-    const bare = hits.length === 1 && toks.length === (hits[0].n || 1);
+    const bare = hits.length === 1 && toks.length === (hits[0].n || 1) + (hits[0].m || 0);
     return { ps: hits.filter(h => h.e.type === 'p').map(h => h.e), ts: hits.filter(h => h.e.type === 't').map(h => h.e), rs: hits.filter(h => h.e.type === 'r').map(h => h.e), nq: ' ' + norm(q) + ' ', hits, g, all, skip, bare };
   }
   /* who you follow ranks first among equal matches: "jalen" means your Jalen before the league's */
@@ -194,21 +209,27 @@
       return `<div class="xrow xrw2">${crest(e.t, 38)}<span><b>${esc(e.t.loc || e.t.short || e.t.name)}</b><em>${esc(mascotOf((e.lk === 'ncaam' ? e : e.twin).t) || 'College')}</em></span>${pairOrder(e, null).map(btn).join('')}</div>`; }
     return how === 'go' ? rowOf(e) : rowOf(e).replace(/^<a class="xrow" href="[^"]*"/, `<button class="xrow" data-xq="${esc(requery(f, hit, e))}"`).replace(/<\/a>$/, '</button>');
   }
-  const unitList = (title, es, how, f, hit) => `<p class="xmore">${esc(title)}</p><div class="xlist">${es.slice(0, 6).map(e => unitRow(e, how, f, hit)).join('')}</div>`;
+  /* review: six rows at most; when more teams match, say so (they were dropped without a word, and kept out of "More matches" too) */
+  const unitList = (title, es, how, f, hit) => `<p class="xmore">${esc(title)}</p><div class="xlist">${es.slice(0, 6).map(e => unitRow(e, how, f, hit)).join('')}</div>${es.length > 6 ? `<p class="xnote xmoren">${es.length - 6} more ${es.length - 6 === 1 ? 'team matches' : 'teams match'}. Add the school or city to narrow it.</p>` : ''}`;
   const withTwins = es => es.flatMap(e => e.twin ? [e, e.twin] : [e]);
   async function answer(I, q) {
     const f = findAll(I.ents, q), nq = f.nq, has = re => re.test(nq);
     /* v516 one team asked for, and more than one team answers to those words. Nothing is picked by the order of the feed:
        with no clear match the person chooses ("Which one?"); with a clear one it answers and the rest sit under "Also". */
     const T1 = f.ts.length === 1 && !f.ps.length && !f.rs.length ? f.hits.find(h => h.e === f.ts[0]) : null;
+    /* review: a champions question ("did Houston win the 1995 championship") was answered from the champions list before
+       and still is; it never needed one team picked. An injury question is about a pro team: colleges post no report. */
+    const champQ = /\b(champion|champions|championship|championships|title|titles|ring|rings|finals|march madness|final four|banner|banners)\b/.test(nq);
+    if (T1 && T1.alts && T1.alts.length && /\b(injur\w*|hurt)\b/.test(nq)) { const us = [T1.e, ...T1.alts], pros = us.filter(x => !isCol(x));
+      if (pros.length && pros.length < us.length) { const old = T1.e; if (pros[0] !== old) T1.clear = ''; T1.e = pros[0]; T1.alts = pros.slice(1); if (!T1.alts.length) T1.clear = 'one'; f.ts = f.ts.map(x => x === old ? T1.e : x); } }
     const alts = T1 && T1.alts && T1.alts.length ? T1.alts : null, how = f.bare ? 'go' : 'ask';
-    if (alts && (!T1.clear || (T1.clear === 'follow' && f.bare && !T1.e.twin))) return { html: unitList('Which one?', [T1.e, ...alts], how, f, T1), kind: 'intent', f, shown: withTwins([T1.e, ...alts]), newsDone: true };
-    const r = await answer0(I, q, f, nq, has); if (!r || !r.html || !T1) return r;
+    if (alts && !champQ && (!T1.clear || (T1.clear === 'follow' && f.bare && !T1.e.twin))) return { html: unitList('Which one?', [T1.e, ...alts], how, f, T1), kind: 'intent', f, shown: withTwins([T1.e, ...alts].slice(0, 6)), newsDone: true };
+    const r = await answer0(I, q, f, nq, has); if (!r || !r.html || !T1 || champQ) return r;
     let more = '';
     /* a question answered for one of a school's two teams offers the other in one tap */
-    if (T1.e.twin && !r.pair && r.html.includes(`class="xwho" href="${tHref(T1.e)}"`)) more += `<div class="xsorts"><button class="chip" data-xq="${esc(requery(f, T1, T1.e.twin))}">${gOf(T1.e.twin)}'s instead</button></div>`;
+    if (T1.e.twin && !r.pair && r.html.includes(`class="xwho" href="${tHref(T1.e)}"`)) more += `<div class="xsorts xalt"><button class="chip" data-xq="${esc(requery(f, T1, T1.e.twin))}">${gOf(T1.e.twin)}'s instead</button></div>`;
     if (alts) more += unitList('Also', alts, how, f, T1);
-    return { ...r, html: r.html + more, shown: [...(r.shown || []), ...withTwins([T1.e, ...(alts || [])])] };
+    return { ...r, html: r.html + more, shown: [...(r.shown || []), ...withTwins([T1.e, ...(alts || []).slice(0, 6)])] };
   }
   async function answer0(I, q, f, nq, has) {
     // the wider question engine (injuries, games, leaders, standings, what-ifs) gets the first look
@@ -225,7 +246,10 @@
       if (has(/ standing| table/)) return { html: page('Standings', 'Every table in your leagues', '#standings'), kind: 'page' };
       if (has(/ rookie/)) return { html: page('Rookie leaders', 'The new class, every category', '#stats'), kind: 'page' };
       if (has(/ leader| stat| top scor| most points/)) return { html: page('Stats', 'Leaders in every category, rookies, ratings', '#stats'), kind: 'page' };
-      if (has(/ score| games? | tonight| today| tomorrow| yesterday| last night| live| play(s|ing)? /)) { const sl = await slateAns(nq).catch(() => null); return sl || { html: page('Scores', 'Every game, any day', '#scores'), kind: 'page' }; }
+      /* review: "who plays point guard" and "best plays" are not about tonight's games, and "games on Saturday" must not
+         be answered with tonight's (another day still goes to Scores, as before) */
+      if (has(/ score| games? | tonight| today| tomorrow| yesterday| last night| live| who(s| is| are)? play(s|ing)? $/)) { const otherDay = has(/ (mon|tues|wednes|thurs|fri|satur|sun)day | this week| next week| weekend | (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d/);
+        const sl = otherDay ? null : await slateAns(nq).catch(() => null); return sl || { html: page('Scores', 'Every game, any day', '#scores'), kind: 'page' }; }
       return { html: '', kind: 'none', f };
     }
     if (f.ps.length >= 2) return { html: cmpPlayers(f.ps.slice(0, 4)), kind: 'intent', f };
@@ -234,7 +258,7 @@
          next to a school; the gender is the one named, else the one followed, else the men; the other is one tap away */
       if (isCol(a) !== isCol(b)) { if (isCol(a)) b = lvl(b, a); else a = lvl(a, b); }
       if (isCol(a) && isCol(b) && !f.g) { const lk = followed(a) ? a.lk : followed(b) ? b.lk : 'ncaam'; a = a.lk === lk ? a : a.twin || a; b = b.lk === lk ? b : b.twin || b; }
-      const flip = isCol(a) && isCol(b) && a.lk === b.lk && a.twin && b.twin ? `<div class="xsorts"><button class="chip" data-xq="${esc(`${nameFor(a)} vs ${nameFor(b)}${gWord(a.twin)}`)}">${gOf(a.twin)}'s instead</button></div>` : '';
+      const flip = isCol(a) && isCol(b) && a.lk === b.lk && a.twin && b.twin ? `<div class="xsorts xalt"><button class="chip" data-xq="${esc(`${nameFor(a)} vs ${nameFor(b)}${gWord(a.twin)}`)}">${gOf(a.twin)}'s instead</button></div>` : '';
       return { html: await cmpTeams(a, b) + flip, kind: 'intent', f, shown: withTwins([a, b]) }; }
     if (f.rs.length && !f.ps.length && !f.ts.length) return { html: recruitCard(f.rs[0]), kind: 'recruit', f };
     if (f.ps.length === 1) return { ...(await playerAns(f.ps[0], has, nq)), f };
@@ -364,9 +388,10 @@
   /* v516 a headline is about a team when it has the team's whole name as whole words, and that name is not just a piece of
      a longer team's name there: "North Texas", "Texas A&M" and "Texas Tech" stories are not Texas stories. */
   const NEARBY = /(north|northern|south|southern|east|eastern|west|western|central|middle|coastal|upper) $/, AFTER = /^ (state|st|tech|a m|southern|christian)\b/;
-  function aboutTeam(text, t) {
-    const T = ' ' + norm(text) + ' ', names = IDX ? IDX.tnames : [];
-    return [...new Set([norm(t.short), norm(t.name)].filter(Boolean))].some(k => { const longer = names.filter(n => n !== k && (' ' + n + ' ').includes(' ' + k + ' ')).map(n => { const spans = []; let p = T.indexOf(' ' + n + ' '); while (p >= 0) { spans.push([p, p + n.length + 2]); p = T.indexOf(' ' + n + ' ', p + 1); } return spans; }).flat();
+  function aboutTeam(text, t, college) {
+    const T0 = ' ' + norm(text) + ' ', names = IDX ? IDX.tnames : [];
+    /* review: norm() drops the apostrophe, so a school's possessive reads "kentuckys"; it is still Kentucky */
+    return [...new Set([norm(t.short), norm(t.name)].filter(Boolean))].some(k => { const T = college ? T0.split(' ' + k + 's ').join(' ' + k + ' ') : T0; const longer = names.filter(n => n !== k && (' ' + n + ' ').includes(' ' + k + ' ')).map(n => { const spans = []; let p = T.indexOf(' ' + n + ' '); while (p >= 0) { spans.push([p, p + n.length + 2]); p = T.indexOf(' ' + n + ' ', p + 1); } return spans; }).flat();
       let i = T.indexOf(' ' + k + ' '); while (i >= 0) { const end = i + k.length + 2; if (!longer.some(([a, b]) => a <= i && end <= b) && !NEARBY.test(T.slice(0, i + 1)) && !AFTER.test(T.slice(end - 1))) return true; i = T.indexOf(' ' + k + ' ', i + 1); }
       return false; });
   }
@@ -394,7 +419,7 @@
     const il = inj && inj.byTeam && inj.byTeam[String(e.id)] && inj.byTeam[String(e.id)].list || [];
     const hurt = il.length ? `<div class="xhurt"><span class="xk2">Injuries</span>${il.slice(0, 4).map(x => { const a = x.athlete || {}; const det = x.details || {}; const st2 = _.statusWord(x.status) || x.status || ''; return `<span class="xhr"><b>${esc(a.displayName || '')}</b><em>${esc([det.type || det.detail, st2].filter(Boolean).join(' · '))}</em></span>`; }).join('')}${il.length > 4 ? `<span class="xhr dim">and ${il.length - 4} more</span>` : ''}</div>` : '';
     // headlines
-    const items = (nw && nw.articles || []).filter(a => aboutTeam((a.headline || '') + ' ' + (a.description || ''), t)).slice(0, 2);
+    const items = (nw && nw.articles || []).filter(a => aboutTeam((a.headline || '') + ' ' + (a.description || ''), t, isCol(e))).slice(0, 2);
     const newsH = items.length ? `<div class="xnewsb"><span class="xk2">Latest</span>${items.map(a => `<div class="xnews">${a.images && a.images[0] ? `<img src="${esc(a.images[0].url)}" alt="" loading="lazy">` : ''}<span><b>${esc(a.headline)}</b><em>${esc(HW.ago ? HW.ago(a.published) : '')}</em></span></div>`).join('')}</div>` : '';
     const sub = lk === 'ncaaw' ? "Women's basketball" : lk === 'ncaam' ? "Men's basketball" : LNAME(lk);
     // inside a school card the team's own line is a slim label; alone it carries the crest
@@ -575,7 +600,7 @@
   async function news(f) {
     const e = f.ps[0] || f.ts[0]; if (!e) return ''; const L = L_(e.lk);
     const d = await HW.jSoft(`${HW.API(L)}/news?limit=50`, 600000).catch(() => null); const last = e.type === 'p' ? norm(e.name).split(' ').slice(-1)[0] : '';
-    const items = (d && d.articles || []).filter(a => { const tx = (a.headline || '') + ' ' + (a.description || ''); return e.type === 'p' ? norm(tx).includes(last) : aboutTeam(tx, e.t); }).slice(0, 3);
+    const items = (d && d.articles || []).filter(a => { const tx = (a.headline || '') + ' ' + (a.description || ''); return e.type === 'p' ? norm(tx).includes(last) : aboutTeam(tx, e.t, isCol(e)); }).slice(0, 3);
     if (!items.length) return '';
     return `<div class="xans xweb"><span class="xk">Latest news</span>${items.map(a => `<div class="xnews">${a.images && a.images[0] ? `<img src="${esc(a.images[0].url)}" alt="" loading="lazy">` : ''}<span><b>${esc(a.headline)}</b><em>${esc(HW.ago ? HW.ago(a.published) : '')}${a.description ? ' · ' + esc(a.description) : ''}</em></span></div>`).join('')}</div>`;
   }
