@@ -61,6 +61,25 @@ Zoom: at a 300 px wide layout (130 percent page zoom) and at 130 percent text si
 
 Not re-measured: the judge's own nested gap probe (I removed the cause but did not run his script), and the weight count by his method.
 
+## Live review round (Dec 5, after the first look with real ESPN data)
+
+| Item | Change |
+|---|---|
+| Search | One function, `find()` in `screens.js`, feeds the results screen, and it only reshapes `RV.search(query)`: pair, which one, more teams, players. The page's own index and `search-standin.js` are deleted. Exact matches lead because the data layer orders them. Team rows and choice rows carry logos |
+| Team names | One rule, `DK.teamName` and `DK.teamNode`: a college team prints the data layer's `displayName` ("USC Women"); a pro team its short name. Used on tickets, the lead card, score rows, game headers, team headers, standings, injuries, story labels |
+| Names that do not fit | A team name is swapped for its abbreviation (with the gender word) before anything is cut, by `DK.fit`, after every draw, swap and resize. The line score uses the same rule |
+| Player chart | Value labels sit above their bars. When the average line would cross a label, the label moves to just above the line. No label is crossed |
+| Images | Every logo and photo has an error path to the made mark, jersey number or initials disc. With all images failing, the position and size of every section, card and row on ten screens is identical to the run with images (compared by script). To get there: the mark column in score rows is one fixed width, and a tile keeps its value line when the value moves to the face |
+| Logos | Always on paper. Checked by script on nine screens: no logo inside a team colour face. In dark the data layer's `logoDark` is asked for first, then the standard logo with a light contour, then the mark. The story viewer's logo sits on a paper disc |
+| Skeleton | Today's skeleton draws the real header, search field and section titles, with bones the size of the lead card, tickets, day switch and game rows. Section titles are at the same y before and after (My teams 136, Games 524) |
+| Direct links | Every page opens by itself, live by default, `?fx=1` for sample data, and accepts `l=` or `league=`. An id with no data shows "This team is not available" (also player, game) with a way back |
+| Unrivaled | One block per arena from `hub.nextNights`; standings hidden while `standings` is null |
+| Small | Empty record figures are dropped; no Neutral tile for a pro team at 0-0; "back tomorrow" in lower case |
+
+Measured again at 360, 390 and 430 wide, light and dark: paper on ground 1.36 and 1.34, lowest text contrast 4.59, 0 contrast failures, 0 tap targets under 44 px, smallest text 13 px, section gap 32 against 12, 0 px sideways overflow. Games title at y 524 to 552 on 390 by 844 with the first row at 672 to 748 (bar 786); at 360 by 640 the title is at 542 to 570 (bar 582): in view, but by 12 px only, because team names with a gender word wrap sooner there. Zoom checks (300 px layout, 130 percent text): 0 overflow, 0 overlaps, 0 hard cuts. Today is 2,939 px tall at 390.
+
+Still not seen: this build on a phone with live data. The fixes above were checked with sample data and drawn stand-in images only.
+
 ## Token table (all in `tokens.css`)
 | Kind | Values |
 |---|---|
@@ -109,7 +128,7 @@ Blur test was looked at in the first round only (sections countable, dark cleare
 - Text size setting of the phone (Dynamic Type) was not tested; sizes are in px.
 
 ## What is stand-in or missing
-- Search: RV has no search model. The screen builds an index from `RV.today`, `RV.standings` and `RV.leaders`. The sample data has no South Carolina men's team, so `search-standin.js` adds one in sample mode only, with an invented record and game line. Live, the screen should ask `RV.team` for both programmes.
+- Search now comes from `RV.search`. "Carolina" answers with the South Carolina pair first, so the "Which one?" state is shown with "Wildcats".
 - Postponed, undecided team, halftime and very long names are not in the sample data. They are on the kit page, made by changing real rows.
 - Follows and recent searches last for the visit only. A team followed in the visit shows on Today only if `RV.team` can answer for it.
 - Stats, Watch and My teams are simple pages built from the same components. History and past seasons are not built.

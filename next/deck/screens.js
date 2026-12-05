@@ -9,10 +9,10 @@ const longDate = ymd => new Date(ymd + 'T12:00:00Z').toLocaleDateString('en-US',
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : (many || one + 's'));
 const versus = (g, teamId) => { const home = !!(g.home && g.home.id === teamId), opp = home ? g.away : g.home; return (g.neutral || home ? 'vs ' : 'at ') + DK.teamName(opp); };
 const ab = tm => (tm && !tm.tbd && (tm.abbr || tm.short)) || 'TBD';
-const notFound = (what, m) => [pageHeader({}), empty({ icon: 'search', title: what + ' is not here yet', text: RV.isFixtures() ? 'The sample data holds a few pages only. On a phone with a connection this page loads live.' : (m && m.error && m.error.message) || 'Nothing came back for this page.', action: { label: 'Back to Today', href: href('today') } })];
+const notFound = (what, m) => [pageHeader({}), empty({ icon: 'search', title: what + ' is not available', text: RV.isFixtures() ? 'The sample data holds a few pages only. On a phone with a connection this page loads live.' : (m && m.error && m.error.message) || 'Nothing came back for this page.', action: { label: 'Back to Today', href: href('today') } })];
 const foot = (label, url, onclick) => button(label, { kind: 'paper', block: true, href: url, onclick: onclick });
 /* swap the children of a holder in place: used by segmented controls */
-const swap = (holder, nodes) => { holder.textContent = ''; add(holder, nodes); holder.classList.remove('is-swapped'); void holder.offsetWidth; holder.classList.add('is-swapped'); };
+const swap = (holder, nodes) => { holder.textContent = ''; add(holder, nodes); holder.classList.remove('is-swapped'); void holder.offsetWidth; holder.classList.add('is-swapped'); DK.fit(holder); };
 const shiftDay = (ymd, n) => new Date(Date.parse(ymd + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 /* live pages ask again every 30 seconds and roll any score that changed; nothing else is redrawn */
 function keepFresh(fn, games) { if (RV.isFixtures()) return; setInterval(async () => { if (document.hidden) return; const m = await fn(); games(m).forEach(g => { [g.home, g.away].forEach(tm => { if (tm && DK.played(g)) document.querySelectorAll('[data-score="' + g.id + ':' + (tm.id || 'x') + '"]').forEach(el => DK.roll(el, tm.score)); }); }); }, 30000); }
@@ -147,10 +147,10 @@ const recruitTile = r => tile({ player: { name: r.name, photo: r.photo, jersey: 
 /* ============================================================ Game */
 const UNIT = { pts: 'PTS', reb: 'REB', ast: 'AST', stl: 'STL', blk: 'BLK' };
 function injuryRows(list, teamOf) {
-  return list.map(i => row({ lead: avatar(i.player, teamOf(i), 44), title: i.player.name.full, sub: [teamOf(i) && teamOf(i).short, i.detail, i.returnDate ? 'back ' + i.returnDate.day : null].filter(Boolean).join(', '), value: i.status, plain: true, href: link.player(i.player) }));
+  return list.map(i => row({ lead: avatar(i.player, teamOf(i), 44), title: i.player.name.full, sub: [teamOf(i) && DK.teamName(teamOf(i)), i.detail, i.returnDate ? 'back ' + (i.returnDate.relative ? i.returnDate.day.toLowerCase() : i.returnDate.day) : null].filter(Boolean).join(', '), value: i.status, plain: true, href: link.player(i.player) }));
 }
 async function game() {
-  const lk = Q.get('league') || 'nba', id = Q.get('id') || '401909952';
+  const lk = (Q.get('league') || Q.get('l') || 'nba'), id = Q.get('id') || '401909952';
   const m = await DK.ask(() => RV.game(lk, id));
   if (m.empty) return notFound('This game', m);
   const g = m.header, out = [pageHeader({ title: g.leagueLabel }), duel(g)];
@@ -160,7 +160,7 @@ async function game() {
   if (fl) out.push(section('Game flow', { aside: 'Who led, play by play' }, group(fl)));
   if (m.lineScore) {
     const ls = m.lineScore, cols = ls.periods.map((p, i) => ({ key: 'p' + i, label: p })).concat([{ key: 't', label: 'Total' }]);
-    const mk = (tm, arr, tot) => { const s = { t: tot }; arr.forEach((v, i) => { s['p' + i] = v; }); return { lead: h('span.tbl__name', null, tm.short || tm.name), stats: s, strong: tm.winner }; };
+    const mk = (tm, arr, tot) => { const s = { t: tot }; arr.forEach((v, i) => { s['p' + i] = v; }); return { lead: DK.teamNode(tm, 'tbl__name', 1), stats: s, strong: tm.winner }; };
     out.push(section('Line score', null, group(table({ lead: 'Team', columns: cols, rows: [mk(g.away, ls.away, ls.awayTotal), mk(g.home, ls.home, ls.homeTotal)], pin: 't', narrow: true, label: 'Line score' }))));
   }
   const ld = m.leaders;
@@ -193,7 +193,7 @@ async function game() {
 
 /* ============================================================ Team */
 async function team() {
-  const lk = Q.get('league') || 'nba', id = Q.get('id') || '13';
+  const lk = (Q.get('league') || Q.get('l') || 'nba'), id = Q.get('id') || '13';
   const m = await DK.ask(() => RV.team(lk, id));
   if (m.empty || !m.header.team) return notFound('This team', m);
   const tm = m.header.team, rec = m.record || {};
@@ -205,13 +205,13 @@ async function team() {
   else if (m.last) ans = answer('Last game', scoreRow(m.last.game, { day: true, big: true }));
   else ans = answer('Next game', h('p.card__sub', { text: 'No game scheduled.' }));
   if (m.last && (m.live || m.next)) ans.push(lastLine(m.last, tm));
-  const kicker = (tm.name || '').replace(tm.short || '', '').trim() || tm.leagueLabel;
-  const out = [pageHeader({ title: tm.leagueLabel }), hero({ team: tm, kicker: kicker, title: tm.short || tm.name, big: rec.text, bigLabel: 'Record',
+  const kicker = DK.genderOf(tm) ? (tm.nickname || tm.leagueLabel) : (tm.location || (tm.name || '').replace(tm.short || '', '').trim() || tm.leagueLabel);
+  const out = [pageHeader({ title: tm.leagueLabel }), hero({ team: tm, kicker: kicker, title: DK.teamName(tm), big: rec.text, bigLabel: 'Record',
     sub: [m.header.rank ? 'No. ' + m.header.rank : null, m.header.standingText || tm.leagueLabel].filter(Boolean).join(', '), followed: tm.followed, answer: ans })];
 
-  const figs = [{ label: 'Overall', value: rec.text }, { label: 'Home', value: rec.home }, { label: 'Road', value: rec.road }, { label: 'Neutral', value: rec.neutral }];
+  const figs = [{ label: 'Overall', value: rec.text }, { label: 'Home', value: rec.home }, { label: 'Road', value: rec.road }].concat(DK.genderOf(tm) || (rec.neutral && rec.neutral !== '0-0') ? [{ label: 'Neutral', value: rec.neutral }] : []);
   const more = [{ label: 'Conference', value: rec.conference }, { label: 'Last 10', value: rec.last10 }, { label: 'Streak', value: rec.streak && rec.streak.text }].concat((m.teamStats || []).filter(s => s.key === 'margin').map(s => ({ label: 'Margin', value: s.text })));
-  out.push(section('Record', { aside: m.header.streakText }, group(figures(figs), figures(more.filter(x => has(x.value)), { columns: 4 }))));
+  out.push(section('Record', { aside: m.header.streakText }, group(figures(figs.filter(x => has(x.value)), { columns: 4 }), figures(more.filter(x => has(x.value)), { columns: 4 }))));
 
   if (m.leaders && m.leaders.length) out.push(section('Leaders', { aside: 'Per game' }, h('div.set', null, m.leaders.slice(0, 3).map(x => tile({ player: x.player, team: tm, meta: x.label, value: x.text, unit: UNIT[x.key], fact: x.text, factUnit: UNIT[x.key], href: link.player(x.player) }))),
     m.leadersPartial ? h('div.group', null, note('Only players among the national scoring leaders are counted.')) : null));
@@ -235,7 +235,7 @@ async function team() {
 
 /* ============================================================ Player */
 async function player() {
-  const lk = Q.get('league') || 'nba', id = Q.get('id') || '3934672';
+  const lk = (Q.get('league') || Q.get('l') || 'nba'), id = Q.get('id') || '3934672';
   const m = await DK.ask(() => RV.player(lk, id));
   if (m.empty || !m.header.player) return notFound('This player', m);
   const p = m.header.player, tm = m.header.team, d = defs();
@@ -266,55 +266,32 @@ async function player() {
   return out;
 }
 
-/* ============================================================ Search
-   RV has no search model yet. This screen builds a small index from RV.today and RV.standings (teams with records and
-   next games) and RV.leaders (players). In sample mode one stand-in team is added from search-standin.js. */
-async function searchIndex() {
-  const idx = new Map(), key = tm => tm.league + '/' + tm.id;
-  const put = (tm, more) => { if (!tm || !tm.id) return; const k = key(tm), cur = idx.get(k) || { team: tm }; Object.keys(more || {}).forEach(x => { if (more[x] != null && cur[x] == null) cur[x] = more[x]; }); if (tm.followed) cur.team = tm; idx.set(k, cur); };
-  const td = await DK.ask(() => RV.today({}));
-  (td.myTeams || []).forEach(x => put(x.team, { record: x.record && x.record.text, game: x.live || x.next, last: x.last }));
-  (td.leagues || []).forEach(l => l.games.forEach(g => { put(g.home, { record: g.home.record, rank: g.home.rank, game: g.status !== 'final' ? g : null }); put(g.away, { record: g.away.record, rank: g.away.rank, game: g.status !== 'final' ? g : null }); }));
-  for (const lk of ['ncaaw', 'ncaam', 'nba']) {
-    const s = await RV.standings(lk);
-    (s.groups || []).forEach(gr => gr.rows.forEach(r => put(r.team, { record: r.wins != null && r.losses != null ? r.wins + '-' + r.losses : null, conference: gr.name })));
-    ((s.rankings && s.rankings.rows) || []).forEach(r => put(r.team, { rank: r.rank, record: r.record }));
-  }
-  if (RV.isFixtures() && root.DK_STANDIN) root.DK_STANDIN.teams.forEach(s => { const src = idx.get(s.copyOf); if (src) put(Object.assign({}, src.team, s.as, { followed: false }), { record: s.record, line: s.line, standin: true }); });
-  const players = [];
-  for (const lk of ['nba', 'ncaaw', 'ncaam', 'wnba']) { const l = await RV.leaders(lk, { limit: 400 }); (l.rows || []).forEach(r => { if (r.player && r.player.name) players.push(Object.assign({}, r, { team: r.team || { id: null, league: lk, short: null, leagueLabel: l.label } })); }); }
-  return { teams: Array.from(idx.values()), players, today: td };
-}
+/* ============================================================ Search: everything drawn comes from RV.search */
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '').trim();
-const gameLine = (e) => e.game ? (e.game.status === 'live' ? 'Live, ' + e.game.statusText : [e.game.start && e.game.start.text, versus(e.game, e.team.id)].filter(Boolean).join(' ')) : (e.line || 'No game scheduled');
-function teamDoor(e, big) {
-  const c = scoreCard(e.team, { paint: DK.colour.paint(e.team), big: big, small: true, compact: true, meta: [e.record, e.rank ? 'No. ' + e.rank : null].filter(Boolean).join(', ') });
+const gameLine = e => { const g = e.live || e.next; return g ? (g.status === 'live' ? 'Live, ' + DK.clockText(g) : [g.start && g.start.text, versus(g, e.team.id)].filter(Boolean).join(' ')) : (e.last ? 'Last: ' + e.last.text : 'No game scheduled'); };
+function teamDoor(e, big, meta) {
+  const c = scoreCard(e.team, { paint: DK.colour.paint(e.team), big: big, small: true, compact: true, plainName: true, meta: meta });
   add(c.querySelector('.card__plate'), name(gameLine(e), 'card__sub'));
   return c;
 }
-const playerRows = list => group(list.map(r => row({ lead: avatar(r.player, r.team, 44), title: r.player.name.full, sub: [r.player.position, r.team.short, r.team.leagueLabel].filter(Boolean).join(', '), value: r.text, href: link.player(r.player) })));
-function results(ix, q) {
-  const n = norm(q);
-  const hits = ix.teams.filter(e => { const s = norm(e.team.short), f = norm(e.team.name); return s === n || f.startsWith(n) || s.split(' ').some(w => w === n) || (n.length > 2 && s.startsWith(n)); });
-  const order = list => list.slice().sort((a, b) => (b.team.followed ? 1 : 0) - (a.team.followed ? 1 : 0) || (a.team.gender === 'Women' ? -1 : 1));
-  /* schools: programmes that share a name are one school */
-  const schools = []; hits.forEach(e => { const k = e.team.gender ? norm(e.team.short) : e.team.league + '/' + e.team.id; let sc = schools.find(x => x.key === k); if (!sc) { sc = { key: k, title: e.team.short || e.team.name, list: [] }; schools.push(sc); } sc.list.push(e); });
-  const out = [];
-  if (schools.length === 1) {
-    /* one school: its programmes side by side. Followed first, otherwise Women then Men. */
-    const pair = order(schools[0].list).slice(0, 2);
-    out.push(section(schools[0].title, { aside: plural(pair.length, 'team') }, h('div.set.set--2', null, pair.map(e => teamDoor(e, e.team.gender || e.team.leagueLabel)))));
-    const ids = new Set(pair.map(e => e.team.league + '/' + e.team.id));
-    const pl = ix.players.filter(r => r.team.id && ids.has(r.team.league + '/' + r.team.id)).slice(0, 5);
-    if (pl.length) out.push(section('Players', null, playerRows(pl)));
-  } else if (schools.length > 1) {
-    /* several schools: one tile a school with its programmes as rows, two tiles side by side */
-    schools.sort((a, b) => a.title.localeCompare(b.title));
-    out.push(section('Which one?', { aside: plural(schools.length, 'school') + ' match' }, h('div.set.set--2', null, schools.slice(0, 4).map(sc => choice({ team: sc.list[0].team, title: sc.title,
-      options: order(sc.list).map(e => ({ label: e.team.gender || e.team.leagueLabel, sub: [e.record, e.rank ? 'No. ' + e.rank : null].filter(Boolean).join(', ') || 'Open team', href: link.team(e.team) })) })))));
-  }
-  const pl = ix.players.filter(r => norm(r.player.name.full).split(' ').some(w => w.startsWith(n)) || norm(r.player.name.full).startsWith(n)).slice(0, 6);
-  if (pl.length) out.push(section('Players', null, playerRows(pl)));
+const playerRows = list => group(list.map(r => row({ lead: avatar(r.player, r.team, 44), title: r.player.name.full, sub: [r.player.position, r.team && r.team.short, r.team && r.team.leagueLabel].filter(Boolean).join(', '), value: r.text, href: link.player(r.player) })));
+/* RV.search answers {kind, best, pair, whichOne, teams, moreTeams, players}. A tile is {team, record, rank, state,
+   live, next, last}; a unit is {school, teams: [tile]}. The pair arrives already ordered (followed first, else
+   Women then Men). This is the only place that reads that shape. */
+async function find(q) {
+  const r = await DK.ask(() => RV.search(q)), tiles = u => ((u && u.teams) || []).filter(t => t && t.team);
+  const players = (r.players || []).filter(p => p && p.player && p.player.name).map(p => ({ player: p.player, team: p.team || null, text: p.line && p.line.pts != null ? RV.fmt.stat(p.line.pts, 'num') : null }));
+  const one = r.kind === 'team' && r.best ? tiles(r.best).concat(r.best.other ? [r.best.other] : []) : null;
+  return { pair: r.pair && r.pair.length ? r.pair : (one && one.length ? one : null), schools: r.kind === 'whichOne' ? (r.whichOne || []).map(u => ({ title: u.school, list: tiles(u) })).filter(x => x.list.length) : null,
+    teams: (r.teams || []).reduce((a, u) => a.concat(tiles(u)), []), more: r.moreTeams || 0, players: players, error: r.error };
+}
+function results(r, q) {
+  const out = [], rec = e => (e.record && e.record.text) || null, meta = e => [rec(e), e.rank ? 'No. ' + e.rank : null].filter(Boolean).join(', ');
+  if (r.pair) out.push(section(r.pair[0].team.short || r.pair[0].team.name, { aside: plural(r.pair.length, 'team') }, h('div.set.set--2', null, r.pair.map(e => teamDoor(e, DK.genderOf(e.team) || e.team.leagueLabel, meta(e))))));
+  else if (r.schools && r.schools.length) out.push(section('Which one?', { aside: plural(r.schools.length, 'school') + ' match' }, h('div.set.set--2', null, r.schools.slice(0, 4).map(sc => choice({ team: sc.list[0].team, title: sc.title,
+    options: sc.list.map(e => ({ lead: crest(e.team, 24), label: DK.genderOf(e.team) || e.team.leagueLabel, sub: meta(e) || 'Open team', href: link.team(e.team) })) })))));
+  if (r.teams && r.teams.length) out.push(section(r.pair || (r.schools && r.schools.length) ? 'More teams' : 'Teams', { aside: r.more ? r.more + ' more not listed' : null }, group(r.teams.slice(0, 10).map(e => row({ lead: crest(e.team, 32), title: DK.teamName(e.team), sub: [e.team.leagueLabel, meta(e)].filter(Boolean).join(', '), href: link.team(e.team) })))));
+  if (r.players && r.players.length) out.push(section('Players', null, playerRows(r.players)));
   if (!out.length) out.push(section('No match', null, empty({ icon: 'search', title: 'Nothing matches "' + q + '"', text: 'Try a school, a team or a player name.' }), doors()));
   return out;
 }
@@ -322,7 +299,8 @@ function doors() {
   return h('div.set.set--2', null, [['Teams', 'team', href('stats', { view: 'standings' })], ['Leaders', 'rank', href('stats')], ['Recruits', 'star', href('stats', { view: 'recruits' })], ['My teams', 'person', href('teams')]].map(d => button(d[0], { icon: d[1], kind: 'paper', block: true, href: d[2] })));
 }
 async function search() {
-  const ix = await searchIndex(); let q = Q.get('q') || '';
+  const td = await DK.ask(() => RV.today({})); let q = Q.get('q') || '', turn = 0;
+  const ix = { today: td };
   const holder = h('div'), topSlot = h('div');
   const zero = () => {
     const rec = DK.recent.all(), fol = RV.follows.all(), out = [];
@@ -330,19 +308,21 @@ async function search() {
       : group(note('Teams, players and games you open will be listed here.'))));
     const mine = ix.today.myTeams || [];
     if (mine.length || (fol.players || []).length) out.push(section('My teams and players', null, h('div.shelf', null,
-      mine.map(x => h('a.story.story--plain', { href: link.team(x.team) }, crest(x.team, 44), h('span.story__name', { text: x.team.short }))),
+      mine.map(x => h('a.story.story--plain', { href: link.team(x.team) }, crest(x.team, 44), h('span.story__name', { text: DK.teamName(x.team) }))),
       (fol.players || []).map(p => h('a.story.story--plain', { href: link.player(p) }, avatar({ photo: p.photo, name: RV.fmt.name(p.name) }, { color: p.color }, 44), h('span.story__name', { text: RV.fmt.name(p.name).last }))))));
     out.push(section('Browse', null, doors()));
-    out.push(section('Try', null, group(['South Carolina', 'Carolina', 'Duke'].map(x => h('button.row', { type: 'button', onclick: () => { field.querySelector('input').value = x; field.classList.add('has-text'); set(x); } }, h('span.row__go', null, icon('search')), h('span.row__body', null, name(x, 'row__title', 1)))))));
+    out.push(section('Try', null, group(['South Carolina', 'Wildcats', 'Luka Doncic'].map(x => h('button.row', { type: 'button', onclick: () => { field.querySelector('input').value = x; field.classList.add('has-text'); set(x); } }, h('span.row__go', null, icon('search')), h('span.row__body', null, name(x, 'row__title', 1)))))));
     return out;
   };
-  const top = h('div.searchtop'); const draw = () => { swap(topSlot, q ? null : pageHeader({ large: true, title: 'Search' })); topSlot.classList.remove('is-swapped'); top.classList.toggle('is-first', !!q); swap(holder, q ? results(ix, q) : zero()); };
+  const top = h('div.searchtop'); const draw = async () => { const mine = ++turn; swap(topSlot, q ? null : pageHeader({ large: true, title: 'Search' })); topSlot.classList.remove('is-swapped'); top.classList.toggle('is-first', !!q);
+    if (!q) { swap(holder, zero()); return; }
+    const r = await find(q); if (mine === turn) swap(holder, results(r, q)); };
   /* the query lives in the address, so Back from a result returns to the same query and results.
      The Search tab in the bottom bar links to the bare page, so arriving by the tab always shows an empty field. */
   const set = v => { q = v; const u = new URL(location.href); if (v) u.searchParams.set('q', v); else u.searchParams.delete('q'); u.searchParams.delete('focus'); history.replaceState(null, '', u); draw(); };
   let timer = 0;
   const field = searchField({ value: q, oninput: v => { clearTimeout(timer); timer = setTimeout(() => set(v), 120); }, onsubmit: v => set(v) });
-  draw(); holder.classList.remove('is-swapped');
+  await draw(); holder.classList.remove('is-swapped');
   if (Q.get('focus') === '1') setTimeout(() => field.querySelector('input').focus(), 0);
   top.appendChild(field);
   return [topSlot, top, holder, Q.get('kb') === '1' ? h('div.kb', { 'aria-hidden': 'true', text: 'Keyboard area, 300 px (stand-in for review)' }) : null];
@@ -353,12 +333,13 @@ async function unrivaled() {
   const inSeason = Q.get('v') === 'inseason';
   const m = await DK.ask(() => RV.unrivaled(inSeason ? { fixture: 'inseason' } : {}));
   if (m.empty) return notFound('Unrivaled', m);
-  const nn = m.hub && m.hub.nextNight, d = defs();
+  const nights = (m.hub && (m.hub.nextNights && m.hub.nextNights.length ? m.hub.nextNights : (m.hub.nextNight ? [m.hub.nextNight] : []))) || [], nn = nights[0];
   const league = { name: 'Unrivaled', short: 'Unrivaled', abbr: 'UNR', color: null, logo: null, leagueLabel: 'Unrivaled' };
-  const ans = nn ? answer(m.inSeason ? 'Next games' : 'Opening night', [h('p.card__words', { text: nn.day ? nn.day.text : 'Date not set' }), h('p.card__sub', { text: [nn.name, nn.arena, nn.city].filter(Boolean).join(', ') }), nn.games.map(g => scoreRow(g, { bare: true }))]) : null;
-  const out = [pageHeader({ title: 'Women, 3 on 3' }), hero({ team: league, plain: true, kicker: 'Season ' + m.season, title: 'Unrivaled', big: String(m.clubs.length), bigLabel: 'Clubs', sub: m.inSeason ? 'In season' : 'Before the season', answer: ans })];
+  /* one block per arena on the next date, so a game is never filed under the wrong city */
+  const ans = nn ? answer(m.preseason ? 'Opening night' : 'Next games', [h('p.card__words', { text: nn.day ? nn.day.text : 'Date not set' })].concat(nights.map(n => [h('p.card__sub', { text: [n.name, n.arena, n.city].filter(Boolean).join(', ') }), n.games.map(g => scoreRow(g, { bare: true }))]))) : null;
+  const out = [pageHeader({ title: 'Women, 3 on 3' }), hero({ team: league, plain: true, kicker: 'Season ' + m.season, title: 'Unrivaled', big: String(m.clubs.length), bigLabel: 'Clubs', sub: m.preseason ? 'Before the season' : (m.inSeason ? 'In season' : 'Season over'), answer: ans })];
   out.push(section('Clubs', { aside: m.inSeason ? 'Record' : 'Ranked by power' }, h('div.set.set--2', null, m.clubs.slice().sort((a, b) => (a.rank || 99) - (b.rank || 99)).map(c => scoreCard(c.team, { paint: DK.colour.paint(c.team), big: m.inSeason && c.record ? c.record : RV.fmt.stat(c.power, 'num'), small: true, compact: true, tag: m.inSeason ? null : 'Power', meta: [c.rank ? 'No. ' + c.rank : null, c.team.followed ? 'following' : null].filter(Boolean).join(', ') })))));
-  if (m.inSeason && m.standings.length) {
+  if (m.standings && m.standings.length) {
     const cols = [{ key: 'w', label: 'W' }, { key: 'l', label: 'L' }, { key: 'pct', label: 'PCT' }, { key: 'gb', label: 'GB' }, { key: 'pf', label: 'PF' }, { key: 'pa', label: 'PA' }, { key: 'strk', label: 'Streak' }];
     out.push(section('Standings', null, group(table({ lead: 'Club', columns: cols, pin: 'w', label: 'Standings', rows: m.standings.map(s => ({ lead: s.position + '  ' + s.team.name, stats: { w: s.wins, l: s.losses, pct: s.pct.text, gb: s.gamesBehind, pf: s.pointsFor, pa: s.pointsAgainst, strk: s.streak && s.streak.text }, blank: 'None', strong: s.team.followed })) }))));
   }
@@ -393,8 +374,8 @@ async function stats() {
       const m = await DK.ask(() => RV.standings(lk));
       if (m.empty || !(m.groups || []).length) { swap(holder, section('Standings', null, empty({ title: 'No standings yet', text: 'They appear once the season starts.' }))); return; }
       const cols = [{ key: 'w', label: 'W' }, { key: 'l', label: 'L' }, { key: 'pct', label: 'PCT' }, { key: 'gb', label: 'GB' }, { key: 'home', label: 'Home' }, { key: 'road', label: 'Road' }, { key: 'l10', label: 'Last 10' }, { key: 'strk', label: 'Streak' }];
-      swap(holder, [m.rankings && m.rankings.rows.length ? section(m.rankings.poll || 'Rankings', { aside: m.rankings.week ? 'Week ' + m.rankings.week : null }, group(m.rankings.rows.map(r => row({ rank: r.rank, lead: crest(r.team, 32), title: r.team.short || r.team.name, sub: r.team.followed ? 'Following' : null, value: r.record, href: link.team(r.team) })))) : null,
-        m.groups.map(g => section(g.name, { aside: m.season || null }, group(table({ lead: 'Team', wide: true, columns: cols, pin: 'w', label: g.name + ' standings', rows: g.rows.map(r => ({ lead: (r.position != null ? r.position + '  ' : '') + (r.team.short || r.team.name), href: link.team(r.team), strong: r.team.followed, blank: ' ',
+      swap(holder, [m.rankings && m.rankings.rows.length ? section(m.rankings.poll || 'Rankings', { aside: m.rankings.week ? 'Week ' + m.rankings.week : null }, group(m.rankings.rows.map(r => row({ rank: r.rank, lead: crest(r.team, 32), title: DK.teamName(r.team), sub: r.team.followed ? 'Following' : null, value: r.record, href: link.team(r.team) })))) : null,
+        m.groups.map(g => section(g.name, { aside: m.season || null }, group(table({ lead: 'Team', wide: true, columns: cols, pin: 'w', label: g.name + ' standings', rows: g.rows.map(r => ({ lead: (r.position != null ? r.position + '  ' : '') + DK.teamName(r.team), href: link.team(r.team), strong: r.team.followed, blank: ' ',
           stats: { w: r.wins, l: r.losses, pct: r.pct && r.pct.text, gb: r.gamesBehind, home: r.home, road: r.road, l10: r.last10, strk: r.streak && r.streak.text } })) })))), stamp(m)]);
     } else {
       const m = await DK.ask(() => RV.recruits({ gender: gender }));
@@ -451,7 +432,7 @@ async function viewer() {
   const soundBtn = ctl('mute', 'Muted', b => { muted = !muted; setCtl(b, muted ? 'mute' : 'sound', muted ? 'Muted' : 'Sound'); const v = stage.querySelector('video'); if (v) v.muted = muted; });
   const open = button('Open game', { kind: 'paper', block: true, href: '#' });
   const box = h('div.viewer' + (paused ? '.is-paused' : ''), { style: DK.paintVars(P), role: 'dialog', 'aria-label': 'Highlights' }, stage,
-    h('div.viewer__top', null, bars, h('div.viewer__headrow', null, lead, h('div.viewer__who', null, name, age), pauseBtn, soundBtn, ctl('close', 'Close', close))),
+    h('div.viewer__top', null, bars, h('div.viewer__headrow', null, lead ? h('span.viewer__lead', null, lead) : null, h('div.viewer__who', null, name, age), pauseBtn, soundBtn, ctl('close', 'Close', close))),
     h('div.viewer__zones', null, h('button.viewer__zone', { type: 'button', 'aria-label': 'Previous clip', onclick: () => go(i - 1) }), h('button.viewer__zone', { type: 'button', 'aria-label': 'Next clip', onclick: () => go(i + 1) })),
     h('div.viewer__bottom', null, cap, ctx, open));
   function setPaused(p) { paused = p; box.classList.toggle('is-paused', p); setCtl(pauseBtn, p ? 'play' : 'pause', p ? 'Play' : 'Pause'); const v = stage.querySelector('video'); if (v) { if (p) v.pause(); else v.play().catch(() => {}); } clearTimeout(timer); if (!p) arm(); }
@@ -480,7 +461,7 @@ async function viewer() {
 }
 
 DK.screens = { today, game, team, player, search, unrivaled, stats, watch, teams, viewer };
-const SK = { today: () => [skeleton('rows', 1), skeleton('tickets', 4)], game: () => [skeleton('duel'), skeleton('rows', 4)], team: () => [skeleton('hero'), skeleton('rows', 2), skeleton('tiles', 3)], player: () => [skeleton('hero'), skeleton('rows', 5)], search: () => [skeleton('rows', 5)], unrivaled: () => [skeleton('hero'), skeleton('rows', 4)], stats: () => [skeleton('tiles', 3), skeleton('rows', 6)], watch: () => [skeleton('rows', 6)], teams: () => [skeleton('tickets', 6)] };
+const SK = { today: () => [pageHeader({ large: true, title: 'Today', sub: longDate(new Date().toLocaleDateString('en-CA')) }), searchField({ link: href('search', { focus: '1' }) }), section('My teams', { aside: h('span.btn.btn--paper', { text: 'All' }) }, skeleton('lead', 2)), section('Games', null, skeleton('seg', 4))], game: () => [skeleton('duel'), skeleton('rows', 4)], team: () => [skeleton('hero'), skeleton('rows', 2), skeleton('tiles', 3)], player: () => [skeleton('hero'), skeleton('rows', 5)], search: () => [skeleton('rows', 5)], unrivaled: () => [skeleton('hero'), skeleton('rows', 4)], stats: () => [skeleton('tiles', 3), skeleton('rows', 6)], watch: () => [skeleton('rows', 6)], teams: () => [skeleton('tickets', 6)] };
 const screenName = document.body.getAttribute('data-screen');
 if (screenName && DK.screens[screenName]) DK.mount({ tab: document.body.getAttribute('data-tab'), bar: screenName !== 'viewer', skeleton: SK[screenName], build: DK.screens[screenName] });
 })(window);

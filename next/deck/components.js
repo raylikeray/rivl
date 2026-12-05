@@ -149,24 +149,50 @@ function mono(team, cls, size) {
   const p = paint(team), label = (team && (team.abbr || (team.short || team.name || '?').slice(0, 3)) || '?').toUpperCase().slice(0, 4);
   return h('span.' + cls, { style: paintVars(p), 'aria-hidden': 'true', text: label });
 }
+const darkNow = () => { const f = D.documentElement.getAttribute('data-theme'); return f ? f === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+/* a logo always sits on paper. On dark paper the data layer's dark art (logoDark) is asked for first, then the
+   standard art with a light contour, then the made mark. Every step is an image error away from the next. */
 function crest(team, size) {
   const box = h('span.crest.crest--' + (size || 32));
-  if (!team || !team.logo) { box.appendChild(mono(team, 'crest__mono', size)); return box; }
-  const img = h('img.crest__img', { alt: '', decoding: 'async' });
-  img.onerror = () => { img.remove(); box.appendChild(mono(team, 'crest__mono', size)); };
-  img.src = team.logo; box.appendChild(img); return box;
+  const steps = !team ? [] : (darkNow() && team.logoDark && team.logoDark !== team.logo ? [team.logoDark, team.logo] : [team.logo]).filter(Boolean);
+  if (!steps.length) { box.appendChild(mono(team, 'crest__mono', size)); return box; }
+  const img = h('img.crest__img', { alt: '', decoding: 'async' }); let i = 0;
+  const show = () => { img.classList.toggle('is-std', steps[i] === team.logo); img.src = steps[i]; };
+  img.onerror = () => { i++; if (i < steps.length) show(); else { img.remove(); box.appendChild(mono(team, 'crest__mono', size)); } };
+  show(); box.appendChild(img); return box;
 }
 
 /* ------------------------------------------------------------------ names: the one wrapping rule.
    A name may take up to --name-lines lines (1 in rows). It breaks only at a space or after a hyphen, never inside
    a word. A single word too long for the line is cut with an ellipsis. The size never changes. */
-function name(text, cls, lines) {
-  const parts = String(text == null ? '' : text).split(/(?<=-)|\s+/).filter(Boolean);
-  const n = h('span.name' + (lines === 1 ? '.name--1' : '') + (cls ? '.' + cls : ''), { title: text });
-  if (lines === 1) { n.textContent = text; return n; }
-  parts.forEach((p, i) => { n.appendChild(h('span.name__w', { text: p })); if (i < parts.length - 1 && !/-$/.test(p)) n.appendChild(D.createTextNode(' ')); });
-  return n;
+function name(text, cls, lines, alt) {
+  const n = h('span.name' + (lines === 1 ? '.name--1' : '') + (cls ? '.' + cls : ''), { title: text, 'data-alt': alt && alt !== text ? alt : null, 'data-lines': lines === 1 ? '1' : null });
+  fill(n, text, lines); return n;
 }
+function fill(n, text, lines) {
+  n.textContent = '';
+  if (lines === 1) { n.textContent = text; return; }
+  const parts = String(text == null ? '' : text).split(/(?<=-)|\s+/).filter(Boolean);
+  parts.forEach((p, i) => { n.appendChild(h('span.name__w', { text: p })); if (i < parts.length - 1 && !/-$/.test(p)) n.appendChild(D.createTextNode(' ')); });
+}
+/* A team name that does not fit is replaced by its abbreviation before anything is cut. Never cut below that.
+   Runs after a screen is drawn, after a swap and on resize. */
+function fit(root) {
+  (root || D).querySelectorAll('.name[data-alt]').forEach(n => {
+    if (n.dataset.fit || !n.offsetWidth) return;
+    const cut = n.dataset.lines === '1' ? n.scrollWidth > n.clientWidth + 1 : (n.scrollHeight > n.clientHeight + 2 || Array.from(n.children).some(w => w.scrollWidth > w.clientWidth + 1));
+    if (cut) { n.dataset.fit = '1'; fill(n, n.dataset.alt, n.dataset.lines === '1' ? 1 : 2); }
+  });
+}
+let fitT = 0; addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(() => { D.querySelectorAll('.name[data-fit]').forEach(n => { delete n.dataset.fit; fill(n, n.title, n.dataset.lines === '1' ? 1 : 2); }); fit(); }, 150); });
+/* team names: every college team carries Men or Women, from the model or else from its league */
+const genderOf = tm => (tm && (tm.gender || (tm.league === 'ncaaw' ? 'Women' : tm.league === 'ncaam' ? 'Men' : null))) || null;
+const hasG = (txt, g) => new RegExp('\\b' + g + '$').test(txt || '');
+/* the label to print for a team. College: the data layer's displayName ("USC Women"), or school plus gender.
+   Pro: the short name ("Lakers"). The short form is the abbreviation with the same gender word. */
+const teamName = tm => { if (!tm || tm.tbd || !(tm.short || tm.name || tm.displayName)) return 'To be decided'; const g = genderOf(tm); if (!g) return tm.short || tm.name || tm.displayName; const base = tm.displayName || tm.short || tm.name; return hasG(base, g) ? base : base + ' ' + g; };
+const teamAbbr = tm => (tm && !tm.tbd && (tm.abbr || tm.short || tm.name) ? (tm.abbr || tm.short || tm.name) + (genderOf(tm) ? ' ' + genderOf(tm) : '') : 'TBD');
+const teamNode = (tm, cls, lines) => name(teamName(tm), cls, lines, teamAbbr(tm));
 
 /* ------------------------------------------------------------------ the picture on a card face: a photo, or the jersey itself */
 function jerseyText(player) {
@@ -275,12 +301,11 @@ const PLAYED = { live: 1, final: 1, suspended: 1 };
 const played = g => !!(g && PLAYED[g.status]);
 const clockText = g => (g && /half|end of/i.test(g.statusText || '') ? g.statusText : null) || (g && g.clock ? [g.clock.periodLabel, g.clock.display].filter(Boolean).join(' ') : null) || (g && g.statusText) || 'Live';
 const STATE = { postponed: 'Postponed', cancelled: 'Cancelled', suspended: 'Suspended', delayed: 'Delayed' };
-const teamName = tm => (tm && !tm.tbd && (tm.short || tm.name)) || 'To be decided';
 function side(tm, g) {
   tm = tm || { tbd: true };
   const final = g.status === 'final', lost = final && !tm.winner, show = played(g) && tm.score != null;
   return h('span.score__team' + (lost ? '.is-lost' : ''), null, tm.tbd || (!tm.id && !tm.name) ? h('span.crest.crest--24') : crest(tm, 24),
-    h('span.score__name', null, tm.rank ? h('span.score__rank.num', { text: tm.rank }) : null, name(teamName(tm))),
+    h('span.score__name', null, tm.rank ? h('span.score__rank.num', { text: tm.rank }) : null, teamNode(tm)),
     show ? score(tm.score, 'score__pts', g.id + ':' + (tm.id || 'x')) : (tm.record && !tm.tbd ? h('span.score__rec.num', { text: tm.record }) : h('span.score__rec')));
 }
 function statusOf(g) {
@@ -320,7 +345,7 @@ function tile(o) {
   const fact = has(o.fact) ? o.fact : (jersey || (has(o.value) ? o.value : (has(o.corner) ? o.corner : (o.player && o.player.position) || null)));
   const factUnit = has(o.fact) ? o.factUnit : (jersey ? null : (has(o.value) && !/%$/.test(String(o.value)) ? o.unit : null));
   const valueNode = has(o.value) ? h('span.card__value', null, h('b.num', { text: o.value }), o.unit && !/%$/.test(String(o.value)) ? ' ' + o.unit : null) : null;
-  picture(face, o.player, o.corner != null ? o.corner : jersey, fact, factUnit, () => { if (valueNode && String(fact) === String(o.value)) valueNode.hidden = true; });
+  picture(face, o.player, o.corner != null ? o.corner : jersey, fact, factUnit, () => { if (valueNode && String(fact) === String(o.value)) { valueNode.classList.add('is-onface'); valueNode.setAttribute('aria-hidden', 'true'); } });
   const c = h((o.href ? 'a' : 'div') + '.card.card--tile', { href: o.href, style: paintVars(p) }, face,
     h('span.card__plate', null, name(n ? (n.last || n.full) + (n.suffix ? ' ' + n.suffix : '') : 'Unknown', 'card__name'), o.meta ? name(o.meta, 'card__meta', 1) : null, valueNode));
   return o.href ? lift(c) : c;
@@ -333,13 +358,13 @@ function ticket(o) {
     h('a.card__hit', { href: o.href || link.team(tm), 'aria-label': o.title || (tm && tm.name) || 'Team' }),
     h('span.card__badge', null, crest(tm, 32)),
     h('div.card__plate', null,
-      h('div.card__row', null, name(o.title || tm.short || tm.name, 'card__name', 1), o.record ? h('span.card__rec.num', { text: o.record }) : null, o.side ? h('span.card__side', null, o.side) : null),
+      h('div.card__row', null, o.title ? name(o.title, 'card__name', 1) : teamNode(tm, 'card__name', 1), o.record ? h('span.card__rec.num', { text: o.record }) : null, o.side ? h('span.card__side', null, o.side) : null),
       typeof o.line === 'string' ? name(o.line, 'card__line', 1) : (o.line || null),
       o.play ? h('a.card__last.card__play', { href: o.play, 'aria-label': 'Play highlights. ' + (o.last || '') }, icon('play'), name(o.last || 'Highlights', null, 1)) : (o.last ? name(o.last, 'card__last', 1) : null)));
 }
 /* pick: a team to follow, for a first visit. Name on the colour, logo and Follow on paper. */
 function pick(tm, onchange) {
-  return h('div.card.card--pick', { style: paintVars(paint(tm)) }, h('span.card__face', null, name(tm.short || tm.name, 'card__big', 1)),
+  return h('div.card.card--pick', { style: paintVars(paint(tm)) }, h('span.card__face', null, teamNode(tm, 'card__big', 1)),
     h('div.card__plate', null, crest(tm, 32), follow(false, tm.name, { key: follows.key('team', tm), model: tm, onchange: onchange })));
 }
 /* lead: the full cut for one game of a followed team. This is the one loud panel on Today.
@@ -348,7 +373,7 @@ function lead(o) {
   const tm = o.team, p = paint(tm);
   return h('article.card.card--full.card--lead', { style: paintVars(p) },
     h('a.card__hit', { href: o.href, 'aria-label': o.aria || tm.name }),
-    h('div.card__face', null, name(tm.short || tm.name, 'card__title', 1), o.side ? h('span.card__side', null, o.side) : null, o.record ? h('span.card__stamp', null, h('b.num', { text: o.record }), o.tag ? h('span.card__tag', { text: o.tag }) : null) : null),
+    h('div.card__face', null, teamNode(tm, 'card__title', 1), o.side ? h('span.card__side', null, o.side) : null, o.record ? h('span.card__stamp', null, h('b.num', { text: o.record }), o.tag ? h('span.card__tag', { text: o.tag }) : null) : null),
     h('div.card__plate', null, o.body, o.play ? h('a.card__last.card__play', { href: o.play.href, 'aria-label': 'Play highlights. ' + o.play.label }, icon('play'), name(o.play.label, null, 1)) : null));
 }
 /* one side of a game header. The number sits on the colour, the logo and the words on paper. */
@@ -356,7 +381,7 @@ function scoreCard(tm, o) {
   return h((link.team(tm) ? 'a' : 'div') + '.card.card--score' + (o.compact ? '.card--compact' : ''), { href: link.team(tm), style: paintVars(o.paint) },
     h('span.card__face', null, o.rolls ? score(o.big, 'card__big' + (o.small ? '.is-small' : ''), o.rolls) : h('b.card__big.num' + (o.small ? '.is-small' : ''), { text: o.big }), o.tag ? h('span.card__tag', { text: o.tag }) : null),
     h('span.card__plate', null, tm.tbd || (!tm.id && !tm.logo && !tm.name) ? null : crest(tm, 32),
-      h('span.card__who', null, h('span.card__name', null, tm.rank ? h('span.score__rank.num', { text: tm.rank }) : null, name(teamName(tm))), h('span.card__meta', { text: o.meta || '' }))));
+      h('span.card__who', null, h('span.card__name', null, tm.rank ? h('span.score__rank.num', { text: tm.rank }) : null, o.plainName ? name(tm.short || tm.name, null, 2, tm.abbr) : teamNode(tm)), h('span.card__meta', { text: o.meta || '' }))));
 }
 /* game header: two equal cards with a gap, never bands. Works live, final and before the game. */
 function duel(g) {
@@ -376,7 +401,7 @@ function duel(g) {
 function choice(o) {
   const p = paint(o.team);
   return h('div.card.card--choice', { style: paintVars(p) }, h('span.card__face', null, name(o.title, 'card__big')),
-    h('div.card__plate', null, o.options.map(x => h('a.row', { href: x.href }, h('span.row__body', null, name(x.label, 'row__title', 1), x.sub ? name(x.sub, 'row__sub', 1) : null), h('span.row__go', null, icon('next'))))));
+    h('div.card__plate', null, o.options.map(x => h('a.row', { href: x.href }, x.lead || null, h('span.row__body', null, name(x.label, 'row__title', 1), x.sub ? name(x.sub, 'row__sub', 1) : null), h('span.row__go', null, icon('next'))))));
 }
 /* full card: the header of a team or a player page. Finished with or without a photo.
    o = {team, player, kicker, title, sub, big, bigLabel, followed, answer: node} */
@@ -425,10 +450,12 @@ function flow(plays, away, home, periods) {
 /* last games against the season average. items: [{value, text, top (label over), label, sub}], oldest first. */
 function bars(items, avg, o) {
   o = o || {}; if (!items || items.length < 2) return null;
-  const max = Math.max.apply(null, items.map(i => i.value || 0).concat([avg || 0, 1])), c = mark(o.team);
+  const max = Math.max.apply(null, items.map(i => i.value || 0).concat([avg || 0, 1])), c = mark(o.team), PLOT = 112, LABEL = 24;
+  /* a label sits above its bar. When the average line would pass through it, the label moves to just above the line. */
+  const liftOf = v => { if (avg == null || v >= avg) return 0; const gap = (avg - v) / max * PLOT; return gap < LABEL ? gap + 4 : 0; };
   return h('div.bars', { style: { '--mark': c }, role: 'img', 'aria-label': (o.label || 'Last games') + '. ' + items.map(i => i.label + ' ' + i.text).join(', ') + (avg != null ? '. Season average ' + o.avgText : '') },
-    h('div.bars__plot', null, avg != null ? h('span.bars__avg', { style: { bottom: (avg / max * 100).toFixed(1) + '%' } }) : null,
-      items.map(i => h('span.bars__col', null, h('span.bars__v.num', { text: i.text }), h('span.bars__bar' + (avg != null && i.value < avg ? '.is-under' : ''), { style: { height: Math.max(2, (i.value || 0) / max * 100).toFixed(1) + '%' } })))),
+    h('div.bars__plot', null, avg != null ? h('span.bars__avg', { style: { bottom: 'calc(' + (avg / max * PLOT).toFixed(1) + ' * var(--u))' } }) : null,
+      items.map(i => h('span.bars__col', null, h('span.bars__v.num', { text: i.text, style: { 'margin-bottom': liftOf(i.value || 0) ? 'calc(' + liftOf(i.value || 0).toFixed(1) + ' * var(--u))' : null } }), h('span.bars__bar', { style: { height: 'calc(' + Math.max(2, (i.value || 0) / max * PLOT).toFixed(1) + ' * var(--u))' } })))),
     h('div.bars__x', { 'aria-hidden': 'true' }, items.map(i => h('span.bars__lab', null, h('span', { text: i.label }), i.sub ? h('span', { text: i.sub }) : null))),
     avg != null ? h('p.bars__key', null, h('i.bars__dash'), 'Season average, ' + o.avgText) : null);
 }
@@ -449,7 +476,7 @@ function story(sub, o) {
   const inner = isTeam ? crest({ logo: sub.image, abbr: sub.team && sub.team.abbr, short: sub.short, color: sub.color }, 44)
     : avatar({ photo: sub.image, name: { initials: (sub.name || '?').split(' ').map(w => w[0]).join('').slice(0, 2) } }, { color: sub.color }, 64);
   return h('a.story' + (sub.unseen ? '.is-new' : ''), { href: link.story(sub.key), 'aria-label': sub.name + (sub.unseen ? ', new highlights' : ', watched') },
-    h('span.story__ring' + (isTeam ? '.story__ring--team' : ''), null, inner), h('span.story__name', { text: sub.short || sub.name }));
+    h('span.story__ring' + (isTeam ? '.story__ring--team' : ''), null, inner), h('span.story__name', { text: isTeam && sub.team ? teamName(sub.team) : (sub.short || sub.name) }));
 }
 
 /* ------------------------------------------------------------------ stat table: name pinned, Points pinned beside it, the rest scrolls */
@@ -502,6 +529,8 @@ function skeleton(kind, n) {
   if (kind === 'hero') return h('div.skel.skel--hero', { 'aria-hidden': 'true' }, bone('bone--face'), bone('bone--line'), bone('bone--line.bone--short'), bone('bone--figs'));
   if (kind === 'tickets') return h('div.skel.skel--tickets', { 'aria-hidden': 'true' }, Array.from({ length: n || 4 }, () => bone('bone--ticket')));
   if (kind === 'tiles') return h('div.skel.skel--tiles', { 'aria-hidden': 'true' }, Array.from({ length: n || 3 }, () => bone('bone--tile')));
+  if (kind === 'lead') return h('div.skel.skel--stack', { 'aria-hidden': 'true' }, bone('bone--lead'), Array.from({ length: n || 2 }, () => bone('bone--ticket')));
+  if (kind === 'seg') return h('div.skel.skel--stack', { 'aria-hidden': 'true' }, bone('bone--seg'), bone('bone--row'), Array.from({ length: n || 3 }, () => bone('bone--game')));
   if (kind === 'duel') return h('div.skel.skel--duel', { 'aria-hidden': 'true' }, bone('bone--score'), bone('bone--score'));
   return h('div.skel.skel--rows', { 'aria-hidden': 'true' }, Array.from({ length: n || 4 }, () => bone('bone--row')));
 }
@@ -537,7 +566,7 @@ async function mount(o) {
   const main = D.getElementById('app'); const bar = o.bar === false ? null : bottomBar(o.tab);
   if (bar) D.body.appendChild(bar);
   const wait = setTimeout(() => { if (!main.dataset.ready && o.skeleton) { main.textContent = ''; add(main, o.skeleton()); } }, 200);
-  try { await boot(); const nodes = await o.build(); clearTimeout(wait); main.textContent = ''; add(main, nodes); main.dataset.ready = '1'; }
+  try { await boot(); const nodes = await o.build(); clearTimeout(wait); main.textContent = ''; add(main, nodes); main.dataset.ready = '1'; fit(main); setTimeout(() => fit(main), 400); }
   catch (e) { clearTimeout(wait); main.textContent = ''; add(main, empty({ title: 'This page did not load', text: 'Check the connection and try again.', action: { label: 'Try again', onclick: () => location.reload() } })); main.dataset.ready = '1'; console.error(e); }
   /* sections arrive once, in order, on first paint only; nothing moves in the layout */
   const nav = (performance.getEntriesByType('navigation')[0] || {}).type, back = nav === 'back_forward';
@@ -559,6 +588,6 @@ const recent = {
 };
 
 Object.assign(DK, { h, add, t, has, href, link, icon, crest, avatar, live, button, follow, follows, name, score, roll, lead, pick, choice, flow, bars, sheet, mark, seg, section, group, row, more, figures, note, scoreRow, tile, ticket, scoreCard, duel, hero, answer,
-  story, table, pageHeader, searchField, bottomBar, skeleton, empty, stamp, theme, boot, ask, mount, recent, paintVars, jerseyText, played, clockText, teamName });
+  story, table, pageHeader, searchField, bottomBar, skeleton, empty, stamp, theme, boot, ask, mount, recent, paintVars, jerseyText, played, clockText, teamName, teamAbbr, teamNode, genderOf, fit });
 root.DK = DK;
 })(window);
