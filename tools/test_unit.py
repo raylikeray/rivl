@@ -30,8 +30,11 @@ def main():
             page.on('pageerror', lambda e: errors.append(str(e)))
             page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
             page.goto(f'http://127.0.0.1:{PORT}/app/tests/index.html?t={suite}')
-            page.wait_for_function('window.RVTEST && window.RVTEST.done', timeout=20000)
-            res = page.evaluate('window.RVTEST.results')
+            try:
+                page.wait_for_function('window.RVTEST && window.RVTEST.done', timeout=20000)
+                res = page.evaluate('window.RVTEST.results')
+            except Exception as e:
+                res = [{'name': 'suite finished', 'ok': False, 'error': 'timed out: ' + page.evaluate("document.getElementById('out').textContent")}]
             for r in res:
                 print(('ok   ' if r['ok'] else 'FAIL ') + suite + ': ' + r['name'])
                 if not r['ok']:
