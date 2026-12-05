@@ -7,6 +7,7 @@ Plain data for the redesign. Every screen asks `RV` for an object and draws it. 
 | Path | What it is |
 |---|---|
 | `vm.js` | The layer. One global, `window.RV`. Return shapes are documented in the comment block at the top. |
+| `search.js` | `RV.search(query)`. Load it after `vm.js`. Its answer shapes are documented at the top of the file and in `SEARCH.md`. |
 | `fixtures/` | Script-loadable sample answers. Generated, do not edit by hand. |
 | `index.html` | Developer check page. Calls every function, prints the object and a pass or fail line per required field. Not a design. |
 | `tools/build-fixtures.mjs` | Rebuilds `fixtures/`. `TZ=America/Chicago node next/tools/build-fixtures.mjs` from the repo root. |
@@ -21,6 +22,7 @@ Plain data for the redesign. Every screen asks `RV` for an object and draws it. 
 <script src="../js/core.js"></script>
 <script src="../js/rating.js"></script>   <!-- optional: adds the player rating -->
 <script src="vm.js"></script>
+<script src="search.js"></script>              <!-- adds RV.search -->
 <script>
   RV.useFixtures(true);                    // offline. Leave out on a phone to fetch live.
   RV.today().then(function (t) { /* draw t */ });
@@ -31,7 +33,7 @@ Do not load `../js/hub.js` from a page in `next/`: it reads `data/` relative to 
 
 ## Functions
 
-`RV.today({date, league})`, `RV.game(league, id)`, `RV.team(league, id)`, `RV.player(league, id)`, `RV.leaders(league, {stat, rookies, limit})`, `RV.standings(league, {group})`, `RV.recruits({cls, gender})`, `RV.unrivaled({club, player, game})`, `RV.stories()`, `RV.gameReel(league, id)`, `RV.search(query)`.
+`RV.today({date, league})`, `RV.game(league, id)`, `RV.team(league, id)`, `RV.player(league, id)`, `RV.leaders(league, {stat, rookies, limit})`, `RV.standings(league, {group})`, `RV.recruits({cls, gender})`, `RV.unrivaled({club, player, game})`, `RV.stories()`, `RV.gameReel(league, id)`, and `RV.search(query)` from `search.js`.
 
 `league` is one of `nba`, `wnba`, `ncaam`, `ncaaw`. ESPN's own names (`mens-college-basketball`, `womens-college-basketball`) are accepted too.
 
@@ -92,7 +94,7 @@ The build runs the real live code path in Node with the clock frozen, `fetch` re
 - Every player model: `photo` and `photoGuessed`. A guessed photo (NBA only, when ESPN sent none) can fail to load, so keep the fallback on the image's error. College and WNBA players without a picture get `photo: null`.
 - `RV.unrivaled()`: `preseason` (true until a game is final), `standings` is null while it is true, and `hub.nextNights` is the next date split by arena and city (`hub.nextNight` is the first of them).
 - `RV.team().next` skips a game still marked as not started long after its time. `record` falls back to the schedule feed's own record line when the team has no standings row.
-- `RV.search(query)`: see the shape at the top of `vm.js`. `best` then `teams` then `players`, or `whichOne` when the person must choose.
+- `RV.search(query)`: now in `search.js`; see the shape at the top of that file. `best` then `teams` then `players`, or `whichOne` when the person must choose.
 
 Pictures: the app's service worker (`sw.js`) answers every `espncdn.com` picture for pages under `/rivl/`, `next/` included. When its cache write fails (storage full, as in the cloud test browser) it returns an error in place of the picture it had just fetched, and the page falls back to letters. That is why logos and photos were missing live while RV returned correct addresses. The fix belongs in `sw.js`, outside this folder.
 

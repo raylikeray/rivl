@@ -35,7 +35,7 @@ const NET = {}, asked = [];
 const lookup = url => { if (NET[url]) return NET[url]; const m = /\/data\/([\w.-]+\.json)/.exec(url); return m ? (m[1] === 'leaders.json' ? LEAD : DATA[m[1]] || null) : null; };   // the full league list while building, so the rating has last season to work with
 globalThis.fetch = async url => { url = String(url); const hit = lookup(url); asked.push((hit ? '200 ' : '404 ') + url.replace(/\?v=\d+$/, '')); return hit ? { ok: true, status: 200, headers: { get: () => null }, json: async () => clone(hit) } : { ok: false, status: 404, headers: { get: () => null }, json: async () => null }; };
 globalThis.HW = require(path.join(REPO, 'config.js'));
-for (const f of ['js/core.js', 'js/rating.js', 'next/vm.js']) vm.runInThisContext(fs.readFileSync(path.join(REPO, f), 'utf8'), { filename: f });
+for (const f of ['js/core.js', 'js/rating.js', 'next/vm.js', 'next/search.js']) vm.runInThisContext(fs.readFileSync(path.join(REPO, f), 'utf8'), { filename: f });
 const { HW, RV } = globalThis; const L = HW.LEAGUES;
 RV.config.root = 'http://rv.local/'; RV.config.softMs = 1500;
 const SITE = lk => HW.API(L[lk]), V2 = lk => HW.API2(L[lk]), WEB = lk => HW.WEB(L[lk]);
