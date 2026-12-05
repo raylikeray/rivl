@@ -170,7 +170,7 @@
   const starSvg = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.8 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.7l-5.9 3.1 1.2-6.5L2.5 9.7l6.6-.9z"/></svg>`;
   const starLine = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 2.8 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.7l-5.9 3.1 1.2-6.5L2.5 9.7l6.6-.9z"/></svg>`;
   const tvLabel = g => (g.tv && g.tv.label) || '';
-  const safeF = (L, g, ctx) => { try { return ctx ? forecast(L, g, ctx) : null; } catch { return null; } };
+  const safeF = (L, g, ctx) => { try { return ctx && g && !g.tbd && !g.off ? forecast(L, g, ctx) : null; } catch { return null; } };   // no chance for a side not decided yet, or a game called off
 
   /* followed players: a small snapshot per player so the rail paints before any fetch */
   const fplayers = {

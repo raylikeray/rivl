@@ -42,6 +42,7 @@ They need Python 3 with Playwright (`pip install playwright pillow`, then `playw
 | `p516_margin.py` | v516: college Margin is points a game (team page, the Search comparison), the NBA's is untouched |
 | `p516_wide.py` | v516: the page stays as wide as the screen through league taps on Scores and Standings, both designs, light and dark, with a control run that shows the fault when the fix is off |
 | `p516_field.py` | v516: the Search field: empty when opened fresh, kept through a result and Back, empty after another tab or a relaunch, the 44px clear X, Recent |
+| `p517_model.py` | v517: the win chance model's edge cases (`tests/model/cases.js`) run in the app's own page: market anchor, no line, neutral site, early season, rest, injuries, series, live (tied at the end, overtime, a "33.9" clock, halftime), finals, undecided and called-off games, college season totals with no ratings file, schools outside Division I, even matchups, ESPN's number folded in; and that the game page never prints the line. `RIVL_CHROME` sets Chrome |
 | `p516_ledger.py` | v516 review: the finals ledger asked directly: wins and losses home and away, a final first seen after the app was closed, a wrong pregame snapshot, a corrected final, postponed and tied games, preseason, playoffs, the Cup rounds, All-Star teams, a school with no standings row, an exhibition, two games in two days and in one, the day roll, a reload, storage that refuses writes, two tabs, other time zones; and an empty polls list on the college screens |
 
 Screenshots land in `tests/ui` and `tests/ui/audit` and are not committed.
@@ -50,6 +51,9 @@ Screenshots land in `tests/ui` and `tests/ui/audit` and are not committed.
 `sh tests/job/run.sh` from the repo root. Needs Node 20 or newer. It also dry-runs the nightly job (`scripts/night.mjs`) over seven made-up nights, twice, to show nothing is counted twice.
 
 The `p516_*` scripts print one line per check (`ok` or `FAIL`), end with a count, and exit non-zero on any failure. They serve this checkout themselves on port 8516 (`RIVL_PORT` changes it) and use the system Chrome when Playwright has no browser of its own (`RIVL_CHROME` sets the path). `p516_lib.py` is their stand-in ESPN: a scoreboard and standings a test can change between polls.
+
+## The model without a browser
+`node tests/model/run.mjs [path/to/tipoff/data]` runs the same edge cases in Node and, given the tipoff data folder (a checkout of raylikeray/tipoff, `data/`), replays the season's record through the app's formula next to the old one.
 
 ## Helpers
 `srv.py` starts the local server for you if none is running. `fixtures.py`, `feedfx.py`, `feedfx3.py` and `tourney.py` are the stand-in feeds.

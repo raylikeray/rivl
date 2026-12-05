@@ -1011,12 +1011,11 @@ function court3d({ c = '#860038', logo = '', away = '', word = '', nba = true, u
           if (g.state === 'in') lines.push(['Score and time', `${esc((g.home.score > g.away.score ? g.home : g.away).short)} up ${Math.abs(g.home.score - g.away.score)}, ${esc(g.detail)}`]);
           lines.push(['Home court', g.neutral ? 'Neutral floor' : `${esc(g.home.short)} +${f.hca.toFixed(1)}`]);
           const byLine = m => `${esc((m >= 0 ? g.home : g.away).short)} by ${Math.abs(m).toFixed(1)}`;
-          if (f.mkt != null) { lines.push(['Market line', `${byLine(f.mkt)}${f.odds && f.odds.total ? ` · total ${f.odds.total}` : ''}`]); lines.push(['RIVL alone', byLine(f.own)]); }
           lines.push([g.state === 'pre' ? 'Projected margin' : 'Pregame margin', byLine(f.margin)]);
           if (f.proj) lines.push([g.state === 'pre' ? 'Projected score' : 'Pregame projection', `${esc(g.away.abbr)} ${f.proj.away} · ${esc(g.home.abbr)} ${f.proj.home}`]);
           lines.push([g.state === 'pre' ? 'Win chance' : 'Pregame chance', `${esc(fav.short)} ${pct(p)}`]);
           const ratingNote = (f.source === 'elo' ? 'RIVL\'s rating is an Elo built from scoring margin, rebuilt every night.' : 'RIVL\'s rating is this season\'s scoring margin blended with last season\'s, weighted by games played.') + (f.soH || f.soA ? ' A missing player costs what that player produces above the team\'s own bench, scaled by minutes; a ? marks a status short of out, counted in part.' : '');
-          const note = (f.mkt != null ? `The forecast starts from the market line and lets RIVL's rating, rest and injuries pull it (${Math.round((1 - f.w) * 100)}% RIVL). ` : '') + ratingNote + ` <a href="#record">How the calls have done</a>`;
+          const note = ratingNote + ` <a href="#record">How the calls have done</a>`;   // the betting line goes into the number but is never printed
           body += sec(g.state === 'post' ? `Had ${esc(fav.short)} ${pct(p)}` : `Why ${esc(fav.short)} ${pct(p)}`) + grid + `<table class="tbl kv why-kv"><tbody>${lines.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</tbody></table><p class="why-n">${note}</p>`;
         }
         if (ta && th && g.state !== 'pre') { const rows = cmpRows(WANT.slice(0, 6)); if (rows) body += sec('Team stats', '', `<button data-act="gtab" data-tab="stats">All</button>`) + `<div class="cmp">${cmpHead}${rows}</div>`; }
@@ -1445,7 +1444,7 @@ function court3d({ c = '#860038', logo = '', away = '', word = '', nba = true, u
     const lkChips = `<div class="chips" role="tablist">${ORDER.map(k => `<a class="chip${k === lk ? ' on' : ''}" role="tab" href="#record/${k}" aria-selected="${k === lk}" aria-pressed="${k === lk}">${esc(LEAGUES[k].label)}</a>`).join('')}</div>`;
     if (!games.length) { $main.innerHTML = topbar('Record', '#settings/about', '', null, false) + lkChips + empty('No scored games yet', `<p style="margin:6px 0 0">The nightly job scores every pregame call once the game is final. ${d ? 'Nothing is final for the ' + esc(L.label) + ' yet.' : 'The record file has not been published for the ' + esc(L.label) + '.'}</p>`); return; }
     // the market's own chance from its line, on the same curve as the model; ESPN's as published
-    const sd = L.sd || 12;
+    const sd = (HW.MODEL[L.key] && HW.MODEL[L.key].lineSd) || L.sd || 12;
     const lineP = g => { const m = String(g.line || '').match(/^([A-Z]{2,5})\s*([+-]?\d+(?:\.\d+)?)$/i); if (!m) return null; const pts = Math.abs(parseFloat(m[2])); const homeFav = m[1].toUpperCase() === String(g.h || '').toUpperCase(); return HW.Phi((homeFav ? pts : -pts) / sd); };
     const score = (rows, f) => { let n = 0, bs = 0, hit = 0; rows.forEach(g => { const p = f(g); if (p == null) return; const y = g.hs > g.as ? 1 : 0; n++; bs += (p - y) * (p - y); hit += ((p >= .5) === (y === 1)) ? 1 : 0; }); return n ? { n, brier: bs / n, hit: hit / n } : null; };
     /* What RIVL showed: the line pulled by its own pregame margin (the nightly keeps that margin with each call). Scored from the
@@ -1456,7 +1455,8 @@ function court3d({ c = '#860038', logo = '', away = '', word = '', nba = true, u
     const spreadOf = (g, ln) => { const m = String(ln || '').match(/^([A-Z]{2,5})\s*([+-]?\d+(?:\.\d+)?)$/i); if (!m) return /^(EVEN|PK)$/i.test(String(ln || '').trim()) ? 0 : null; const pts = Math.abs(parseFloat(m[2])); return m[1].toUpperCase() === String(g.h || '').toUpperCase() ? pts : -pts; };
     const gpBefore = {}; { const seen = {}; games.slice().sort((a, b) => (a.date || '').localeCompare(b.date || '') || String(a.id).localeCompare(String(b.id))).forEach(g => { gpBefore[g.id] = [seen[g.hid] || 0, seen[g.aid] || 0]; seen[g.hid] = (seen[g.hid] || 0) + 1; seen[g.aid] = (seen[g.aid] || 0) + 1; }); }
     const wOf = g => { const gh = g.gh != null ? g.gh : (gpBefore[g.id] || [0, 0])[0], ga = g.ga != null ? g.ga : (gpBefore[g.id] || [0, 0])[1]; return gh < HW.EARLY_GP || ga < HW.EARLY_GP ? HW.EARLY_W : w0; };
-    const blendP = g => { const mk = spreadOf(g, g.line0 || g.line); if (mk == null || g.m == null) return null; const w = wOf(g); return HW.calibrate(HW.Phi((w * mk + (1 - w) * g.m) / sd), params && params.calib ? params.calib : null); };
+    const rtg = await HW.ratings(L).catch(() => null);
+    const blendP = g => { const gp = gpBefore[g.id] || [0, 0]; return HW.recordChance(L, Object.assign({ gh: gp[0], ga: gp[1] }, g), params, rtg); };   // the app's own formula (HW.forecast), replayed
     const anyBlend = games.some(g => blendP(g) != null); const anyMorning = games.some(g => g.line0);
     const cols = anyBlend ? [['RIVL', blendP], ['Ratings', g => g.p], ['ESPN', g => g.ep != null ? g.ep : null], ['Line', lineP]] : [['Ratings', g => g.p], ['ESPN', g => g.ep != null ? g.ep : null], ['Line', lineP]];
     const since = days => { const cut = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10); return games.filter(g => g.date >= cut); };
