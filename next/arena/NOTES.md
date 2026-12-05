@@ -6,14 +6,14 @@ Open `index.html` (hub). `?fx=1` is sample data. `?theme=light|dark` is for revi
 
 ## Live round (after the first look with real ESPN data)
 
-- **Live by default.** Every page fetches live data when opened by its address. Sample data is used only with `?fx=1`. Nothing stored by the hub is read. The cause of the "not in the sample data" page: the address used `league=` while the pages read only `l=`, so the team was asked for in the wrong league, the live call failed, and a rule then switched the page to sample data. Both are fixed: `league=` and `l=` are both read, and a live failure never switches to sample data.
+- **Live by default.** Every page fetches live data when opened by its address. Sample data is used only with `?fx=1`. Nothing stored by the hub is read. The cause of the failed team page: the link used `league=` while the pages read only `l=`, so it asked for NBA team 2579. Every page now reads both `l=` and `league=`. Separately, the old rule that switched a page to sample data after a failed live call is removed.
 - **Not available is a designed state** (`AR.gone`): what happened in plain words, Try again when it was a load failure, Go back, Search. No mention of sample data.
 - **Crest rule reworked, no dark plates** (`AR.crest`). Light neutral ground: the logo, plain. Dark neutral ground: the feed's `logoDark` when it exists, otherwise the logo with a hard 1 px light contour. On a team colour field or tile: the logo on a small white rounded chip, the same shape as the lettered chip a team with no logo gets. On light grounds and on the chip a faint dark hairline keeps a white mark visible. Checked with drawn stand-ins: a logo the same colour as its field, a white logo and a dark logo all stay visible in light and dark.
-- **Search runs through one function, `AR.searchFn(text)`,** which returns `{pair, whichOne, teams, players}`. It calls `RV.search` when that exists and a local index of RV team models when it does not. Tiles then ask `RV.team` for the record and next game, so a tile no longer says "No game scheduled" just because the index had no game. Checked both ways (with a mock `RV.search`, and without).
-- **Fit rule on Today:** the full line if it is short; else the opponent's abbreviation; else drop the weekday. Score rows use the abbreviation before a long name would be cut. TV shows the national channel name.
+- **Search runs through one function, `AR.searchFn(text)`, which is `RV.search`.** The page draws what it returns (pair, team, whichOne, player, none) and does no ranking or pairing of its own. My own search index and the invented South Carolina men stand-in are deleted. Checked on the fixtures: South Carolina (Women 9-0, Men 7-1 with a next game), Carolina, Duke, Wildcats, Luka Doncic, zzqx.
+- **Fit rules, measured against the screen width.** A followed team's name is "USC Women" (the model's `displayName`), or the school's abbreviation with the gender when name and record would not fit. The next game line drops to the opponent's abbreviation, then the channel, then the weekday. Search tiles let the day and time wrap and keep the channel only when it fits. Nothing is cut below an abbreviation; at 360, 390 and 430 no My teams line is cut.
 - **Skeletons match the final layout.** Today's skeleton holds the real title, search field, bar and the same boxes; measured tops of the first six blocks are identical before and after data (8, 56, 108, 124, 324, 530).
-- **Unrivaled before the season:** Standings shows "Season starts Jan 8" (the date comes from the model) instead of rows of zeros; games are grouped under the venue each game carries.
-- **Images.** Every image has an error path to the designed fallback in the same box, a dark logo falls back to the normal logo first, and any image still not loaded after 8 seconds is swapped for the fallback. The player header uses the model's `photo` whenever it is present.
+- **Unrivaled before the season** (the model's `preseason`): Standings shows "Season starts Jan 8" instead of zeros, and games are grouped by the model's `hub.nextNights` (Boston and Los Angeles are separate).
+- **Images.** Every image has an error path to the designed fallback in the same box, and a dark logo falls back to the normal logo first. No other workaround. The crest uses `logo` and `logoDark`; the player header uses the model's `photo`.
 
 ## Second fix round (judge 2: 7.4, "life" 6.5)
 
@@ -77,13 +77,13 @@ Section gap 32 px on every page; largest inner gap 16. Blur sheets: `shots/blur-
 - 390 by 844: "Games" heading at y 530 to 557; the first game row at y 680 to 776; bar top 787. One full row is in view.
 - 360 by 640: "Games" heading at y 530 to 557; bar top 583. The heading is in view; the first row is not.
 - New user, 390 by 844: heading at 541; first row at y 691 to 787, ending exactly at the bar top (787).
-- South Carolina tiles at 360 by 640 end at y 291; keyboard top 340.
+- South Carolina tiles at 360 by 640 end at y 308; keyboard top 340.
 
 ## Data
 
 Every number comes from RV. A score shows only when `status` is live or final; clocks are built from `clock.periodLabel` and `clock.display`; null teams, logos, photos, seasons and reel games render cleanly; every script and stylesheet carries `?v=`; a league with more than 12 games shows followed, live and ranked games first, then "All N games".
 
-Review stand-ins, never used in live mode: `standin-search.js` (**invented** South Carolina men, 6-3; the fixtures hold only the women and RV has no search function, so Search is built from RV team models), `standin-states.js` (halftime, postponed, team to be decided, long names, a 49 game slate, copied from real RV rows), and the 300 px grey keyboard.
+Review stand-ins, never used in live mode: `standin-states.js` (halftime, postponed, team to be decided, long names, a 49 game slate, copied from real RV rows) and the 300 px grey keyboard.
 
 ## Could not verify
 
@@ -98,7 +98,6 @@ Review stand-ins, never used in live mode: `standin-search.js` (**invented** Sou
 
 - Inside a colour panel each logo sits on a small white chip. It is consistent with the lettered chips, but it is still a chip behind a logo; only the phone will say whether it reads as a box.
 - Dark and light logo variants are chosen when the page is drawn, so flipping the phone's theme with a page open needs a reload to swap them.
-- The 8 second image sweep will replace a photo that is merely slow.
 - Search and Unrivaled now show several colour tiles at once. That is a deliberate break of "one loud panel", kept to pages where teams are the answer.
 - A neutral-site or unfollowed game takes the listed home team's colour, which is a convention, not a fact about the game.
 - Highlights sits below the day's games on Today.

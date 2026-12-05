@@ -33,6 +33,12 @@ function myTeams(t) {
   var rank = function (m) { return m.live ? 0 : m.next && m.next.start && m.next.start.day === 'Today' ? 1 : m.next ? 2 : 3; };
   return out.map(function (m, i) { return [m, i]; }).sort(function (a, b) { return (rank(a[0]) - rank(b[0])) || String(a[0].next && a[0].next.start && a[0].next.start.iso || '').localeCompare(String(b[0].next && b[0].next.start && b[0].next.start.iso || '')) || (a[1] - b[1]); }).map(function (x) { return x[0]; });
 }
+/* name fit rule: "USC Women" for a college team, the short name for a pro team; if that and the record do not fit
+   the row, the school's abbreviation with the gender ("SC Women"). Never cut below the abbreviation. */
+function fitName(tm, rec) {
+  var full = tm.gender ? (tm.displayName || [tm.short, tm.gender].join(' ')) : (tm.short || tm.displayName || tm.name || ''), room = Math.floor((Math.min(430, window.innerWidth || 390) - 196) / 8.4);
+  return (full + ' ' + (rec || '')).length > room && tm.abbr ? [tm.abbr, tm.gender].filter(Boolean).join(' ') : full;
+}
 /* one followed team in 64 px: name and record, the time, then one line with the next game and the last result */
 function teamRow(m) {
   var tm = m.team, g = m.live || m.next, v = g ? AR.vs(g, tm.id) : null, end = '', line;
@@ -41,11 +47,14 @@ function teamRow(m) {
     /* fit rule: the full line if it is short; else the opponent's abbreviation; else drop the weekday. Never cut below an abbreviation. */
     var tvl = g.tv && g.tv.label ? ', ' + (g.tv.national && g.tv.national[0] || g.tv.label) : '', day = g.start.day || '';
     line = [day, v.text].filter(Boolean).join(' ') + tvl;
-    if (line.length > 22 && v.opp.abbr) line = [day, v.text.replace(v.opp.short, v.opp.abbr)].filter(Boolean).join(' ') + tvl;
-    if (line.length > 22) line = [day.replace(/^\w{3}, /, ''), v.text.replace(v.opp.short, v.opp.abbr || v.opp.short)].filter(Boolean).join(' ') + tvl; }
+    var room = Math.floor((Math.min(430, window.innerWidth || 390) - 236) / 7.4);
+    if (line.length > room && v.opp.abbr) line = [day, v.text.replace(v.opp.short, v.opp.abbr)].filter(Boolean).join(' ') + tvl;
+    var oppS = v.opp.abbr ? v.text.replace(v.opp.short, v.opp.abbr) : v.text;
+    if (line.length > room) line = [day, oppS].filter(Boolean).join(' ');
+    if (line.length > room) line = [day.replace(/^\w{3}, /, ''), oppS].filter(Boolean).join(' '); }
   else line = 'No game scheduled';
   var last = m.last ? (m.last.hasHighlights && m.last.game ? '<a class="watch" href="' + AR.to('story.html', { l: tm.league, game: m.last.game.id }) + '" aria-label="Watch highlights, last game ' + esc(m.last.text) + '">' + result(m.last.text) + AR.ico('play') + '</a>' : '<span>Last ' + result(m.last.text) + '</span>') : '';
-  return AR.row({ over: true, href: teamHref(tm), cls: 'lr--team', lead: AR.crest(tm, '40'), title: tm.short || tm.name, titleNote: [tm.gender, m.record && m.record.text].filter(Boolean).join(', '), below: '<span class="cut">' + esc(line) + '</span>' + last, end: end });
+  return AR.row({ over: true, href: teamHref(tm), cls: 'lr--team', lead: AR.crest(tm, '40'), title: fitName(tm, m.record && m.record.text), titleNote: m.record && m.record.text || '', below: '<span class="cut">' + esc(line) + '</span>' + last, end: end });
 }
 
 /* ============================== Today ============================== */
@@ -281,81 +290,40 @@ S.player = async function (app) {
 };
 
 /* ============================== Search ============================== */
-/* Ranking and pairing come from ONE function, AR.searchFn(text), which answers
-     {pair: {women, men} | null, whichOne: [...] | null, teams: [...], players: [...]}.
-   It uses RV.search when the data layer has it and a small local index of RV team models when it does not, so the
-   page works before and after. The page only draws what that function returns.
-   The query lives in the address, so Back from a result returns to the same results; the bottom bar links to Search
-   with no query, so coming back by a tab starts empty. */
+/* Ranking and pairing come from ONE function, AR.searchFn(text). It is RV.search: the page only draws what it returns
+   (kind: pair, team, whichOne, player or none; a tile is {team, record, rank, state, live, next, last}). Nothing here
+   ranks, pairs or invents a result. The query lives in the address, so Back from a result returns to the same results;
+   the bottom bar links to Search with no query, so coming back by a tab starts empty. */
 S.search = async function (app) {
-  var t = await AR.load(function () { return RV.today({}); }), index = null;
+  var t = await AR.load(function () { return RV.today({}); });
+  AR.searchFn = async function (text) { return window.RV && typeof RV.search === 'function' ? await RV.search(text) : { kind: 'none', empty: true, error: { code: 'no-search' } }; };
   function isF(tm) { return AR.followed(AR.fkey('team', tm.league, tm.id), tm.followed); }
-  /* one entry: {team, record, rank, next}. Accepts a team, an RV.team header, or anything close to it. */
-  function entry(x) { if (!x) return null; var tm = x.team || (x.header && x.header.team) || x; if (!tm || tm.id == null) return null;
-    var rec = x.record && (x.record.text || x.record) || (x.wins != null ? x.wins + '-' + x.losses : null);
-    return { team: tm, record: typeof rec === 'string' ? rec : null, rank: x.rank || (x.header && x.header.rank) || null, next: x.live || x.next || null, full: !!(x.next || x.live) }; }
-  async function localIndex() {
-    if (index) return index; var idx = {};
-    function add(team, o) { if (!team || team.id == null) return; var k = team.league + '/' + team.id; idx[k] = Object.assign(idx[k] || { team: team }, o); }
-    var st = await Promise.all(['ncaaw', 'ncaam', 'nba', 'wnba'].map(function (l) { return RV.standings(l); }));
-    st.forEach(function (s) { (s.groups || []).forEach(function (g) { g.rows.forEach(function (r) { add(r.team, r.wins != null ? { record: r.wins + '-' + r.losses } : {}); }); });
-      if (s.rankings) s.rankings.rows.forEach(function (r) { add(r.team, { rank: r.rank }); }); });
-    t.leagues.forEach(function (l) { l.games.forEach(function (g) { [g.home, g.away].forEach(function (x) { if (!x) return; var o = { next: g }; if (x.record) o.record = x.record; if (x.rank) o.rank = x.rank; add(x, o); }); }); });
-    t.myTeams.forEach(function (m) { var o = {}; if (m.live || m.next) o.next = m.live || m.next; if (m.record && m.record.text) o.record = m.record.text; add(m.team, o); });
-    if (AR.fx && AR.searchStandin) AR.searchStandin.forEach(function (x) { add(x.team, x); });
-    index = Object.keys(idx).map(function (k) { return idx[k]; }); return index;
+  function tile(x) {
+    var tm = x.team, g = x.live || x.next, l1 = 'No game scheduled', l2 = '', rec = x.record && (x.record.text || x.record);
+    if (g && g.start) { var v = AR.vs(g, tm.id); l1 = g.status === 'live' ? 'Live, ' + AR.clock(g) : [g.start.day, g.start.time].filter(Boolean).join(' ');
+      /* fit rule for a half width tile: opponent in full, the channel only if both fit, the abbreviation if the name alone does not */
+      var tv = g.tv && g.tv.label ? (g.tv.national && g.tv.national[0] || g.tv.label) : '', room = Math.floor((Math.min(430, window.innerWidth || 390) - 88) / 2 / 7.6);
+      l2 = v.text; if (l2.length > room && v.opp.abbr) l2 = v.text.replace(v.opp.short, v.opp.abbr); if (tv && (l2 + ', ' + tv).length <= room) l2 += ', ' + tv; }
+    else if (x.last && x.last.text) { l1 = 'Last game ' + x.last.text; }
+    return AR.teamTile(tm, function () { return '<span class="tile-h"><span class="tile-w">' + esc(tm.gender || tm.leagueLabel || '') + '</span>' + (isF(tm) ? AR.ico('check') + '<span class="vh">Following</span>' : '') + '</span>' +
+      '<span class="tile-h" style="justify-content:flex-start;gap:var(--s3)">' + AR.crest(tm, '40') + '<span>' + (typeof rec === 'string' ? AR.n(rec, 'row') : '<span class="n n--row">&nbsp;</span>') + '<span class="fig-l">' + (x.rank ? 'No. ' + x.rank : 'Record') + '</span></span></span><span class="tile-l"><span class="b" style="display:block">' + esc(l1) + '</span><span class="q cut" style="display:block">' + (esc(l2) || '&nbsp;') + '</span></span>'; }, teamHref(tm));
   }
-  async function localSearch(text) {
-    var w = text.toLowerCase().trim(), teams = await localIndex();
-    var hit = teams.filter(function (x) { return ((x.team.short || '') + ' ' + (x.team.name || '') + ' ' + (x.team.abbr || '') + ' ' + (x.team.location || '')).toLowerCase().indexOf(w) >= 0; });
-    var schools = {}; hit.forEach(function (x) { var k = x.team.location || x.team.short || x.team.name; (schools[k] = schools[k] || []).push(x); });
-    var groups = Object.keys(schools).map(function (k) { return { name: k, teams: schools[k], exact: k.toLowerCase() === w }; }).sort(function (a, b) { return (b.exact - a.exact) || a.name.localeCompare(b.name); });
-    var one = groups.length && (groups[0].exact || groups.length === 1) ? groups[0] : null, out = { pair: null, whichOne: null, teams: [], players: [] };
-    if (one) { var wm = one.teams.filter(function (x) { return x.team.gender === 'Women'; })[0], mn = one.teams.filter(function (x) { return x.team.gender === 'Men'; })[0];
-      if (wm && mn) out.pair = { women: wm, men: mn }; else out.teams = one.teams; }
-    else if (groups.length) out.whichOne = groups;
-    return out;
-  }
-  /* the swappable function */
-  AR.searchFn = async function (text) {
-    if (window.RV && typeof RV.search === 'function') {
-      try { var r = await RV.search(text); if (r && !r.error) return { pair: r.pair && (r.pair.women || r.pair.men) ? { women: entry(r.pair.women), men: entry(r.pair.men) } : null,
-        whichOne: r.whichOne && r.whichOne.length ? r.whichOne.map(function (x) { return x.teams ? { name: x.name, teams: x.teams.map(entry).filter(Boolean) } : (function (e) { return e ? { name: e.team.location || e.team.short || e.team.name, teams: [e] } : null; })(entry(x)); }).filter(Boolean) : null,
-        teams: (r.teams || []).map(entry).filter(Boolean), players: r.players || [] }; } catch (e) {}
-    }
-    return localSearch(text);
-  };
-  /* a tile needs the record and the next game. If the entry lacks them, ask RV.team; in sample mode fall to the stand-in. */
-  async function detail(e) {
-    if (e.full && e.record) return e;
-    var m = await RV.team(e.team.league, e.team.id);
-    if (m && !m.empty && m.header && m.header.team) return { team: e.team, record: (m.record && m.record.text) || e.record, rank: m.header.rank || e.rank, next: m.live || m.next || e.next, full: true };
-    var loc = (await localIndex()).filter(function (x) { return x.team.league === e.team.league && String(x.team.id) === String(e.team.id); })[0];
-    return Object.assign({}, e, loc || {}, { full: true });
-  }
-  function tile(x, id) {
-    var tm = x.team, g = x.next, l1 = x.full ? 'No game scheduled' : '', l2 = '';
-    if (g && g.start) { var v = AR.vs(g, tm.id); l1 = g.status === 'live' ? 'Live, ' + AR.clock(g) : [g.start.day, g.start.time].filter(Boolean).join(' '); l2 = v.text + (g.tv && g.tv.label ? ', ' + (g.tv.national && g.tv.national[0] || g.tv.label) : ''); }
-    return '<div id="' + id + '" style="display:contents">' + AR.teamTile(tm, function () { return '<span class="tile-h"><span class="tile-w">' + esc(tm.gender || tm.leagueLabel || '') + '</span>' + (isF(tm) ? AR.ico('check') + '<span class="vh">Following</span>' : '') + '</span>' +
-      '<span class="tile-h" style="justify-content:flex-start;gap:var(--s3)">' + AR.crest(tm, '40') + '<span>' + (x.record ? AR.n(x.record, 'row') : '<span class="n n--row">&nbsp;</span>') + '<span class="fig-l">' + (x.rank ? 'No. ' + x.rank : 'Record') + '</span></span></span><span class="tile-l"><span class="b cut" style="display:block">' + (esc(l1) || '&nbsp;') + '</span><span class="q cut" style="display:block">' + (esc(l2) || '&nbsp;') + '</span></span>'; }, teamHref(tm)) + '</div>';
-  }
-  function fill(list) { list.forEach(function (x, i) { detail(x).then(function (d) { var el = document.getElementById('tile' + i); if (el) el.outerHTML = tile(d, 'tile' + i); }); }); }
-  function teamRows(list) { return rows(list.map(function (x) { var tm = x.team; return AR.row({ href: teamHref(tm), lead: AR.crest(tm, '40'), title: tm.name || tm.short, sub: [tm.leagueLabel, x.record].filter(Boolean).join(', '), chev: true }); })); }
-  function draw2(r, text) {
-    var h = '', tiles = [];
-    if (r.pair) {
-      /* followed team on the left; if both or neither are followed, Women left and Men right */
-      tiles = [r.pair.women, r.pair.men].filter(Boolean).sort(function (a, b) { return isF(b.team) - isF(a.team); });
-      h += sec(tiles[0].team.location || tiles[0].team.short || text, '<div class="tiles">' + tiles.map(function (x, i) { return tile(x, 'tile' + i); }).join('') + '</div>', { note: tiles.length > 1 ? 'Two teams' : null });
-    } else if (r.whichOne && r.whichOne.length) {
-      h += sec('Which one?', '<div class="tiles">' + r.whichOne.map(function (s) { var tm = s.teams[0].team, kinds = s.teams.map(function (y) { return y.team.gender || y.team.leagueLabel; }).filter(Boolean);
-        return AR.teamTile(tm, function () { return AR.crest(tm, '40') + '<span class="tile-w clamp2">' + AR.words(s.name) + '</span><span class="tile-l q">' + esc(kinds.sort().reverse().join(' and ')) + '</span>'; }, s.teams.length > 1 ? AR.to('search.html', { q: s.name, kb: q.get('kb') || '' }) : teamHref(tm)); }).join('') + '</div>', { note: r.whichOne.length + ' matches' });
-    } else if (r.teams.length === 1) { tiles = r.teams; h += sec(r.teams[0].team.name || r.teams[0].team.short, '<div class="tiles">' + tile(r.teams[0], 'tile0') + '</div>'); }
-    if (!tiles.length && r.teams.length && !(r.whichOne && r.whichOne.length)) h += sec('Teams', blk(teamRows(r.teams.slice(0, 8))), { note: r.teams.length + ' found' });
-    else if (r.pair && r.teams.length > 2) h += sec('More teams', blk(teamRows(r.teams.filter(function (x) { return tiles.every(function (y) { return y.team.league !== x.team.league || String(y.team.id) !== String(x.team.id); }); }).slice(0, 6))));
-    if (r.players && r.players.length) h += sec('Players', blk(rows(r.players.slice(0, 8).map(function (p) { var pl = p.player || p, tm = p.team || pl.team; return AR.row({ href: pl.id != null ? playerHref(pl) : null, lead: AR.av(pl, null, tm), title: (pl.name && pl.name.full) || pl.name || '', sub: [p.positionLabel || pl.position, tm && (tm.short || tm.name)].filter(Boolean).join(', '), chev: true }); }))));
-    if (!h) h = sec('No match', blk(AR.empty('Nothing found for "' + text + '"', 'Try a team or a school, such as Duke or Lakers.')));
-    res.innerHTML = h; fill(tiles);
+  /* a school that needs a second step: one tile that says which teams it has */
+  function schoolTile(s) { var list = s.teams || [], tm = (list[0] || {}).team || {}, kinds = list.map(function (y) { return y.team.gender || y.team.leagueLabel; }).filter(Boolean);
+    return AR.teamTile(tm, function () { return AR.crest(tm, '40') + '<span class="tile-w clamp2">' + AR.words(s.school || tm.short || tm.name) + '</span><span class="tile-l q">' + esc(kinds.join(' and ')) + '</span>'; }, list.length > 1 ? AR.to('search.html', { q: s.school, kb: q.get('kb') || '' }) : teamHref(tm)); }
+  function playerRows(list) { return rows(list.map(function (p) { var pl = p.player || {}, tm = p.team, ln = p.line || {};
+    return AR.row({ href: pl.id != null ? AR.to('player.html', { l: p.league || pl.league, id: pl.id }) : null, lead: AR.av(pl, null, tm), title: (pl.name && pl.name.full) || '', sub: [pl.position, tm && (tm.displayName || tm.short)].filter(Boolean).join(', '), value: ln.pts != null ? RV.fmt.stat(ln.pts, 'num') : null, valueNote: ln.pts != null ? 'PTS' : null }); })); }
+  function results(r, text) {
+    var h = '', groups = (r.teams || []).filter(function (x) { return x && x.teams; }), single = (r.teams || []).filter(function (x) { return x && x.team; });
+    if (r.kind === 'pair' && r.pair && r.pair.length) h += sec((r.best && r.best.school) || text, '<div class="tiles">' + r.pair.map(tile).join('') + '</div>', { note: r.pair.length > 1 ? 'Two teams' : null });
+    else if (r.kind === 'team') { var one = (r.best && r.best.teams && r.best.teams[0]) || single[0]; if (one) { h += sec(one.team.displayName || one.team.name, '<div class="tiles">' + tile(one) + '</div>'); single = single.filter(function (x) { return x !== one; }); } }
+    else if (r.kind === 'whichOne' && r.whichOne && r.whichOne.length) h += sec('Which one?', '<div class="tiles">' + r.whichOne.map(schoolTile).join('') + '</div>', { note: r.whichOne.length + ' matches' });
+    if (r.kind === 'player' && r.players && r.players.length) h += sec(r.players.length === 1 ? 'Player' : 'Players', blk(playerRows(r.players.slice(0, 8))));
+    if (single.length) h += sec('Teams', blk(rows(single.slice(0, 8).map(function (x) { var tm = x.team; return AR.row({ href: teamHref(tm), lead: AR.crest(tm, '40'), title: tm.displayName || tm.name, sub: [tm.leagueLabel, x.record && x.record.text].filter(Boolean).join(', '), chev: true }); }))));
+    if (groups.length) h += sec(r.kind === 'none' ? 'Schools' : 'Other schools', blk(rows(groups.slice(0, 8).map(function (s) { var tm = s.teams[0].team; return AR.row({ href: s.teams.length > 1 ? AR.to('search.html', { q: s.school, kb: q.get('kb') || '' }) : teamHref(tm), lead: AR.crest(tm, '40'), title: s.school, sub: s.teams.map(function (y) { return y.team.gender || y.team.leagueLabel; }).filter(Boolean).join(' and '), chev: true }); })) + (r.moreTeams ? AR.note(r.moreTeams + ' more. Keep typing to narrow it down.') : '')));
+    if (r.kind !== 'player' && r.players && r.players.length) h += sec('Players', blk(playerRows(r.players.slice(0, 6))));
+    if (!h) h = sec('No match', blk(r.error && r.error.code !== 'not-found' && r.error.code !== 'no-search' ? AR.empty('Search did not load', 'Check the connection and try again.', '<button class="btn" onclick="location.reload()">Try again</button>') : AR.empty('Nothing found for "' + text + '"', 'Try a team or a school, such as Duke or Lakers.')));
+    return h;
   }
   function zero() {
     var rc = recents(), h = '';
@@ -372,7 +340,7 @@ S.search = async function (app) {
     v = v.trim(); title.style.display = v ? 'none' : '';
     if (!keep) { var u = new URLSearchParams(location.search); if (v) u.set('q', v); else u.delete('q'); history.replaceState(null, '', location.pathname + (u.toString() ? '?' + u : '')); }
     if (!v) { turn++; res.innerHTML = zero(); return; }
-    var mine = ++turn, r = await AR.searchFn(v); if (mine !== turn) return; draw2(r, v);
+    var mine = ++turn, r = await AR.searchFn(v); if (mine !== turn) return; res.innerHTML = results(r || { kind: 'none' }, v);
   }
   await draw(text, true);
   app.addEventListener('input', function (e) { if (e.target.id !== 'find') return; var v = e.target.value; clearTimeout(timer); timer = setTimeout(function () { draw(v); }, 120); });
@@ -389,7 +357,9 @@ S.unrivaled = async function (app) {
   if (u.empty) { app.innerHTML = AR.ph({ title: 'Unrivaled' }) + blk(AR.empty('Unrivaled did not load', 'Check the connection and try again.', '<button class="btn" onclick="location.reload()">Try again</button>')) + AR.bar('stats'); return; }
   var h = AR.ph({}) + '<div class="th"><h1 class="th-name">Unrivaled</h1><p class="th-sub">' + esc((u.season ? u.season + ' season' : 'Season') + (u.inSeason ? '' : ', starts soon')) + ', three on three</p></div>';
   var nn = u.hub && u.hub.nextNight;
-  var allZero = (u.standings || []).every(function (r) { return !r.wins && !r.losses; }), preseason = !u.inSeason || allZero;
+  var allZero = (u.standings || []).every(function (r) { return !r.wins && !r.losses; }), preseason = u.preseason != null ? !!u.preseason : (!u.inSeason || allZero);
+  var nights = (u.hub && u.hub.nextNights) || [];
+  if (nights.length) nn = { day: nights[0].day, venues: nights.map(function (x) { return { name: [x.name, x.arena].filter(Boolean).join(', '), city: x.city, games: x.games || [] }; }) };
   var first = (nn && nn.day) || ((u.games || [])[0] || {}).start, opens = first && (first.date || first.day);
   if (nn && nn.day) {
     /* games are grouped by the venue the model gives, never assumed to share one */
@@ -532,7 +502,7 @@ S.hub = async function (app) {
     ['Game', [['Final', 'game.html', { state: 'final' }], ['Live', 'game.html', { state: 'live' }], ['Before the game', 'game.html', { state: 'pre' }]]],
     ['Team', [['Lakers, live tonight', 'team.html', { l: 'nba', id: '13' }], ['Duke men, plays tonight', 'team.html', { l: 'ncaam', id: '150' }], ['Mercyhurst, no logo, colour or photos', 'team.html', { l: 'ncaam', id: '2385' }]]],
     ['Player', [['Jalen Brunson, with a photo', 'player.html', { l: 'nba', id: '3934672' }], ['Kiyoko Proctor, no photo', 'player.html', { l: 'ncaaw', id: '5315599' }], ['Shai Gilgeous-Alexander, a long name', 'player.html', { l: 'nba', id: '4278073' }], ['Michael Porter Jr., injured', 'player.html', { l: 'nba', id: '4278104' }]]],
-    ['Search', [['Before typing', 'search.html', {}], ['"South Carolina", keyboard up', 'search.html', { q: 'South Carolina', kb: 1 }], ['"Carolina", which one?', 'search.html', { q: 'Carolina', kb: 1 }]]],
+    ['Search', [['Before typing', 'search.html', {}], ['"South Carolina", keyboard up', 'search.html', { q: 'South Carolina', kb: 1 }], ['"Wildcats", which one?', 'search.html', { q: 'Wildcats', kb: 1 }], ['"Carolina", a school and others', 'search.html', { q: 'Carolina', kb: 1 }], ['"Luka Doncic", a player', 'search.html', { q: 'Luka Doncic' }], ['"zzqx", nothing found', 'search.html', { q: 'zzqx' }]]],
     ['More', [['Unrivaled hub, in season', 'unrivaled.html', {}], ['Unrivaled hub, before the season', 'unrivaled.html', { state: 'pre' }], ['Stats, leaders', 'stats.html', {}], ['Stats, standings', 'stats.html', { v: 'standings' }], ['Stats, recruits', 'stats.html', { v: 'recruits' }], ['Watch', 'watch.html', {}], ['My teams', 'mine.html', {}], ['Today, long slate and unusual games', 'today.html', { state: 'edge' }], ['Story viewer', 'story.html', { s: 'nba:t13' }], ['Game reel in the viewer', 'story.html', { l: 'nba', game: '401909952' }], ['Kit: every token and component', 'kit.html', {}]]]
   ];
   function href(page, p) { var u = new URLSearchParams(p); if (data === 'fx') u.set('fx', '1'); if (theme !== 'phone') u.set('theme', theme); var s = u.toString(); return page + (s ? '?' + s : ''); }

@@ -109,7 +109,6 @@ var ICON = {
 AR.ico = function (name, cls) { var fill = name === 'play'; return '<svg class="ico' + (fill ? ' ico--fill' : '') + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (ICON[name] || '') + '</svg>'; };
 /* every image has a way to fail: a second address if it has one, then the designed fallback in the same box */
 AR.miss = function (img) { var p = img.parentNode; if (!p) return; var alt = img.getAttribute('data-alt'); if (alt) { img.removeAttribute('data-alt'); img.src = alt; return; } img.remove(); p.classList.add('is-empty'); p.classList.remove('crest--ct'); p.classList.remove('crest--cd'); };
-AR.sweep = function () { [].forEach.call(document.querySelectorAll('.crest img, .av img, .plate-shot img'), function (img) { if (!img.complete || !img.naturalWidth) { if (img.closest('.plate-shot') && AR.shotMiss) AR.shotMiss(img); else { img.removeAttribute('data-alt'); AR.miss(img); } } }); };
 function fb3(team) { var a = team && team.abbr; if (a && a.length <= 3) return a; var w = String(team && (team.location || team.short || team.name) || '?').split(/\s+/); return w.map(function (x) { return x.charAt(0); }).join('').slice(0, 3).toUpperCase(); }
 /* LOGO RULE, stated once. A crest is always one chip of one size and one corner radius.
    1. Light neutral ground (light blocks, the page): the logo, plain.
@@ -377,9 +376,10 @@ AR.boot = async function (screen, o) {
   try { if (AR.fx) await RV.useFixtures(true); await screen(app); }
   catch (e) { console.error(e); app.innerHTML = AR.ph({}) + AR.blk(AR.empty('This page did not load', 'Check the connection and try again.', '<button class="btn" onclick="location.reload()">Try again</button>')); }
   app.classList.add('is-first'); setTimeout(function () { app.classList.remove('is-first'); }, 900);
-  setTimeout(AR.sweep, 8000);
   document.documentElement.setAttribute('data-ready', '1');
 };
+/* page transitions can be cut short by a fast second tap or Back; that is fine and must not surface as an error */
+['pagereveal', 'pageswap'].forEach(function (n) { window.addEventListener(n, function (e) { var v = e.viewTransition; if (v) ['ready', 'finished', 'updateCallbackDone'].forEach(function (k) { if (v[k] && v[k].catch) v[k].catch(function () {}); }); }); });
 document.addEventListener('click', function (e) {
   var t = e.target.closest('[data-seg],[data-follow],[data-back],[data-theme-toggle]'); if (!t) return;
   if (t.hasAttribute('data-seg')) {
