@@ -62,6 +62,8 @@ for k, v in chances.items(): print('CHANCES', k, v)
 for k, v in hits.items():
     for s in v: print('HIT', k, '::', s)
 print('errs', errs)
-# 'Odds' (playoff odds from the simulation), 'each line' (a stats note) and 'not betting advice' are allowed
-bad = [s for v in hits.values() for s in v if not re.search(r'(?i)playoff chances|All the odds|on each line|not betting advice', s)]
+# 'Odds' (playoff odds from the simulation), 'each line' (a stats note) and 'not betting advice' are allowed. Without
+# RIVL_TIPOFF_DATA the simulation has no ratings, so a team page shows the Season outlook button ('Playoff odds and a
+# projected record, from the rest of the schedule'): the simulation again, not the market
+bad = [s for v in hits.values() for s in v if not re.search(r'(?i)playoff chances|Playoff odds and a projected record|All the odds|on each line|not betting advice', s)]
 print(f'{len(bad)} betting strings on screen'); sys.exit(1 if bad or errs else 0)
