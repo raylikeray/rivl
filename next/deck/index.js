@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const DK = window.DK, { h, section, group, row, seg, pageHeader, note } = DK;
-const fx = () => sessionStorage.getItem('dk:data') !== 'live';
+const fx = () => sessionStorage.getItem('dk:data') === 'fx';   /* live unless the reviewer picks sample data */
 const L = (title, sub, page, p) => () => row({ title: title, sub: sub, href: (() => { const q = new URLSearchParams(p || {}); if (fx()) q.set('fx', '1'); const s = q.toString(); return page + '.html' + (s ? '?' + s : ''); })() });
 const S = [
   ['First screen', [L('Today', 'A live game, finals, games to come, top scorers, top recruits', 'today'), L('Today, new user', 'Nothing followed: pick your teams, then tonight\'s games', 'today', { new: '1' })]],
@@ -17,7 +17,7 @@ DK.mount({ bar: false, build: async () => {
   draw();
   return [pageHeader({ large: true, title: 'RIVL Deck', sub: 'The photo card is the hero' }),
     section('Review settings', null, seg([{ key: 'phone', label: 'Follow phone' }, { key: 'light', label: 'Light' }, { key: 'dark', label: 'Dark' }], DK.theme(), k => DK.theme(k === 'phone' ? null : k), 'Theme'),
-      seg([{ key: 'fx', label: 'Sample data' }, { key: 'live', label: 'Live data' }], fx() ? 'fx' : 'live', k => { sessionStorage.setItem('dk:data', k); draw(); }, 'Data'),
-      group(note('The theme switch is for review only. The app follows the phone. Sample data works offline and always has a live game. Live data needs a connection and was not tested in the build sandbox.'))), holder];
+      seg([{ key: 'live', label: 'Live data' }, { key: 'fx', label: 'Sample data' }], fx() ? 'fx' : 'live', k => { sessionStorage.setItem('dk:data', k); draw(); }, 'Data'),
+      group(note('The theme switch is for review only. The app follows the phone. Live data is the default. Sample data works offline and always has a live game.'), row({ title: 'Open the app', sub: 'Today, live data', href: 'today.html' }))), holder];
 } });
 })();

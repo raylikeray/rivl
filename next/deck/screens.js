@@ -7,7 +7,10 @@ const Q = DK.q;
 const defs = () => { const o = {}; RV.stats.defs().forEach(d => { o[d.key] = d; }); return o; };
 const longDate = ymd => new Date(ymd + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : (many || one + 's'));
-const versus = (g, teamId) => { const home = !!(g.home && g.home.id === teamId), opp = home ? g.away : g.home; return (g.neutral || home ? 'vs ' : 'at ') + DK.teamName(opp); };
+const versus = (g, teamId, brief) => { const home = !!(g.home && g.home.id === teamId), opp = home ? g.away : g.home; return (g.neutral || home ? 'vs ' : 'at ') + (brief ? DK.teamAbbr(opp) : DK.teamName(opp)); };
+const avg = v => DK.num(v, 'avg');
+/* a season stat by its kind: games are whole, percents are percents, everything else is a per game average */
+const statText = st => (st.key === 'gp' || st.key === 'gs' ? DK.num(st.value, 'count') : st.unit === 'pct' ? DK.num(st.value, 'pct') : st.unit === 'num' ? avg(st.value) : st.unit === 'plusminus' ? DK.num(st.value, 'plusminus') : st.text);
 const ab = tm => (tm && !tm.tbd && (tm.abbr || tm.short)) || 'TBD';
 const notFound = (what, m) => [pageHeader({}), empty({ icon: 'search', title: what + ' is not available', text: RV.isFixtures() ? 'The sample data holds a few pages only. On a phone with a connection this page loads live.' : (m && m.error && m.error.message) || 'Nothing came back for this page.', action: { label: 'Back to Today', href: href('today') } })];
 const foot = (label, url, onclick) => button(label, { kind: 'paper', block: true, href: url, onclick: onclick });
@@ -18,21 +21,25 @@ const shiftDay = (ymd, n) => new Date(Date.parse(ymd + 'T12:00:00Z') + n * 864e5
 function keepFresh(fn, games) { if (RV.isFixtures()) return; setInterval(async () => { if (document.hidden) return; const m = await fn(); games(m).forEach(g => { [g.home, g.away].forEach(tm => { if (tm && DK.played(g)) document.querySelectorAll('[data-score="' + g.id + ':' + (tm.id || 'x') + '"]').forEach(el => DK.roll(el, tm.score)); }); }); }, 30000); }
 
 /* the last result: plain text, or a play link when the game has highlights */
-const lastText = (last, tm) => 'Last: ' + last.text + ' ' + versus(last.game, tm.id);
+const lastText = (last, tm, brief) => 'Last: ' + last.text + ' ' + versus(last.game, tm.id, brief);
 function lastLine(last, tm) {
   const text = lastText(last, tm);
-  return last.hasHighlights ? h('a.card__last.card__play', { href: link.reel(last.game), 'aria-label': 'Play highlights. ' + text }, icon('play'), name(text, null, 1)) : name(text, 'card__last', 1);
+  return last.hasHighlights ? h('a.card__last.card__play', { href: link.reel(last.game), 'aria-label': 'Play highlights. ' + text }, icon('play'), name(text, null, 1, lastText(last, tm, true))) : name(text, 'card__last', 1, lastText(last, tm, true));
 }
 /* ============================================================ Today */
 const isToday = g => !!(g && g.start && g.start.relative === 'Today');
-const whenLine = (g, tm) => h('span.name.name--1.card__line', null, h('span', { text: ({ postponed: 'Postponed, ', cancelled: 'Cancelled, ', delayed: 'Delayed, ' }[g.status] || '') + (g.start ? g.start.text : 'Date not set') }), h('span', { text: ' ' + versus(g, tm.id) }));
+function whenLine(g, tm) {
+  const n = h('span.name.name--1.card__line', { 'data-alt': '1', 'data-lines': '1' }), when = ({ postponed: 'Postponed, ', cancelled: 'Cancelled, ', delayed: 'Delayed, ' }[g.status] || '') + (g.start ? g.start.text : 'Date not set');
+  const draw = brief => { n.textContent = ''; add(n, [h('span', { text: when }), h('span', { text: ' ' + versus(g, tm.id, brief) })]); };
+  n._alt = () => draw(true); n._full = () => draw(false); draw(false); return n;
+}
 function teamTicket(m) {
   const tm = m.team, o = { team: tm, record: m.record && m.record.text };
   if (m.state === 'live' && m.live) { const g = m.live; o.side = live(DK.clockText(g)); o.href = link.game(g);
     o.line = h('span.name.name--1.card__line', null, h('span', { text: ab(g.away) + ' ' + (g.away.score != null ? g.away.score : 0) + ', ' + ab(g.home) + ' ' + (g.home.score != null ? g.home.score : 0) })); }
   else if (m.next) { o.side = m.next.tv && m.next.tv.label ? m.next.tv.label : null; o.line = whenLine(m.next, tm); }
   else { o.line = m.note || 'No game scheduled'; o.plain = !!m.note; }
-  if (m.last) { o.last = lastText(m.last, tm); if (m.last.hasHighlights) o.play = link.reel(m.last.game); }
+  if (m.last) { o.last = lastText(m.last, tm); o.lastAlt = lastText(m.last, tm, true); if (m.last.hasHighlights) o.play = link.reel(m.last.game); }
   return ticket(o);
 }
 /* the one loud panel on Today: a followed team that is playing now, or plays today */
@@ -127,7 +134,7 @@ async function today() {
   /* Top scorers: three tiles. With a photo the value sits on the plate; without one the value is the face. */
   if (m.topScorers.length) {
     const holder2 = h('div.set');
-    const draw = lk => { const g = m.topScorers.find(x => x.league === lk) || m.topScorers[0]; swap(holder2, g.rows.map(r => tile({ player: r.player, team: r.team, corner: r.rank, meta: [r.player.position, r.team && r.team.abbr].filter(Boolean).join(', '), value: r.text, unit: 'PPG', fact: r.text, factUnit: 'PPG', href: link.player(r.player) }))); };
+    const draw = lk => { const g = m.topScorers.find(x => x.league === lk) || m.topScorers[0]; swap(holder2, g.rows.map(r => tile({ player: r.player, team: r.team, corner: r.rank, meta: [r.player.position, r.team && r.team.abbr].filter(Boolean).join(', '), value: avg(r.value), unit: 'PPG', fact: avg(r.value), factUnit: 'PPG', href: link.player(r.player) }))); };
     draw(m.topScorers[0].league); holder2.classList.remove('is-swapped');
     out.push(section('Top scorers', { aside: 'Points per game' }, seg(m.topScorers.map(g => ({ key: g.league, label: g.label.replace(' College', '') })), m.topScorers[0].league, draw, 'League'), holder2, foot('All leaders', href('stats'))));
   }
@@ -146,6 +153,7 @@ const recruitTile = r => tile({ player: { name: r.name, photo: r.photo, jersey: 
 
 /* ============================================================ Game */
 const UNIT = { pts: 'PTS', reb: 'REB', ast: 'AST', stl: 'STL', blk: 'BLK' };
+const POS = { G: 'Guard', F: 'Forward', C: 'Center', PG: 'Guard', SG: 'Guard', SF: 'Forward', PF: 'Forward' };
 function injuryRows(list, teamOf) {
   return list.map(i => row({ lead: avatar(i.player, teamOf(i), 44), title: i.player.name.full, sub: [teamOf(i) && DK.teamName(teamOf(i)), i.detail, i.returnDate ? 'back ' + (i.returnDate.relative ? i.returnDate.day.toLowerCase() : i.returnDate.day) : null].filter(Boolean).join(', '), value: i.status, plain: true, href: link.player(i.player) }));
 }
@@ -160,12 +168,13 @@ async function game() {
   if (fl) out.push(section('Game flow', { aside: 'Who led, play by play' }, group(fl)));
   if (m.lineScore) {
     const ls = m.lineScore, cols = ls.periods.map((p, i) => ({ key: 'p' + i, label: p })).concat([{ key: 't', label: 'Total' }]);
-    const mk = (tm, arr, tot) => { const s = { t: tot }; arr.forEach((v, i) => { s['p' + i] = v; }); return { lead: DK.teamNode(tm, 'tbl__name', 1), stats: s, strong: tm.winner }; };
+    const mk = (tm, arr, tot) => { const s = { t: tot }; arr.forEach((v, i) => { s['p' + i] = v; }); return { lead: DK.teamNode(tm, 'tbl__name', 1, 'ls' + g.id), stats: s, strong: tm.winner }; };
     out.push(section('Line score', null, group(table({ lead: 'Team', columns: cols, rows: [mk(g.away, ls.away, ls.awayTotal), mk(g.home, ls.home, ls.homeTotal)], pin: 't', narrow: true, label: 'Line score' }))));
   }
   const ld = m.leaders;
   if (ld && (ld.home.length || ld.away.length)) {
-    const mk = (list, tm) => list.slice(0, 3).map(x => tile({ player: x.player, team: tm, meta: tm.short + ', ' + x.label.toLowerCase(), value: x.text, unit: UNIT[x.key] || x.label, fact: x.text, factUnit: UNIT[x.key] || x.label, href: link.player(x.player) }));
+    const lv = x => (ld.basis === 'season' ? avg(x.value) : x.text);
+    const mk = (list, tm) => list.slice(0, 3).map(x => tile({ player: x.player, team: tm, meta: DK.teamAbbr(tm), value: lv(x), unit: UNIT[x.key] || x.label, fact: lv(x), factUnit: UNIT[x.key] || x.label, href: link.player(x.player) }));
     out.push(section('Leaders', { aside: ld.basis === 'season' ? 'Season averages' : 'This game' }, h('div.set', null, mk(ld.away, g.away), mk(ld.home, g.home))));
   }
   if (m.box && m.box.available) {
@@ -177,7 +186,7 @@ async function game() {
   }
   if (m.teamStats && m.teamStats.length) {
     const cols = [{ key: 'away', label: ab(g.away) }, { key: 'home', label: ab(g.home) }];
-    const rows = m.teamStats.map(s => ({ lead: s.label, stats: { away: s.away.text, home: s.home.text } }));
+    const rows = m.teamStats.map(s => ({ lead: s.label, stats: { away: DK.tidyPct(s.away.text), home: DK.tidyPct(s.home.text) } }));
     const holder = h('div.group'); const draw = all => swap(holder, table({ lead: 'Stat', columns: cols, rows: all ? rows : rows.slice(0, 8), pin: null, wide: true, label: 'Team stats' }));
     draw(false); const btn = rows.length > 8 ? foot('All ' + rows.length + ' team stats', null, () => { draw(true); btn.remove(); }) : null;
     out.push(section('Team stats', null, holder, btn));
@@ -207,13 +216,13 @@ async function team() {
   if (m.last && (m.live || m.next)) ans.push(lastLine(m.last, tm));
   const kicker = DK.genderOf(tm) ? (tm.nickname || tm.leagueLabel) : (tm.location || (tm.name || '').replace(tm.short || '', '').trim() || tm.leagueLabel);
   const out = [pageHeader({ title: tm.leagueLabel }), hero({ team: tm, kicker: kicker, title: DK.teamName(tm), big: rec.text, bigLabel: 'Record',
-    sub: [m.header.rank ? 'No. ' + m.header.rank : null, m.header.standingText || tm.leagueLabel].filter(Boolean).join(', '), followed: tm.followed, answer: ans })];
+    sub: [m.header.rank ? 'No. ' + m.header.rank : null, (rec.conference === '0-0' ? null : m.header.standingText) || tm.leagueLabel].filter(Boolean).join(', '), followed: tm.followed, answer: ans })];
 
   const figs = [{ label: 'Overall', value: rec.text }, { label: 'Home', value: rec.home }, { label: 'Road', value: rec.road }].concat(DK.genderOf(tm) || (rec.neutral && rec.neutral !== '0-0') ? [{ label: 'Neutral', value: rec.neutral }] : []);
-  const more = [{ label: 'Conference', value: rec.conference }, { label: 'Last 10', value: rec.last10 }, { label: 'Streak', value: rec.streak && rec.streak.text }].concat((m.teamStats || []).filter(s => s.key === 'margin').map(s => ({ label: 'Margin', value: s.text })));
-  out.push(section('Record', { aside: m.header.streakText }, group(figures(figs.filter(x => has(x.value)), { columns: 4 }), figures(more.filter(x => has(x.value)), { columns: 4 }))));
+  const more = [{ label: 'Conference', value: rec.conference }, { label: 'Last 10', value: rec.last10 }, { label: 'Streak', value: rec.streak && rec.streak.text }].concat((m.teamStats || []).filter(s => s.key === 'margin').map(s => ({ label: 'Margin', value: DK.num(s.value, 'plusminus') })));
+  out.push(section('Record', { aside: m.header.streakText }, group(figures(figs.filter(x => has(x.value))), figures(more.filter(x => has(x.value))))));
 
-  if (m.leaders && m.leaders.length) out.push(section('Leaders', { aside: 'Per game' }, h('div.set', null, m.leaders.slice(0, 3).map(x => tile({ player: x.player, team: tm, meta: x.label, value: x.text, unit: UNIT[x.key], fact: x.text, factUnit: UNIT[x.key], href: link.player(x.player) }))),
+  if (m.leaders && m.leaders.length) out.push(section('Leaders', { aside: 'Per game' }, h('div.set', null, m.leaders.slice(0, 3).map(x => tile({ player: x.player, team: tm, meta: x.label, value: avg(x.value), unit: UNIT[x.key], fact: avg(x.value), factUnit: UNIT[x.key], href: link.player(x.player) }))),
     m.leadersPartial ? h('div.group', null, note('Only players among the national scoring leaders are counted.')) : null));
 
   const inj = m.injuries || [];
@@ -228,7 +237,7 @@ async function team() {
     draw(false); holder.classList.remove('is-swapped'); const btn = sc.length > 8 ? foot('All ' + sc.length + ' games', null, () => { draw(true); btn.remove(); }) : null;
     out.push(section('Schedule', { aside: plural(sc.length, 'game') }, holder, btn));
   }
-  if (m.roster && m.roster.length) out.push(section('Roster', { aside: plural(m.roster.length, 'player') }, h('div.set', null, m.roster.map(r => tile({ player: r.player, team: tm, meta: [r.player.position, r.height, r.classYear].filter(Boolean).slice(0, 2).join(', '), value: r.stats && r.stats.pts != null ? RV.fmt.stat(r.stats.pts, 'num') : null, unit: r.stats && r.stats.pts != null ? 'PPG' : null, href: link.player(r.player) })))));
+  if (m.roster && m.roster.length) out.push(section('Roster', { aside: plural(m.roster.length, 'player') }, h('div.set', null, m.roster.map(r => tile({ player: r.player, team: tm, meta: [r.player.position, r.height, r.classYear].filter(Boolean).slice(0, 2).join(', '), value: r.stats && r.stats.pts != null ? avg(r.stats.pts) : null, unit: r.stats && r.stats.pts != null ? 'PPG' : null, note: r.classYear || POS[r.player.position] || (has(r.player.jersey) ? 'No. ' + r.player.jersey : 'Roster'), href: link.player(r.player) })))));
   out.push(stamp(m));
   return out;
 }
@@ -239,15 +248,15 @@ async function player() {
   const m = await DK.ask(() => RV.player(lk, id));
   if (m.empty || !m.header.player) return notFound('This player', m);
   const p = m.header.player, tm = m.header.team, d = defs();
-  DK.recent.push({ kind: 'player', title: p.name.full, sub: [m.header.positionLabel, tm && tm.short].filter(Boolean).join(', '), href: location.pathname.split('/').pop() + location.search, player: p, team: tm });
-  const avg = (m.seasonAverages && m.seasonAverages.stats) || [], get = k => avg.find(s => s.key === k);
-  const line = ['pts', 'reb', 'ast'].map(k => get(k)).filter(Boolean).map(s => ({ label: s.long || s.label, value: s.text }));
+  DK.recent.push({ kind: 'player', title: p.name.full, sub: [m.header.positionLabel, tm && DK.teamName(tm)].filter(Boolean).join(', '), href: location.pathname.split('/').pop() + location.search, player: p, team: tm });
+  const season = (m.seasonAverages && m.seasonAverages.stats) || [], get = k => season.find(s => s.key === k);
+  const line = ['pts', 'reb', 'ast'].map(k => get(k)).filter(Boolean).map(s => ({ label: s.long || s.label, value: statText(s) }));
   const ans = line.length ? answer('This season' + (m.seasonAverages.season ? ', ' + m.seasonAverages.season : '') + ', per game', figures(line, { primary: true, columns: 3 })) : answer('This season', h('p.card__sub', { text: 'No games played yet.' }));
   if (m.header.injury) ans.push(h('p.card__sub', { text: [m.header.injury.status, m.header.injury.detail, m.header.injury.comment].filter(Boolean).join(', ') }));
-  const out = [pageHeader({ title: tm ? tm.short : null, back: tm ? link.team(tm) : null }), hero({ player: p, team: tm, sub: [m.header.positionLabel, tm && tm.name].filter(Boolean).join(', '), followed: p.followed, answer: ans })];
+  const out = [pageHeader({ title: tm ? DK.teamName(tm) : null, back: tm ? link.team(tm) : null }), hero({ player: p, team: tm, sub: [m.header.positionLabel, tm && (DK.genderOf(tm) ? DK.teamName(tm) : tm.name)].filter(Boolean).join(', '), followed: p.followed, answer: ans })];
 
   const log = ((m.gameLog && m.gameLog.rows) || m.lastGames || []).slice(0, 7).reverse(), pts = get('pts');
-  const bb = bars(log.filter(r => r.stats && r.stats.pts != null).map(r => ({ value: r.stats.pts, text: String(r.stats.pts), label: r.opponent ? (r.opponent.abbr || r.opponent.short || '') : '', sub: r.result || '' })), pts ? pts.value : null, { team: tm, avgText: pts ? pts.text + ' points' : '', label: 'Points in the last games' });
+  const bb = bars(log.filter(r => r.stats && r.stats.pts != null).map(r => ({ value: r.stats.pts, text: String(r.stats.pts), label: r.opponent ? (r.opponent.abbr || r.opponent.short || '') : '', sub: r.result || '' })), pts ? pts.value : null, { team: tm, avgText: pts ? avg(pts.value) + ' points' : '', label: 'Points in the last games' });
   if (bb) out.push(section('Points, last ' + log.length + ' games', { aside: 'Oldest first' }, group(bb)));
   if (m.lastGames && m.lastGames.length) {
     const keys = ['pts', 'reb', 'ast', 'min', 'fg', 'tp', 'ft', 'stl', 'blk', 'to'], cols = keys.map(k => d[k]).filter(Boolean);
@@ -255,10 +264,10 @@ async function player() {
       rows: m.lastGames.map(r => ({ lead: r.when ? r.when.date : 'Game', sub: [(r.isHome ? 'vs ' : 'at ') + (r.opponent.abbr || r.opponent.short), r.result, r.score].filter(Boolean).join(' '), stats: r.stats })) }))));
   }
   const rest = ['gp', 'min', 'fgPct', 'tpPct', 'ftPct', 'stl', 'blk', 'to'].map(k => get(k)).filter(Boolean);
-  if (rest.length) out.push(section('Season averages', { aside: m.seasonAverages.season }, group(figures(rest.map(s => ({ label: (s.long || s.label).length > 9 ? s.label : (s.long || s.label), value: s.text })), { columns: 4 }))));
+  if (rest.length) out.push(section('Season averages', { aside: m.seasonAverages.season }, group(figures(rest.map(s => ({ label: (s.long || s.label).length > 9 ? s.label : (s.long || s.label), value: statText(s) })), { columns: 4 }))));
   if (m.career && m.career.seasons.length) {
     const c = m.career;
-    out.push(section('Career', { aside: plural(c.seasons.length, 'season') }, group(table({ lead: 'Season', columns: c.perGameColumns, label: 'Career, per game',
+    out.push(section('Career', { aside: plural(c.seasons.length, 'season') }, group(table({ lead: 'Season', avg: true, columns: c.perGameColumns, label: 'Career, per game',
       rows: c.seasons.slice().reverse().map(s => ({ lead: s.season, sub: s.team && (s.team.abbr || s.team.short), stats: s.perGame })).concat(c.overall ? [{ lead: 'Career', stats: c.overall.perGame, strong: true }] : []) }))));
   }
   if (m.bio && m.bio.length) out.push(section('About', null, group(m.bio.map(b => row({ title: b.label, value: b.value, plain: true })))));
@@ -268,19 +277,19 @@ async function player() {
 
 /* ============================================================ Search: everything drawn comes from RV.search */
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '').trim();
-const gameLine = e => { const g = e.live || e.next; return g ? (g.status === 'live' ? 'Live, ' + DK.clockText(g) : [g.start && g.start.text, versus(g, e.team.id)].filter(Boolean).join(' ')) : (e.last ? 'Last: ' + e.last.text : 'No game scheduled'); };
+const gameLine = (e, brief) => { const g = e.live || e.next; return g ? (g.status === 'live' ? 'Live, ' + DK.clockText(g) : [g.start && g.start.text, versus(g, e.team.id, brief)].filter(Boolean).join(' ')) : (e.last ? 'Last: ' + e.last.text : 'No game scheduled'); };
 function teamDoor(e, big, meta) {
   const c = scoreCard(e.team, { paint: DK.colour.paint(e.team), big: big, small: true, compact: true, plainName: true, meta: meta });
-  add(c.querySelector('.card__plate'), name(gameLine(e), 'card__sub'));
+  add(c.querySelector('.card__plate'), name(gameLine(e), 'card__sub', 2, gameLine(e, true)));
   return c;
 }
-const playerRows = list => group(list.map(r => row({ lead: avatar(r.player, r.team, 44), title: r.player.name.full, sub: [r.player.position, r.team && r.team.short, r.team && r.team.leagueLabel].filter(Boolean).join(', '), value: r.text, href: link.player(r.player) })));
+const playerRows = list => group(list.map(r => row({ lead: avatar(r.player, r.team, 44), title: r.player.name.full, sub: [r.player.position, r.team && DK.teamName(r.team), r.team && !DK.genderOf(r.team) ? r.team.leagueLabel : null, r.text ? 'points per game' : null].filter(Boolean).join(', '), value: r.text, href: link.player(r.player) })));
 /* RV.search answers {kind, best, pair, whichOne, teams, moreTeams, players}. A tile is {team, record, rank, state,
    live, next, last}; a unit is {school, teams: [tile]}. The pair arrives already ordered (followed first, else
    Women then Men). This is the only place that reads that shape. */
 async function find(q) {
   const r = await DK.ask(() => RV.search(q)), tiles = u => ((u && u.teams) || []).filter(t => t && t.team);
-  const players = (r.players || []).filter(p => p && p.player && p.player.name).map(p => ({ player: p.player, team: p.team || null, text: p.line && p.line.pts != null ? RV.fmt.stat(p.line.pts, 'num') : null }));
+  const players = (r.players || []).filter(p => p && p.player && p.player.name).map(p => ({ player: p.player, team: p.team || null, text: p.line && p.line.pts != null ? avg(p.line.pts) : null }));
   const one = r.kind === 'team' && r.best ? tiles(r.best).concat(r.best.other ? [r.best.other] : []) : null;
   return { pair: r.pair && r.pair.length ? r.pair : (one && one.length ? one : null), schools: r.kind === 'whichOne' ? (r.whichOne || []).map(u => ({ title: u.school, list: tiles(u) })).filter(x => x.list.length) : null,
     teams: (r.teams || []).reduce((a, u) => a.concat(tiles(u)), []), more: r.moreTeams || 0, players: players, error: r.error };
@@ -290,7 +299,7 @@ function results(r, q) {
   if (r.pair) out.push(section(r.pair[0].team.short || r.pair[0].team.name, { aside: plural(r.pair.length, 'team') }, h('div.set.set--2', null, r.pair.map(e => teamDoor(e, DK.genderOf(e.team) || e.team.leagueLabel, meta(e))))));
   else if (r.schools && r.schools.length) out.push(section('Which one?', { aside: plural(r.schools.length, 'school') + ' match' }, h('div.set.set--2', null, r.schools.slice(0, 4).map(sc => choice({ team: sc.list[0].team, title: sc.title,
     options: sc.list.map(e => ({ lead: crest(e.team, 24), label: DK.genderOf(e.team) || e.team.leagueLabel, sub: meta(e) || 'Open team', href: link.team(e.team) })) })))));
-  if (r.teams && r.teams.length) out.push(section(r.pair || (r.schools && r.schools.length) ? 'More teams' : 'Teams', { aside: r.more ? r.more + ' more not listed' : null }, group(r.teams.slice(0, 10).map(e => row({ lead: crest(e.team, 32), title: DK.teamName(e.team), sub: [e.team.leagueLabel, meta(e)].filter(Boolean).join(', '), href: link.team(e.team) })))));
+  if (r.teams && r.teams.length) out.push(section(r.pair || (r.schools && r.schools.length) ? 'More teams' : 'Teams', { aside: r.more ? r.more + ' more not listed' : null }, group(r.teams.slice(0, 10).map(e => row({ lead: crest(e.team, 32), title: DK.teamName(e.team), titleAlt: DK.teamAbbr(e.team), sub: [e.team.leagueLabel, meta(e)].filter(Boolean).join(', '), href: link.team(e.team) })))));
   if (r.players && r.players.length) out.push(section('Players', null, playerRows(r.players)));
   if (!out.length) out.push(section('No match', null, empty({ icon: 'search', title: 'Nothing matches "' + q + '"', text: 'Try a school, a team or a player name.' }), doors()));
   return out;
@@ -328,6 +337,8 @@ async function search() {
   return [topSlot, top, holder, Q.get('kb') === '1' ? h('div.kb', { 'aria-hidden': 'true', text: 'Keyboard area, 300 px (stand-in for review)' }) : null];
 }
 
+/* the heading of a night comes from the same local clock as the times under it */
+const localDay = n => { const g = (n.games || []).find(x => x.start && x.start.time); return g ? g.start.day : (n.day ? n.day.text : 'Date not set'); };
 /* ============================================================ Unrivaled hub */
 async function unrivaled() {
   const inSeason = Q.get('v') === 'inseason';
@@ -336,16 +347,16 @@ async function unrivaled() {
   const nights = (m.hub && (m.hub.nextNights && m.hub.nextNights.length ? m.hub.nextNights : (m.hub.nextNight ? [m.hub.nextNight] : []))) || [], nn = nights[0];
   const league = { name: 'Unrivaled', short: 'Unrivaled', abbr: 'UNR', color: null, logo: null, leagueLabel: 'Unrivaled' };
   /* one block per arena on the next date, so a game is never filed under the wrong city */
-  const ans = nn ? answer(m.preseason ? 'Opening night' : 'Next games', [h('p.card__words', { text: nn.day ? nn.day.text : 'Date not set' })].concat(nights.map(n => [h('p.card__sub', { text: [n.name, n.arena, n.city].filter(Boolean).join(', ') }), n.games.map(g => scoreRow(g, { bare: true }))]))) : null;
+  const ans = nn ? answer(m.preseason ? 'Opening night' : 'Next games', [h('p.card__words', { text: localDay(nn) })].concat(nights.map(n => [h('p.card__sub', { text: [n.name, n.arena, n.city].filter(Boolean).join(', ') }), n.games.map(g => scoreRow(g, { bare: true }))]))) : null;
   const out = [pageHeader({ title: 'Women, 3 on 3' }), hero({ team: league, plain: true, kicker: 'Season ' + m.season, title: 'Unrivaled', big: String(m.clubs.length), bigLabel: 'Clubs', sub: m.preseason ? 'Before the season' : (m.inSeason ? 'In season' : 'Season over'), answer: ans })];
-  out.push(section('Clubs', { aside: m.inSeason ? 'Record' : 'Ranked by power' }, h('div.set.set--2', null, m.clubs.slice().sort((a, b) => (a.rank || 99) - (b.rank || 99)).map(c => scoreCard(c.team, { paint: DK.colour.paint(c.team), big: m.inSeason && c.record ? c.record : RV.fmt.stat(c.power, 'num'), small: true, compact: true, tag: m.inSeason ? null : 'Power', meta: [c.rank ? 'No. ' + c.rank : null, c.team.followed ? 'following' : null].filter(Boolean).join(', ') })))));
+  out.push(section('Clubs', { aside: m.inSeason ? 'Record' : 'Ranked by power' }, h('div.set.set--2', null, m.clubs.slice().sort((a, b) => (a.rank || 99) - (b.rank || 99)).map(c => scoreCard(c.team, { paint: DK.colour.paint(c.team), big: m.inSeason && c.record ? c.record : avg(c.power), small: true, compact: true, tag: m.inSeason ? null : 'Power', meta: [c.rank ? 'No. ' + c.rank : null, c.team.followed ? 'following' : null].filter(Boolean).join(', ') })))));
   if (m.standings && m.standings.length) {
     const cols = [{ key: 'w', label: 'W' }, { key: 'l', label: 'L' }, { key: 'pct', label: 'PCT' }, { key: 'gb', label: 'GB' }, { key: 'pf', label: 'PF' }, { key: 'pa', label: 'PA' }, { key: 'strk', label: 'Streak' }];
     out.push(section('Standings', null, group(table({ lead: 'Club', columns: cols, pin: 'w', label: 'Standings', rows: m.standings.map(s => ({ lead: s.position + '  ' + s.team.name, stats: { w: s.wins, l: s.losses, pct: s.pct.text, gb: s.gamesBehind, pf: s.pointsFor, pa: s.pointsAgainst, strk: s.streak && s.streak.text }, blank: 'None', strong: s.team.followed })) }))));
   }
   if (m.leaders && m.leaders.groups.length) {
     const holder = h('div.set'), gs = m.leaders.groups.slice(0, 3);
-    const draw = k => { const g = gs.find(x => x.key === k) || gs[0]; swap(holder, g.rows.slice(0, 3).map(r => tile({ player: r.player.name ? r.player : { name: r.player }, team: r.team, corner: r.rank, meta: r.team && r.team.short, value: r.text, unit: UNIT[g.key] || g.label, fact: r.text, factUnit: UNIT[g.key] || g.label }))); };
+    const draw = k => { const g = gs.find(x => x.key === k) || gs[0]; swap(holder, g.rows.slice(0, 3).map(r => tile({ player: r.player.name ? r.player : { name: r.player }, team: r.team, corner: r.rank, meta: r.team && r.team.short, value: avg(r.value), unit: UNIT[g.key] || g.label, fact: avg(r.value), factUnit: UNIT[g.key] || g.label }))); };
     draw(gs[0].key);
     out.push(section('Leaders', { aside: m.leaders.basis }, seg(gs.map(g => ({ key: g.key, label: g.label })), gs[0].key, draw, 'Stat'), holder));
   }
@@ -365,16 +376,17 @@ async function stats() {
     if (view === 'leaders') {
       const m = await DK.ask(() => RV.leaders(lk, { stat: st, limit: 15 }));
       if (m.empty) { swap(holder, section('Leaders', null, empty({ title: 'No leaders yet', text: 'They appear once games have been played.' }))); return; }
+      const sv = r => (m.stat.unit === 'pct' ? DK.num(r.value, 'pct') : m.stat.unit === 'num' ? avg(r.value) : r.text);
       swap(holder, [section(m.stat.long || m.stat.label, { aside: [m.season, m.seasonFinal ? 'final' : null].filter(Boolean).join(', ') },
         seg(m.stats.slice(0, 4).map(s => ({ key: s.key, label: s.label })), st, k => { st = k; draw(); }, 'Stat'),
-        h('div.shelf', null, m.rows.slice(0, 5).map(r => tile({ player: r.player, team: r.team, corner: r.rank, meta: [r.player.position, r.team && r.team.abbr].filter(Boolean).join(', '), value: r.text, unit: m.stat.label, fact: r.text, factUnit: m.stat.label, href: link.player(r.player) }))),
-        group(m.rows.slice(5).map(r => row({ rank: r.rank, lead: avatar(r.player, r.team, 44), title: r.player.name.full, sub: [r.player.position, r.team && r.team.short].filter(Boolean).join(', '), value: r.text, href: link.player(r.player) }))),
+        h('div.shelf', null, m.rows.slice(0, 5).map(r => tile({ player: r.player, team: r.team, corner: r.rank, meta: [r.player.position, r.team && r.team.abbr].filter(Boolean).join(', '), value: sv(r), unit: m.stat.label, fact: sv(r), factUnit: m.stat.label, href: link.player(r.player) }))),
+        group(m.rows.slice(5).map(r => row({ rank: r.rank, lead: avatar(r.player, r.team, 44), title: r.player.name.full, sub: [r.player.position, r.team && DK.teamName(r.team)].filter(Boolean).join(', '), value: sv(r), href: link.player(r.player) }))),
         m.qualifier && m.qualifier.text ? h('div.group', null, note(m.qualifier.text)) : null), stamp(m)]);
     } else if (view === 'standings') {
       const m = await DK.ask(() => RV.standings(lk));
       if (m.empty || !(m.groups || []).length) { swap(holder, section('Standings', null, empty({ title: 'No standings yet', text: 'They appear once the season starts.' }))); return; }
       const cols = [{ key: 'w', label: 'W' }, { key: 'l', label: 'L' }, { key: 'pct', label: 'PCT' }, { key: 'gb', label: 'GB' }, { key: 'home', label: 'Home' }, { key: 'road', label: 'Road' }, { key: 'l10', label: 'Last 10' }, { key: 'strk', label: 'Streak' }];
-      swap(holder, [m.rankings && m.rankings.rows.length ? section(m.rankings.poll || 'Rankings', { aside: m.rankings.week ? 'Week ' + m.rankings.week : null }, group(m.rankings.rows.map(r => row({ rank: r.rank, lead: crest(r.team, 32), title: DK.teamName(r.team), sub: r.team.followed ? 'Following' : null, value: r.record, href: link.team(r.team) })))) : null,
+      swap(holder, [m.rankings && m.rankings.rows.length ? section(m.rankings.poll || 'Rankings', { aside: m.rankings.week ? 'Week ' + m.rankings.week : null }, group(m.rankings.rows.map(r => row({ rank: r.rank, lead: crest(r.team, 32), title: DK.teamName(r.team), titleAlt: DK.teamAbbr(r.team), sub: r.team.followed ? 'Following' : null, value: r.record, href: link.team(r.team) })))) : null,
         m.groups.map(g => section(g.name, { aside: m.season || null }, group(table({ lead: 'Team', wide: true, columns: cols, pin: 'w', label: g.name + ' standings', rows: g.rows.map(r => ({ lead: (r.position != null ? r.position + '  ' : '') + DK.teamName(r.team), href: link.team(r.team), strong: r.team.followed, blank: ' ',
           stats: { w: r.wins, l: r.losses, pct: r.pct && r.pct.text, gb: r.gamesBehind, home: r.home, road: r.road, l10: r.last10, strk: r.streak && r.streak.text } })) })))), stamp(m)]);
     } else {
@@ -395,9 +407,9 @@ async function watch() {
   const out = [pageHeader({ large: true, title: 'Watch' })], subs = st.subjects || [];
   if (subs.length) out.push(section('Highlights', { aside: plural(subs.filter(s => s.unseen).length, 'new', 'new') }, h('div.shelf', null, subs.map(s => story(s)))));
   const games = []; (td.myTeams || []).forEach(x => { if (x.last && x.last.hasHighlights) games.push(x.last.game); }); (td.leagues || []).forEach(l => l.games.forEach(g => { if (g.hasHighlights && !games.some(k => k.id === g.id)) games.push(g); }));
-  out.push(section('Games you missed', null, games.length ? group(games.map(g => row({ lead: crest(g.home, 32), title: DK.teamName(g.away) + ' ' + g.away.score + ', ' + DK.teamName(g.home) + ' ' + g.home.score, sub: [g.start && g.start.day, 'the game in order'].filter(Boolean).join(', '), href: link.reel(g), trail: h('span.row__go', null, icon('play')) }))) : group(note('A reel shows up here soon after one of your teams finishes a game.'))));
+  out.push(section('Games you missed', null, games.length ? group(games.map(g => row({ lead: crest(g.home.winner ? g.home : g.away, 32), title: DK.teamName(g.away) + ' ' + g.away.score + ', ' + DK.teamName(g.home) + ' ' + g.home.score, titleAlt: DK.teamAbbr(g.away) + ' ' + g.away.score + ', ' + DK.teamAbbr(g.home) + ' ' + g.home.score, sub: [g.start && g.start.day, 'the game in order'].filter(Boolean).join(', '), href: link.reel(g), trail: h('span.row__go', null, icon('play')) }))) : group(note('A reel shows up here soon after one of your teams finishes a game.'))));
   const clips = []; subs.forEach(s => s.clips.slice(0, 3).forEach((c, i) => clips.push({ s: s, c: c, i: i })));
-  if (clips.length) out.push(section('Latest clips', null, group(clips.slice(0, 8).map(x => row({ lead: x.s.kind === 'team' ? crest({ logo: x.s.image, short: x.s.short, color: x.s.color }, 32) : avatar({ photo: x.s.image, name: RV.fmt.name(x.s.name) }, { color: x.s.color }, 32), title: x.c.title || 'Highlight', sub: [x.s.short, x.c.at && x.c.at.day].filter(Boolean).join(', '), href: href('story', { subject: x.s.key, at: x.i }), trail: h('span.row__go', null, icon('play')) })))));
+  if (clips.length) out.push(section('Latest clips', null, group(clips.slice(0, 8).map(x => row({ lead: x.s.kind === 'team' ? crest({ logo: x.s.image, short: x.s.short, color: x.s.color }, 32) : avatar({ photo: x.s.image, name: RV.fmt.name(x.s.name) }, { color: x.s.color }, 32), title: x.c.title || 'Highlight', sub: [x.s.kind === 'team' && x.s.team ? DK.teamName(x.s.team) : x.s.short, x.c.at && x.c.at.day].filter(Boolean).join(', '), subAlt: [x.s.kind === 'team' && x.s.team ? DK.teamAbbr(x.s.team) : x.s.short, x.c.at && x.c.at.day].filter(Boolean).join(', '), href: href('story', { subject: x.s.key, at: x.i }), trail: h('span.row__go', null, icon('play')) })))));
   if (!subs.length && !games.length) out.push(empty({ icon: 'watch', title: 'No highlights yet', text: 'Follow a team and its clips will show up here.', action: { label: 'Find a team', href: href('search') } }));
   out.push(stamp(st));
   return out;

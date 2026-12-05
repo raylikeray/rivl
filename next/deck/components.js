@@ -177,14 +177,31 @@ function fill(n, text, lines) {
 }
 /* A team name that does not fit is replaced by its abbreviation before anything is cut. Never cut below that.
    Runs after a screen is drawn, after a swap and on resize. */
+function shorten(n) { if (n.dataset.fit) return; n.dataset.fit = '1'; if (n._alt) n._alt(); else fill(n, n.dataset.alt, n.dataset.lines === '1' ? 1 : 2); }
 function fit(root) {
-  (root || D).querySelectorAll('.name[data-alt]').forEach(n => {
+  const all = Array.from((root || D).querySelectorAll('.name[data-alt]'));
+  all.forEach(n => {
     if (n.dataset.fit || !n.offsetWidth) return;
     const cut = n.dataset.lines === '1' ? n.scrollWidth > n.clientWidth + 1 : (n.scrollHeight > n.clientHeight + 2 || Array.from(n.children).some(w => w.scrollWidth > w.clientWidth + 1));
-    if (cut) { n.dataset.fit = '1'; fill(n, n.dataset.alt, n.dataset.lines === '1' ? 1 : 2); }
+    if (cut) shorten(n);
   });
+  /* names that belong together (the two sides of one game) take the same form: if one is short, all are */
+  const groups = {}; all.forEach(n => { if (n.dataset.group) (groups[n.dataset.group] = groups[n.dataset.group] || []).push(n); });
+  Object.keys(groups).forEach(k => { if (groups[k].some(n => n.dataset.fit)) groups[k].forEach(shorten); });
 }
-let fitT = 0; addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(() => { D.querySelectorAll('.name[data-fit]').forEach(n => { delete n.dataset.fit; fill(n, n.title, n.dataset.lines === '1' ? 1 : 2); }); fit(); }, 150); });
+/* THE NUMBER FORMATTER. kind: avg (a per game figure: always one decimal), pct (one decimal only when needed),
+   plusminus (sign and one decimal), count (whole). Anything else is printed as given. */
+function num(v, kind) {
+  if (v == null || v === '') return null;
+  if (kind === 'made-att' || !isFinite(+v)) return String(v);
+  if (kind === 'avg') return (+v).toFixed(1);
+  if (kind === 'pct') { const r = Math.round(+v * 10) / 10; return (Number.isInteger(r) ? String(r) : r.toFixed(1)) + '%'; }
+  if (kind === 'plusminus') return (+v > 0 ? '+' : '') + (+v).toFixed(1);
+  if (kind === 'count') return String(Math.round(+v));
+  return Number.isInteger(+v) ? String(+v) : (+v).toFixed(1);
+}
+const tidyPct = t => (typeof t === 'string' ? t.replace(/\.0%$/, '%') : t);
+let fitT = 0; addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(() => { D.querySelectorAll('.name[data-fit]').forEach(n => { delete n.dataset.fit; if (n._full) n._full(); else fill(n, n.title, n.dataset.lines === '1' ? 1 : 2); }); fit(); }, 150); });
 /* team names: every college team carries Men or Women, from the model or else from its league */
 const genderOf = tm => (tm && (tm.gender || (tm.league === 'ncaaw' ? 'Women' : tm.league === 'ncaam' ? 'Men' : null))) || null;
 const hasG = (txt, g) => new RegExp('\\b' + g + '$').test(txt || '');
@@ -192,7 +209,7 @@ const hasG = (txt, g) => new RegExp('\\b' + g + '$').test(txt || '');
    Pro: the short name ("Lakers"). The short form is the abbreviation with the same gender word. */
 const teamName = tm => { if (!tm || tm.tbd || !(tm.short || tm.name || tm.displayName)) return 'To be decided'; const g = genderOf(tm); if (!g) return tm.short || tm.name || tm.displayName; const base = tm.displayName || tm.short || tm.name; return hasG(base, g) ? base : base + ' ' + g; };
 const teamAbbr = tm => (tm && !tm.tbd && (tm.abbr || tm.short || tm.name) ? (tm.abbr || tm.short || tm.name) + (genderOf(tm) ? ' ' + genderOf(tm) : '') : 'TBD');
-const teamNode = (tm, cls, lines) => name(teamName(tm), cls, lines, teamAbbr(tm));
+const teamNode = (tm, cls, lines, group) => { const n = name(teamName(tm), cls, lines, teamAbbr(tm)); if (group) n.dataset.group = group; return n; };
 
 /* ------------------------------------------------------------------ the picture on a card face: a photo, or the jersey itself */
 function jerseyText(player) {
@@ -280,7 +297,7 @@ function row(o) {
   return h(tag + '.row' + (o.foot ? '.row--foot' : ''), { href: o.href },
     o.rank != null ? h('span.row__rank.num', { text: o.rank }) : null,
     o.lead || null,
-    h('span.row__body', null, name(o.title, 'row__title', 1), o.sub ? name(o.sub, 'row__sub', 1) : null),
+    h('span.row__body', null, name(o.title, 'row__title', 1, o.titleAlt), o.sub ? name(o.sub, 'row__sub', 1, o.subAlt) : null),
     o.value != null ? h('span.row__value' + (o.plain ? '' : '.num'), { text: o.value }) : null,
     o.trail || null,
     o.href && !o.trail && o.value == null ? h('span.row__go', null, icon('next')) : null);
@@ -305,7 +322,7 @@ function side(tm, g) {
   tm = tm || { tbd: true };
   const final = g.status === 'final', lost = final && !tm.winner, show = played(g) && tm.score != null;
   return h('span.score__team' + (lost ? '.is-lost' : ''), null, tm.tbd || (!tm.id && !tm.name) ? h('span.crest.crest--24') : crest(tm, 24),
-    h('span.score__name', null, tm.rank ? h('span.score__rank.num', { text: tm.rank }) : null, teamNode(tm)),
+    h('span.score__name', null, tm.rank ? h('span.score__rank.num', { text: tm.rank }) : null, teamNode(tm, null, 2, 'g' + g.id)),
     show ? score(tm.score, 'score__pts', g.id + ':' + (tm.id || 'x')) : (tm.record && !tm.tbd ? h('span.score__rec.num', { text: tm.record }) : h('span.score__rec')));
 }
 function statusOf(g) {
@@ -344,7 +361,7 @@ function tile(o) {
   const jersey = o.player && has(o.player.jersey) ? String(o.player.jersey) : null;
   const fact = has(o.fact) ? o.fact : (jersey || (has(o.value) ? o.value : (has(o.corner) ? o.corner : (o.player && o.player.position) || null)));
   const factUnit = has(o.fact) ? o.factUnit : (jersey ? null : (has(o.value) && !/%$/.test(String(o.value)) ? o.unit : null));
-  const valueNode = has(o.value) ? h('span.card__value', null, h('b.num', { text: o.value }), o.unit && !/%$/.test(String(o.value)) ? ' ' + o.unit : null) : null;
+  const valueNode = !has(o.value) && has(o.note) ? h('span.card__value.card__value--note', { text: o.note }) : has(o.value) ? h('span.card__value', null, h('b.num', { text: o.value }), o.unit && !/%$/.test(String(o.value)) ? ' ' + o.unit : null) : null;
   picture(face, o.player, o.corner != null ? o.corner : jersey, fact, factUnit, () => { if (valueNode && String(fact) === String(o.value)) { valueNode.classList.add('is-onface'); valueNode.setAttribute('aria-hidden', 'true'); } });
   const c = h((o.href ? 'a' : 'div') + '.card.card--tile', { href: o.href, style: paintVars(p) }, face,
     h('span.card__plate', null, name(n ? (n.last || n.full) + (n.suffix ? ' ' + n.suffix : '') : 'Unknown', 'card__name'), o.meta ? name(o.meta, 'card__meta', 1) : null, valueNode));
@@ -360,7 +377,7 @@ function ticket(o) {
     h('div.card__plate', null,
       h('div.card__row', null, o.title ? name(o.title, 'card__name', 1) : teamNode(tm, 'card__name', 1), o.record ? h('span.card__rec.num', { text: o.record }) : null, o.side ? h('span.card__side', null, o.side) : null),
       typeof o.line === 'string' ? name(o.line, 'card__line', 1) : (o.line || null),
-      o.play ? h('a.card__last.card__play', { href: o.play, 'aria-label': 'Play highlights. ' + (o.last || '') }, icon('play'), name(o.last || 'Highlights', null, 1)) : (o.last ? name(o.last, 'card__last', 1) : null)));
+      o.play ? h('a.card__last.card__play', { href: o.play, 'aria-label': 'Play highlights. ' + (o.last || '') }, icon('play'), name(o.last || 'Highlights', null, 1, o.lastAlt)) : (o.last ? name(o.last, 'card__last', 1, o.lastAlt) : null)));
 }
 /* pick: a team to follow, for a first visit. Name on the colour, logo and Follow on paper. */
 function pick(tm, onchange) {
@@ -381,14 +398,14 @@ function scoreCard(tm, o) {
   return h((link.team(tm) ? 'a' : 'div') + '.card.card--score' + (o.compact ? '.card--compact' : ''), { href: link.team(tm), style: paintVars(o.paint) },
     h('span.card__face', null, o.rolls ? score(o.big, 'card__big' + (o.small ? '.is-small' : ''), o.rolls) : h('b.card__big.num' + (o.small ? '.is-small' : ''), { text: o.big }), o.tag ? h('span.card__tag', { text: o.tag }) : null),
     h('span.card__plate', null, tm.tbd || (!tm.id && !tm.logo && !tm.name) ? null : crest(tm, 32),
-      h('span.card__who', null, h('span.card__name', null, tm.rank ? h('span.score__rank.num', { text: tm.rank }) : null, o.plainName ? name(tm.short || tm.name, null, 2, tm.abbr) : teamNode(tm)), h('span.card__meta', { text: o.meta || '' }))));
+      h('span.card__who', null, h('span.card__name', null, tm.rank ? h('span.score__rank.num', { text: tm.rank }) : null, o.plainName ? name(tm.short || tm.name, null, 2, tm.abbr) : teamNode(tm, null, 2, o.group)), h('span.card__meta', { text: o.meta || '' }))));
 }
 /* game header: two equal cards with a gap, never bands. Works live, final and before the game. */
 function duel(g) {
   const home = g.home || { tbd: true }, away = g.away || { tbd: true };
   const hp = paint(home.tbd ? null : home), ap = paint(away.tbd ? null : away, home.tbd || away.tbd ? null : hp.rgb);
   const pre = !played(g), final = g.status === 'final';
-  const mk = (tm, p, where) => scoreCard(tm, { paint: p, big: pre ? (tm.tbd ? '?' : (tm.record || 'New')) : (tm.score != null ? tm.score : 0), rolls: pre ? null : g.id + ':' + (tm.id || 'x'), small: pre, tag: pre ? (tm.tbd ? null : 'Record') : (final && tm.winner ? 'Won' : null), meta: pre ? where : [tm.record, where].filter(Boolean).join(', ') });
+  const mk = (tm, p, where) => scoreCard(tm, { group: 'd' + g.id, paint: p, big: pre ? (tm.tbd ? '?' : (tm.record || 'New')) : (tm.score != null ? tm.score : 0), rolls: pre ? null : g.id + ':' + (tm.id || 'x'), small: pre, tag: pre ? (tm.tbd ? null : 'Record') : (final && tm.winner ? 'Won' : null), meta: pre ? where : [tm.record, where].filter(Boolean).join(', ') });
   const state = g.status === 'pre' ? ([g.start && g.start.day, g.start && g.start.time].filter(Boolean).join(', ') || 'Time not set') : (g.status === 'final' ? (g.statusText || 'Final') : (STATE[g.status] || g.statusText || 'Not played'));
   const status = g.status === 'live' ? live(clockText(g)) : h('span.duel__state', { text: state });
   const foot = [g.status !== 'pre' && g.start ? g.start.day : null, g.tv && g.tv.label && !final ? 'On ' + g.tv.label : null, g.venue && g.venue.name, g.neutral ? 'Neutral site' : null, g.note].filter(Boolean).join(', ');
@@ -476,7 +493,7 @@ function story(sub, o) {
   const inner = isTeam ? crest({ logo: sub.image, abbr: sub.team && sub.team.abbr, short: sub.short, color: sub.color }, 44)
     : avatar({ photo: sub.image, name: { initials: (sub.name || '?').split(' ').map(w => w[0]).join('').slice(0, 2) } }, { color: sub.color }, 64);
   return h('a.story' + (sub.unseen ? '.is-new' : ''), { href: link.story(sub.key), 'aria-label': sub.name + (sub.unseen ? ', new highlights' : ', watched') },
-    h('span.story__ring' + (isTeam ? '.story__ring--team' : ''), null, inner), h('span.story__name', { text: isTeam && sub.team ? teamName(sub.team) : (sub.short || sub.name) }));
+    h('span.story__ring' + (isTeam ? '.story__ring--team' : ''), null, inner), isTeam && sub.team ? teamNode(sub.team, 'story__name', 1) : h('span.story__name', { text: sub.short || sub.name }));
 }
 
 /* ------------------------------------------------------------------ stat table: name pinned, Points pinned beside it, the rest scrolls */
@@ -484,12 +501,13 @@ function table(o) {
   /* o = {lead:'Player', columns:[{key,label,long,unit}], rows:[{lead:node|string, sub, stats, href, strong}], pin:'pts', foot: row} */
   const pin = o.pin === undefined ? 'pts' : o.pin, cols = o.columns.slice();
   const pi = cols.findIndex(c => c.key === pin); let pinned = null; if (pi >= 0) pinned = cols.splice(pi, 1)[0];
-  const cell = (r, c) => { const v = r.stats ? r.stats[c.key] : null; return v == null ? (r.blank || '0') : (c.unit && root.RV ? root.RV.fmt.stat(v, c.unit) : String(v)); };
+  const kindOf = c => (c.unit === 'pct' || c.unit === 'plusminus' || c.unit === 'count' || c.unit === 'made-att' ? c.unit : (o.avg && c.unit === 'num' && c.key !== 'gp' && c.key !== 'gs' ? 'avg' : c.unit));
+  const cell = (r, c) => { const v = r.stats ? r.stats[c.key] : null; return v == null ? (r.blank || '0') : (c.unit ? num(v, kindOf(c)) : tidyPct(String(v))); };
   const tb = h('table.tbl' + (o.wide ? '.tbl--wide' : '') + (o.narrow ? '.tbl--narrow' : '') + (o.columns.length < 4 ? '.tbl--few' : ''));
   tb.appendChild(h('thead', null, h('tr', null, h('th.tbl__lead', { scope: 'col', text: o.lead || '' }), pinned ? h('th.tbl__pin', { scope: 'col', title: pinned.long, text: pinned.label }) : null, cols.map(c => h('th', { scope: 'col', title: c.long, text: c.label })))));
   const body = h('tbody');
   (o.rows || []).forEach(r => {
-    const leadKids = [typeof r.lead === 'string' ? h('span.tbl__name', { text: r.lead }) : r.lead, r.sub ? h('span.tbl__sub', { text: r.sub }) : null];
+    const leadKids = [typeof r.lead === 'string' ? name(r.lead, 'tbl__name') : r.lead, r.sub ? h('span.tbl__sub', { text: r.sub }) : null];
     const lead = h('th.tbl__lead', { scope: 'row' }, r.href ? h('a.tbl__link', { href: r.href }, leadKids) : leadKids);
     if (r.reason) body.appendChild(h('tr.tbl__out', null, lead, h('td.tbl__reason', { colspan: String(cols.length + (pinned ? 1 : 0)), text: r.reason.charAt(0).toUpperCase() + r.reason.slice(1).toLowerCase() })));
     else body.appendChild(h('tr' + (r.strong ? '.is-strong' : ''), null, lead, pinned ? h('td.tbl__pin.num', { text: cell(r, pinned) }) : null, cols.map(c => h('td.num', { text: cell(r, c) }))));
@@ -538,8 +556,14 @@ function empty(o) {
   return h('div.empty', { role: 'status' }, h('span.empty__mark', { 'aria-hidden': 'true' }, icon(o.icon || 'clock')), h('h2.empty__title', { text: o.title }), o.text ? h('p.empty__text', { text: o.text }) : null,
     o.action ? button(o.action.label, { href: o.action.href, onclick: o.action.onclick, kind: 'primary' }) : null);
 }
+/* When the data was fetched. Under an hour: in relative words. Older: the day and the time, so an old answer is
+   never read as a fresh one. */
 function stamp(model) {
-  const u = model && model.updatedAt; const parts = [u && u.text, (root.RV && root.RV.isFixtures()) ? 'Sample data' : null].filter(Boolean);
+  const u = model && model.updatedAt; let text = null;
+  if (u && u.iso) { const age = Math.max(0, Math.round((Date.now() - Date.parse(u.iso)) / 60000));
+    if (age < 1) text = 'Updated just now'; else if (age < 60) text = 'Updated ' + age + ' min ago';
+    else { const w = root.RV && root.RV.fmt.when(u.iso); text = 'Last updated ' + (w ? w.text : u.text.replace(/^Updated /, '')); } }
+  const parts = [text, (root.RV && root.RV.isFixtures()) ? 'Sample data' : null].filter(Boolean);
   return parts.length ? h('p.stamp', { text: parts.join('. ') + '.' }) : null;
 }
 
@@ -588,6 +612,6 @@ const recent = {
 };
 
 Object.assign(DK, { h, add, t, has, href, link, icon, crest, avatar, live, button, follow, follows, name, score, roll, lead, pick, choice, flow, bars, sheet, mark, seg, section, group, row, more, figures, note, scoreRow, tile, ticket, scoreCard, duel, hero, answer,
-  story, table, pageHeader, searchField, bottomBar, skeleton, empty, stamp, theme, boot, ask, mount, recent, paintVars, jerseyText, played, clockText, teamName, teamAbbr, teamNode, genderOf, fit });
+  story, table, pageHeader, searchField, bottomBar, skeleton, empty, stamp, theme, boot, ask, mount, recent, paintVars, jerseyText, played, clockText, teamName, teamAbbr, teamNode, genderOf, fit, num, tidyPct });
 root.DK = DK;
 })(window);

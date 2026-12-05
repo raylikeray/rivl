@@ -80,6 +80,23 @@ Measured again at 360, 390 and 430 wide, light and dark: paper on ground 1.36 an
 
 Still not seen: this build on a phone with live data. The fixes above were checked with sample data and drawn stand-in images only.
 
+## Before the phone (Dec 5, after the live pass)
+
+| Item | Change |
+|---|---|
+| Hub | Live data is the default and hub links carry no `?fx=1` unless Sample data is picked. A quiet "Open the app" row goes to `today.html` |
+| Gender word | Never the part that is cut. Player header and bar ("Duke Men"), Watch rail and clip rows, story labels, game rows, ticket lines and search rows all swap the school for its abbreviation first ("SC Women") |
+| Rank and jersey numbers on photos | Sit on a chip in the face colour with computed ink |
+| Same form in one game | The two names of a game (score row, game header, line score) are both full or both short |
+| Numbers | One formatter, `DK.num`: per game averages always one decimal (32.0), percent one decimal only when needed (53%), margin signed with one decimal (+6.0), counts whole |
+| Names in tables | Player names wrap to two lines instead of being cut. Leader tiles carry the team abbreviation and the short stat label only |
+| Roster tiles | A tile with no stat shows class year or position on the value line, so no tile has an empty half |
+| Team | Conference standing hidden while the conference record is 0-0. Record rows use as many columns as they have cells |
+| Stamps | "Updated 5 min ago" under an hour; "Last updated" with day and time when older |
+| Unrivaled | The date heading comes from the first game's local start |
+
+Checked with sample data at 360, 390 and 430 wide, light and dark: 0 contrast failures (lowest 4.59), 0 tap targets under 44 px, smallest text 13 px, 0 px overflow, section gap 32 against 12. With every image failing, ten screens keep identical positions and sizes. Left as is: at 360 wide one row in a list can show the short form ("SCST Women") beside a full name that fits.
+
 ## Token table (all in `tokens.css`)
 | Kind | Values |
 |---|---|
