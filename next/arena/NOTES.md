@@ -4,6 +4,12 @@
 
 Open `index.html` (hub). `?fx=1` is sample data. `?theme=light|dark` is for review only; the app follows the phone.
 
+## Live recheck fixes
+
+- **Gender rule, one statement (`vs` in `components.js`).** A college name carries Men or Women everywhere, except inside a context that states it in plain sight: a games group under a "Men's College" or "Women's College" heading, a team page (the title now carries a "Men" or "Women" tag at title weight directly under the name), and a search tile headed Men or Women. My teams sublines read "Today vs Arizona Men"; when space forces it the school is abbreviated and the word stays ("at TEX Women"). Watch clip lines read "Duke Men, 97 sec".
+- **Unrivaled:** the hero day, the hero time and "Season starts" all come from one Date in the device zone (`AR.when`).
+- **No cut text:** row titles and sublines wrap to two lines; a line with shorter versions that still does not fit wraps; table names wrap inside their column; clip titles are shown in full; a long surname narrows the photo. A scan of 20 screens at 360, 390 and 430 with the long names in the fixtures found one remaining case class: a single word wider than its box (a story bubble label) ends in an ellipsis.
+
 ## Last list before the owner's phone
 
 - **Hub** opens on live data; its links carry `fx=1` only after the reviewer switches to sample data.
