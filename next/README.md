@@ -33,6 +33,10 @@ Do not load `../js/hub.js` from a page in `next/`: it reads `data/` relative to 
 
 `RV.today({date, league})`, `RV.game(league, id)`, `RV.team(league, id)`, `RV.player(league, id)`, `RV.leaders(league, {stat, rookies, limit})`, `RV.standings(league, {group})`, `RV.recruits({cls, gender})`, `RV.unrivaled({club, player, game})`, `RV.stories()`, `RV.gameReel(league, id)`, `RV.search(query)`.
 
+Round 2 (parity) adds `RV.recruit(id)`, `RV.injuries({league})`, `RV.watch({feed, limit})`, `RV.playerShots(league, id, {games})` and `RV.fmt.clipSource(clip)`, plus new keys on today, game, team, player, leaders and recruits. All of them are listed under "ROUND 2 PARITY ADDITIONS" at the top of `vm.js`. The checklist of everything the current app shows, and where RV has it, is `/home/claude/audit/parity.md` in the audit workspace.
+
+Pills at the top of a page come from each answer's `sections[]` (`key`, `label`, `available`): game, team and player. Today's league pills come from `today().pills[]`.
+
 `league` is one of `nba`, `wnba`, `ncaam`, `ncaaw`. ESPN's own names (`mens-college-basketball`, `womens-college-basketball`) are accepted too.
 
 All return a promise and never reject. A failure comes back as the empty shape with `error: {code, message}`.
@@ -61,7 +65,11 @@ Read only, from the app's own keys: `hw:favs`, `hw:v5:players`, `hw:v5:unrfav`, 
 
 | Function | Live source | In fixture mode |
 |---|---|---|
-| `today` | ESPN scoreboard, standings, team schedules; `data/leaders.json`, `recruits.json`, `feed.json`, `unrivaled.json` | Saved answer |
+| `today` | ESPN scoreboard (every league, for the pills), standings, team schedules, followed players' game logs; `data/leaders.json`, `recruits.json`, `feed.json`, `unrivaled.json` | Saved answer |
+| `recruit` | `data/recruits.json` | Worked out from the fixture copy |
+| `injuries` | ESPN injury report and `data/injuries.json` | `data/injuries.json` only (trimmed) |
+| `watch` | `data/feed.json`, `feed-old.json` for one team, player or game | Worked out from the trimmed feed |
+| `playerShots` | ESPN game log, then one game summary per game | Saved answer (Luka Doncic, the captured final) |
 | `game` | ESPN game summary; `data/` for clips and injured players' scoring | Saved answer |
 | `team` | ESPN roster, schedule, standings, injuries, rankings, scoreboard; `data/leaders.json` | Saved answer |
 | `player` | ESPN athlete bio, overview, game log, career stats; rating from `data/leaders.json` | Saved answer |
