@@ -55,7 +55,7 @@ self.addEventListener('fetch', e => {
        its HTML as the app's own offline page (the navigate rule stores every navigation as ./index.html), and its
        scripts and fixtures, which carry no version stamp, would be kept forever by the cache-first rule. They always
        go to the network; an old copy is used only when the network fails. */
-    if (url.pathname.startsWith(new URL('./next/', self.registration.scope).pathname)) { e.respondWith(fetch(req).catch(() => caches.match(req).then(hit => hit || Response.error()))); return; }
+    if (url.pathname.startsWith(new URL('./next/', self.registration.scope).pathname) || url.pathname.startsWith(new URL('./app/', self.registration.scope).pathname)) { e.respondWith(fetch(req).catch(() => caches.match(req).then(hit => hit || Response.error()))); return; }
     // the app itself: cache first (files are versioned by their query string), the network fills gaps; navigations fall back to the shell
     if (req.mode === 'navigate') { e.waitUntil(prune()); e.respondWith((async () => { try { const r = await withTimeout(fetch(req), 4000); const c = await caches.open(SHELL); c.put('./index.html', r.clone()); return r; } catch { return (await caches.match('./index.html')) || (await caches.match('./')) || Response.error(); } })()); return; }
     e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => { if (r.ok) caches.open(SHELL).then(c => c.put(req, r.clone())); return r; })));
