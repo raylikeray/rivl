@@ -1,0 +1,78 @@
+/* RIVL Deck: the one token set. Every value used by components.css comes from here.
+   Idea: every team and player is a card cut from the jersey. A card has a FACE (solid team colour, jersey mesh,
+   holds a picture or a number) and a PLATE (paper, holds the logo and the words). Facts live on paper groups. */
+:root {
+  color-scheme: light dark;
+
+  /* ---- neutrals, light (measured: paper on ground 1.36 to 1, see NOTES.md) ---- */
+  --ground: #DCDDE3;          /* page */
+  --paper: #FFFFFF;           /* groups and card plates */
+  --well: #EFEFF3;            /* pressed rows, skeleton, fields inside paper */
+  --text: #0A0A0C;
+  --text-2: #55565C;          /* quiet text, 4.5 to 1 or better on ground, paper and well */
+  --line: #D3D4DA;            /* hairlines inside paper */
+  --live: #B31B13;            /* the one live red */
+  --live-ink: #FFFFFF;
+  --slate: #2E3138;           /* card face for a team with no colour: same in both themes */
+  --crest-edge: none;         /* dark only: a thin light contour so a dark logo still reads on dark paper */
+  --scrim: rgba(0, 0, 0, .72);/* story viewer only */
+
+  /* ---- type: 6 text sizes, 4 numeral sizes, 2 jersey art sizes, 3 weights ---- */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-num: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --t-34: 34px; --lh-34: 38px;   /* screen title, card name */
+  --t-28: 28px; --lh-28: 32px;   /* long card name, the answer in words */
+  --t-22: 22px; --lh-22: 28px;   /* section title */
+  --t-17: 17px; --lh-17: 22px;   /* row text */
+  --t-15: 15px; --lh-15: 20px;   /* quiet text, smallest size a score or stat needs */
+  --t-13: 13px; --lh-13: 18px;   /* footnotes and labels: the smallest text anywhere */
+  --n-56: 56px;                  /* game score */
+  --n-40: 40px;                  /* the primary figure of a screen */
+  --n-28: 28px;                  /* score in a row, record on a card */
+  --n-22: 22px;                  /* value on a tile, jersey number */
+  --n-art-tile: 64px;            /* the jersey number as the picture, tile */
+  --n-art-full: 152px;           /* the jersey number as the picture, full card */
+  --w-regular: 400; --w-semi: 600; --w-heavy: 800;
+
+  /* ---- space: 7 steps ---- */
+  --s-4: 4px; --s-8: 8px; --s-12: 12px; --s-16: 16px; --s-24: 24px; --s-32: 32px; --s-48: 48px;
+
+  /* ---- radius: 3 ---- */
+  --r-12: 12px;   /* rows, fields, buttons */
+  --r-20: 20px;   /* tiles, groups */
+  --r-28: 28px;   /* full cards */
+
+  /* ---- motion: 2 easings, 3 durations ---- */
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+  --d-press: 90ms; --d-small: 180ms; --d-page: 320ms;
+
+  /* ---- fixed measures ---- */
+  --tap: 44px;
+  --row: 56px;
+  --bar: 58px;
+  --hair: 1px;
+  --lift: 0 10px 24px -8px rgba(0, 0, 0, .35);   /* the one shadow: a card that is pressed or lifted */
+}
+@media (min-resolution: 2dppx) { :root { --hair: .5px; } }
+
+/* dark: follows the phone. Card faces do not change; only ground, paper and ink do. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #000000; --paper: #232327; --well: #303036; --text: #FFFFFF; --text-2: #A6A7AE; --line: #3F4047;
+    --live: #FF5A4F; --live-ink: #1A0503; --lift: 0 10px 24px -8px rgba(0, 0, 0, .8);
+    --crest-edge: drop-shadow(0 0 .6px rgba(255, 255, 255, .85)) drop-shadow(0 0 .6px rgba(255, 255, 255, .85));
+  }
+}
+/* the review toggle and the kit page set a theme by hand */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #000000; --paper: #232327; --well: #303036; --text: #FFFFFF; --text-2: #A6A7AE; --line: #3F4047;
+  --live: #FF5A4F; --live-ink: #1A0503; --lift: 0 10px 24px -8px rgba(0, 0, 0, .8);
+    --crest-edge: drop-shadow(0 0 .6px rgba(255, 255, 255, .85)) drop-shadow(0 0 .6px rgba(255, 255, 255, .85));
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --ground: #DCDDE3; --paper: #FFFFFF; --well: #EFEFF3; --text: #0A0A0C; --text-2: #55565C; --line: #D3D4DA;
+  --live: #B31B13; --live-ink: #FFFFFF; --lift: 0 10px 24px -8px rgba(0, 0, 0, .35); --crest-edge: none;
+}
