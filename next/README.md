@@ -94,7 +94,7 @@ The build runs the real live code path in Node with the clock frozen, `fetch` re
 - Every player model: `photo` and `photoGuessed`. A guessed photo (NBA only, when ESPN sent none) can fail to load, so keep the fallback on the image's error. College and WNBA players without a picture get `photo: null`.
 - `RV.unrivaled()`: `preseason` (true until a game is final), `standings` is null while it is true, and `hub.nextNights` is the next date split by arena and city (`hub.nextNight` is the first of them).
 - `RV.team().next` skips a game still marked as not started long after its time. `record` falls back to the schedule feed's own record line when the team has no standings row.
-- `RV.search(query)`: now in `search.js`; see the shape at the top of that file. `best` then `teams` then `players`, or `whichOne` when the person must choose.
+- `RV.search(query)`: now in `search.js`. It answers questions too (injuries, scores, schedules, standings, leaders, champions, recruits, Unrivaled and more): every answer is a typed model under `answer`, with `kind`. The kinds and how to draw them: top of `search.js` and `SEARCH.md`. `best` then `teams` then `players`, or `whichOne` when the person must choose.
 
 Pictures: the app's service worker (`sw.js`) answers every `espncdn.com` picture for pages under `/rivl/`, `next/` included. When its cache write fails (storage full, as in the cloud test browser) it returns an error in place of the picture it had just fetched, and the page falls back to letters. That is why logos and photos were missing live while RV returned correct addresses. The fix belongs in `sw.js`, outside this folder.
 
@@ -108,11 +108,14 @@ It runs the check page in Chrome five ways: fixtures in Central time, in UTC, in
 
 The sandbox cannot reach ESPN. The stand-in team, roster, schedule and scoreboard shapes were matched to real ESPN answers read on Dec 5 2026 (see the comment on `espnTeam` in `tools/build-fixtures.mjs`). Open `next/index.html?live=1` on the deployed copy to check the live path; it now also calls the team pages, the player and the searches that failed on the first live run.
 
+## Testing search
+
+`python3 next/tools/test_search.py` (add `--browser` for a fixture-mode pass in Chrome, `-v` to print each answer). It runs the live code path of `search.js` in Node against the stand-in world in `tools/search-run.mjs`, with the v516 search cases and the Dec 5 2026 breadth cases.
+
 ## Known gaps
 
 See `/home/claude/audit/next-vm-notes.md` in the audit workspace for the full list. The main ones:
 
-- `RV.search` ranks teams and players only. The question answers of `js/ask.js` (records, schedules, comparisons) are still HTML there.
 - No brackets, no History, no past seasons.
 - `stories` is clips only. It does not fetch a box score per game, so a play whose player is not in `data/leaders.json` is left out of a team's story.
 - Standings carry no tie-break notes and no season odds.
