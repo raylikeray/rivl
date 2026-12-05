@@ -4,7 +4,7 @@
 // Final: winner semibold in ink with a filled caret in the winner's colour; loser regular, name in ink2, score in
 // ink3 (digits 24 px only), logo dimmed. Live: leader in ink, trailing score dimmed, clock in live red.
 import { html, nothing } from '../../core/html.js';
-import { gameColors } from '../color.js';
+import { gameColors, sideStyle } from '../../ui/color.js';
 import { icon, logo, timeParts, teamName, rowName } from './util.js';
 
 const OFF = { postponed: 'Postponed', cancelled: 'Canceled', suspended: 'Suspended', delayed: 'Delayed' };
@@ -31,7 +31,7 @@ function side(t, role, g, colors) {
     </span>
     ${hasScore ? html`<span class="sr-score num n-row">${t.score}</span>` : nothing}
     ${fav ? html`<span class="sr-chance">${Math.round(wc)}%</span>` : nothing}
-    <span class="sr-caret tc" style=${colors[role]}>${won ? icon('caret-left', { fill: true, size: 'xs' }) : nothing}</span>
+    <span class="sr-caret tc" style=${sideStyle(colors, role)}>${won ? icon('caret-left', { fill: true, size: 'xs' }) : nothing}</span>
   </div>`;
 }
 

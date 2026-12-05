@@ -20,6 +20,7 @@
     font-family: var(--font-text);
     font-size: 100%;
     font-weight: var(--w-reg);
+    font-variant-numeric: tabular-nums lining-nums;
     font-synthesis: none;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;

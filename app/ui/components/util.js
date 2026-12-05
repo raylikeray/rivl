@@ -1,6 +1,6 @@
 // Shared pieces for components: icons, logos, team colour hooks, number formats.
 import { html, nothing } from '../../core/html.js';
-import { teamStyle, teamColors } from '../color.js';
+import { teamStyle, teamColors } from '../../ui/color.js';
 
 // Address of the sprite, relative to the page (app/index.html and app/kit.html both live in app/).
 export const SPRITE = 'ui/icons.svg';
@@ -14,7 +14,7 @@ export function icon(name, { fill = false, size = 'm', label = null } = {}) {
     : html`<svg class=${c} aria-hidden="true"><use href=${href}></use></svg>`;
 }
 
-/** The inline style for a team surface, and its class hook. Use: class="tc ..." style=${tc(team)} */
+/** The inline style for a team surface, and its class hook. Use: class="tc ..." style=${teamStyle(team)} */
 export const tc = (team) => teamStyle(team);
 
 /** Which logo art suits a team-colour surface: the dark-page art when the ink is white. */

@@ -1,0 +1,39 @@
+/* Kit page layout only (app/kit.html). Tokens through var(), nothing raw. */
+  @layer components {
+    .kit body { background: var(--ground); }
+    .kit-cols { display: flex; align-items: flex-start; gap: var(--s6); padding: var(--s6); overflow-x: auto; }
+    .kit-cols.is-one { padding: var(--s0); }
+    .kit-col { flex: none; width: var(--kit-w); background: var(--ground); color: var(--ink); display: flex; flex-direction: column; gap: var(--s6); padding-bottom: var(--s7); }
+    .kit-label { padding: var(--s4) var(--gutter) var(--s0); font-size: var(--t-cap); line-height: var(--lh-cap); color: var(--ink2); }
+    .kit-h { padding: var(--s0) var(--gutter); font-size: var(--t-sec); line-height: var(--lh-sec); font-weight: var(--w-bold); }
+    .kit-sub { padding: var(--s0) var(--gutter) var(--s2); font-size: var(--t-2); line-height: var(--lh-2); color: var(--ink2); }
+    .kit-block { display: flex; flex-direction: column; gap: var(--s3); }
+    .kit-screen { background: var(--ground); display: flex; flex-direction: column; }
+    .kit-sw { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s2); padding: var(--s0) var(--gutter); }
+    .kit-sw > div { display: flex; flex-direction: column; gap: var(--s1); font-size: var(--t-cap); line-height: var(--lh-cap); color: var(--ink2); }
+    .kit-sw i { display: block; height: var(--s7); border-radius: var(--r-ctl); box-shadow: inset 0 0 0 var(--hair) var(--line); }
+    .sw-ground { background: var(--ground); } .sw-sheet { background: var(--sheet); } .sw-raised { background: var(--raised); }
+    .sw-ink { background: var(--ink); } .sw-ink2 { background: var(--ink2); } .sw-ink3 { background: var(--ink3); }
+    .sw-line { background: var(--line); } .sw-edge { background: var(--edge); } .sw-live { background: var(--live); }
+    .sw-field { background: var(--field); } .sw-chip-on { background: var(--chip-on); } .sw-mark { background: var(--mark-neutral); }
+    .kit-type { padding: var(--s0) var(--gutter); display: flex; flex-direction: column; gap: var(--s2); }
+    .kit-type .row { display: flex; align-items: baseline; gap: var(--s3); }
+    .kit-type .row > span:last-child { font-size: var(--t-cap); color: var(--ink2); margin-left: auto; }
+    .kit-sp { padding: var(--s0) var(--gutter); display: flex; align-items: flex-end; gap: var(--s3); }
+    .kit-sp i { display: block; width: var(--s4); background: var(--ink2); border-radius: var(--r-bar); }
+    .sp1 { height: var(--s1); } .sp2 { height: var(--s2); } .sp3 { height: var(--s3); } .sp4 { height: var(--s4); } .sp5 { height: var(--s5); } .sp6 { height: var(--s6); } .sp7 { height: var(--s7); }
+    .kit-rad { padding: var(--s0) var(--gutter); display: flex; gap: var(--s3); }
+    .kit-rad i { display: block; width: var(--s7); height: var(--s7); background: var(--sheet); }
+    .rad-ctl { border-radius: var(--r-ctl); } .rad-panel { border-radius: var(--r-panel); } .rad-round { border-radius: var(--r-round); }
+    .kit-ico { display: grid; grid-template-columns: repeat(9, 1fr); gap: var(--s2); padding: var(--s0) var(--gutter); }
+    .kit-ico > span { display: grid; place-items: center; height: var(--tap); border-radius: var(--r-ctl); background: var(--sheet); --ico-knock: var(--sheet); }
+    .kit-teams { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); padding: var(--s0) var(--gutter); }
+    .kit-team { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s3); border-radius: var(--r-ctl); background: var(--team); color: var(--team-ink); font-size: var(--t-cap); line-height: var(--lh-cap); }
+    .kit-team b { font-weight: var(--w-semi); }
+    .kit-team .chart { display: flex; gap: var(--s1); align-items: center; }
+    .kit-team .chart i { display: block; width: var(--s4); height: var(--s2); border-radius: var(--r-bar); background: var(--team-chart); box-shadow: 0 0 0 var(--hair) var(--sheet); }
+    .kit-row { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; padding: var(--s0) var(--gutter); }
+    .kit-onteam { padding: var(--s3) var(--gutter); background: var(--team); color: var(--team-ink); display: flex; gap: var(--s3); }
+    .only-a, .only-b { display: contents; }
+    .set-a .only-b, .set-b .only-a { display: none; }
+  }

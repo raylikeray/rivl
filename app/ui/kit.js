@@ -2,7 +2,7 @@
 // drawn from RV (?fx=1 answers from the fixtures). ?col=la shows one column: l or d (theme) + a or b (set).
 import { html, render, nothing } from '../core/html.js';
 import * as ui from './components/index.js';
-import { teamStyle } from './color.js';
+import { teamStyle } from '../ui/color.js';
 
 const q = new URLSearchParams(location.search);
 const RV = window.RV;

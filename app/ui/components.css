@@ -292,7 +292,7 @@
   color: var(--ink);
 }
 a.sr:active { background: var(--raised); }
-.sr-teams { display: grid; align-content: center; gap: var(--s2); padding: var(--s3) var(--s3) var(--s3) var(--s4); min-width: 0; }
+.sr-teams { display: grid; align-content: center; gap: var(--s1); padding: var(--s2) var(--s3) var(--s2) var(--s4); min-width: 0; }
 .sr-team {
   display: grid; grid-template-columns: var(--logo-s) minmax(0, 1fr) auto var(--ico-xs); align-items: center;
   column-gap: var(--s3);
@@ -466,7 +466,8 @@ a.ld:active { background: var(--raised); }
 }
 .tbl .is-total .tbl-end::before { background: linear-gradient(to left, var(--raised), transparent); }
 .tbl[data-end] .tbl-end::before { visibility: hidden; }
-.tbl-more { width: var(--more-w); height: var(--s6); color: var(--ink2); }
+.tbl-more { position: relative; width: var(--more-w); height: var(--s6); color: var(--ink2); }
+.tbl-more::after { content: ""; position: absolute; inset: calc((var(--s6) - var(--tap)) / 2) var(--s0); }
 .tbl[data-end] .tbl-more { visibility: hidden; }
 
 /* ---------- charts ---------- */

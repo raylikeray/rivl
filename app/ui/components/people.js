@@ -1,7 +1,8 @@
 // People lists: leader rows and the No. 1 tile, story circles.
 import { html, nothing } from '../../core/html.js';
-import { photoStyle } from '../photo.js';
-import { logo, tc, teamName } from './util.js';
+import { teamStyle } from '../../ui/color.js';
+import { photoStyle } from '../../ui/photo.js';
+import { logo, teamName } from './util.js';
 import { avatar } from './avatar.js';
 
 /** leaderRow({rank, player, team, value, unit, href}): rank, face on its team disc, name and full team, value. */
@@ -30,7 +31,7 @@ export function leaderTop({ rank = 1, player, team, value, label = null, href = 
     </span>
     <span class="lt-val"><span class="num n-fig">${value}</span>${label ? html`<span class="lt-unit">${label}</span>` : nothing}</span>`;
   const c = 'lt tc' + (noPhoto ? ' is-nophoto' : '');
-  return href ? html`<a class=${c} style=${tc(team)} href=${href}>${body}</a>` : html`<div class=${c} style=${tc(team)}>${body}</div>`;
+  return href ? html`<a class=${c} style=${teamStyle(team)} href=${href}>${body}</a>` : html`<div class=${c} style=${teamStyle(team)}>${body}</div>`;
 }
 
 /** storyCircle({subject, unseen, href}): video only. Unwatched ring 3 px ink, watched 1 px edge. */

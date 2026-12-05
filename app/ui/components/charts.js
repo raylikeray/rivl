@@ -1,8 +1,8 @@
 // Small charts, labelled directly: last games bars, game flow, shot chart. Geometry is SVG attributes in percent
 // or in a viewBox, colour comes from the team's chart colour (color.js) through CSS, so nothing needs a raw style.
 import { html, svg, nothing } from '../../core/html.js';
-import { gameColors } from '../color.js';
-import { tc, perGame } from './util.js';
+import { teamStyle, gameColors, sideStyle } from '../../ui/color.js';
+import { perGame } from './util.js';
 
 /** lastGames({games:[{value, opp, result}], average, team, label}) */
 export function lastGames({ games, average = null, team, label = 'Points' }) {
@@ -12,7 +12,7 @@ export function lastGames({ games, average = null, team, label = 'Points' }) {
   const bw = slot * 0.62;
   const y = (v) => 100 - (100 * v) / max;
   const desc = `${label}, last ${n} games: ${games.map((g) => `${g.value} against ${g.opp}`).join(', ')}${average != null ? `. Season average ${perGame(average)}` : ''}`;
-  return html`<figure class="lg tc" style=${tc(team)} role="img" aria-label=${desc}>
+  return html`<figure class="lg tc" style=${teamStyle(team)} role="img" aria-label=${desc}>
     <div class="lg-plot">
       <svg class="lg-svg" width="100%" height="100%" aria-hidden="true">
         ${games.map((g, i) => svg`
@@ -60,8 +60,8 @@ export function gameFlow({ plays, home, away, periods = [], league = 'nba' }) {
     <div class="gf-lead"><span>${home.abbr || home.short} <span class="w-semi">+${bestH}</span></span></div>
     <svg class="gf-svg" viewBox=${`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
       ${Array.from({ length: Math.max(reg, periods.length) - 1 }, (_, i) => svg`<line class="gf-q" x1=${(W * (i + 1) * len) / total} x2=${(W * (i + 1) * len) / total} y1="0" y2=${H}></line>`)}
-      <path class="gf-h tc" style=${c.home} d=${area(1)}></path>
-      <path class="gf-a tc" style=${c.away} d=${area(-1)}></path>
+      <path class="gf-h tc" style=${sideStyle(c, 'home')} d=${area(1)}></path>
+      <path class="gf-a tc" style=${sideStyle(c, 'away')} d=${area(-1)}></path>
       <line class="gf-base" x1="0" x2=${W} y1=${H / 2} y2=${H / 2}></line>
     </svg>
     <div class="gf-lead"><span>${away.abbr || away.short} <span class="w-semi">+${bestA}</span></span></div>
@@ -74,7 +74,7 @@ export function shotChart({ shots, team, label = 'Shot chart' }) {
   const made = shots.filter((s) => s.made).length;
   const desc = `${label}: ${made} of ${shots.length} made`;
   const r = 0.56, k = 0.5;
-  return html`<figure class="sc tc" style=${tc(team)} role="img" aria-label=${desc}>
+  return html`<figure class="sc tc" style=${teamStyle(team)} role="img" aria-label=${desc}>
     <svg class="sc-svg" viewBox="0 -1 50 36" aria-hidden="true">
       <g class="sc-court">
         <path d="M0 35V0H50V35"></path>

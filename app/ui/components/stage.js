@@ -5,9 +5,9 @@
 //   playerStage  Set A: FotMob band with a circle photo. Set B: MLS photo standing on the pills band.
 // Both sets are rendered in the markup; html.set-a / html.set-b shows one (CSS), so a variant switch needs no repaint.
 import { html, nothing } from '../../core/html.js';
-import { gameColors } from '../color.js';
-import { photoStyle } from '../photo.js';
-import { icon, logo, tc, timeParts, teamName, rowName } from './util.js';
+import { teamStyle, gameColors, sideStyle } from '../../ui/color.js';
+import { photoStyle } from '../../ui/photo.js';
+import { icon, logo, timeParts, teamName, rowName } from './util.js';
 import { topBar, profilePills, followButton } from './chrome.js';
 import { avatar } from './avatar.js';
 import { winChance } from './chance.js';
@@ -32,11 +32,11 @@ function gameMiddle(g, colors) {
     const dimH = final ? !h.winner : h.score < a.score;
     return html`<div class="gs-mid">
       <div class="gs-score">
-        <span class="gs-caret gs-caret--a tc" style=${colors.away}>${final && a.winner ? icon('caret-right', { fill: true, size: 'xs' }) : nothing}</span>
+        <span class="gs-caret gs-caret--a tc" style=${sideStyle(colors, 'away')}>${final && a.winner ? icon('caret-right', { fill: true, size: 'xs' }) : nothing}</span>
         <span class=${'num n-xl gs-n' + (dimA ? ' is-dim' : '')}>${a.score}</span>
         <span class="num n-fig gs-sep" aria-hidden="true">-</span>
         <span class=${'num n-xl gs-n' + (dimH ? ' is-dim' : '')}>${h.score}</span>
-        <span class="gs-caret gs-caret--h tc" style=${colors.home}>${final && h.winner ? icon('caret-left', { fill: true, size: 'xs' }) : nothing}</span>
+        <span class="gs-caret gs-caret--h tc" style=${sideStyle(colors, 'home')}>${final && h.winner ? icon('caret-left', { fill: true, size: 'xs' }) : nothing}</span>
       </div>
       ${live ? html`<span class="gs-status is-live" data-live><span class="dot" aria-hidden="true"></span>${g.clock ? g.clock.text : 'Live'}</span>`
         : html`<span class="gs-status">${g.statusText || 'Final'}</span>`}
@@ -64,7 +64,7 @@ export function gameStage({ game: g, winChance: wc = null, sections = [], select
 
 /** teamStage({team, line, record, sections, selected, following, onFollow}) */
 export function teamStage({ team, line = null, record = null, sections = [], selected = null, onPick = null, following = false, onFollow = null, back = '#today' }) {
-  return html`<header class="stage stage--team tc" style=${tc(team)}>
+  return html`<header class="stage stage--team tc" style=${teamStyle(team)}>
     <span class="stage-wm" aria-hidden="true">${logo(team, 'wm', { onTeam: true })}</span>
     ${topBar({ back, title: teamName(team), trailing: followButton({ following, onToggle: onFollow, name: teamName(team) }) })}
     <div class="ts">
@@ -82,7 +82,7 @@ export function teamStage({ team, line = null, record = null, sections = [], sel
 /** playerStage({player, team, line, sections, selected, following, onFollow}) */
 export function playerStage({ player, team, line = null, sections = [], selected = null, onPick = null, following = false, onFollow = null, back = '#today' }) {
   const name = player.name;
-  return html`<header class="stage stage--player tc" style=${tc(team)}>
+  return html`<header class="stage stage--player tc" style=${teamStyle(team)}>
     <span class="stage-wm" aria-hidden="true">${logo(team, 'wm', { onTeam: true })}</span>
     ${topBar({ back, title: name.full, trailing: followButton({ following, onToggle: onFollow, name: name.full }) })}
     ${player.photo ? html`<span class="ps-photo photo" aria-hidden="true"><img class="shot" src=${player.photo} alt="" width="600" height="436"

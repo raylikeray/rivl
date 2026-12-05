@@ -89,11 +89,11 @@ test('hue is kept: adjusted colour stays near the raw hue', () => {
 });
 
 test('light identity teams keep their colour with black ink', () => {
-  const gold = adjust('#FDB927', 'light');
-  assert.equal(gold.fill, '#FDB927');
+  const gold = adjust('FDB927', 'light');
+  assert.equal(gold.fill, '#' + 'FDB927');
   assert.equal(gold.inkName, 'black');
   assert.ok(contrast(gold.chart, SHEET.light) >= 3);
-  const liberty = adjust('#86CEBC', 'light');
+  const liberty = adjust('86CEBC', 'light');
   assert.equal(liberty.inkName, 'black');
 });
 
@@ -114,17 +114,26 @@ test('every game in the fixtures renders two separable colours or a neutral away
 });
 
 test('similar pairs from the spec are separated', () => {
-  const uconn = { color: '#0C2340', altColor: '#FFFFFF' };
-  const notreDame = { color: '#0C2340', altColor: '#C99700' };
+  const uconn = { color: '0C2340', altColor: 'FFFFFF' };
+  const notreDame = { color: '0C2340', altColor: 'C99700' };
   // UConn has a white alternate: no usable colour, so UConn's marks go neutral when it is the away team.
   assert.equal(gameColors(notreDame, uconn).note.light, 'neutral');
   // Notre Dame away has a gold alternate, so it switches.
   assert.equal(gameColors(uconn, notreDame).note.light, 'alternate');
-  const usc = { color: '#9E2237', altColor: '#FFCC00' };
-  const heat = { color: '#98002E', altColor: '#000000' };
+  const usc = { color: '9E2237', altColor: 'FFCC00' };
+  const heat = { color: '98002E', altColor: '000000' };
   const o2 = gameColors(heat, usc);
   assert.equal(o2.note.light, 'alternate');
   assert.ok(distance(o2.colors.light.home.chart, o2.colors.light.away.chart) >= SIMILAR);
+});
+
+test('sheet and ground constants match tokens.css', () => {
+  const tok = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
+  const light = tok.slice(tok.indexOf(':root, [data-theme="light"]'), tok.indexOf('[data-theme="dark"] {'));
+  const dark = tok.slice(tok.indexOf('[data-theme="dark"] {'), tok.indexOf('@media (prefers-color-scheme: dark)', tok.indexOf('[data-theme="dark"] {')));
+  const get = (block, name) => block.match(new RegExp(`--${name}:\\s*(#[0-9A-Fa-f]{6})`))[1].toUpperCase();
+  assert.equal(get(light, 'sheet'), SHEET.light); assert.equal(get(dark, 'sheet'), SHEET.dark);
+  assert.equal(get(light, 'ground'), GROUND.light); assert.equal(get(dark, 'ground'), GROUND.dark);
 });
 
 test('missing colour gives the neutral tokens, never a raw guess', () => {

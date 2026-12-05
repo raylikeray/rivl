@@ -16,10 +16,11 @@
 //   4. Two teams in one game closer than 0.10 (OKLab distance, chart colours): the away team takes its adjusted
 //      alternate; if that is missing, colourless or still close, the away team's marks go neutral.
 
-export const SHEET = { light: '#FFFFFF', dark: '#1E1F22' };
-export const GROUND = { light: '#E2E3E6', dark: '#000000' };
-const WHITE = '#FFFFFF';
-const BLACK = '#000000';
+// The sheet and ground values mirror tokens.css (the unit test checks they agree); the maths needs numbers.
+export const SHEET = { light: '#FFFFFF', dark: '#1E1F22' }; // lint-allow colour
+export const GROUND = { light: '#E2E3E6', dark: '#000000' }; // lint-allow colour
+const WHITE = '#FFFFFF'; // lint-allow colour
+const BLACK = '#000000'; // lint-allow colour
 const CLAMP = { light: [0.30, 0.60], dark: [0.36, 0.60] };
 export const SIMILAR = 0.10;
 
@@ -184,3 +185,6 @@ export function gameColors(home, away) {
   out.colors = pick;
   return out;
 }
+
+/** One side of a gameColors() pair as an inline style: style=${sideStyle(pair, 'home')}. */
+export const sideStyle = (pair, side) => (pair && pair[side]) || '';

@@ -1,8 +1,9 @@
 // Faces. A headshot always sits on its team colour and ends at a circle or a real edge (photo.js).
 // With no photo, or when the photo fails, the disc shows the jersey number in the numeral face, else the team logo.
 import { html, nothing } from '../../core/html.js';
-import { photoStyle, noPhoto } from '../photo.js';
-import { tc, logo } from './util.js';
+import { teamStyle } from '../../ui/color.js';
+import { photoStyle, noPhoto } from '../../ui/photo.js';
+import { logo } from './util.js';
 
 const hideOnError = (e) => { e.currentTarget.hidden = true; };
 
@@ -22,7 +23,7 @@ function img(player, kind, size) {
 /** avatar(player, team, 's'|'m'|'l'|'xl'): a circle on the team colour. */
 export function avatar(player, team, size = 'm') {
   const logoSize = size === 'xl' ? 'm' : size === 'l' ? 's' : 'xs';
-  return html`<span class=${'av av--' + size + ' tc photo'} style=${tc(team)}>${img(player, 'disc', size)}${face(player, team, logoSize)}</span>`;
+  return html`<span class=${'av av--' + size + ' tc photo'} style=${teamStyle(team)}>${img(player, 'disc', size)}${face(player, team, logoSize)}</span>`;
 }
 
 /** photoTile: the MLS roster card. Team colour, photo standing behind a deeper name band, one line under the name. */
@@ -38,8 +39,8 @@ export function photoTile({ player, team, line = null, href = null, small = fals
     </span>`;
   const c = `tile${small ? ' tile--sm' : ''} tc`;
   return href
-    ? html`<a class=${c} style=${tc(team)} href=${href} aria-label=${name.full}>${body}</a>`
-    : html`<div class=${c} style=${tc(team)}>${body}</div>`;
+    ? html`<a class=${c} style=${teamStyle(team)} href=${href} aria-label=${name.full}>${body}</a>`
+    : html`<div class=${c} style=${teamStyle(team)}>${body}</div>`;
 }
 
 /** playerCircle: Set A's face for a strip (My players). A large circle with the name and one line under it. */
