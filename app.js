@@ -234,7 +234,7 @@
   const tabLast = {};   // v398: where you were last in each tab
   let homeKeep = null;   // Home as you left it
   async function render() {
-    const r = route(); const my = ++seq;
+    const r = route(); const my = ++seq; const quiet = !!render.quiet; render.quiet = false;
     /* v382: leaving Home keeps it as it stood — the feed, Show more opened, the card in the deck, the scroll — so coming back
        lands exactly there, then refreshes quietly in place. Tapping Home while on Home goes to the top (handled below). */
     if (current && current.name === 'home' && r.name !== 'home' && $main.querySelector('.hfeed')) homeKeep = { lk: current.args[0], html: $main.innerHTML.replace(/ data-init="1"/g, ''), y: window.scrollY, at: Date.now(), refresh: V.refresh };
@@ -296,7 +296,7 @@
       V.refresh = keep.refresh; if (render.onReal) render.onReal();
       if (keep.refresh) setTimeout(() => { if (current === r && V.refresh === keep.refresh) keep.refresh(); }, 400);
     } else {
-    $main.dataset.top = '1';   // scroll to the top with the new screen's first real paint, not before it
+    $main.dataset.top = quiet ? '0' : '1';   // scroll to the top with the new screen's first real paint, not before it (v516: a quiet redraw of the same screen stays where it is)
     try { const pr = (V[r.name] || V.home)(...r.args); if (slid && V.slideIn) { V.slideIn(slid); } await pr; }
     catch (err) { $main.style.transform = ''; $main.style.opacity = ''; if (my === seq) $main.innerHTML = `<div class="empty"><b>Something went wrong</b><p style="margin:6px 0 0">${esc(err && err.message || 'Try again in a moment.')}</p></div>`; console.error(err); }
     }
@@ -367,10 +367,15 @@
            the half), the last score it gave stands until a new one comes */
         const was = new Map((S.today[k] || []).map(x => [x.id, x]));
         g.forEach(x => { const p = was.get(x.id); if (!p || x.state !== 'in') return; ['home', 'away'].forEach(s => { if (x[s].score == null && p[s].score != null) x[s].score = p[s].score; }); });
+        /* v516: each game is shown to the finals ledger. A game that has just gone final, or one already over that the
+           ledger has not met (it ended while the app was closed), is announced once with rivl:final */
+        const fin = g.filter(x => { try { return HW.finals.see(k, x); } catch { return false; } });
         S.today[k] = g; if (g.some(isLive)) anyLive = true;
+        fin.forEach(x => { const p = was.get(x.id); document.dispatchEvent(new CustomEvent('rivl:final', { detail: { lk: k, game: x, live: !!(p && p.state !== 'post') } })); });   // live: this visit watched it end
       }
       catch { failed = true; }
     }
+    try { HW.finals.save(); } catch { }
     if (HW.feedStaleSeen && HW.feedStaleSeen >= poll.start) failed = true;   // the scores came from the phone's last copy, not the feed
     if (!failed) { lastOk = Date.now(); HW.feedStaleAt = 0; }
     stale(failed);
@@ -460,14 +465,80 @@
   document.addEventListener('rivl:rendered', () => { placeLive(); paintLive(); });
   document.addEventListener('rivl:polled', paintLive);
   V.paintLive = paintLive;
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+  /* ---------- v516: a final is an event ----------
+     On rivl:final the answers that game made old are dropped at once (HW.invalidate) and Home's and You's feed is marked
+     for a reload; the screen is then redrawn in place if it shows either team or that league. The standings feed is
+     asked again 30 s, 2 min, 5 min and 15 min after the last final, only while a screen that shows that league is up,
+     and no more once the feed's own records agree with the ledger. */
+  const finQ = new Map(), chk = {}; let finT = 0, quietWant = false, quietAt = 0;
+  const RECHECK = [30000, 120000, 300000, 900000];
+  /* how young a standings answer must be to be kept when a game ends. College standings are every Division I team in one
+     answer of several megabytes, so they are asked for at most every five minutes; the ledger keeps the records right meanwhile */
+  const stKeep = (lk, pro) => LEAGUES[lk].standingsMode === 'conferences' ? 300000 : pro;
+  const showsLeague = lk => { const r = current; if (!r || document.hidden) return false; if (r.name === 'home' || (r.name === 'settings' && !r.args[0] && document.documentElement.classList.contains('rv27'))) return !!(V.feedHas && V.feedHas(lk)); return ['team', 'standings', 'stats'].includes(r.name) && r.lk === lk; };
+  /* the same screen, drawn again where it stands. Not while a sheet or a story is open over it (render closes sheets), and
+     league-wide screens at most every 20 s: the next poll tries again */
+  async function quietRender() {
+    if (!current) return;
+    if (document.querySelector('.sheet.on,.story,#lgmenu') || Date.now() - quietAt < 20000) { quietWant = true; return; }
+    quietWant = false; quietAt = Date.now(); const was = current, y = window.scrollY;
+    render.quiet = true; await render();
+    if (current && current.name === was.name && Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);
+  }
+  document.addEventListener('rivl:polled', () => { if (quietWant) quietRender(); });
+  async function viewAfter(lk, teams) {
+    const r = current; if (!r) return;
+    if (r.name === 'home' || r.name === 'settings') { if (V.feedSync) await V.feedSync(); if (current === r && r.name === 'settings' && V.refresh) { try { await V.refresh(); } catch { } } return; }
+    if (r.name === 'search') { const i = $main.querySelector('#xq'); if (i && i.value && document.activeElement !== i && (!teams || [...teams].some(id => $main.querySelector(`#xres a[href*="#team/${lk}/${id}"]`)))) { quietAt = 0; return quietRender(); } return; }   // an answer on screen is asked again, when it is about one of the two teams (a Saturday of college finals must not redraw every answer every poll); never while the field is being typed in
+    if (r.lk !== lk) return;
+    if (r.name === 'team') { if (!teams || teams.has(String(r.args[1]))) { quietAt = 0; return quietRender(); } return; }
+    if (r.name === 'standings' || r.name === 'stats') return quietRender();
+  }
+  function armCheck(lk) { const c = chk[lk]; clearTimeout(c.timer); if (c.i >= RECHECK.length) return; c.timer = setTimeout(() => runCheck(lk), Math.max(1000, c.t0 + RECHECK[c.i] - Date.now())); }
+  async function runCheck(lk) {
+    const c = chk[lk]; c.i += 1;
+    if (!showsLeague(lk)) { armCheck(lk); return; }   // nothing on screen reads this league: no request, the next step looks again
+    if (HW.finals.read[lk] && !HW.finals.prov[lk]) return;   // the feed already agreed at the last read
+    HW.invalidate({ lk, minAge: stKeep(lk, 20000), only: 'standings' });
+    const st = await HW.standings(LEAGUES[lk]).catch(() => null);
+    if (st && !st.prov) { if (V.feedDirty) V.feedDirty(lk); viewAfter(lk, null); return; }   // caught up: one last redraw with the feed's own row, and the checks stop
+    armCheck(lk);
+  }
+  document.addEventListener('rivl:final', e => {
+    const d = e.detail || {}, g = d.game, lk = d.lk; if (!LEAGUES[lk] || !g) return;
+    const ids = [String(g.home.id), String(g.away.id)];
+    HW.invalidate({ lk, teamIds: ids, eventId: g.id, minAge: stKeep(lk, 60000), teamMinAge: d.live ? 0 : 60000, soft: !d.live });   // a game met already over (the app was closed) keeps what was read in the last minute, and the forecast context
+    if (V.feedDirty) V.feedDirty(lk, ids);
+    const q = finQ.get(lk) || new Set(); ids.forEach(id => q.add(id)); finQ.set(lk, q);
+    const c = chk[lk] || (chk[lk] = { i: 0, t0: 0, timer: 0 }); c.t0 = Date.now(); c.i = 0; armCheck(lk);
+    clearTimeout(finT); finT = setTimeout(() => { const batch = [...finQ]; finQ.clear(); batch.forEach(([k, teams]) => viewAfter(k, teams)); }, 0);   // one redraw for a poll's worth of finals
+  });
+  /* ---------- v516: coming back is a refresh ----------
+     Shown again (or restored from the back-forward cache): the scores are polled at once. After more than a minute away
+     the standings, the team's own feeds and the forecast context in hand are dropped as well, Home's and You's feed is
+     marked for a reload, and a screen that draws once (a team, the standings, stats) is drawn again in place. */
+  let hidAt = document.hidden ? Date.now() : 0, resumedAt = 0;
+  function resume() {
+    if (Date.now() - resumedAt < 1000) return; resumedAt = Date.now();
+    const away = hidAt ? Date.now() - hidAt : 0; hidAt = 0;
+    if (away > 60000) {
+      const r = current;
+      ORDER.forEach(k => HW.invalidate({ lk: k, minAge: stKeep(k, 60000), teamIds: r && r.name === 'team' && r.lk === k ? [r.args[1]] : [] }));
+      if (V.feedDirty) V.feedDirty();
+      if (r && ['team', 'standings', 'stats'].includes(r.name)) { quietAt = 0; quietRender(); }
+      else if (r && r.name === 'settings' && V.feedSync) V.feedSync().then(() => { if (current === r && V.refresh) V.refresh(); });
+    }
+    poll();
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hidAt = Date.now(); else resume(); });
+  window.addEventListener('pageshow', e => { if (e.persisted) resume(); });
   /* long-pressing a name or a card is not a link to share: no context menu on the app's own controls */
   document.addEventListener('contextmenu', e => { if (!e.target.closest('.reader .body, input, textarea')) e.preventDefault(); });
 
   /* ---------- delegated actions ---------- */
   function toast(msg) { $toast.textContent = msg; $toast.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => $toast.classList.remove('on'), Math.min(9000, 1800 + String(msg).length * 55)); }   // a sentence needs longer on screen than a word
   V.toast = toast; V.rerender = () => render(); V.route = () => current;
-  V.refreshAll = async () => { try { HW.cache.clear(); } catch { } await render(); poll(); };
+  V.refreshAll = async () => { try { HW.flushAll(); } catch { } homeKeep = null; await render(); poll(); };   // v516: pull to refresh forgets every feed answer and every memo, not only the request cache
   /* ---------- v435: game reminders. A bell on an upcoming game hands the phone's calendar an event with an alert, so
      the phone itself rings at tip-off (or 15 minutes / an hour before) even with RIVL closed. No server, no account. ---------- */
   const ALRT = [[0, 'Tip-off'], [15, '15 min before'], [60, '1 hr before']];

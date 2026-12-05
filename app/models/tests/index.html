@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>RIVL screen model tests</title><link rel="icon" href="data:,">
+<script src="../../../config.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/rating.js"></script>
+<script src="../../../next/vm.js"></script>
+</head>
+<body>
+<pre id="out">Running...</pre>
+<script type="module">
+const which = new URLSearchParams(location.search).get('t') || 'models';
+import('./' + which + '.test.js').catch((e) => { window.RVTEST = { done: true, results: [{ name: 'load ' + which, ok: false, error: String((e && e.stack) || e) }] }; });
+</script>
+</body>
+</html>

@@ -198,24 +198,43 @@ async function go(route, dir, uaAnimated) {
   if (my === st.seq) document.dispatchEvent(new CustomEvent('rivl:route', { detail: { route, type } }));
 }
 
-function onHash(e) {
+function onPop(e) {
   const hs = history.state;
   let dir = 'push';
   if (hs && typeof hs.n === 'number') { dir = hs.n < st.n ? 'pop' : 'push'; st.n = hs.n; }
-  else { st.n += 1; app.setState({ n: st.n, tab: parse(location.hash).tab ? undefined : st.tab }); }
+  else {
+    // an address typed or set with location.hash: a new entry
+    st.n += 1;
+    app.setState({ n: st.n, tab: parse(location.hash).tab ? undefined : st.tab });
+  }
   go(parse(location.hash), dir, !!(e && e.hasUAVisualTransition));
 }
 
-/** navigate('#team/nba/13') or navigate(route). replace: true rewrites the current entry instead of adding one. */
+/** navigate('#team/nba/13') or navigate(route). opts.replace: rewrite the current entry instead of adding one.
+    opts.tab: the tab a child page belongs to (default: the tab in use).
+    Uses pushState, so the browser never jumps the page to the top before the scroll is saved. */
 export function navigate(to, opts) {
   const hash = typeof to === 'string' ? (to.startsWith('#') ? to : '#' + to) : href(to);
+  const route = parse(hash);
+  const tab = route.tab ? undefined : (opts && opts.tab) || st.tab;
   if (opts && opts.replace) {
-    try { history.replaceState({ ...(history.state || {}), n: st.n }, '', hash); } catch (e) { /* ignore */ }
-    go(parse(hash), 'push', false);
+    try { history.replaceState({ ...(history.state || {}), n: st.n, tab }, '', hash); } catch (e) { /* ignore */ }
+    go(route, 'push', false);
     return;
   }
-  if (location.hash === hash) return;
-  location.hash = hash;
+  if (location.hash === hash || (!location.hash && hash === '#today' && st.route && st.route.name === 'today' && !st.route.params.league)) return;
+  st.n += 1;
+  try { history.pushState({ n: st.n, tab }, '', hash); } catch (e) { location.hash = hash; return; }
+  go(route, 'push', false);
+}
+
+/* in-app links: <a href="#..."> without a target or modifier keys */
+function onLinkClick(e) {
+  if (e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const a = e.target.closest && e.target.closest('a[href^="#"]');
+  if (!a || a.target || a.hasAttribute('download') || (st.bar && st.bar.contains(a))) return;
+  e.preventDefault();
+  navigate(a.getAttribute('href'));
 }
 
 /** Back inside the app: history when the previous entry is ours, else the tab root. */
@@ -237,7 +256,7 @@ function onBarClick(e) {
     } else navigate('#' + tab);
     return;
   }
-  navigate(st.tabLast[tab] || '#' + tab);
+  navigate(st.tabLast[tab] || '#' + tab, { tab });
 }
 
 /** Start the router. screens: {name: () => import('...')} for every tab and child name. */
@@ -261,7 +280,8 @@ export async function start({ main, bar, screens }) {
   const first = parse(location.hash);
   if (!first.tab) st.tab = (hs && hs.tab) || 'today';
   app.setState({ n: st.n, tab: first.tab ? undefined : st.tab });
-  window.addEventListener('hashchange', onHash);
+  window.addEventListener('popstate', onPop);
+  document.addEventListener('click', onLinkClick);
   if (bar) bar.addEventListener('click', onBarClick);
   data.subscribe(repaint);
   document.addEventListener('rivl:follow', repaint);

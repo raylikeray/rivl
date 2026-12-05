@@ -1,0 +1,88 @@
+/* RIVL Deck: the one token set. Every value used by components.css comes from here.
+   Idea: every team and player is a card cut from the jersey. A card has a FACE (solid team colour, jersey mesh,
+   holds a picture or a number) and a PLATE (paper, holds the logo and the words). Facts live on paper groups. */
+:root {
+  color-scheme: light dark;
+
+  /* ---- the unit. Every size below and in components.css is a multiple of it, so the phone's text size setting
+     scales type and layout together. One unit is one CSS pixel at the default setting. ---- */
+  --u: .0625rem;
+
+  /* ---- neutrals, light (measured: paper on ground 1.36 to 1, see NOTES.md) ---- */
+  --ground: #DCDDE3;          /* page */
+  --paper: #FFFFFF;           /* groups and card plates */
+  --well: #EFEFF3;            /* pressed rows, skeleton, fields inside paper */
+  --text: #0A0A0C;
+  --text-2: #55565C;          /* quiet text, 4.5 to 1 or better on ground, paper and well */
+  --line: #D3D4DA;            /* hairlines inside paper */
+  --live: #B31B13;            /* the one live red */
+  --live-ink: #FFFFFF;
+  --slate: #2E3138;           /* card face for a team with no colour: same in both themes */
+  --crest-edge: none;         /* dark only: a thin light contour so a dark logo still reads on dark paper */
+  --scrim: rgba(0, 0, 0, .72);/* story viewer only */
+
+  /* ---- type: 6 text sizes, 4 numeral sizes, 2 jersey art size, 3 weights ---- */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-num: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --t-34: calc(34 * var(--u)); --lh-34: calc(38 * var(--u));   /* screen title, card name */
+  --t-28: calc(28 * var(--u)); --lh-28: calc(32 * var(--u));   /* long card name, the answer in words */
+  --t-22: calc(22 * var(--u)); --lh-22: calc(28 * var(--u));   /* section title */
+  --t-17: calc(17 * var(--u)); --lh-17: calc(22 * var(--u));   /* row text */
+  --t-15: calc(15 * var(--u)); --lh-15: calc(20 * var(--u));   /* quiet text, smallest size a score or stat needs */
+  --t-13: calc(13 * var(--u)); --lh-13: calc(18 * var(--u));   /* footnotes and labels: the smallest text anywhere */
+  --n-56: calc(56 * var(--u));                  /* game score */
+  --n-40: calc(40 * var(--u));                  /* the primary figure of a screen */
+  --n-28: calc(28 * var(--u));                  /* score in a row, record on a card */
+  --n-22: calc(22 * var(--u));                  /* value on a tile, jersey number */
+  --n-art-full: calc(96 * var(--u));            /* the jersey number as the picture on a player's full card. Tiles use 40. */
+  --name-lines: 2;               /* names wrap to at most this many lines, at spaces and hyphens only */
+  --w-regular: 400; --w-semi: 600; --w-heavy: 800;
+
+  /* ---- colour on a face: a number takes the team's second colour only when that colour is a strong hue
+     (saturation over 40 percent) and reaches 4.5 to 1 on the face; otherwise it takes the face ink.
+     A logo never sits on its own team colour. Colour on a list row is the logo itself, never a band. ---- */
+
+  /* ---- space: 7 steps ---- */
+  --s-4: calc(4 * var(--u)); --s-8: calc(8 * var(--u)); --s-12: calc(12 * var(--u)); --s-16: calc(16 * var(--u)); --s-24: calc(24 * var(--u)); --s-32: calc(32 * var(--u)); --s-48: calc(48 * var(--u));
+
+  /* ---- radius: 3 ---- */
+  --r-12: calc(12 * var(--u));   /* rows, fields, buttons */
+  --r-20: calc(20 * var(--u));   /* tiles, groups */
+  --r-28: calc(28 * var(--u));   /* full cards */
+
+  /* ---- motion: 2 easings, 3 durations ---- */
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+  --d-press: 90ms; --d-small: 180ms; --d-page: 320ms;
+
+  /* ---- fixed measures ---- */
+  --tap: calc(44 * var(--u));
+  --row: calc(56 * var(--u));
+  --bar: calc(58 * var(--u));
+  --hair: 1px;
+  --lift: 0 calc(10 * var(--u)) calc(24 * var(--u)) -8px rgba(0, 0, 0, .35);   /* the one shadow: a card that is pressed or lifted */
+}
+/* iPhone: follow Dynamic Type. The system body size is 17 at the default setting, so the unit is one seventeenth. */
+@supports (font: -apple-system-body) and (-webkit-touch-callout: none) { html { font: -apple-system-body; } :root { --u: calc(1rem / 17); } }
+@media (min-resolution: 2dppx) { :root { --hair: .5px; } }
+
+/* dark: follows the phone. Card faces do not change; only ground, paper and ink do. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #000000; --paper: #232327; --well: #303036; --text: #FFFFFF; --text-2: #A6A7AE; --line: #3F4047;
+    --live: #FF5A4F; --live-ink: #1A0503; --lift: 0 calc(10 * var(--u)) calc(24 * var(--u)) -8px rgba(0, 0, 0, .8);
+    --crest-edge: drop-shadow(0 0 .6px rgba(255, 255, 255, .85)) drop-shadow(0 0 .6px rgba(255, 255, 255, .85));
+  }
+}
+/* the review toggle and the kit page set a theme by hand */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #000000; --paper: #232327; --well: #303036; --text: #FFFFFF; --text-2: #A6A7AE; --line: #3F4047;
+  --live: #FF5A4F; --live-ink: #1A0503; --lift: 0 calc(10 * var(--u)) calc(24 * var(--u)) -8px rgba(0, 0, 0, .8);
+    --crest-edge: drop-shadow(0 0 .6px rgba(255, 255, 255, .85)) drop-shadow(0 0 .6px rgba(255, 255, 255, .85));
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --ground: #DCDDE3; --paper: #FFFFFF; --well: #EFEFF3; --text: #0A0A0C; --text-2: #55565C; --line: #D3D4DA;
+  --live: #B31B13; --live-ink: #FFFFFF; --lift: 0 calc(10 * var(--u)) calc(24 * var(--u)) -8px rgba(0, 0, 0, .35); --crest-edge: none;
+}

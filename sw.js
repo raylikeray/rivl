@@ -3,7 +3,7 @@
    ESPN's feeds go network-first with a short leash: a fresh answer when there is one, the last good copy
    when the network is slow, down, or ESPN is throttling (429/5xx). Logos, headshots and fonts are cached
    on first sight and served from cache after that. */
-const VERSION = 'rivl-v515';
+const VERSION = 'rivl-v517';
 const SHELL = `${VERSION}-shell`, DATA = 'rivl-data', MEDIA = 'rivl-media-2';   // feed copies and media outlive a version: the app reads the feed copies for a warm start
 const Q = `?v=${VERSION.replace(/^rivl-v/, '')}`;   // the same stamp index.html puts on its assets
 const SHELL_FILES = ['./', './index.html', ...['./app.css', './app.js', './views.js', './screens.js', './config.js', './js/core.js', './js/sim.js', './js/hub.js', './js/rating.js', './js/ask.js', './js/ask2.js', './js/stats.js', './js/recruit.js', './js/bracket.js', './js/unr.js', './more.js', './v27.css', './js/v27.js', './js/daily.js'].map(f => f + Q), './manifest.webmanifest', './img/mark.svg', './img/badge-96.png', './img/icon-192.png', './img/icon-512.png', './img/apple-touch-icon.png'];
@@ -51,6 +51,11 @@ self.addEventListener('fetch', e => {
         catch { const hit = await c.match(key); return hit || new Response('', { status: 504, statusText: 'offline' }); } })());
       return;
     }
+    /* review of next/: the preview pages under next/ are not the app. Left to the rules below, opening one would save
+       its HTML as the app's own offline page (the navigate rule stores every navigation as ./index.html), and its
+       scripts and fixtures, which carry no version stamp, would be kept forever by the cache-first rule. They always
+       go to the network; an old copy is used only when the network fails. */
+    if (url.pathname.startsWith(new URL('./next/', self.registration.scope).pathname)) { e.respondWith(fetch(req).catch(() => caches.match(req).then(hit => hit || Response.error()))); return; }
     // the app itself: cache first (files are versioned by their query string), the network fills gaps; navigations fall back to the shell
     if (req.mode === 'navigate') { e.waitUntil(prune()); e.respondWith((async () => { try { const r = await withTimeout(fetch(req), 4000); const c = await caches.open(SHELL); c.put('./index.html', r.clone()); return r; } catch { return (await caches.match('./index.html')) || (await caches.match('./')) || Response.error(); } })()); return; }
     e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => { if (r.ok) caches.open(SHELL).then(c => c.put(req, r.clone())); return r; })));
@@ -85,7 +90,7 @@ self.addEventListener('fetch', e => {
     e.respondWith((async () => {
       const c = await caches.open(MEDIA); const hit = await c.match(req);
       const tKey = (() => { const u = new URL(req.url); u.searchParams.set('__rivlt', '1'); return u.href; })();
-      const refresh = async () => { try { const r = await fetch(req); if (r.ok || r.type === 'opaque') { await c.put(req, r.clone()); await c.put(tKey, new Response(String(Date.now()))); } return r; } catch { return null; } };
+      const refresh = async () => { let r; try { r = await fetch(req); } catch { return null; } if (r.ok || r.type === 'opaque') { try { await c.put(req, r.clone()); await c.put(tKey, new Response(String(Date.now()))); } catch { /* a full or refused cache must not cost the picture that was just fetched */ } } return r; };
       if (hit) {
         if (/headshots/.test(url.href)) { const t = await c.match(tKey); const at = t ? +(await t.text()) : 0; if (Date.now() - at > 3 * 86400000) e.waitUntil(refresh()); }
         return hit;

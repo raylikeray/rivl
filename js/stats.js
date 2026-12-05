@@ -152,7 +152,7 @@
       const t = e.target.closest('[data-stt]'); if (t) { tab = t.dataset.stt; store.set('v5:sttab', tab); paint(); return; }
       const b = e.target.closest('[data-stb]'); if (b) { e.preventDefault(); const was = !!board; board = b.dataset.stb; store.set('v5:stboard:' + lk, board); paint(); if (!was) window.scrollTo(0, 0); return; }
       if (e.target.closest('[data-act="stback"]')) { board = ''; store.set('v5:stboard:' + lk, ''); paint(); window.scrollTo(0, 0); return; }
-      const c = e.target.closest('.stcmp[data-xq]'); if (c) { store.set('v5:xq', c.dataset.xq); store.set('v5:xf', 'all'); location.hash = '#search'; }
+      const c = e.target.closest('.stcmp[data-xq]'); if (c) { HW.xqSeed = c.dataset.xq; store.set('v5:xf', 'all'); location.hash = '#search'; }   // v516: handed over once, not stored
     });
     document.title = `Stats · ${L.label} · RIVL`;
   }
