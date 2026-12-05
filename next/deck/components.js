@@ -4,7 +4,9 @@
 'use strict';
 const D = document;
 const Q = new URLSearchParams(location.search);
-const DK = { q: Q, sample: false };
+/* Win chance is not drawn anywhere in Deck today. Any component that adds it must check this one flag. */
+const SHOW_WIN_CHANCE = false;
+const DK = { q: Q, sample: false, SHOW_WIN_CHANCE: SHOW_WIN_CHANCE };
 
 /* ------------------------------------------------------------------ small DOM helper */
 function h(tag, attrs) {
@@ -50,7 +52,7 @@ const link = {
       navy). Too light: the second colour is used when it fits, otherwise the colour is lowered toward black.
    2. Ink on the face is white when white reaches 4.5 to 1, otherwise black. One of the two always does.
    3. Quiet ink is the ink mixed toward the face, kept at 4.5 to 1 or better. Never grey.
-   4. The jersey number art takes the team's second colour when that reaches 3 to 1 on the face, otherwise ink.
+   4. The jersey number art takes the team's second colour when that reaches 4.5 to 1 on the face, otherwise ink.
    5. No colour at all: the slate face.
    6. Two teams in one game: if the two faces are closer than 0.14 in OKLab, the away team moves to its second colour
       when that fits and is far enough, otherwise its face is shifted lighter or darker until it is. */
@@ -86,7 +88,7 @@ function inks(face, alt) {
   const ink = ratio(WHITE, face) >= 4.5 ? WHITE : BLACK;
   let soft = mix(ink, face, 0.28), k = 0.28;
   while (ratio(soft, face) < 4.5 && k > 0) { k -= 0.04; soft = mix(ink, face, Math.max(k, 0)); }
-  const art = alt && ratio(alt, face) >= 3 ? alt : ink;
+  const art = alt && ratio(alt, face) >= 4.5 ? alt : ink;   /* the number on a face is an answer, so it meets the text rule */
   const tone = mix(face, ink === WHITE ? BLACK : WHITE, 0.16);
   return { ink, soft, art, tone };
 }
@@ -140,7 +142,6 @@ function icon(name) {
 }
 
 /* ------------------------------------------------------------------ crest: a team logo, always on paper, with a made fallback */
-const darkNow = () => { const f = D.documentElement.getAttribute('data-theme'); return f ? f === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
 function mono(team, cls, size) {
   const p = paint(team); let label = (team && (team.abbr || (team.short || team.name || '?').slice(0, 3)) || '?').toUpperCase().slice(0, 4);
   if ((size || 32) < 44) label = label.slice(0, 1);     /* a small mark carries one letter, so no text falls under 13 px */
@@ -150,11 +151,19 @@ function crest(team, size) {
   const box = h('span.crest.crest--' + (size || 32));
   if (!team || !team.logo) { box.appendChild(mono(team, 'crest__mono', size)); return box; }
   const img = h('img.crest__img', { alt: '', decoding: 'async' });
-  /* ESPN keeps a second drawing of each logo for dark grounds. Try it in dark, fall back to the standard one. Not verified live. */
-  const std = team.logo, alt = /espncdn\.com\/i\/teamlogos\/[a-z]+\/500\//.test(std) ? std.replace('/500/', '/500-dark/') : null;
-  let stage = darkNow() && alt ? 0 : 1;
-  img.onerror = () => { if (stage === 0) { stage = 1; img.src = std; } else { img.remove(); box.appendChild(mono(team, 'crest__mono', size)); } };
-  img.src = stage === 0 ? alt : std; box.appendChild(img); return box;
+  img.onerror = () => { img.remove(); box.appendChild(mono(team, 'crest__mono', size)); };
+  img.src = team.logo; box.appendChild(img); return box;
+}
+
+/* ------------------------------------------------------------------ names: the one wrapping rule.
+   A name may take up to --name-lines lines (1 in rows). It breaks only at a space or after a hyphen, never inside
+   a word. A single word too long for the line is cut with an ellipsis. The size never changes. */
+function name(text, cls, lines) {
+  const parts = String(text == null ? '' : text).split(/(?<=-)|\s+/).filter(Boolean);
+  const n = h('span.name' + (lines === 1 ? '.name--1' : '') + (cls ? '.' + cls : ''), { title: text });
+  if (lines === 1) { n.textContent = text; return n; }
+  parts.forEach((p, i) => { n.appendChild(h('span.name__w', { text: p })); if (i < parts.length - 1 && !/-$/.test(p)) n.appendChild(D.createTextNode(' ')); });
+  return n;
 }
 
 /* ------------------------------------------------------------------ the picture on a card face: a photo, or the jersey itself */
@@ -163,13 +172,15 @@ function jerseyText(player) {
   if (has(player.jersey)) return String(player.jersey);
   const n = player.name || {}; return n.initials || (n.full || '?').slice(0, 1);
 }
-function art(player, kind) {
-  const txt = jerseyText(player);
-  return h('span.card__art' + (txt.length > 2 ? '.is-long' : ''), { 'aria-hidden': 'true', text: txt });
+/* The face of a card with no photo shows the fact the card is about: a stat value, a rank, or the jersey number
+   where the number is the identity. Never initials. At most 40 px on a tile, so it never out-shouts a score. */
+function art(text, unit) {
+  return h('span.card__art' + (String(text).length > 3 ? '.is-long' : ''), null, h('b.num', { text: text }), unit ? h('span.card__artunit', { text: unit }) : null);
 }
-/* fills a face with the photo when one loads, the jersey art otherwise; the corner number shows only beside a photo */
-function picture(face, player, corner) {
-  const fallback = () => { face.classList.add('is-jersey'); face.appendChild(art(player)); };
+/* fills a face with the photo when one loads, the fact otherwise; the corner number shows only beside a photo.
+   Returns nothing; calls onArt(true) when the fact took the face so the plate can drop its copy of it. */
+function picture(face, player, corner, fact, unit, onArt) {
+  const fallback = () => { face.classList.add('is-jersey'); if (has(fact)) face.appendChild(art(fact, unit)); if (onArt) onArt(); };
   if (!player || !player.photo) { fallback(); return; }
   const img = h('img.card__photo', { alt: '', decoding: 'async' });
   img.onerror = () => { img.remove(); const c = face.querySelector('.card__num'); if (c) c.remove(); fallback(); };
@@ -193,11 +204,22 @@ function button(label, o) {
   const tag = o.href ? 'a' : 'button';
   return h(tag + '.btn.btn--' + (o.kind || 'secondary') + (o.block ? '.btn--block' : ''), { href: o.href, type: o.href ? null : 'button', onclick: o.onclick, 'aria-label': o.aria, 'aria-pressed': o.pressed }, o.icon ? icon(o.icon) : null, h('span', { text: label }));
 }
-/* follow mark: one design everywhere. RV never writes follows, so in this preview the change lasts for the visit only. */
-function follow(on, what) {
+/* Follows. RV reads the live app's follow keys and never writes them; neither does this preview. A change made
+   here is kept for the visit under the preview's own key, as an override on top of what RV reports. */
+const FKEY = 'rivl-deck-preview:follows';
+const follows = {
+  all: () => { try { return JSON.parse(sessionStorage.getItem(FKEY) || '{}'); } catch (e) { return {}; } },
+  is: (key, base) => { const o = follows.all()[key]; return o ? !!o.on : !!base; },
+  set: (key, on, model) => { try { const a = follows.all(); a[key] = { on: !!on, model: model || (a[key] && a[key].model) || null }; sessionStorage.setItem(FKEY, JSON.stringify(a)); } catch (e) { /* private mode */ } },
+  added: kind => { const a = follows.all(); return Object.keys(a).filter(k => k.indexOf(kind + ':') === 0 && a[k].on && a[k].model).map(k => a[k].model); },
+  key: (kind, x) => (x && x.id != null ? kind + ':' + x.league + '/' + x.id : null)
+};
+/* follow mark: one design everywhere. o = {key, model} makes it stick for the visit. */
+function follow(on, what, o) {
+  o = o || {}; if (o.key) on = follows.is(o.key, on);
   const b = h('button.follow' + (on ? '.is-on' : ''), { type: 'button', 'aria-pressed': on ? 'true' : 'false' });
   const draw = () => { b.textContent = ''; add(b, [icon(on ? 'check' : 'plus'), h('span', { text: on ? 'Following' : 'Follow' })]); b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('aria-label', (on ? 'Following ' : 'Follow ') + (what || '')); };
-  b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); on = !on; draw(); });
+  b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); on = !on; if (o.key) follows.set(o.key, on, o.model); draw(); if (o.onchange) o.onchange(on); });
   draw(); return b;
 }
 /* the one "pick one of a few": filled segment, no sliding box */
@@ -230,7 +252,7 @@ function row(o) {
   return h(tag + '.row' + (o.foot ? '.row--foot' : ''), { href: o.href },
     o.rank != null ? h('span.row__rank.num', { text: o.rank }) : null,
     o.lead || null,
-    h('span.row__body', null, h('span.row__title', { text: o.title }), o.sub ? h('span.row__sub', { text: o.sub }) : null),
+    h('span.row__body', null, name(o.title, 'row__title', 1), o.sub ? name(o.sub, 'row__sub', 1) : null),
     o.value != null ? h('span.row__value' + (o.plain ? '' : '.num'), { text: o.value }) : null,
     o.trail || null,
     o.href && !o.trail && o.value == null ? h('span.row__go', null, icon('next')) : null);
@@ -256,8 +278,8 @@ function side(tm, g) {
   tm = tm || { tbd: true };
   const final = g.status === 'final', lost = final && !tm.winner, show = played(g) && tm.score != null;
   return h('span.score__team' + (lost ? '.is-lost' : ''), null, tm.tbd || !tm.id ? h('span.crest.crest--24') : crest(tm, 24),
-    h('span.score__name', null, tm.rank ? h('span.score__rank.num', { text: tm.rank }) : null, teamName(tm)),
-    show ? h('span.score__pts.num', { text: tm.score }) : (tm.record && !tm.tbd ? h('span.score__rec.num', { text: tm.record }) : null));
+    h('span.score__name', null, tm.rank ? h('span.score__rank.num', { text: tm.rank }) : null, name(teamName(tm))),
+    show ? score(tm.score, 'score__pts', g.id + ':' + (tm.id || 'x')) : (tm.record && !tm.tbd ? h('span.score__rec.num', { text: tm.record }) : null));
 }
 function statusOf(g) {
   const tv = g.tv && g.tv.label ? t('score__tv', g.tv.label) : null;
@@ -273,45 +295,68 @@ function scoreRow(g, o) {
     h('span.score__teams', null, side(g.away, g), side(g.home, g), notes ? t('score__note', notes) : null), statusOf(g));
 }
 
-/* ------------------------------------------------------------------ the card. One component, four cuts:
-   tile (a player in a set), ticket (a team with its answer), score (one side of a game), full (the page header). */
+/* ------------------------------------------------------------------ a number that can change: score digits roll */
+function score(value, cls, key) { return h('span.roll.num' + (cls ? '.' + cls : ''), { 'data-score': key || null }, h('span.roll__v', { text: value })); }
+function roll(el, value) {
+  const cur = el.querySelector('.roll__v'); if (!cur || cur.textContent === String(value)) return;
+  const next = h('span.roll__v.is-in', { text: value }); cur.classList.add('is-out'); el.appendChild(next);
+  setTimeout(() => { cur.remove(); next.classList.remove('is-in'); }, 200);
+}
+
+/* ------------------------------------------------------------------ THE CARD. One component, three cuts:
+   full (the one loud panel of a screen: a page header, the lead game on Today, one side of a game header),
+   tile (a player in a set) and ticket (a team in a list). Facts that are not about one team or player sit in
+   paper groups, which are the only other container. */
 function nameLines(n) { return n ? [n.first, (n.last || n.full) + (n.suffix ? ' ' + n.suffix : '')] : [null, 'Unknown']; }
 function lift(card) { card.addEventListener('click', () => { const hero = D.querySelector('.card--full'); if (hero) hero.style.viewTransitionName = 'none'; card.style.viewTransitionName = 'hero'; }); return card; }
 
-/* tile: o = {player, team, corner, meta, value, unit, href} */
+/* tile: o = {player, team, corner, meta, value, unit, fact, factUnit, href}
+   fact is what the face shows when there is no photo. It defaults to the jersey number, then the value. */
 function tile(o) {
-  const p = paint(o.team), face = h('span.card__face');
-  picture(face, o.player, o.corner != null ? o.corner : (o.player && o.player.jersey));
-  const n = o.player && o.player.name;
+  const p = paint(o.team), face = h('span.card__face'), n = o.player && o.player.name;
+  const jersey = o.player && has(o.player.jersey) ? String(o.player.jersey) : null;
+  const fact = has(o.fact) ? o.fact : (jersey || (has(o.value) ? o.value : (has(o.corner) ? o.corner : (o.player && o.player.position) || null)));
+  const factUnit = has(o.fact) ? o.factUnit : (jersey ? null : (has(o.value) && !/%$/.test(String(o.value)) ? o.unit : null));
+  const valueNode = has(o.value) ? h('span.card__value', null, h('b.num', { text: o.value }), o.unit && !/%$/.test(String(o.value)) ? ' ' + o.unit : null) : null;
+  picture(face, o.player, o.corner != null ? o.corner : jersey, fact, factUnit, () => { if (valueNode && String(fact) === String(o.value)) valueNode.hidden = true; });
   const c = h((o.href ? 'a' : 'div') + '.card.card--tile', { href: o.href, style: paintVars(p) }, face,
-    h('span.card__plate', null,
-      h('span.card__name' + (n && ((n.last || n.full) + (n.suffix ? ' ' + n.suffix : '')).length > 9 ? '.is-long' : ''), { text: n ? (n.last || n.full) + (n.suffix ? ' ' + n.suffix : '') : 'Unknown' }),
-      o.meta ? h('span.card__meta', { text: o.meta }) : null,
-      has(o.value) ? h('span.card__value', null, h('b.num', { text: o.value }), o.unit && !/%$/.test(String(o.value)) ? ' ' + o.unit : null) : null));
+    h('span.card__plate', null, name(n ? (n.last || n.full) + (n.suffix ? ' ' + n.suffix : '') : 'Unknown', 'card__name'), o.meta ? name(o.meta, 'card__meta', 1) : null, valueNode));
   return o.href ? lift(c) : c;
 }
-/* ticket: a team, its record on the face, its answer on the plate. o = {team, record, label, lines:[node], action, href} */
+/* ticket: a team in a list. A 44 px badge in the team colour with the logo, then three lines on paper.
+   o = {team, title, record, side (node at the right of line 1), line (node or text), last (text), play (href), href, plain} */
 function ticket(o) {
-  const p = paint(o.team);
-  return h('article.card.card--ticket', { style: paintVars(p) },
-    h('span.card__face', null, h('b.card__rec.num' + (String(o.record || '').length > 4 ? '.is-long' : ''), { text: o.record || 'New' }), o.label ? h('span.card__tag', { text: o.label }) : null),
+  const tm = o.team, p = paint(tm), plain = o.plain || !tm || !tm.color;
+  return h('article.card.card--ticket' + (plain ? '.is-plain' : ''), { style: paintVars(p) },
+    h('a.card__hit', { href: o.href || link.team(tm), 'aria-label': o.title || (tm && tm.name) || 'Team' }),
+    h('span.card__face', null, crest(tm, 32)),
     h('div.card__plate', null,
-      h('a.card__head', { href: o.href || link.team(o.team) }, crest(o.team, 24), h('span.card__name', { text: o.title || o.team.short || o.team.name })),
-      o.lines, o.action || null));
+      h('div.card__row', null, name(o.title || tm.short || tm.name, 'card__name', 1), o.record ? h('span.card__rec.num', { text: o.record }) : null, o.side ? h('span.card__side', null, o.side) : null),
+      typeof o.line === 'string' ? name(o.line, 'card__line', 1) : (o.line || null),
+      o.play ? h('a.card__last.card__play', { href: o.play, 'aria-label': 'Play highlights. ' + (o.last || '') }, icon('play'), name(o.last || 'Highlights', null, 1)) : (o.last ? name(o.last, 'card__last', 1) : null)));
 }
-/* score card: one side of a game header. The number sits on the colour, the logo and the words on paper. */
+/* lead: the full cut for one game of a followed team. This is the one loud panel on Today.
+   o = {team, record, tag, body: nodes, href, play: {href, label}} */
+function lead(o) {
+  const tm = o.team, p = paint(tm);
+  return h('article.card.card--full.card--lead', { style: paintVars(p) },
+    h('a.card__hit', { href: o.href, 'aria-label': o.aria || tm.name }),
+    h('div.card__face', null, crest(tm, 32), name(tm.short || tm.name, 'card__title', 1), o.record ? h('span.card__stamp', null, h('b.num', { text: o.record }), o.tag ? h('span.card__tag', { text: o.tag }) : null) : null),
+    h('div.card__plate', null, o.body, o.play ? h('a.card__last.card__play', { href: o.play.href, 'aria-label': 'Play highlights. ' + o.play.label }, icon('play'), name(o.play.label, null, 1)) : null));
+}
+/* one side of a game header. The number sits on the colour, the logo and the words on paper. */
 function scoreCard(tm, o) {
   return h((link.team(tm) ? 'a' : 'div') + '.card.card--score' + (o.compact ? '.card--compact' : ''), { href: link.team(tm), style: paintVars(o.paint) },
-    h('span.card__face', null, h('b.card__big.num' + (o.small ? '.is-small' : ''), { text: o.big }), o.tag ? h('span.card__tag', { text: o.tag }) : null),
+    h('span.card__face', null, o.rolls ? score(o.big, 'card__big' + (o.small ? '.is-small' : ''), o.rolls) : h('b.card__big.num' + (o.small ? '.is-small' : ''), { text: o.big }), o.tag ? h('span.card__tag', { text: o.tag }) : null),
     h('span.card__plate', null, tm.tbd || (!tm.id && !tm.logo && !tm.name) ? null : crest(tm, 32),
-      h('span.card__who', null, h('span.card__name', null, tm.rank ? h('span.score__rank.num', { text: tm.rank }) : null, teamName(tm)), h('span.card__meta', { text: o.meta || '' }))));
+      h('span.card__who', null, h('span.card__name', null, tm.rank ? h('span.score__rank.num', { text: tm.rank }) : null, name(teamName(tm))), h('span.card__meta', { text: o.meta || '' }))));
 }
 /* game header: two equal cards with a gap, never bands. Works live, final and before the game. */
 function duel(g) {
   const home = g.home || { tbd: true }, away = g.away || { tbd: true };
   const hp = paint(home.tbd ? null : home), ap = paint(away.tbd ? null : away, home.tbd || away.tbd ? null : hp.rgb);
   const pre = !played(g), final = g.status === 'final';
-  const mk = (tm, p, where) => scoreCard(tm, { paint: p, big: pre ? (tm.tbd ? '?' : (tm.record || 'New')) : (tm.score != null ? tm.score : 0), small: pre, tag: pre ? (tm.tbd ? null : 'Record') : (final && tm.winner ? 'Won' : null), meta: pre ? where : [tm.record, where].filter(Boolean).join(', ') });
+  const mk = (tm, p, where) => scoreCard(tm, { paint: p, big: pre ? (tm.tbd ? '?' : (tm.record || 'New')) : (tm.score != null ? tm.score : 0), rolls: pre ? null : g.id + ':' + (tm.id || 'x'), small: pre, tag: pre ? (tm.tbd ? null : 'Record') : (final && tm.winner ? 'Won' : null), meta: pre ? where : [tm.record, where].filter(Boolean).join(', ') });
   const state = g.status === 'pre' ? ([g.start && g.start.day, g.start && g.start.time].filter(Boolean).join(', ') || 'Time not set') : (g.status === 'final' ? (g.statusText || 'Final') : (STATE[g.status] || g.statusText || 'Not played'));
   const status = g.status === 'live' ? live(clockText(g)) : h('span.duel__state', { text: state });
   const foot = [g.status !== 'pre' && g.start ? g.start.day : null, g.tv && g.tv.label && !final ? 'On ' + g.tv.label : null, g.venue && g.venue.name, g.neutral ? 'Neutral site' : null, g.note].filter(Boolean).join(', ');
@@ -319,20 +364,76 @@ function duel(g) {
     h('div.duel__cards', null, mk(away, ap, g.neutral ? null : 'Away'), mk(home, hp, g.neutral ? null : 'Home')),
     foot ? h('p.duel__foot', { text: foot }) : null);
 }
+/* choice: one school, its programmes as rows. Used by "Which one?" so two schools always sit side by side.
+   o = {team, title, options:[{label, sub, href}]} */
+function choice(o) {
+  const p = paint(o.team);
+  return h('div.card.card--choice', { style: paintVars(p) }, h('span.card__face', null, name(o.title, 'card__big')),
+    h('div.card__plate', null, o.options.map(x => h('a.row', { href: x.href }, h('span.row__body', null, name(x.label, 'row__title', 1), x.sub ? name(x.sub, 'row__sub', 1) : null), h('span.row__go', null, icon('next'))))));
+}
 /* full card: the header of a team or a player page. Finished with or without a photo.
    o = {team, player, kicker, title, sub, big, bigLabel, followed, answer: node} */
 function hero(o) {
   const p = paint(o.team), face = h('div.card__face');
-  if (o.player) picture(face, o.player, o.player.jersey);
-  else add(face, [h('span.card__word', null, o.kicker ? h('span.card__kicker', { text: o.kicker }) : null, h('h1.card__title' + ((o.title || '').length > 11 ? '.is-long' : ''), { text: o.title })),
+  if (o.player) picture(face, o.player, o.player.jersey, has(o.player.jersey) ? String(o.player.jersey) : (o.player.position || null));
+  else add(face, [h('span.card__word', null, o.kicker ? h('span.card__kicker', { text: o.kicker }) : null, h('h1.card__title', null, name(o.title))),
     has(o.big) ? h('span.card__stamp', null, h('b.card__big.num', { text: o.big }), o.bigLabel ? h('span.card__tag', { text: o.bigLabel }) : null) : null]);
+  const fk = o.player ? follows.key('player', o.player) : follows.key('team', o.team);
+  const model = o.player ? Object.assign({}, o.player, { team: o.team }) : o.team;
   const id = o.player
-    ? h('div.card__id', null, h('div.card__idtext', null, h('span.card__kicker', { text: nameLines(o.player.name)[0] || '' }), h('h1.card__title' + (nameLines(o.player.name)[1].length > 11 ? '.is-long' : ''), { text: nameLines(o.player.name)[1] }), o.sub ? h('span.card__meta', null, o.team ? crest(o.team, 24) : null, o.sub) : null), follow(!!o.followed, o.player.name && o.player.name.full))
-    : h('div.card__id', null, o.plain ? null : crest(o.team, 44), h('div.card__idtext', null, o.sub ? h('span.card__meta', { text: o.sub }) : null), o.plain ? null : follow(!!o.followed, o.team.name));
+    ? h('div.card__id', null, h('div.card__idtext', null, h('span.card__kicker', { text: nameLines(o.player.name)[0] || '' }), h('h1.card__title', null, name(nameLines(o.player.name)[1])), o.sub ? h('span.card__meta', null, o.team ? crest(o.team, 24) : null, o.sub) : null), follow(!!o.followed, o.player.name && o.player.name.full, { key: fk, model: model }))
+    : h('div.card__id', null, o.plain ? null : crest(o.team, 44), h('div.card__idtext', null, o.sub ? h('span.card__meta', { text: o.sub }) : null), o.plain ? null : follow(!!o.followed, o.team.name, { key: fk, model: model }));
   return h('header.card.card--full' + (o.player ? '.card--person' : '.card--team'), { style: paintVars(p) }, face, h('div.card__plate', null, id, o.answer ? h('div.card__answer', null, o.answer) : null));
 }
 /* the answer block that sits on a full card's plate: a label in words, then the content */
 function answer(label, node, state) { return [h('div.answer__head', null, state || null, h('h2.answer__label', { text: label })), node]; }
+
+/* ------------------------------------------------------------------ the two charts. Team colour on paper, nothing else.
+   mark(): a team colour that reaches 3 to 1 on the paper of the current theme. */
+function mark(team) {
+  const d = h('i', { style: { color: 'var(--paper)' } }); D.body.appendChild(d); const m = getComputedStyle(d).color.match(/\d+/g).map(Number); d.remove();
+  const p = paint(team); let c = p.rgb, k = 0; const to = lum(m) > 0.4 ? BLACK : WHITE;
+  while (ratio(c, m) < 3 && k < 1) { k += 0.05; c = mix(p.rgb, to, k); }
+  return rgb2hex(c);
+}
+/* game flow: who led and by how much, play by play. plays need awayScore and homeScore. */
+function flow(plays, away, home, periods) {
+  const pts = (plays || []).filter(p => p.homeScore != null && p.awayScore != null); if (pts.length < 8) return null;
+  const W = 320, H = 96, lead = pts.map(p => p.awayScore - p.homeScore), top = Math.max(1, Math.max.apply(null, lead)), bot = Math.max(1, -Math.min.apply(null, lead)), span = top + bot;
+  const x = i => (i / (pts.length - 1)) * W, y = v => ((top - v) / span) * H, zero = y(0);
+  let d = 'M0 ' + zero.toFixed(1); lead.forEach((v, i) => { d += ' H' + x(i).toFixed(1) + ' V' + y(v).toFixed(1); });
+  const area = d + ' H' + W + ' V' + zero.toFixed(1) + ' Z', ca = mark(away), ch = mark(home), id = 'f' + Math.random().toString(36).slice(2, 7);
+  const svg = D.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('class', 'flow__svg'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', 'Game flow. ' + teamName(away) + ' led by as many as ' + Math.max(0, top) + ', ' + teamName(home) + ' by as many as ' + bot + '.');
+  const marks = []; let last = null; pts.forEach((p, i) => { if (p.period !== last) { if (last != null) marks.push(x(i)); last = p.period; } });
+  svg.innerHTML = '<defs><clipPath id="' + id + 'a"><rect x="0" y="0" width="' + W + '" height="' + zero.toFixed(1) + '"/></clipPath><clipPath id="' + id + 'b"><rect x="0" y="' + zero.toFixed(1) + '" width="' + W + '" height="' + (H - zero).toFixed(1) + '"/></clipPath></defs>'
+    + marks.map(m => '<line class="flow__tick" x1="' + m.toFixed(1) + '" x2="' + m.toFixed(1) + '" y1="0" y2="' + H + '"/>').join('')
+    + '<path d="' + area + '" fill="' + ca + '" fill-opacity=".28" clip-path="url(#' + id + 'a)"/><path d="' + area + '" fill="' + ch + '" fill-opacity=".28" clip-path="url(#' + id + 'b)"/>'
+    + '<path d="' + d + '" fill="none" stroke="' + ca + '" stroke-width="2" vector-effect="non-scaling-stroke" clip-path="url(#' + id + 'a)"/><path d="' + d + '" fill="none" stroke="' + ch + '" stroke-width="2" vector-effect="non-scaling-stroke" clip-path="url(#' + id + 'b)"/>'
+    + '<line class="flow__zero" x1="0" x2="' + W + '" y1="' + zero.toFixed(1) + '" y2="' + zero.toFixed(1) + '"/>';
+  const labels = (periods && periods.length ? periods : []).map(p => h('span', { text: p }));
+  const key = (c, tm, n, where) => h('span.flow__key', null, h('i.flow__dot', { style: { background: c } }), teamName(tm) + (n > 0 ? ' led by as many as ' + n : ' never led') + ', ' + where);
+  return h('div.flow', null, svg, labels.length ? h('div.flow__x', { 'aria-hidden': 'true' }, labels) : null, h('div.flow__keys', null, key(ca, away, Math.max(0, Math.max.apply(null, lead)), 'above the line'), key(ch, home, Math.max(0, -Math.min.apply(null, lead)), 'below')));
+}
+/* last games against the season average. items: [{value, text, top (label over), label, sub}], oldest first. */
+function bars(items, avg, o) {
+  o = o || {}; if (!items || items.length < 2) return null;
+  const max = Math.max.apply(null, items.map(i => i.value || 0).concat([avg || 0, 1])), c = mark(o.team);
+  return h('div.bars', { style: { '--mark': c }, role: 'img', 'aria-label': (o.label || 'Last games') + '. ' + items.map(i => i.label + ' ' + i.text).join(', ') + (avg != null ? '. Season average ' + o.avgText : '') },
+    h('div.bars__plot', null, avg != null ? h('span.bars__avg', { style: { bottom: (avg / max * 100).toFixed(1) + '%' } }) : null,
+      items.map(i => h('span.bars__col', null, h('span.bars__v.num', { text: i.text }), h('span.bars__bar' + (avg != null && i.value < avg ? '.is-under' : ''), { style: { height: Math.max(2, (i.value || 0) / max * 100).toFixed(1) + '%' } })))),
+    h('div.bars__x', { 'aria-hidden': 'true' }, items.map(i => h('span.bars__lab', null, h('span', { text: i.label }), i.sub ? h('span', { text: i.sub }) : null))),
+    avg != null ? h('p.bars__key', null, h('i.bars__dash'), 'Season average, ' + o.avgText) : null);
+}
+/* sheet: the one overlay. A title, content from the same components, one Close button. */
+function sheet(title, nodes) {
+  const close = () => { box.remove(); D.documentElement.classList.remove('has-sheet'); if (back) back.focus(); };
+  const back = D.activeElement, btn = button('Close', { kind: 'secondary', onclick: close });
+  const box = h('div.sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('div.sheet__shade', { onclick: close }),
+    h('div.sheet__panel', null, h('header.sheet__head', null, h('h2.sec__title', { text: title }), btn), h('div.sheet__body', null, nodes)));
+  box.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  D.body.appendChild(box); D.documentElement.classList.add('has-sheet'); btn.focus(); return { close: close, el: box };
+}
 
 /* ------------------------------------------------------------------ story circle: the chip cut of the card */
 function story(sub, o) {
@@ -350,7 +451,7 @@ function table(o) {
   const pin = o.pin === undefined ? 'pts' : o.pin, cols = o.columns.slice();
   const pi = cols.findIndex(c => c.key === pin); let pinned = null; if (pi >= 0) pinned = cols.splice(pi, 1)[0];
   const cell = (r, c) => { const v = r.stats ? r.stats[c.key] : null; return v == null ? (r.blank || '0') : (c.unit && root.RV ? root.RV.fmt.stat(v, c.unit) : String(v)); };
-  const tb = h('table.tbl' + (o.wide ? '.tbl--wide' : '') + (o.columns.length < 4 ? '.tbl--few' : ''));
+  const tb = h('table.tbl' + (o.wide ? '.tbl--wide' : '') + (o.narrow ? '.tbl--narrow' : '') + (o.columns.length < 4 ? '.tbl--few' : ''));
   tb.appendChild(h('thead', null, h('tr', null, h('th.tbl__lead', { scope: 'col', text: o.lead || '' }), pinned ? h('th.tbl__pin', { scope: 'col', title: pinned.long, text: pinned.label }) : null, cols.map(c => h('th', { scope: 'col', title: c.long, text: c.label })))));
   const body = h('tbody');
   (o.rows || []).forEach(r => {
@@ -382,7 +483,7 @@ function searchField(o) {
   sync(); return f;
 }
 function bottomBar(active) {
-  const items = [['today', 'Today', href('today')], ['stats', 'Stats', href('stats')], ['watch', 'Watch', href('story')], ['search', 'Search', href('search')]];
+  const items = [['today', 'Today', href('today')], ['stats', 'Stats', href('stats')], ['watch', 'Watch', href('watch')], ['search', 'Search', href('search')]];
   return h('nav.bar', { 'aria-label': 'Main' }, items.map(it => h('a.bar__item' + (it[0] === active ? '.is-on' : ''), { href: it[2], 'aria-current': it[0] === active ? 'page' : null,
     onclick: e => { if (it[0] === active) { e.preventDefault(); scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } } },
     icon(it[0] === active ? it[0] + '-on' : it[0]), h('span.bar__label', { text: it[1] }))));
@@ -431,8 +532,18 @@ async function mount(o) {
   const wait = setTimeout(() => { if (!main.dataset.ready && o.skeleton) { main.textContent = ''; add(main, o.skeleton()); } }, 200);
   try { await boot(); const nodes = await o.build(); clearTimeout(wait); main.textContent = ''; add(main, nodes); main.dataset.ready = '1'; }
   catch (e) { clearTimeout(wait); main.textContent = ''; add(main, empty({ title: 'This page did not load', text: 'Check the connection and try again.', action: { label: 'Try again', onclick: () => location.reload() } })); main.dataset.ready = '1'; console.error(e); }
+  /* sections arrive once, in order, on first paint only; nothing moves in the layout */
+  const nav = (performance.getEntriesByType('navigation')[0] || {}).type, back = nav === 'back_forward';
+  if (!back) { Array.from(main.querySelectorAll(':scope > *, :scope > div > .sec')).slice(0, 8).forEach((n, i) => { n.classList.add('reveal'); n.style.setProperty('--i', String(i)); }); setTimeout(() => main.querySelectorAll('.reveal').forEach(n => n.classList.remove('reveal')), 900); }
+  /* back returns to the same place on the page */
+  const skey = 'dk:scroll:' + location.pathname + location.search;
+  if (back) { const y = +sessionStorage.getItem(skey) || 0; if (y) scrollTo(0, y); }
+  addEventListener('pagehide', () => { try { sessionStorage.setItem('dk:scroll:' + location.pathname + location.search, String(scrollY)); } catch (e) { /* private mode */ } });
   D.documentElement.classList.add('is-ready');
 }
+/* a cross page card transition that the browser drops must not reach the console */
+['pageswap', 'pagereveal'].forEach(ev => addEventListener(ev, e => { const v = e.viewTransition; if (v) { [v.ready, v.finished, v.updateCallbackDone].forEach(p => p && p.catch && p.catch(() => {})); } }));
+addEventListener('unhandledrejection', e => { if (e.reason && /Transition was (aborted|skipped)/i.test(String(e.reason.message || e.reason))) e.preventDefault(); });
 /* recents for Search: kept for the visit only, in this preview's own key */
 const recent = {
   all: () => { try { return JSON.parse(sessionStorage.getItem('dk:recent') || '[]'); } catch (e) { return []; } },
@@ -440,7 +551,7 @@ const recent = {
   clear: () => sessionStorage.removeItem('dk:recent')
 };
 
-Object.assign(DK, { h, add, t, has, href, link, icon, crest, avatar, live, button, follow, seg, section, group, row, more, figures, note, scoreRow, tile, ticket, scoreCard, duel, hero, answer,
+Object.assign(DK, { h, add, t, has, href, link, icon, crest, avatar, live, button, follow, follows, name, score, roll, lead, choice, flow, bars, sheet, mark, seg, section, group, row, more, figures, note, scoreRow, tile, ticket, scoreCard, duel, hero, answer,
   story, table, pageHeader, searchField, bottomBar, skeleton, empty, stamp, theme, boot, ask, mount, recent, paintVars, jerseyText, played, clockText, teamName });
 root.DK = DK;
 })(window);

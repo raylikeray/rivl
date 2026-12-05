@@ -14,10 +14,11 @@
   --live: #B31B13;            /* the one live red */
   --live-ink: #FFFFFF;
   --slate: #2E3138;           /* card face for a team with no colour: same in both themes */
+  --crest-on-face: drop-shadow(0 0 .7px #fff) drop-shadow(0 0 .7px #fff);   /* a logo on its own team colour keeps a white contour */
   --crest-edge: none;         /* dark only: a thin light contour so a dark logo still reads on dark paper */
   --scrim: rgba(0, 0, 0, .72);/* story viewer only */
 
-  /* ---- type: 6 text sizes, 4 numeral sizes, 2 jersey art sizes, 3 weights ---- */
+  /* ---- type: 6 text sizes, 4 numeral sizes, 2 jersey art size, 3 weights ---- */
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-num: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
   --t-34: 34px; --lh-34: 38px;   /* screen title, card name */
@@ -30,8 +31,8 @@
   --n-40: 40px;                  /* the primary figure of a screen */
   --n-28: 28px;                  /* score in a row, record on a card */
   --n-22: 22px;                  /* value on a tile, jersey number */
-  --n-art-tile: 64px;            /* the jersey number as the picture, tile */
-  --n-art-full: 152px;           /* the jersey number as the picture, full card */
+  --n-art-full: 96px;            /* the jersey number as the picture on a player's full card. Tiles use 40. */
+  --name-lines: 2;               /* names wrap to at most this many lines, at spaces and hyphens only */
   --w-regular: 400; --w-semi: 600; --w-heavy: 800;
 
   /* ---- space: 7 steps ---- */

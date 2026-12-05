@@ -1,7 +1,7 @@
 /* RIVL Deck: the kit page. Every token and every component, drawn twice: light and dark. Data comes from RV. */
 (function () {
 'use strict';
-const DK = window.DK, RV = window.RV, { h, add, icon, crest, avatar, live, button, follow, seg, section, group, row, figures, note, scoreRow, tile, ticket, duel, hero, answer, story, table, pageHeader, searchField, bottomBar, skeleton, empty } = DK;
+const DK = window.DK, RV = window.RV, { lead, choice, flow, bars, sheet, name, score, h, add, icon, crest, avatar, live, button, follow, seg, section, group, row, figures, note, scoreRow, tile, ticket, duel, hero, answer, story, table, pageHeader, searchField, bottomBar, skeleton, empty } = DK;
 const C = DK.colour, r2 = n => (Math.round(n * 100) / 100).toFixed(2);
 function tokens(scope) {
   const cs = getComputedStyle(scope), v = k => cs.getPropertyValue(k).trim(), rgb = k => C.hex2rgb(v(k));
@@ -23,8 +23,8 @@ function faces(td, scope) {
   return out;
 }
 function type() {
-  const T = [['34', 'Screen title, card name', 'heavy'], ['28', 'Long card name, the answer in words', 'heavy'], ['22', 'Section title', 'heavy'], ['17', 'Row text', 'semi'], ['15', 'Quiet text', 'regular'], ['13', 'Footnotes and labels, the smallest', 'regular']];
-  const N = [['56', 'Game score'], ['40', 'Primary figure'], ['28', 'Score in a row'], ['22', 'Tile value, jersey number']];
+  const T = [['34', 'Screen title', 'heavy'], ['28', 'Card name, the answer in words', 'heavy'], ['22', 'Section title', 'heavy'], ['17', 'Row text', 'semi'], ['15', 'Quiet text', 'regular'], ['13', 'Footnotes and labels, the smallest', 'regular']];
+  const N = [['56', 'Game score'], ['40', 'Primary figure, the fact on a tile face'], ['28', 'Score in a row'], ['22', 'Tile value, corner number']];
   return [section('Type', { aside: '6 sizes, 3 weights' }, group(T.map(x => h('div.type', { style: { 'font-size': 'var(--t-' + x[0] + ')', 'line-height': 'var(--lh-' + x[0] + ')', 'font-weight': 'var(--w-' + x[2] + ')' }, text: x[0] + ' ' + x[1] })))),
     section('Numerals', { aside: 'tabular, rounded on iPhone' }, group(N.map(x => h('div.row', null, h('span.num', { style: { 'font-size': 'var(--n-' + x[0] + ')', 'line-height': '1.1', 'font-weight': 'var(--w-heavy)' }, text: '108' }), h('span.row__body', null, h('span.row__sub', { text: x[0] + ' ' + x[1] })))))),
     section('Space, radius, motion', null, group(row({ title: 'Space', value: '4, 8, 12, 16, 24, 32, 48', plain: true }), row({ title: 'Radius', value: '12, 20, 28', plain: true }), row({ title: 'Durations', value: '90, 180, 320 ms', plain: true }), row({ title: 'Easings', value: 'one out, one in', plain: true }), row({ title: 'Tap target', value: '44 px or more', plain: true })))];
@@ -43,7 +43,7 @@ function hard(td, pl) {
   return [section('Hard cases, score row', { aside: 'made from real rows' }, group(scoreRow(postponed), scoreRow(tbd), scoreRow(half), scoreRow(long))),
     section('Hard cases, game header', null, duel(postponed), duel(tbd), duel(half), duel(long)),
     section('Hard cases, long names', null, h('div.set', null, tile({ player: Object.assign({}, p, { name: nm }), team: pl.header.team, meta: 'Forward, 6 ft 11', value: '31.4', unit: 'PPG' }), tile({ player: { name: nm, photo: null, jersey: '34' }, team: pl.header.team, meta: 'No photo', value: '100.0%', unit: 'FT%' }), tile({ player: { name: RV.fmt.name('Bo Li'), photo: null, jersey: null }, team: null, meta: 'Short name', value: '2', unit: 'PPG' })),
-      ticket({ team: long.home, record: '100-100', label: "Women's College", lines: [h('span.card__line', { text: 'Wed, Dec 30, 10:30 PM' }), h('span.card__sub', { text: 'vs Southeast Missouri State, ESPN Deportes, neutral site' })] }),
+      ticket({ team: long.home, record: '100-100', side: 'ESPN Deportes', line: 'Wed, Dec 30, 10:30 PM vs Southeast Missouri State', last: 'Last: L 101-104 at Southeast Missouri State' }),
       hero({ player: { name: nm, jersey: '34', photo: null }, team: long.home, sub: 'Forward, Texas A&M Corpus Christi Islanders', answer: answer('This season, per game', figures([{ label: 'Points', value: '31.4' }, { label: 'Rebounds', value: '12.5' }, { label: 'Assists', value: '10.2' }], { primary: true, columns: 3 })) }))];
 }
 function parts(td, tmD, tmL, gm, st, pl) {
@@ -60,10 +60,16 @@ function parts(td, tmD, tmL, gm, st, pl) {
     section('Card, tile cut', { aside: 'photo, no photo, no number' }, h('div.set', null,
       withPhoto[0] ? tile({ player: withPhoto[0].player, team: tmD.header.team, meta: 'With a photo', value: RV.fmt.stat(withPhoto[0].stats.pts, 'num'), unit: 'PPG' }) : null,
       noPhoto[0] ? tile({ player: noPhoto[0].player, team: tmD.header.team, meta: 'No photo', value: noPhoto[0].classYear }) : null,
-      tile({ player: { name: pl.header.player.name, photo: null, jersey: null }, team: tmL.header.team, meta: 'No photo, no number', value: pl.seasonAverages.stats.find(s => s.key === 'pts').text, unit: 'PPG' }))),
-    section('Card, ticket cut', null, h('div.stack', null, mt.slice(0, 2).map(m => ticket({ team: m.team, record: m.record.text, label: m.team.gender || m.team.leagueLabel, lines: [h('span.card__line', { text: m.next ? m.next.start.text : 'No game scheduled' }), h('span.card__sub', { text: m.last ? 'Last: ' + m.last.text : 'No result yet' })] })))),
+      tile({ player: { name: pl.header.player.name, photo: null, jersey: null }, team: tmL.header.team, meta: 'No photo: the stat', value: pl.seasonAverages.stats.find(s => s.key === 'pts').text, unit: 'PPG' }))),
+    section('Card, ticket cut', { aside: 'one height, logo badge' }, h('div.stack', null, mt.slice(0, 3).map(m => ticket({ team: m.team, record: m.record.text, side: m.next && m.next.tv ? m.next.tv.label : null, line: m.next ? m.next.start.text : 'Off-season', plain: !m.next && !m.live, last: m.last ? 'Last: ' + m.last.text : null, play: m.last && m.last.hasHighlights ? '#' : null })))),
+    section('Card, full cut (the lead game)', { aside: 'the one loud panel' }, lead({ team: mt[0].team, record: mt[0].record.text, tag: 'NBA', href: '#', body: [h('span.card__sub', null, live('Q3 4:39'), ', ESPN'), (() => { const a = score(g[0].away.score, null, 'kit:a'), b = score(g[0].home.score, null, 'kit:b'); const line = h('span.card__scoreline', null, g[0].away.abbr, a, g[0].home.abbr, b); line.dataset.kit = '1'; return line; })()], play: { href: '#', label: 'Last: W 129-123 at Pelicans' } }),
+      button('Play a score change', { kind: 'paper', block: true, onclick: e => { const s = e.currentTarget.closest('.sec').querySelector('[data-score="kit:a"]'); DK.roll(s, +s.textContent + 2); } })),
+    section('Choice card', { aside: 'Which one?' }, h('div.set.set--2', null, choice({ team: tmD.header.team, title: 'Duke', options: [{ label: 'Women', sub: '7-2', href: '#' }, { label: 'Men', sub: '8-1, No. 3', href: '#' }] }), choice({ team: null, title: 'Texas A&M Corpus Christi', options: [{ label: 'Men', sub: '4-5', href: '#' }] }))),
+    section('Game flow', { aside: 'team colour on paper' }, group(flow(gm.plays, gm.header.away, gm.header.home, gm.lineScore.periods))),
+    section('Last games bars', null, group(bars((pl.gameLog.rows || []).slice(0, 7).reverse().map(r => ({ value: r.stats.pts, text: String(r.stats.pts), label: r.opponent.abbr, sub: r.result })), pl.seasonAverages.stats.find(s => s.key === 'pts').value, { team: pl.header.team, avgText: pl.seasonAverages.stats.find(s => s.key === 'pts').text + ' points' }))),
+    section('Sheet', null, button('Open a sheet', { kind: 'paper', block: true, onclick: () => sheet('Pick a day', group(row({ title: 'Today' }), row({ title: 'Tomorrow' }))) })),
     section('Card, score cut (game header)', null, duel(g[0]), duel(g[g.length - 1]), duel(col[2] || g[2])),
-    section('Card, full cut (team)', null, hero({ team: tmL.header.team, kicker: tmL.header.team.location, title: tmL.header.team.short, big: rec.text, bigLabel: 'Record', sub: tmL.header.standingText, followed: true, answer: answer('Next game', [h('p.card__title.is-long', { text: tmL.next.start.text }), h('p.card__sub', { text: 'The answer sits on the plate' })]) })),
+    section('Card, full cut (team)', null, hero({ team: tmL.header.team, kicker: tmL.header.team.location, title: tmL.header.team.short, big: rec.text, bigLabel: 'Record', sub: tmL.header.standingText, followed: true, answer: answer('Next game', [h('p.card__words', { text: tmL.next.start.text }), h('p.card__sub', { text: 'The answer sits on the plate' })]) })),
     section('Card, full cut (player, no photo)', null, hero({ player: noPhoto[0] ? noPhoto[0].player : { name: pl.header.player.name, jersey: '12', photo: null }, team: tmD.header.team, sub: 'Forward, ' + tmD.header.team.name, answer: answer('This season, per game', figures([{ label: 'Points', value: pl.seasonAverages.stats.find(s => s.key === 'pts').text }, { label: 'Rebounds', value: pl.seasonAverages.stats.find(s => s.key === 'reb').text }, { label: 'Assists', value: pl.seasonAverages.stats.find(s => s.key === 'ast').text }], { primary: true, columns: 3 })) })),
     section('Story circles', { aside: 'new, then watched' }, h('div.shelf', null, st.subjects.slice(0, 5).map((s, i) => story(Object.assign({}, s, { unseen: i < 3 }))))),
     section('Score row', { aside: 'live, before, final' }, group(scoreRow(g[0]), scoreRow(g[2]), scoreRow(g[g.length - 1]), scoreRow(col[1]))),

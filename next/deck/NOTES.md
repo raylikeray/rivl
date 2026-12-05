@@ -8,49 +8,72 @@ Every team and player is a card cut from the jersey: a solid team colour **face*
 - **A new system, not a remix.** The old poster header put a name over a tall colour wash. Here colour never carries words that matter: the face carries a picture or a number in computed ink (photo, jersey number, record, score), and everything you read sits on paper. Logos never sit on team colour, so a blue Duke logo cannot vanish into a blue card. Headers are 128 px (team) and 208 px (player), not 417.
 - **Answers stay readable.** Each full card has an answer block on its plate: live score or next game for a team, the season line for a player. Lists of facts (scores, records, tables, injuries) are plain paper groups, never cards. My Teams is a vertical stack of tickets, not a sideways shelf, so six teams scan top to bottom.
 
+## Fix round after the judge's review (Dec 5)
+Every "must fix" item and the coordinator's shared rules, done as token or component changes:
+
+| Item | Change |
+|---|---|
+| Answer on the face | A tile with no photo shows its fact at 40 px: the stat value with its unit (leaders), the rank (recruits), the jersey number (roster). Never initials. Shots with every image blocked: `shots/no-images/` |
+| One loud panel per screen | Today leads with a full card for the followed team that is live or plays today: 40 px score (or the tip time at 28). Nothing else in the first screen is over 28 except the page title at 34. Team and Player: the header card. Game: the two score cards |
+| Calm stubs | Tickets are one height (88 px) with a 44 px logo badge. Record moved to the name line. Off-season and no-colour teams get a paper badge with an outline, no grey stub |
+| Game hierarchy | Tile numbers are capped at 40 px, so the 56 px score is the largest thing |
+| Team order | Header, Record, Leaders, Injuries, Schedule (compact rows, 8 showing), Roster (all players) |
+| Games in the first screen | "Games" title sits at y 620 to 648 on 390 by 844 (bar top 786), 524 to 552 on 360 by 640 (bar top 582), 598 to 626 on 430 by 932. On phones under 700 px tall My teams shows the lead card plus one ticket instead of two. Highlights moved below Games to make this possible |
+| Search state | The query lives in the address. Open a result, press Back: same query, same results. Arrive by the Search tab: empty field. Tested |
+| Follows | Kept for the visit in sessionStorage under `rivl-deck-preview:follows`. The live app's `hw:` keys are never written (checked: 0 keys). Today and My teams read the overrides |
+| Betting lines | Removed. Win chance is drawn nowhere; `SHOW_WIN_CHANCE` in `components.js` is the one switch for any future use |
+| From Ledger | Game flow under the score on live and final games. Last games bars against the season average under the season line on Player. Both in team colour on paper, lifted to 3 to 1 against the paper |
+| From Arena | "Which one?" groups a school into one tile with its programmes as rows. Two schools end at y 304, clear of a 300 px keyboard on 360 by 640 (keyboard top 340). The school pair ends at 326 |
+| Motion | Score digits roll on change (live pages re-ask every 30 s; demo button on the kit), live pulse, card press, sections arrive once on first paint, segment content cross-fades, bars grow, sheet slides up. All off under reduced motion; none moves layout |
+| Dead ends | My teams opens a My teams page. The date button opens a day sheet (7 days each way) and redraws Games in place, no reload. Browse doors go to Stats (leaders, standings, recruits) and My teams. Watch is a real page |
+| Names | One rule (`name()` and `--name-lines`): up to two lines, breaks only at spaces and after hyphens, a word too long for the line is cut with an ellipsis, size never changes |
+| Today height | 2,957 px at 390 wide (was 3,322 in the judge's run) |
+
+Also fixed from the judge's "later" list: avatar discs use computed ink (no contrast failures), whole ticket is one link (no small targets), the view transition error no longer reaches the console, logos are asked for once at the address RV gives (no guessed dark address; dark gets a light contour instead), radii 8 px and 28 percent removed, line score fits at 360, containers documented as two: the card (full, tile, ticket cuts) and the paper group.
+
 ## Token table (all in `tokens.css`)
 | Kind | Values |
 |---|---|
-| Text sizes (6) | 34, 28, 22, 17, 15, 13. Nothing under 13 px |
-| Numeral sizes (4) | 56 game score, 40 primary figure, 28 row score, 22 tile value |
-| Jersey art sizes (2) | 64 tile, 152 full card (the number as the picture, not text to read) |
+| Text sizes (6) | 34, 28, 22, 17, 15, 13. Nothing under 13 px. Names: `--name-lines: 2` |
+| Numeral sizes (4) | 56 game score, 40 primary figure and the fact on a tile face, 28 row score, 22 tile value |
+| Jersey art size (1) | 96, the number on a player's full card when there is no photo |
 | Weights (3) | 400, 600, 800 |
 | Space (7) | 4, 8, 12, 16, 24, 32, 48 |
-| Radius (3) | 12, 20, 28 |
+| Radius (3) | 12, 20, 28 (circles for people and fallback marks) |
 | Motion | easings: one out, one in. Durations: 90, 180, 320 ms |
 | Neutrals, light | ground #DCDDE3, paper #FFFFFF, well #EFEFF3, text #0A0A0C, quiet #55565C, line #D3D4DA |
 | Neutrals, dark | ground #000000, paper #232327, well #303036, text #FFFFFF, quiet #A6A7AE, line #3F4047 |
 | Live red (the only fixed colour) | #B31B13 light, #FF5A4F dark |
+| Logo contours | white on a team colour badge; light on dark paper |
 | Font | System stack only (SF Pro on iPhone, Roboto on Samsung). `ui-rounded` for numerals on iPhone, falling back to the system face. No downloaded font |
 
-Team colour rule (in `components.js`, `paint`): the face keeps the raw team colour when its luminance is between 0.035 and 0.50. Darker colours are lifted toward white (navy stays navy), lighter ones use the second colour or are lowered. Ink is white when white reaches 4.5 to 1, otherwise black. Quiet ink is ink mixed toward the face and held at 4.5 to 1. No colour gives the slate face. Two teams closer than 0.14 in OKLab in one game: the away team moves to its second colour or is shifted. Faces are the same in light and dark.
+Team colour rule (in `components.js`, `paint`): the face keeps the raw team colour when its luminance is between 0.035 and 0.50. Darker colours are lifted toward white (navy stays navy), lighter ones use the second colour or are lowered. Ink is white when white reaches 4.5 to 1, otherwise black. Quiet ink is ink mixed toward the face and held at 4.5 to 1. A number on a face uses the second colour only when that reaches 4.5 to 1, otherwise ink. No colour gives the slate face. Two teams closer than 0.14 in OKLab in one game: the away team moves to its second colour or is shifted. Faces are the same in light and dark.
 
-## Measured (Chrome, 390 by 844, sample data, 16 screens per theme)
+## Measured (Chrome, sample data, 20 screens, at 360 by 640, 390 by 844 and 430 by 932, light and dark)
+The numbers were the same at all three sizes.
+
 | Check | Light | Dark |
 |---|---|---|
 | Section edge: paper on ground | 1.36 to 1 | 1.34 to 1 |
-| Lowest card face against ground | 1.52 to 1 | 1.61 to 1 |
+| Lowest coloured face against ground | 1.52 to 1 | 1.61 to 1 |
 | Lowest text contrast found | 4.61 to 1 | 4.61 to 1 |
 | Text runs under the required contrast | 0 | 0 |
-| Quiet text on paper / ground / well | 7.31 / 5.40 / 6.38 | 6.53 / 8.76 / 5.47 |
-| Live red on paper / ground | 6.81 / 5.03 | 5.09 / 6.83 |
 | Tap targets under 44 px | 0 | 0 |
-| Text under 12 px | 0 (smallest is 13) | 0 |
+| Smallest text | 13 px | 13 px |
 | Text sizes on the busiest screen | 6 | 6 |
 | Gap between sections / largest gap inside one | 32 / 12 | 32 / 12 |
 | Sideways page overflow | 0 px | 0 px |
+| Console errors in the interaction run | 0 | not run |
 
-Team colour on a face (ink / quiet ink / jersey number, to 1): dark team Nuggets #0e2240 lifted to #263853: 11.83 / 6.98 / 7.45. Dark team Cal #031522 lifted to #2b3a45: 11.63 / 6.90 / 7.30. Light team Warriors #fdb927 uses second colour #1d428a: 9.55 / 5.80 / 5.52. Light team Aces #a7a8aa kept, black ink: 8.82 / 5.62. Mid team Lakers: 9.59 / 5.81 / 5.55. Mid team Hawks: 5.88 / 4.78 / 3.40. Similar pair Kentucky at Kansas: Kentucky shifted to #5c7cc2, ink 5.14.
+Team colour on a face, earlier run (ink / quiet ink, to 1): Nuggets lifted to #263853: 11.83 / 6.98. Cal lifted to #2b3a45: 11.63 / 6.90. Warriors on second colour #1d428a: 9.55 / 5.80. Aces kept, black ink: 8.82 / 5.62. Lakers: 9.59 / 5.81. Hawks: 5.88 / 4.78. Kentucky at Kansas: Kentucky shifted to #5c7cc2, ink 5.14.
 
-Blur test: full page shots blurred at 12 CSS px were looked at for Today, Team, Game and Player. Sections stay countable in both themes. Dark is the clearer of the two; light relies on white blocks against a mid grey ground.
-
-Search above a 300 px keyboard area: the Women and Men pair ends at y 334. That clears the keyboard on 390 by 844 (keyboard top 544), 375 by 667 (367) and 360 by 640 (340, by 6 px). The three "Which one?" tickets end at y 392: clear on 844 tall phones, but the third is partly covered on phones 667 px tall or shorter.
+Blur test was looked at in the first round only (sections countable, dark clearer than light). The block colours have not changed since.
 
 ## Not verified
 - No real phone. No iPhone, no Samsung. SF Pro, SF Rounded and Roboto rendering were not seen; the shots use Chrome's Linux fonts.
 - No live data. The sandbox cannot reach ESPN. Every screen was run with `?fx=1`. The live path is written (live unless `?fx=1` or offline, with a fall back to sample data on a feed error) but untested.
 - No real logos or headshots. Shots use drawn stand-in emblems and one drawn bust in six tones, served by the test script. How real logos sit on paper, and how real cut out headshots crop in the 104 px tile face, is unseen. Recruit photos from On3 may not be cut outs; the tile crops them with cover, which is untested.
-- In dark, logos are asked for from ESPN's `500-dark` folder first, with a fall back to the standard file, and every logo gets a thin light contour. The dark folder address is a guess from memory and must be checked on a phone.
+- Logos on a team colour badge and on dark paper rely on a thin contour drawn with a CSS drop shadow. Seen only on drawn stand-in emblems. A real logo on its own team colour is the largest unknown in this direction.
 - Cross page card growth uses the View Transitions API (Chrome 126, Safari 18.2). Not seen on a phone. Without support pages simply load.
 - Video: the story viewer plays the clip's mp4 when it loads. In the sandbox it never loads, so only the stand-in surface was seen.
 - Text size setting of the phone (Dynamic Type) was not tested; sizes are in px.
@@ -58,16 +81,18 @@ Search above a 300 px keyboard area: the Women and Men pair ends at y 334. That 
 ## What is stand-in or missing
 - Search: RV has no search model. The screen builds an index from `RV.today`, `RV.standings` and `RV.leaders`. The sample data has no South Carolina men's team, so `search-standin.js` adds one in sample mode only, with an invented record and game line. Live, the screen should ask `RV.team` for both programmes.
 - Postponed, undecided team, halftime and very long names are not in the sample data. They are on the kit page, made by changing real rows.
-- Follow buttons change for the visit only (RV does not write follows). Recent searches are kept for the visit only.
-- Stats is a small extra screen (leaders) so the bottom bar has no dead tab. Watch opens the story viewer. Standings, rankings, recruits list and the Watch tab are not built.
-- The day switch reloads the page. Back keeps scroll through the browser, not through code.
+- Follows and recent searches last for the visit only. A team followed in the visit shows on Today only if `RV.team` can answer for it.
+- Stats, Watch and My teams are simple pages built from the same components. History and past seasons are not built.
+- The score roll was seen only through the demo button on the kit; live refresh could not run in the sandbox.
+- Sample data gives no games for other days, so the day sheet shows empty leagues there.
 
-## Honest weaknesses
-1. It still leans on pictures. With real photos missing for most college and high school players, many screens will be walls of numbers on colour. That is designed, but it is a different, louder app than the photo version in these shots.
-2. Slate cards. Teams with no colour and uncommitted recruits all get the same dark grey face, so a recruits shelf is mostly grey.
-3. Length. Tiles cost height: a 17 player roster is six rows of cards, and Today is about 3,500 px tall. Lookups that are a glance in a table take a scroll here.
-4. Colour is loud on Today. Four tickets with coloured stubs sit above everything. Stacked colour bands were rejected before; these are separate rounded cards with gaps, but the risk is real.
-5. Tile names. Last names over 9 letters drop to 13 px and wrap; a single word over about 13 letters is clipped.
-6. Same player twice. Team and game leaders can show one player on two tiles (points and assists).
-7. Light theme separation (1.36 to 1) passes the rule but is plainly weaker than dark.
-8. The trim line under a face disappears when a team's second colour is white on a light theme.
+## Remaining weaknesses
+1. Nothing has been seen with a real logo, a real photo or playing video, on any phone. I would score this round about 8.5 against the judge's nine criteria, not 9, for that reason.
+2. The logo on a team colour badge is new in this round and untested with real logos. If it reads badly, the fallback is the paper badge with an outline that off-season teams already use.
+3. Slate cards remain: teams with no colour and uncommitted recruits share one dark grey face.
+4. Tiles still cost height. A 17 player roster is six rows of cards, now at the foot of the Team page.
+5. On phones under 700 px tall Today shows two followed teams before Games, not three.
+6. The lead card's colour band is only 44 px tall. It is calm, and less of a poster than the Team and Player headers.
+7. Type sizes are in px, so the phone's text size setting is not followed. Not tested either way.
+8. System font only. No self hosted numeral face was added, because none could be fetched in the sandbox.
+9. Light theme separation (1.36 to 1) passes but is weaker than dark.
