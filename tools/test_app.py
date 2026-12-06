@@ -3720,6 +3720,53 @@ def _lum_css(css):
     return (0.2126 * n[0] + 0.7152 * n[1] + 0.0722 * n[2]) / 255 if len(n) == 3 else 0
 
 
+# ---------- round 5, stream V: our game row back, real logos on dark headers, team-colour page headers, round photo ----------
+V_RGB = """(css) => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = css; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); }"""
+
+
+def r5_v(browser):
+    """Round 5, stream V: the team and player page headers paint the team's own colour (not the slate) with white ink at
+    4.5:1; the player photo is a 40 px circle on white left of the name and opens a full-screen viewer that Escape and
+    Back close; header logos are the full-colour art (never ESPN's 500-dark art up front). 390, light and dark."""
+    for theme in ['light', 'dark']:
+        tag = '[r5 V %s]' % theme
+        ctx = browser.new_context(viewport={'width': 390, 'height': 800})
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        for route, kind in [('#team/nba/13', 'team'), ('#player/nba/3945274', 'player')]:
+            page.goto(BASE + route); settle(page); page.wait_for_timeout(300)
+            h = page.evaluate("""(() => { const rgb = %s; const h = document.querySelector('[data-child] .sh'); const cs = getComputedStyle(h);
+              const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; const L = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+              const bg = rgb(cs.backgroundColor), ink = rgb(cs.color), slate = rgb(getComputedStyle(document.documentElement).getPropertyValue('--sh-bg').trim());
+              const k = (Math.max(L(bg), L(ink)) + 0.05) / (Math.min(L(bg), L(ink)) + 0.05);
+              const tabs = [...h.querySelectorAll('.tab')].map(t => { const c = rgb(getComputedStyle(t).color); return (Math.max(L(bg), L(c)) + 0.05) / (Math.min(L(bg), L(c)) + 0.05); });
+              const imgs = [...h.querySelectorAll('.logo img')].map(i => i.getAttribute('src') || '');
+              return { tc: h.classList.contains('sh--tc'), slate: bg.join() === slate.join(), k: Math.round(k * 100) / 100, tabs: Math.min(...tabs), dark: imgs.filter(x => /500-dark/.test(x)).length, imgs: imgs.length }; })()""" % V_RGB)
+            check(h['tc'] and not h['slate'], '%s %s header paints the team colour, not the slate %s' % (tag, kind, h))
+            check(h['k'] >= 4.5 and h['tabs'] >= 4.5, '%s %s header: white ink %.2f:1, tabs %.2f:1 (4.5 or more)' % (tag, kind, h['k'], h['tabs']))
+            check(h['dark'] == 0, '%s %s header logos are the full-colour art (%d of %d dark-page art)' % (tag, kind, h['dark'], h['imgs']))
+        ph = page.evaluate("""(() => { const rgb = %s; const p = document.querySelector('[data-child] .sh-ph'); const r = p.getBoundingClientRect(), n = document.querySelector('[data-child] .sh-name').getBoundingClientRect(); const cs = getComputedStyle(p);
+          return { w: Math.round(r.width), h: Math.round(r.height), round: parseFloat(cs.borderTopLeftRadius) >= r.width / 2, white: rgb(cs.backgroundColor).join(), left: r.right <= n.left, btn: p.tagName }; })()""" % V_RGB)
+        check(ph['w'] == 40 and ph['h'] == 40 and ph['round'] and ph['white'] == '255,255,255' and ph['left'], '%s the player photo: a 40 px circle on white, left of the name %s' % (tag, ph))
+        if ph['btn'] == 'BUTTON':
+            page.click('[data-child] .sh-ph'); page.wait_for_selector('.ly--pv .pv-img')
+            pv = page.evaluate("(() => { const r = document.querySelector('.ly--pv').getBoundingClientRect(); return { full: r.width >= innerWidth - 1 && r.height >= innerHeight - 1, x: !!document.querySelector('.ly--pv .pv-x'), hash: location.hash }; })()")
+            check(pv['full'] and pv['x'], '%s a tap opens the photo full screen with a close X %s' % (tag, pv))
+            page.keyboard.press('Escape'); page.wait_for_timeout(250)
+            check(page.locator('.ly--pv').count() == 0 and page.evaluate('location.hash') == '#player/nba/3945274', tag + ' Escape closes the photo and stays on the player')
+            page.click('[data-child] .sh-ph'); page.wait_for_selector('.ly--pv .pv-img')
+            page.go_back(); page.wait_for_timeout(300)
+            check(page.locator('.ly--pv').count() == 0 and page.evaluate('location.hash') == '#player/nba/3945274', tag + ' Back closes the photo and stays on the player')
+        else:
+            check(False, tag + ' the photo is a button that opens the viewer (%s)' % ph['btn'])
+        page.goto(BASE + '#game/nba/401910201'); settle(page); page.wait_for_timeout(300)
+        g = page.evaluate("[...document.querySelectorAll('[data-child] .mh .logo img')].map(i => i.getAttribute('src') || '')")
+        check(g and not [x for x in g if '500-dark' in x], '%s the game header shows the full-colour logos (%s)' % (tag, g[:2]))
+        errors_clear(log, tag)
+        ctx.close()
+
+
 # ---------- round 5, stream H: Following as Sofascore's Favorites ----------
 # With fixtures (?fx=1) RV.follows.all() answers the fixture follows and never storage; this test shim makes it read the
 # stored teams (seeded with the fixture's), so a star tapped on Following shows in the grid as it does in the real app.
@@ -4768,6 +4815,7 @@ def main():
         r5_league(b)
         r5_bracket(b)
         r5_game_extras(b)
+        r5_v(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')
