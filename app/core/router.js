@@ -13,6 +13,7 @@
      #recruit/<boys|girls>/<year>/<slug>
      #unr  #unr/<club|game|player>/<id>                           Unrivaled
      #settings[/<cat>]
+     #league/<nba|wnba|ncaam|ncaaw>[/<section>]  #league/unrivaled (the hub)  #bracket/<nba|nbacup|ncaam|ncaaw>[/<season>]
      #teams #players (the old app's pickers: Search)  #watch/<clip> (Watch)
    Anything else lands on Today.
 
@@ -30,7 +31,7 @@ import * as data from './data.js';
 /* Round 4: Games, Stats, Following, Watch, News. Search left the bar: it opens as a sheet over the page (screens/search.js
    openSearch) and #search stays an address of its own, a child page. */
 export const TABS = ['today', 'stats', 'following', 'watch', 'news'];
-export const CHILDREN = ['game', 'team', 'player', 'recruit', 'unrivaled', 'article', 'settings', 'search'];
+export const CHILDREN = ['game', 'team', 'player', 'recruit', 'unrivaled', 'article', 'settings', 'search', 'league', 'bracket'];
 const LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw', 'unrivaled'];
 const NEWS = ['foryou', 'latest', 'injuries', 'recruiting'];
 
@@ -61,6 +62,10 @@ export function parse(hash) {
   if (h === 'unr') return R('unrivaled');
   if ((m = h.match(/^unr\/(club|game|player)\/([a-z0-9-]+)$/))) return R('unrivaled', { kind: m[1], id: m[2] });
   if ((m = h.match(/^settings(?:\/([a-z]+))?$/))) return R('settings', { cat: m[1] });
+  /* round 5, stream U: league pages and brackets (Unrivaled's league page is its hub) */
+  if (h === 'league/unrivaled') return R('unrivaled');
+  if ((m = h.match(/^league\/(nba|wnba|ncaam|ncaaw)(?:\/([a-z]+))?$/))) return R('league', { league: m[1], section: m[2] });
+  if ((m = h.match(/^bracket\/(nba|nbacup|ncaam|ncaaw)(?:\/(\d{4}))?$/))) return R('bracket', { event: m[1], season: m[2] });
   /* the old app's other addresses (bookmarks, shared links, the design switch carrying the hash across): its team and
      player pickers are Search here, a clip address is Watch, a venue page has no screen of its own (Games) */
   if (h === 'teams' || h === 'players') return R('search');
@@ -102,6 +107,8 @@ export function href(route, params) {
     case 'recruit': return '#' + clean(['recruit', p.gender, p.year, p.slug]);
     case 'unrivaled': return '#' + clean(['unr', p.kind, p.id]);
     case 'settings': return '#' + clean(['settings', p.cat]);
+    case 'league': return p.league === 'unrivaled' ? '#unr' : '#' + clean(['league', p.league, p.section]);
+    case 'bracket': return '#' + clean(['bracket', p.event, p.season]);
     default: return '#today';
   }
 }

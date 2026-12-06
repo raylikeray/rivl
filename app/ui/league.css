@@ -1,0 +1,54 @@
+/* League pages and brackets (screens/league.js, screens/bracket.js). Round 5, stream U. var() only. */
+
+@layer components {
+
+/* the league mark on the slate band, on a white disc so the NBA and NCAA marks read on dark */
+.lgp-mk { display: inline-flex; align-items: center; justify-content: center; width: var(--lgp-mk); height: var(--lgp-mk); border-radius: var(--r-round); background: var(--card); flex: none; }
+.lgp-mk--s { width: var(--lgp-mk-s); height: var(--lgp-mk-s); }
+.lgp-mk .logo--league, .lgp-mk img { width: calc(var(--lgp-mk) - var(--s2)); height: calc(var(--lgp-mk) - var(--s2)); object-fit: contain; }
+.lgp-mk--s .logo--league, .lgp-mk--s img { width: calc(var(--lgp-mk-s) - var(--s1)); height: calc(var(--lgp-mk-s) - var(--s1)); }
+
+/* the Games tab's league card header: the logo and name are one link to the league page */
+.lc-hl { display: flex; align-items: center; gap: var(--g5-colgap); flex: 1; min-width: 0; min-height: var(--tap); color: inherit; text-decoration: none; }
+.lgp-links { display: flex; gap: var(--s2); overflow-x: auto; scrollbar-width: none; }
+.lgp-links .pill { color: var(--ink); text-decoration: none; }
+
+.lgp-days { background: var(--card); border-radius: var(--r-card); overflow: hidden; }
+.lgp-step { display: flex; justify-content: space-between; margin-top: calc(-1 * var(--s1)); }
+.lgp-arr { display: inline-flex; align-items: center; justify-content: center; min-width: var(--tap); min-height: var(--tap); border: 0; background: none; color: var(--accent); cursor: pointer; }
+.lgp-all { display: block; width: 100%; min-height: var(--tap); border: 0; border-top: var(--hair) solid var(--line); background: none; color: var(--accent);
+  font: inherit; font-size: var(--t-sm); font-weight: var(--w-semi); cursor: pointer; }
+.lgp-bt { padding: var(--s0) var(--pad) var(--s3); color: var(--ink2); font-size: var(--t-sm); line-height: var(--lh-sm); }
+
+/* ---------------- bracket */
+.bk-pills { overflow-x: auto; scrollbar-width: none; display: flex; gap: var(--s2); }
+.bk-pills .pill { min-height: var(--tap); }
+.bk-note { color: var(--ink2); font-size: var(--t-sm); line-height: var(--lh-sm); padding: var(--s0) var(--s1); }
+.bk-scroll { overflow-x: auto; padding: var(--s0) var(--s0) var(--s2); scroll-snap-type: x proximity; }
+.bk { display: flex; gap: var(--bk-gap); width: max-content; }
+.bk-col { display: flex; flex-direction: column; width: var(--bk-w); scroll-snap-align: start; }
+.bk-h { height: var(--bk-head-h); display: flex; align-items: center; justify-content: center; font-size: var(--t-xs); line-height: var(--lh-xs); font-weight: var(--w-bold); color: var(--ink2); text-transform: uppercase; letter-spacing: .02em; }
+.bk-body { flex: 1; display: flex; flex-direction: column; }
+.bk-pair { flex: 2; display: flex; flex-direction: column; position: relative; }
+.bk-pair.is-one { flex: 1; }
+.bk-slot { flex: 1; display: flex; align-items: center; padding: var(--bk-slot-y) var(--s0); position: relative; }
+/* lines: a stub out of each card to the right, a bar joining the pair, a stub into the card it feeds */
+.bk-col:not(.is-last) .bk-slot::after { content: ""; position: absolute; left: 100%; top: 50%; width: calc(var(--bk-gap) / 2); border-top: var(--bk-line-w) solid var(--bk-line); }
+.bk-col:not(.is-last) .bk-pair:not(.is-one)::after { content: ""; position: absolute; left: calc(100% + var(--bk-gap) / 2); top: 25%; bottom: 25%; border-left: var(--bk-line-w) solid var(--bk-line); }
+.bk-col:not(.is-first) .bk-slot::before { content: ""; position: absolute; right: 100%; top: 50%; width: calc(var(--bk-gap) / 2); border-top: var(--bk-line-w) solid var(--bk-line); }
+.bk-m { display: flex; flex-direction: column; width: 100%; padding: var(--bk-pad-y) var(--s0); background: var(--card); border-radius: var(--r-card); box-shadow: var(--shadow-card); color: var(--ink); text-decoration: none; position: relative; }
+.bk-m.is-live { box-shadow: var(--shadow-card), inset 0 0 0 var(--hair) var(--live); }
+.bk-m.is-tbd { color: var(--ink2); }
+.bk-s { display: flex; align-items: center; gap: var(--s1); min-height: var(--bk-row); padding: var(--s0) var(--bk-pad-x); font-size: var(--t-sm); line-height: var(--lh-sm); }
+.bk-seed { width: var(--bk-seed); flex: none; color: var(--ink2); font-size: var(--t-xs); text-align: right; font-variant-numeric: tabular-nums; }
+.bk-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-sc { flex: none; font-variant-numeric: tabular-nums; font-weight: var(--w-med); }
+.bk-s.is-win .bk-n, .bk-s.is-win .bk-sc { font-weight: var(--w-bold); }
+.bk-s.is-lost .bk-n, .bk-s.is-lost .bk-sc { color: var(--ink2); }
+.bk-st { align-self: flex-end; padding: var(--s0) var(--bk-pad-x); min-height: var(--bk-st-h); color: var(--ink2); font-size: var(--t-xs); line-height: var(--bk-st-h); }
+.bk-st.is-live { color: var(--live); font-weight: var(--w-semi); }
+.bk-sub { padding: var(--s3) var(--pad) var(--s1); font-size: var(--t-xs); line-height: var(--lh-xs); font-weight: var(--w-bold); color: var(--ink2); text-transform: uppercase; }
+.bk-list { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); padding: var(--s0) var(--pad) var(--s3); }
+.bk-list .bk-m { box-shadow: inset 0 0 0 var(--hair) var(--line); }
+
+}

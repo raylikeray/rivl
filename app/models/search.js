@@ -112,7 +112,7 @@ function searchModel(res, opts) {
   const G = [
     ['teams', 'Teams', teams], ['players', 'Players', players], ['games', 'Games', gameList],
     ['injuries', 'Injuries', injuries.sort((a, b) => b.severity - a.severity)], ['recruits', 'Recruits', recruits.filter(Boolean)],
-    ['leagues', 'Leagues', leagues.sort((a, b) => leagueRank(a) - leagueRank(b)).map((lk) => ({ key: lk, label: LEAGUE_LABEL[lk], href: lk === 'unrivaled' ? href.unrivaled() : href.stats(lk) }))],
+    ['leagues', 'Leagues', leagues.sort((a, b) => leagueRank(a) - leagueRank(b)).map((lk) => ({ key: lk, label: LEAGUE_LABEL[lk], href: lk === 'unrivaled' ? href.unrivaled() : '#league/' + lk }))],
   ];
   out.groups = G.filter(([, , items]) => items.length).map(([key, label, items]) => ({ key, label, items }));
   if (players.some((p) => !p.player.photo)) missing.photos = 'Some players have no ESPN picture (college and WNBA newcomers); draw initials.';

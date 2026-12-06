@@ -636,3 +636,10 @@
     --t-pbp: 1.0625rem; --lh-pbp: 1.375rem; --t-pbp-t: 1.25rem; --lh-pbp-t: 1.625rem; --t-pbp-c: 1rem; --lh-pbp-c: 1.25rem; --t-pbp-seg: 1.0625rem;
   }
 }
+/* Round 5, stream U: league pages and brackets (Sofascore's knockout view: small cards, thin connector lines) */
+@layer tokens {
+  :root {
+    --bk-w: 172px; --bk-gap: 28px; --bk-row: 26px; --bk-pad-x: 8px; --bk-pad-y: 4px; --bk-seed: 20px; --bk-slot-y: 6px;
+    --bk-line: var(--line); --bk-line-w: 1.5px; --bk-head-h: 32px; --bk-st-h: 18px; --lgp-mk: 40px; --lgp-mk-s: 24px;
+  }
+}
