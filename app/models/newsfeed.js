@@ -2,6 +2,7 @@
    Registered with core/data.js as query('newsFeed') and query('newsArticle', league, id).
 
    newsFeed() -> the input for news(): {feeds:{nba, wnba, ncaam, ncaaw}, teams:[team models for tagged teams],
+     playerTeams:{'<league>:<athlete id>': team model} (each tagged athlete's own team, from data/leaders.json),
      follows, injuries (RV.injuries()), recruits:[boys, girls boards], recruitsBefore:[the boards as last seen], fetchedAt}
      Live: ESPN's site API news list per league (`${HW.API(L)}/news?limit=50`, the list the old app filed the wire from).
      The boards as last seen are a small copy kept in localStorage (rivl:news:recruits), replaced once a day, so a new
@@ -54,17 +55,33 @@ function fixtureFeeds(gsum) {
         [cat.topic('news'), cat.league('NBA'), cat.team(13, 'Los Angeles Lakers')], { noPic: true }),
       made(990104, 'Story', 'How Oklahoma City built the league\'s best defense again', 'Length, switching and a bench that never drops off: a look at the numbers behind the Thunder start.', 300,
         [cat.league('NBA'), cat.team(25, 'Oklahoma City Thunder')]),
+      /* round 5 (made up, shaped on Ray's Dec 6 screenshots): a game story ESPN tags with the other team and a player it
+         never names (the row must say Tatum, Celtics), an injury post that names its team before the player, and a
+         lineup post that is not injury news */
+      made(990105, 'HeadlineNews', "Jayson Tatum takes 'big step' with efficient night in Celtics' NBA Cup win", 'Boston Celtics forward Jayson Tatum is still working his way back in his return from Achilles surgery.', 140,
+        [cat.topic('news'), cat.league('NBA'), cat.team(8, 'Detroit Pistons'), cat.athlete(4066354, 'Payton Pritchard'), cat.athlete(4065648, 'Jayson Tatum')], { noPic: true }),
+      made(990106, 'HeadlineNews', "Pistons' Cade Cunningham ruled out for NBA Cup game vs. Celtics", 'The guard has a sore left hip and will sit out the quarterfinal in Detroit.', 160,
+        [cat.topic('news'), cat.league('NBA'), cat.team(2, 'Boston Celtics'), cat.team(8, 'Detroit Pistons'), cat.athlete(4432166, 'Cade Cunningham')], { noPic: true }),
+      made(990107, 'HeadlineNews', "Victor Wembanyama calls Spurs' starting five NBA's best after scoring 40 in win", 'The center said the group has not lost with all five on the floor.', 180,
+        [cat.topic('news'), cat.league('NBA'), cat.team(24, 'San Antonio Spurs'), cat.athlete(5104157, 'Victor Wembanyama')], { noPic: true }),
       ...real,
     ] },
     wnba: { articles: [
       made(990201, 'Story', 'Aces bring back their core for another title run', 'Las Vegas kept its starting five together after a busy week of off season moves.', 240,
         [cat.league('WNBA'), cat.team(17, 'Las Vegas Aces')]),
+      made(990202, 'HeadlineNews', 'Sources: 2027 WNBA season expected to start May 7, end no later than Oct. 24', 'The league and the players union are close on the calendar for next season.', 200,
+        [cat.topic('news'), cat.league('WNBA')], { noPic: true }),
+      made(990203, 'HeadlineNews', 'Veteran guard will miss two weeks with a sprained ankle', 'The guard was hurt in a pickup game and is day-to-day after that.', 210,
+        [cat.topic('news'), cat.league('WNBA')], { noPic: true }),
     ] },
     ncaam: { articles: [
       made(990301, 'Recap', 'Duke pulls away late to stay unbeaten', 'The Blue Devils outscored their visitors by 14 in the final eight minutes behind a career night from their freshman wing.', 150,
         [cat.league("NCAA Men's Basketball"), cat.team(150, 'Duke Blue Devils')]),
       made(990302, 'Story', 'Five-star center from the class of 2027 commits to Kentucky', 'The 6-foot-11 prospect picked the Wildcats over Baylor after an official visit last month.', 420,
         [cat.league("NCAA Men's Basketball"), cat.team(96, 'Kentucky Wildcats')]),
+      /* ESPN's automatic preview: no byline, "Team (record) at Team (record)", the two-logo graphic as its picture */
+      made(990303, 'Preview', "Duke visits No. 9 Kentucky following Foster's 22-point game", 'Duke Blue Devils (8-0) at Kentucky Wildcats (6-2)', 170,
+        [cat.league("NCAA Men's Basketball"), cat.team(150, 'Duke Blue Devils'), cat.team(96, 'Kentucky Wildcats')]),
     ] },
     ncaaw: { articles: [
       made(990401, 'Story', 'Hidalgo sets a Notre Dame record with 11 steals', 'The junior guard also scored 28 points as the Irish ran away in the second half.', 95,
@@ -127,6 +144,18 @@ export async function newsFeed() {
     if (seen.has(lk + ':' + id) || !ctx || !HW.LEAGUES[lk]) return; seen.add(lk + ':' + id);
     try { const t = U.teamModel(HW.LEAGUES[lk], { id }, ctx); if (t && t.name) teams.push(t); } catch (e) { /* unknown team */ }
   });
+  /* each tagged athlete's own team, from the season file every player page reads (data/leaders.json: id, team abbr):
+     the story row names the player's team, never another team the story tags (models/news.js subjectOf) */
+  const playerTeams = {};
+  const hub = HW.hub && HW.hub.leaders ? await Promise.resolve(HW.hub.leaders()).catch(() => null) : null;
+  LKS.forEach((lk) => {
+    const L = HW.LEAGUES[lk]; const ps = (hub && hub.leagues && hub.leagues[lk] && hub.leagues[lk].players) || []; if (!L || !ps.length || !ctx || !U.teamByAbbr) return;
+    const want = new Set(); ((feeds[lk] && feeds[lk].articles) || []).forEach((a) => (a.categories || []).forEach((c) => { if (c.type === 'athlete') want.add(String(c.athleteId || (c.athlete && c.athlete.id) || '')); }));
+    ps.forEach((p) => {
+      if (!want.has(String(p.id)) || !p.team) return;
+      try { const t = U.teamByAbbr(L, p.team, ctx, p.teamName); if (t && t.id) playerTeams[lk + ':' + p.id] = t; } catch (e) { /* unknown team: no team on the row */ }
+    });
+  });
   const boards = [boys, girls].filter((b) => b && Array.isArray(b.rows));
   let recruitsBefore;
   if (isFx) {
@@ -137,7 +166,7 @@ export async function newsFeed() {
     recruitsBefore = beforeFrom(snap);
     if (boards.length && (!snap || Date.now() - snap.at > DAY)) { try { localStorage.setItem(SNAP, JSON.stringify(snapOf(boards))); } catch (e) { /* storage full: no day-over-day changes */ } }
   }
-  return { feeds, teams, follows: RV.follows.all(), injuries, recruits: boards, recruitsBefore, fetchedAt: Date.now(), empty: false };
+  return { feeds, teams, playerTeams, follows: RV.follows.all(), injuries, recruits: boards, recruitsBefore, fetchedAt: Date.now(), empty: false };
 }
 
 export async function newsArticle(league, id) {

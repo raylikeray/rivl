@@ -142,4 +142,6 @@
 [data-page="watch"] .tabbar a[aria-current="page"] { color: var(--white); }
 @layer components {
   .ir-lg { display: grid; place-items: center; flex: none; width: var(--av-m); height: var(--av-m); }
+  /* round 5: a team or league mark stands on the same soft disc a photo does */
+  .ir-lg { border-radius: var(--r-round); background: var(--badge-bg); }
 }

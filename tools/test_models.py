@@ -12,7 +12,7 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = int(os.environ.get('RV_PORT', '8895'))
 ZONES = [None, 'Asia/Tokyo', 'America/Los_Angeles']
-SUITES = ['models', 'models2', 'models3', 'following']   # models2: stats, search, watch, news, settings, Unrivaled; following: the Following tab and round 4 Settings
+SUITES = ['models', 'models2', 'models3', 'following', 'news5']   # models2: stats, search, watch, news, settings, Unrivaled; following: the Following tab and round 4 Settings
 QUIET = '-q' in sys.argv
 
 

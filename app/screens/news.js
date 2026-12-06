@@ -1,5 +1,5 @@
 /* News tab root, FotMob's News: large title, text tabs (Latest, Injuries, Recruiting), the league pills, then the
-   section. Latest: every league, newest first. Injuries: short reports in a compact card. Recruiting: new commitments
+   section. Latest: every league, newest first. Injuries: injury news only (models/news.js injuryOf) in a compact card. Recruiting: new commitments
    as FotMob's Top transfers cards, then recruiting stories.
    Round 4: the personal For you feed and its filter moved to the Following tab (Stories, screens/following.js), which
    shows the same followed stories; an old #news/foryou address opens Latest.
@@ -29,7 +29,8 @@ export function newsModel(data) {
 }
 
 /* what a list row shows */
-const teamOfRow = (a) => (a.teams || []).find((t) => t.logo) || ((a.tags || []).find((t) => t.kind === 'team' && t.logo)) || null;
+/* the team a row shows is the one the story is about (models/news.js subjectOf), never the first team ESPN tags */
+const teamOfRow = (a) => (a.subject && a.subject.team && a.subject.team.logo ? a.subject.team : null);
 const row = (a) => ({ image: a.image ? a.image.url : null, team: teamOfRow(a), headline: a.headline, source: 'ESPN', when: a.publishedText, href: a.href });
 const byLeague = (list) => (st.league === 'all' ? list : list.filter((a) => a.league === st.league));
 
@@ -46,14 +47,15 @@ function injuries(m) {
   if (!items.length) return ui.empty(st.league === 'ncaam' || st.league === 'ncaaw' ? 'College teams file no injury report' : 'No injury news right now');
   const rows = items.slice(0, 60).map((i) => {
     const p = i.players[0]; const t = i.teams[0] || null;
-    const team = t ? { logo: t.logo, short: t.label, name: t.label } : null;
+    const team = t ? { logo: t.logo, short: t.label, name: t.label, color: t.color || null, altColor: t.altColor || null } : null;
+    /* no player: the team's logo, else the league's mark, on the soft disc (never an empty grey circle) */
     return key(i.id, ui.newsInjuryRow({
-      player: p ? { photo: p.photo || null, name: { full: p.label } } : null, team, lead: p ? null : team,
+      player: p ? { photo: p.photo || null, name: { full: p.label } } : null, team, lead: p && p.photo ? null : team || { league: i.league },
       name: p ? p.label : t ? t.label : i.headline, status: i.status || i.kindText, severe: (i.severity || 0) >= 4 || /^out/i.test(i.status || ''),
       note: i.source === 'wire' ? i.headline : i.description, when: i.publishedText, href: i.href,
     }));
   });
-  return html`<div class="nw-cards">${ui.card({ title: 'Injuries and lineups', flush: true, body: html`<div class="ir-l">${rows}</div>` })}</div>`;
+  return html`<div class="nw-cards">${ui.card({ title: 'Injuries', flush: true, body: html`<div class="ir-l">${rows}</div>` })}</div>`;
 }
 
 function recruiting(m) {

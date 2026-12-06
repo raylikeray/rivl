@@ -4,7 +4,7 @@ import { html, nothing, key } from '../../core/html.js';
 import { logo } from './util.js';
 import { glyph } from './glyphs.js';
 import { followButton } from './chrome.js';
-import { matchRow } from './games.js';
+import { matchRow, leagueMark } from './games.js';
 import { secTitle } from './blocks.js';
 import { avatar } from './avatar.js';
 import { teamStyle } from '../../ui/color.js';
@@ -76,9 +76,11 @@ export function filterSheet({ items, onToggle = null, onDone = null }) {
 }
 
 /** injuryRow({player, team, name, status, severe, note, when, href}): FotMob's compact report row inside a card. */
-export const injuryRow = (i) => html`<a class="ir" href=${i.href || null}>${i.lead ? html`<span class="ir-lg">${logo(i.lead, 'list')}</span>` : avatar(i.player, i.team, 'm')}
+/* lead: a team ({logo}) or a league ({league}) drawn on a soft disc where a player's photo would be */
+const lead = (l) => html`<span class="ir-lg">${l.logo ? logo(l, 'list') : leagueMark(l.league, 'list')}</span>`;
+export const injuryRow = (i) => html`<a class="ir" href=${i.href || null}>${i.lead ? lead(i.lead) : avatar(i.player, i.team, 'm')}
   <span class="ir-b"><span class="ir-top"><span class="ir-n">${i.name}</span>${i.when ? html`<span class="ir-w">${i.when}</span>` : nothing}</span>
-    <span class="ir-meta">${i.team && !i.lead ? html`${logo(i.team, 'flag')}<span class="ir-tm">${i.team.short || i.team.name || i.team.label}</span>` : nothing}${i.status ? html`<span class=${'ir-st' + (i.severe ? ' is-out' : '')}>${i.status}</span>` : nothing}</span>
+    <span class="ir-meta">${i.team && (i.player || !i.lead) ? html`${logo(i.team, 'flag')}<span class="ir-tm">${i.team.short || i.team.name || i.team.label}</span>` : nothing}${i.status ? html`<span class=${'ir-st' + (i.severe ? ' is-out' : '')}>${i.status}</span>` : nothing}</span>
     ${i.note ? html`<span class="ir-note">${i.note}</span>` : nothing}</span></a>`;
 
 /** recruitCard({first, last, when, rank, to, flip, photo, href}): FotMob's Top transfers card for a commitment:
