@@ -1851,7 +1851,7 @@
     const lg = d && d.leagues && d.leagues[0] || {};
     const cal = (lg.calendar || []).map(x => typeof x === 'string' ? x : x && (x.startDate || x.date) || '').filter(Boolean).map(x => String(x).slice(0, 10)).sort();
     const name = lg.season && lg.season.type && lg.season.type.name || '';
-    const phase = /post/i.test(name) ? 'Playoffs' : /pre/i.test(name) ? 'Preseason' : /off/i.test(name) ? 'Off-season' : '';
+    const phase = /post/i.test(name) ? 'Playoffs' : /pre/i.test(name) ? 'Preseason' : /off/i.test(name) ? 'Off season' : '';
     return { cal, phase };
   }
 

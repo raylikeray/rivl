@@ -20,7 +20,7 @@
       key: 'wnba', tuneAt: 40, sport: 'basketball', path: 'basketball/wnba', logo: 'wnba', label: 'WNBA', short: 'WNBA', tag: 'WNBA', noun: 'WNBA',
       sbParams: '&limit=50', standingsMode: 'league', hasRankings: false, hasInjuries: true, hasTransactions: true,
       minutes: 40, periods: 4, sd: 11, hca: 2.0, b2b: 1.5, k: 22, eloPerPoint: 26,
-      seasonStart: '2026-05-01', playoffLine: [8], verb: 'tips', favs: [], home: null, offseason: 'The WNBA is in its off-season; the schedule returns in May.'
+      seasonStart: '2026-05-01', playoffLine: [8], verb: 'tips', favs: [], home: null, offseason: 'The WNBA is in its off season; the schedule returns in May.'
     },
     ncaam: {
       key: 'ncaam', tuneAt: 150, sport: 'basketball', path: 'basketball/mens-college-basketball', logo: 'ncaa', label: 'NCAA M', short: 'NCAA M', tag: 'NCAAM', noun: "men's college basketball",

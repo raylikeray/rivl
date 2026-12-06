@@ -1936,6 +1936,25 @@ def hide_scores(browser):
     ctx.close()
 
 
+def off_season(browser):
+    """One spelling, "off season", everywhere (Games said "off-season")."""
+    tag = '[off season]'
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, reduced_motion='reduce')
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE + '#today/wnba')
+    settle(page)
+    seen = []
+    for h in ['#today/wnba', '#today/unrivaled', '#today', '#stats/wnba', '#news']:
+        go(page, h); page.wait_for_timeout(300)
+        t = page.evaluate("document.getElementById('main').textContent")
+        seen.append((h, 'off season' in t.lower()))
+        check(not re.search(r'off-season|offseason', t, re.I), tag + ' %s: no "off-season" or "offseason"' % h)
+    check(any(x for _, x in seen), tag + ' "off season" shows somewhere: %r' % seen)
+    errors_clear(log, tag)
+    ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -1973,6 +1992,7 @@ def main():
 
         r2_feeds(b)
         hide_scores(b)
+        off_season(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

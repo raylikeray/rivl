@@ -57,7 +57,7 @@ function fixtureFeeds(gsum) {
       ...real,
     ] },
     wnba: { articles: [
-      made(990201, 'Story', 'Aces bring back their core for another title run', 'Las Vegas kept its starting five together after a busy week of offseason moves.', 240,
+      made(990201, 'Story', 'Aces bring back their core for another title run', 'Las Vegas kept its starting five together after a busy week of off season moves.', 240,
         [cat.league('WNBA'), cat.team(17, 'Las Vegas Aces')]),
     ] },
     ncaam: { articles: [
