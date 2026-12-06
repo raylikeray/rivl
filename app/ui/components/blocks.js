@@ -48,7 +48,7 @@ export const factsGrid = (items) => html`<dl class="facts">${items.filter((i) =>
   <div class="fact"><dd class="fact-v">${i.value}</dd><dt class=${i.sub ? 'vh' : 'fact-l'}>${i.label}</dt>${i.sub ? html`<dd class="fact-l">${i.sub}</dd>` : nothing}</div>`)}</dl>`;
 
 /** statCard({title, mark, items:[{label, value, pill}]}): the league season card, three numbers, one in a pill. */
-export const statCard = ({ title, mark = null, items, href = null }) => card({ title, mark, href, body: html`<dl class="sc">${items.map((i) => html`
+export const statCard = ({ title, mark = null, items, href = null, aside = null }) => card({ title, mark, href, aside, body: html`<dl class="sc">${items.map((i) => html`
   <div class="sc-i"><dd class=${'sc-v' + (i.pill ? ' sc-pill' : '')}>${i.value == null ? '-' : i.value}</dd><dt class="sc-l">${i.label}</dt>${i.sub ? html`<dd class="sc-s">${i.sub}</dd>` : nothing}</div>`)}</dl>` });
 
 /** topPlayers({title, href, cards:[{label, first:{player, team, value}, rest:[{player, team, value, href}], href}]})
