@@ -1,6 +1,6 @@
 // Following tab and Settings pieces (round 4 mockups, sections 6 and 13): the page title with Edit, section titles
-// with a count, the team tile (team colour, watermark logo, game strip), the player card (photo on team colour, ghost
-// number), story and injury rows, the Edit sheet, the empty state, and Settings' grouped rows with coloured icons.
+// with a count, the team tile (team colour, a crisp logo, game strip; round 5: no watermark), the player card (photo on
+// team colour, nothing faded behind it), story and injury rows, the Edit sheet, the empty state, and Settings' grouped rows with coloured icons.
 import { html, nothing, key } from '../../core/html.js';
 import { teamStyle } from '../../ui/color.js';
 import { cutoutOk } from '../../ui/photo.js';
@@ -49,8 +49,7 @@ export const followRail = (items, label) => html`<div class="fw-rail" role="list
     record, and the strip at the foot with its live or next game (LIVE badge, opponent, score or time). right may be a
     control (Hide scores' "Tap to show score"). */
 export function followTeamTile({ team, record = null, live = false, left = null, right = null, href = null, label = null, game = null }) {
-  const body = html`<span class="fw-tt-wm" aria-hidden="true">${logo(team, 'big', { onTeam: true })}</span>
-    <span class="fw-tt-lg">${logo(team, 'list', { onTeam: true })}</span>
+  const body = html`<span class="fw-tt-lg">${logo(team, 'list', { onTeam: true })}</span>
     <span class="fw-tt-n">${rowName(team)}</span>
     ${record ? html`<span class="fw-tt-r">${record}</span>` : nothing}
     <span class="fw-tt-g">${live ? html`<span class="fw-live">LIVE</span>` : nothing}${left ? html`<span class="fw-tt-gl">${left}</span>` : nothing}${right ? html`<span class="fw-tt-gr">${right}</span>` : nothing}</span>`;
@@ -59,13 +58,11 @@ export function followTeamTile({ team, record = null, live = false, left = null,
 }
 
 /** followPlayerCard({player, team, number, sub, line, when, live, href, extra}): a followed player: a large photo on the
-    team colour (a clean cut-out stands on the panel's bottom edge; any other picture sits in a circle), the ghost jersey
-    number, then name, team and position, and one line (live in red with the dot, else the last game). */
+    team colour (a clean cut-out stands on the panel's bottom edge; any other picture sits in a circle), then name, team and position, and one line (live in red with the dot, else the last game). */
 export function followPlayerCard({ player, team = null, number = null, sub = null, line = null, when = null, live = false, href = null, extra = null, game = null }) {
   const name = typeof player.name === 'string' ? player.name : player.name.full;
   const face = { photo: player.photo, name: typeof player.name === 'string' ? { full: player.name, initials: player.initials } : player.name, jersey: number };
   const body = html`<span class="fw-pp-pic tc" style=${teamStyle(team)}>
-      ${number ? html`<span class="fw-pp-no" aria-hidden="true">${number}</span>` : nothing}
       ${player.photo && cutoutOk(player.photo)
         ? html`<img class="fw-pp-cut" src=${player.photo} alt="" width="600" height="436" loading="lazy" decoding="async" @error=${hide}>`
         : html`<span class="fw-pp-disc">${avatar(face, team, 'xl', { ring: true })}</span>`}

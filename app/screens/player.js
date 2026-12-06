@@ -1,5 +1,5 @@
 /* Player page (#player/<lk>/<id>[/<section>]): header Option A (round 4: the whole band in the team's colour, the cut-out
-   large at the right, the jersey number ghosted behind, the season line and the tabs in the band), text tabs Profile,
+   large at the right, the season line with the RIVL rating badge and the tabs in the band), text tabs Profile,
    Games, Stats, Career (Videos when there are clips). Profile carries the Player traits hexagon for the NBA and the WNBA
    (models/player.js traits). page() is shared with Unrivaled players (screens/unrivaled.js). */
 import { html, nothing } from '../core/html.js';
@@ -94,7 +94,6 @@ function profile(m, ctx) {
     ${ui.card({ body: ui.factsGrid(facts(id)) })}
     ${seasonCard(m, ctx)}
     ${traitsCard({ traits: ctx.traits || null, team: id.team, open: !!(ctx.getState && ctx.getState('traitsTip')), onToggle: () => { ctx.setState({ traitsTip: !ctx.getState('traitsTip') }); ctx.update(); } })}
-    ${m.rating && m.rating.overallText ? ui.statCard({ title: 'RIVL rating', items: [{ label: 'Overall', value: m.rating.overallText, pill: true }], href: ctx.sectionHref('stats') }) : nothing}
     ${lastGames(m, ctx)}
     ${gameCard(m)}
     ${m.injury ? injuryCard(m.injury) : nothing}
@@ -118,7 +117,7 @@ function stats(m) {
   if (s.averages.length) parts.push(ui.statCard({ title: ['Season averages', s.label].filter(Boolean).join(' '), mark: ui.leagueMark(m.league), aside: s.gamesText,
     items: s.averages.filter((a) => a.key !== 'gp').map((a) => ({ label: a.label, value: a.text })) }));
   if (r) {
-    parts.push(ui.card({ title: 'RIVL rating', aside: r.scale ? 'Scale ' + r.scale : null, body: html`
+    parts.push(ui.card({ title: 'RIVL rating', id: 'pf-rating', aside: r.scale ? 'Scale ' + r.scale : null, body: html`
       <dl class="sc"><div class="sc-i"><dd class="sc-v sc-pill">${r.overallText || '-'}</dd><dt class="sc-l">Overall</dt></div>${r.position ? html`<div class="sc-i"><dd class="sc-v">${r.position.charAt(0).toUpperCase() + r.position.slice(1)}</dd><dt class="sc-l">Position</dt></div>` : nothing}</dl>
       ${r.summary ? html`<p class="pf-note">${r.summary}</p>` : nothing}
       <p class="pf-note" data-rating-about>RIVL's own rating: one number${r.scale ? ' from ' + r.scale : ''}, built from the box score. It blends this season with last season and holds small samples near the position average.</p>
@@ -171,8 +170,13 @@ export function page(m, ctx) {
   const sel = secs.some((s) => s.key === ctx.section && s.available !== false) ? ctx.section : 'profile';
   const body = sel === 'games' ? games(m) : sel === 'stats' ? stats(m) : sel === 'career' ? career(m, ctx) : sel === 'videos' ? videos(m) : profile(m, ctx);
   return html`<div class="pf">
-    ${playerHeaderA({ player: face(id.player), team: id.team, position: id.position, number: id.number, stats: bandStats(m), sections: secs, selected: sel, onPick: ctx.onSection, following: ctx.following, onFollow: ctx.onFollow, back: ctx.back })}
+    ${playerHeaderA({ player: face(id.player), team: id.team, position: id.position, number: id.number, stats: bandStats(m), rating: m.rating && m.rating.overallText && ctx.sectionHref ? { text: m.rating.overallText, href: ctx.sectionHref('stats'), onClick: ctx.onRating || null } : null, sections: secs, selected: sel, onPick: ctx.onSection, following: ctx.following, onFollow: ctx.onFollow, back: ctx.back })}
     <div class="stack">${body}</div></div>`;
+}
+
+function toRating(tries = 20) {
+  requestAnimationFrame(() => { const c = document.getElementById('pf-rating');
+    if (c) c.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); else if (tries > 0) toRating(tries - 1); });
 }
 
 export function view(route, app) {
@@ -189,6 +193,8 @@ export function view(route, app) {
   return page(m, {
     traits: pool && pool.data ? traitsModel(pool.data, { league: lk, id: String(id) }) : null,
     section, back,
+    /* the RIVL badge: Stats, scrolled to the rating card (a section change keeps the scroll, so it is set here) */
+    onRating: (e) => { e.preventDefault(); app.navigate(app.href('player', { league: lk, id, section: 'stats' }), { replace: true }); toRating(); },
     onSection: (k) => app.navigate(app.href('player', { league: lk, id, section: k === 'profile' ? undefined : k }), { replace: true }),
     sectionHref: (k) => app.href('player', { league: lk, id, section: k }),
     following: follows.hasPlayer(lk, id),

@@ -27,9 +27,8 @@
 .fw-tt { position: relative; overflow: hidden; display: flex; flex-direction: column; width: var(--fw-tile-w); height: var(--fw-tile-h); padding: var(--s3); border-radius: var(--fw-r);
   background: linear-gradient(160deg, var(--team), var(--team-deep)); color: var(--team-ink); }
 .fw-tt:active, .fw-pp:active { opacity: var(--press); }
-.fw-tt-wm { position: absolute; right: var(--fw-wm-x); top: var(--fw-wm-y); opacity: var(--fw-wm-o); pointer-events: none; }
-.fw-tt-wm .logo { width: var(--fw-wm); height: var(--fw-wm); }
 .fw-tt-lg { display: flex; position: relative; }
+.fw-tt-lg .logo { width: var(--fw-tt-logo); height: var(--fw-tt-logo); }
 .fw-tt-n { position: relative; margin-top: var(--s2); font-size: var(--t-lead); line-height: var(--lh-body); font-weight: var(--w-heavy); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: normal; }
 .fw-tt-r { position: relative; font-size: var(--t-xs); line-height: var(--lh-xs); opacity: .9; }
 .fw-tt-g { position: absolute; left: var(--s2); right: var(--s2); bottom: var(--s2); display: flex; align-items: center; gap: var(--s-6); min-height: var(--fw-strip-h); padding: var(--s1) var(--s2);
@@ -42,7 +41,6 @@
 .fw-pp { display: flex; flex-direction: column; width: var(--fw-pp-w); border-radius: var(--fw-r); background: var(--card); box-shadow: var(--shadow-card); overflow: hidden; }
 [data-theme="dark"] .fw-pp { box-shadow: none; }
 .fw-pp-pic { position: relative; display: block; height: var(--fw-pp-pic); overflow: hidden; background: linear-gradient(170deg, var(--team), var(--team-deep)); }
-.fw-pp-no { position: absolute; left: var(--s2); top: var(--s1); font-size: var(--fw-no); line-height: 1; font-weight: var(--w-heavy); color: var(--team-ink); opacity: var(--fw-no-o); }
 .fw-pp-cut { position: absolute; bottom: var(--s0); left: 50%; translate: -50% var(--s0); height: var(--fw-pp-cut); width: auto; max-width: none; }
 .fw-pp-disc { position: absolute; inset: var(--s0); display: grid; place-items: center; }
 .fw-pp-disc .av { width: var(--fw-pp-disc); height: var(--fw-pp-disc); }

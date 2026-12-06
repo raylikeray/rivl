@@ -1,5 +1,5 @@
 // Pieces the Stats, Search and Settings screens add to the kit, in FotMob's language: league marks, the season
-// dropdown pill, selection pills, the leader row (photo with a team badge), the iOS switch, FotMob's More-page card,
+// dropdown pill, selection pills, the leader row (a large photo, no badge), the iOS switch, FotMob's More-page card,
 // check rows, Men and Women side by side, the direct-answer card and query chips.
 import { html, nothing, key } from '../../core/html.js';
 import { glyph } from './glyphs.js';
@@ -66,9 +66,10 @@ export function commitLine(r) {
 }
 
 /* ---------- the leader row: FotMob's player stats list ---------- */
-/** face(player, team): the round photo with the team crest on its corner, as FotMob's top stats rows. */
+/** face(player, team): the round photo, large enough to know the face (round 5: no team crest on its corner, it covered
+    faces; the team is in the line under the name). No photo: a clean initials disc of the same size. */
 export function face(player, team, size = 'm') {
-  return html`<span class=${'fbg fbg--' + size}>${avatar(player, team, size === 'l' ? 'm' : 's')}${team && team.logo ? html`<span class="fbg-b">${logo(team, 'xs')}</span>` : nothing}</span>`;
+  return html`<span class=${'fbg fbg--' + size}>${avatar(player, team, 'm')}</span>`;
 }
 /** statRow({rank, player, team, title, sub, value, top, href, lined}): rank, face, name (team under), value; the No. 1
     value sits in a pill in its team's colour (accent when the colour is unknown), as FotMob's top stats. */
@@ -78,7 +79,7 @@ export function statRow({ rank = null, player, team, title, sub = null, value, t
     ${extra ? html`<span class="sr-extra">${extra}</span>` : nothing}
     ${top && team && team.color ? html`<span class="sr-v is-top tc" style=${teamStyle(team)}>${value}</span>` : html`<span class=${'sr-v' + (top ? ' is-top' : '')}>${value}</span>`}`;
   const c = 'sr' + (lined ? ' sr--list' : '') + (compact ? ' sr--top' : '');
-  return href ? html`<a class=${c} href=${href}>${body}</a>` : html`<div class=${c}>${body}</div>`;
+  return href ? html`<a class=${c} href=${href} .rvSeed=${team ? { team } : null}>${body}</a>` : html`<div class=${c}>${body}</div>`;
 }
 
 /** seeAll(href|onClick): FotMob's centred accent "See all" line at a card's foot. */
@@ -132,5 +133,36 @@ export function answerCard({ title, line = null, note = null, sourceText = null,
   const head = html`<div class="card-h"><h2 class="card-t">${title}</h2>${href ? glyph('chevronRight', { cls: 'gly gly--s card-chev' }) : nothing}</div>`;
   return html`<section class="card ans" aria-label=${title}>${href ? html`<a class="card-ha" href=${href}>${head}</a>` : head}
     ${line ? html`<p class="ans-l">${line}</p>` : nothing}${note ? html`<p class="ans-n">${note}</p>` : nothing}
+    ${sourceText ? html`<p class="fnote">${sourceText}</p>` : nothing}</section>`;
+}
+
+/* ---------- Search: the comparison card (round 5) ---------- */
+/** compareCard({what ('players' | 'teams'), sides:[{player | team, team, href}], rows:[{label, values:[{text, best}]}],
+    split ([n, m] names on each side of "vs", or null), basisText, line, note, sourceText, extra})
+    Two sides: photos (or logos) face each other, each stat on one line with its label in the middle and the better
+    value marked. More than two: a table, one column per player, the sides parted by a line. */
+export function compareCard({ what = 'players', sides = [], rows = [], split = null, basisText = null, line = null, note = null, sourceText = null, extra = null, title = 'Comparison' }) {
+  const isTeam = what === 'teams';
+  const nameOf = (s) => (isTeam ? s.team.short || s.team.name : (s.player.name.last || s.player.name.full));
+  const fullOf = (s) => (isTeam ? s.team.displayName || s.team.name : s.player.name.full);
+  const head = (s, big) => html`<a class="cmp-s" href=${s.href || null} aria-label=${fullOf(s)}>
+    ${isTeam ? html`<span class="cmp-lg">${logo(s.team, big ? 'head' : 'list')}</span>` : avatar(s.player, s.team, big ? 'xl' : 'm')}
+    <span class="cmp-n">${big && !isTeam && s.player.name.first ? html`<span class="cmp-fn">${s.player.name.first}</span>` : nothing}<span class="cmp-ln">${nameOf(s)}</span></span>
+    ${!isTeam && s.team ? html`<span class="cmp-t">${big ? logo(s.team, 'xs') : nothing}<span>${s.team.abbr || s.team.short || s.team.name}</span></span>` : nothing}
+    ${isTeam && s.sub ? html`<span class="cmp-t"><span>${s.sub}</span></span>` : nothing}</a>`;
+  const val = (v) => html`<span class=${'cmp-v' + (v && v.best ? ' is-best' : '')}>${v && v.text != null ? v.text : '-'}</span>`;
+  const two = sides.length === 2;
+  const cut = split && split.length === 2 && split[0] + split[1] === sides.length ? split[0] : 0;
+  const body = two
+    ? html`<div class="cmp-top">${head(sides[0], true)}<span class="cmp-vs" aria-hidden="true">vs</span>${head(sides[1], true)}</div>
+      <dl class="cmp-rows">${rows.map((r) => html`<div class="cmp-r"><dd>${val(r.values[0])}</dd><dt>${r.label}</dt><dd>${val(r.values[1])}</dd></div>`)}</dl>`
+    : html`<div class="cmp-x" tabindex="0" role="region" aria-label=${title}><table class=${'cmp-tb cmp-tb--' + sides.length}><caption class="vh">${title}</caption>
+      <thead><tr><th scope="col"><span class="vh">Stat</span></th>${sides.map((s, i) => html`<th scope="col" class=${cut && i === cut ? 'is-cut' : ''}>${head(s, false)}</th>`)}</tr></thead>
+      <tbody>${rows.map((r) => html`<tr><th scope="row">${r.short || r.label}</th>${r.values.map((v, i) => html`<td class=${cut && i === cut ? 'is-cut' : ''}>${val(v)}</td>`)}</tr>`)}</tbody></table></div>`;
+  return html`<section class=${'card cmp' + (two ? ' cmp--two' : '')} aria-label=${title}>
+    ${basisText ? html`<p class="cmp-b">${basisText}</p>` : nothing}
+    ${body}
+    ${extra || nothing}
+    ${line ? html`<p class="cmp-l">${line}</p>` : nothing}${note ? html`<p class="ans-n">${note}</p>` : nothing}
     ${sourceText ? html`<p class="fnote">${sourceText}</p>` : nothing}</section>`;
 }

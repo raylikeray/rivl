@@ -4,16 +4,44 @@
    direct answer card on top and the results grouped under it. A school shows its Men's and Women's programmes side by
    side, labelled. Data: query('search', text) (core/data.js loads next/search.js). */
 import { html, render, nothing, key } from '../core/html.js';
-import { query, peek, subscribe } from '../core/data.js';
+import { query, peek, load, subscribe } from '../core/data.js';
+import * as follows from '../core/follows.js';
+import { buildIndex, localSearch, compareSplit } from '../models/searchindex.js';
+import { team as teamModel } from '../models/team.js';
 import { app as shell, openLayer } from '../core/router.js';
 import * as ui from '../ui/components/index.js';
 import { hides } from '../core/spoiler.js';
-import { search as searchModel, recentSearches, rememberSearch, suggestions, filterGroups, CHIPS } from '../models/search.js';
+import { search as searchModel, goHref, recentSearches, rememberSearch, suggestions, filterGroups, CHIPS } from '../models/search.js';
 
 export const title = 'Search';
 
 const S = { typed: null, asked: '', timer: 0, wired: false, chip: 'all', sheet: null };
-const RECENT = 'v5:xrecent';   // the old app's key, so both apps share recent searches
+const RECENT = 'v5:xrecent';
+const POOL = { stat: 'min', limit: 2000 };   // the same cached answer Player traits uses: every qualified player of a league
+const POOL_LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw'];
+
+/* The local index (round 5): follows and the league lists already in the cache. Rebuilt only when one of them changes,
+   so a keystroke costs one pass over a few hundred names. */
+const IX = { sig: null, list: [] };
+function index() {
+  const pools = POOL_LEAGUES.map((lk) => peek('leaders', lk, POOL));
+  const mine = follows.players(); const ft = follows.teams(); const today = peek('today', {});
+  const fav = new Set(); Object.keys(ft || {}).forEach((lk) => { if (Array.isArray(ft[lk])) ft[lk].forEach((id) => fav.add(lk + ':' + id)); });
+  const sig = [pools, mine.length, fav.size, today];
+  if (IX.sig && sig.every((x, i) => (Array.isArray(x) ? x.every((y, j) => y === IX.sig[i][j]) : x === IX.sig[i]))) return IX.list;
+  IX.sig = sig;
+  IX.list = buildIndex({ players: mine, pools, followedTeams: fav, teams: ((today && today.myTeams) || []).filter((m) => m && m.team).map((m) => ({ team: m.team, followed: true })) });
+  return IX.list;
+}
+/* fetch the two pro leagues' lists when Search opens, off the typing path; they stay cached for 30 minutes */
+let warmed = false;
+function warm() {
+  if (warmed) return; warmed = true;
+  const go = () => ['nba', 'wnba'].forEach((lk) => { if (!peek('leaders', lk, POOL)) load('leaders', lk, POOL).then(repaint, () => {}); });
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 1500 }); else setTimeout(go, 300);
+}
+/* what the network is asked: a nickname's full name when the index knows it ("steph" asks for Stephen Curry) */
+const askFor = (text) => { const t = text.trim(); const l = localSearch(index(), t, 1); return l.expanded || t; };   // the old app's key, so both apps share recent searches
 
 function store() {
   const H = window.HW;
@@ -44,9 +72,9 @@ function setQuery(text, { now = false } = {}) {
   shell.setState({ q: text });
   clearTimeout(S.timer);
   const t = text.trim();
-  if (now || t.length < 2) { S.asked = t.length >= 2 ? t : ''; repaint(); return; }
-  repaint();
-  S.timer = setTimeout(() => { S.asked = S.typed.trim(); repaint(); }, 250);
+  if (now || t.length < 2) { S.asked = t.length >= 2 ? askFor(t) : ''; repaint(); return; }
+  repaint();   // the local matches show in this same frame; the network is asked once typing pauses
+  S.timer = setTimeout(() => { S.asked = askFor(S.typed); repaint(); }, 250);
 }
 
 /* a search model game row in the shape the kit's match row reads (RV's game row) */
@@ -87,18 +115,62 @@ function answerOf(card) {
   return g ? Object.assign({}, card, { line: html`Score hidden ${ui.showScore(g.id)}`, note: null }) : card;
 }
 
-function results(m) {
+/* the rows the local index found, drawn at once */
+function localRows(items) {
+  const f = S.chip === 'teams' ? items.filter((e) => e.kind === 'team') : S.chip === 'players' ? items.filter((e) => e.kind === 'player') : S.chip === 'all' ? items : [];
+  if (!f.length) return nothing;
+  return html`<div class="sg" data-group="local" @click=${(e) => { if (e.target.closest('a[href]')) remember(S.typed.trim()); }}><h3 class="ss-h">Top matches</h3>${ui.card({ flush: true, body: f.map((e) => key(e.key, e.kind === 'team'
+    ? ui.listRow({ lead: { team: e.team }, title: e.name, sub: [e.sub, e.followed ? 'Following' : null].filter(Boolean).join(', '), href: e.href })
+    : ui.statRow({ player: { name: { full: e.name }, photo: e.photo, jersey: null }, team: e.team && e.team.id ? e.team : null, title: e.name, sub: [e.sub, e.followed ? 'Following' : null].filter(Boolean).join(', '), value: e.valueText || '', href: e.href, lined: true }))) })}</div>`;
+}
+const didYouMean = (near) => (near.length ? html`<p class="s-dym" data-dym>Did you mean ${near.map((e, i) => html`${i ? ', ' : ''}<button type="button" class="s-dym-b" @click=${() => setQuery(e.name, { now: true })}>${e.name}</button>`)}?</p>` : nothing);
+
+/* two teams: their last and next meeting, from the first team's schedule (asked for once the comparison is on screen) */
+function meetings(a, b) {
+  const q = query('team', a.team.league, a.team.id);
+  const m = q && q.data ? teamModel(q.data) : null;
+  if (!m || !Array.isArray(m.schedule)) return nothing;
+  const vs = m.schedule.filter((g) => g.opponent && String(g.opponent.id) === String(b.team.id));
+  const last = vs.filter((g) => g.isFinal).slice(-1)[0], next = vs.find((g) => !g.isFinal && !g.isLive);
+  const when = (g) => [g.dayText, !g.isFinal && g.timeText ? g.timeText : null].filter(Boolean).join(', ');
+  if (!last && !next) return nothing;
+  return html`<div class="cmp-m">${last ? ui.listRow({ title: 'Last meeting', sub: when(last), href: last.href, trail: hides(last) ? 'Score hidden' : [a.team.abbr, last.resultText].filter(Boolean).join(' ') }) : nothing}
+    ${next ? ui.listRow({ title: 'Next meeting', sub: (next.isHome ? 'vs ' : 'at ') + (b.team.short || b.team.name), href: next.href, trail: when(next) }) : nothing}</div>`;
+}
+const CMP_ROWS = ['pts', 'reb', 'ast', 'stl', 'blk', 'fg', 'tp', 'ft', 'gp'];
+const CMP_SHORT = { pts: 'PTS', reb: 'REB', ast: 'AST', stl: 'STL', blk: 'BLK', fg: 'FG%', tp: '3P%', ft: 'FT%', gp: 'GP' };
+function compare(card) {
+  const A = card.data; const teams = A.what === 'teams';
+  const sides = (A.sides || []).map((x) => (teams ? { team: x.team, href: goHref(x.go) } : { player: { name: x.player.name, photo: x.player.photo, jersey: x.player.jersey }, team: x.team, href: goHref(x.go) }));
+  if (sides.length < 2) return ui.answerCard(card);
+  const rows = (A.rows || []).filter((r) => teams || CMP_ROWS.includes(r.key)).map((r) => ({ label: r.label, short: CMP_SHORT[r.key] || r.label, values: r.values }));
+  return ui.compareCard({ what: A.what, title: card.title, sides, rows, split: compareSplit(S.typed), basisText: A.basisText, line: card.line, note: card.note, sourceText: card.sourceText,
+    extra: teams && sides.length === 2 ? meetings(sides[0], sides[1]) : null });
+}
+
+function results(m, local) {
   const run = (c) => setQuery(c.query, { now: true });
   const tapped = (e) => { if (e.target.closest('a[href]')) remember(S.asked); };
-  if (m.error) return ui.card({ body: html`${ui.empty(m.errorText || 'Search did not load')}` });
-  const f = filterGroups(m.groups, S.chip);
+  if (m.error) return html`${localRows(local.items)}${ui.card({ body: html`${ui.empty(m.errorText || 'Search did not load')}` })}`;
+  /* what the local rows already show is not listed twice */
+  const seen = new Set(local.items.map((e) => e.href));
+  const groups = m.groups.map((g) => (g.key === 'players' ? Object.assign({}, g, { items: g.items.filter((p) => !seen.has(p.href)) })
+    : g.key === 'teams' ? Object.assign({}, g, { items: g.items.filter((t) => !(t.kind === 'team' && seen.has(t.side.href))) }) : g)).filter((g) => g.items.length);
+  const f = filterGroups(groups, S.chip);
+  const isCompare = m.card && m.card.kind === 'compare';
+  const nothingAtAll = m.empty && !local.items.length;
+  /* a near miss the network already put right says whom it shows */
+  const cor = m.correctedText || (local.near[0] && m.card && m.card.title === local.near[0].name ? 'Showing ' + local.near[0].name : null);
   return html`
-    ${m.correctedText ? html`<p class="s-cor">${m.correctedText}</p>` : nothing}
-    ${m.card ? html`<div class="ss-ans" @click=${tapped}>${ui.answerCard(answerOf(m.card))}</div>` : nothing}
+    ${cor ? html`<p class="s-cor">${cor}</p>` : nothing}
+    ${isCompare ? html`<div class="ss-ans" @click=${tapped}>${compare(m.card)}</div>` : nothing}
+    ${localRows(local.items)}
+    ${m.card && !isCompare ? html`<div class="ss-ans" @click=${tapped}>${ui.answerCard(answerOf(m.card))}</div>` : nothing}
     ${m.alternatives.length && S.chip === 'all' ? ui.chips(m.alternatives, run, 'Also try') : nothing}
     ${f.groups.map((g) => key(g.key, group(g, tapped)))}
-    ${!m.empty && !f.groups.length ? ui.card({ body: ui.empty(`No ${f.label.toLowerCase()} for "${S.asked}"`) }) : nothing}
-    ${m.empty ? html`${ui.card({ body: ui.empty(`Nothing for "${S.asked}"`) })}
+    ${!m.empty && !f.groups.length && !local.items.length && S.chip !== 'all' ? ui.card({ body: ui.empty(`No ${f.label.toLowerCase()} for "${S.asked}"`) }) : nothing}
+    ${nothingAtAll ? html`${ui.card({ body: ui.empty(`Nothing for "${S.asked}"`) })}
+      ${didYouMean(local.near)}
       ${(m.near || []).length ? html`<h3 class="ss-h">Did you mean</h3>${ui.card({ flush: true, body: m.near.map((n) => ui.listRow({ title: n.label, sub: n.sub, href: n.href })) })}` : nothing}
       ${m.suggestions.length ? ui.chips(m.suggestions, run, 'Try') : nothing}` : nothing}`;
 }
@@ -122,8 +194,11 @@ function recent() {
 function panel(onBack) {
   wire();
   if (S.typed === null) { S.typed = shell.getState('q') || ''; S.asked = S.typed.trim().length >= 2 ? S.typed.trim() : ''; }
+  warm();
   const q = S.asked ? query('search', S.asked) : null;
   const m = q && q.data ? searchModel(q.data) : null;
+  const typed = S.typed.trim();
+  const local = typed ? localSearch(index(), typed) : { items: [], near: [], expanded: null };
   const submit = (e) => { e.preventDefault(); const t = S.typed.trim(); if (t.length >= 2) { remember(t); setQuery(S.typed, { now: true }); } e.currentTarget.querySelector('input').blur(); };
   return html`
     <form class="ss-f" role="search" @submit=${submit}>
@@ -135,7 +210,9 @@ function panel(onBack) {
     <div class="ss-chips" role="tablist" aria-label="Show">${CHIPS.map((c) => html`<button type="button" role="tab" class="ss-chip" data-chip=${c.key}
       aria-selected=${c.key === S.chip ? 'true' : 'false'} @click=${() => { S.chip = c.key; repaint(); }}>${c.label}</button>`)}</div>
     <div class="ss-body">
-      ${!S.asked ? recent() : !q.data ? (q.status === 'error' ? ui.card({ body: ui.empty('Search did not load') }) : ui.card({ flush: true, body: ui.skeleton('list', 4) })) : results(m)}
+      ${!S.asked ? html`${localRows(local.items)}${local.items.length ? nothing : recent()}`
+        : !q.data ? html`${localRows(local.items)}${didYouMean(local.near)}${q.status === 'error' ? ui.card({ body: ui.empty('Search did not load') }) : local.items.length ? nothing : ui.card({ flush: true, body: ui.skeleton('list', 4) })}`
+        : results(m, local)}
     </div>`;
 }
 

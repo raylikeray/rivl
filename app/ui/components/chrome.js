@@ -106,11 +106,13 @@ export function hideAll({ open = true, onToggle = null, note = null }) {
     ${note ? html`<p class="hide-note">${note}</p>` : nothing}</div>`;
 }
 
-/** followButton({following, onToggle, name, kind}): kind 'band' (outlined on a band), 'list' (grey pill, accent text),
-    'cat' (news categories: ink Following, outlined Follow). */
-export function followButton({ following = false, onToggle = null, name = '', kind = 'band' }) {
-  return html`<button class=${'fb fb--' + kind + (following ? ' is-on' : '')} type="button" aria-pressed=${following ? 'true' : 'false'}
-    aria-label=${(following ? 'Following ' : 'Follow ') + name} @click=${onToggle}>${following ? 'Following' : 'Follow'}</button>`;
+/** followButton({following, onToggle, name, kind, disabled}): the one Follow control (round 5). Following: filled (the
+    accent with white ink; on a team band, the band's ink with the team colour) with a check and "Following". Not
+    following: outlined "Follow". kind only sets the size and the surface: 'band' (on a team band), 'list' (a row),
+    'cat' (news categories), 'card' (the quick card's full-width button). */
+export function followButton({ following = false, onToggle = null, name = '', kind = 'band', disabled = false }) {
+  return html`<button class=${'fb fb--' + kind + (following ? ' is-on' : '')} type="button" aria-pressed=${following ? 'true' : 'false'} ?disabled=${disabled}
+    aria-label=${(following ? 'Following ' : 'Follow ') + name} @click=${onToggle}>${following ? glyph('check', { cls: 'gly fb-ck' }) : nothing}<span class="fb-t">${following ? 'Following' : 'Follow'}</span></button>`;
 }
 
 /** bottomBar(active): Games, Stats, Following, Watch, News (round 4). Line icons; the selected one in the accent.

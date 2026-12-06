@@ -24,7 +24,7 @@ export const strip = (items, label = null) => html`<div class="strip" role="list
 
 function lead(l) {
   if (!l) return nothing;
-  if (l.player) return avatar(l.player, l.team, 's');
+  if (l.player) return avatar(l.player, l.team, 'm');
   if (l.team) return logo(l.team, 'list');
   return nothing;
 }
@@ -70,7 +70,7 @@ function topCard({ label, first, rest = [], href = null, photo = 'cutout' }) {
         : p.photo ? html`<span class="tp-photo photo" aria-hidden="true"><img class="shot" src=${p.photo} alt="" width="600" height="436" decoding="async" style=${photoStyle('top')}
         @error=${(e) => { e.currentTarget.hidden = true; }}></span>` : nothing}
     </a>
-    ${rest.map((r) => html`<a class="tp-row" href=${r.href || null}>${avatar(r.player, r.team, 'xs')}<span class="tp-row-n">${r.player.name.full}</span><span class="tp-row-v">${r.value}</span></a>`)}
+    ${rest.map((r) => html`<a class="tp-row" href=${r.href || null}>${avatar(r.player, r.team, 's')}<span class="tp-row-n">${r.player.name.full}</span><span class="tp-row-v">${r.value}</span></a>`)}
     ${href ? html`<a class="tp-all" href=${href}>See all</a>` : nothing}
   </div>`;
 }

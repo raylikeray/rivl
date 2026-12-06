@@ -51,7 +51,7 @@ test('quick card: name, meta, season box, About and up to five seasons, nothing 
   eq(c.name, 'Luka Doncic'); eq(c.metaText.join(' '), 'G #77 LAL'); ok(/^6'6", 230 lb$/.test(c.bodyText[0]) && c.bodyText[1] === '27 yrs', c.bodyText.join(' | '));
   eq(c.stats.map((s) => s.label).join(), 'PTS,REB,AST,FG%'); eq(c.stats[0].text, '36.3'); ok(!/%/.test(c.stats[3].text), 'the label carries the percent sign');
   eq(c.seasonText, '2026-27 season');
-  eq(c.about.map((a) => a.label).join(), 'Birthplace,Draft,Experience', 'no college in the feed, so no College cell');
+  eq(c.about.map((a) => a.label).join(), 'Country,Birthplace,Draft,Experience', 'no college in the feed, so no College cell');
   eq(c.about.find((a) => a.label === 'Draft').text, '2018: Rd 1, Pick 3');
   eq(c.table.columns.join(), 'GP,MIN,PTS,REB,AST'); eq(c.table.rows[0].season, '2026-27'); ok(c.table.rows[0].current);
   eq(c.table.rows[0].cells.join(), '20,36.5,36.3,6.6,7.9');
