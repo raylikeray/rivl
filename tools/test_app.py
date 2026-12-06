@@ -1127,7 +1127,11 @@ def feeds_fixes(browser, motion):
         settle(page)
         page.wait_for_timeout(300)
         sel = page.evaluate("document.querySelector('[data-tab=today] .day[aria-selected=true] .day-l').textContent.trim()")
-        check(sel not in ('Today', 'Yesterday', 'Tomorrow') and page.locator('[data-tab=today] .lc, [data-tab=today] .empty').count() > 0, t + ' the calendar opens a past date (%s)' % sel)
+        # round 5 (stream A's Games): that day's games are league cards with game rows (.lc .mr); a day with none shows the
+        # empty-day card (.nxd) naming that date, not today
+        pd = page.evaluate("""(() => { const r = document.querySelector('[data-tab=today]'); const e = r.querySelector('.nxd-t');
+          return { rows: r.querySelectorAll('.lc .mr[data-game]').length, empty: e ? e.textContent.trim() : null }; })()""")
+        check(sel not in ('Today', 'Yesterday', 'Tomorrow') and (pd['rows'] > 0 or (pd['empty'] and pd['empty'].startswith('No ') and ' on ' in pd['empty'] and 'today' not in pd['empty'])), t + ' the calendar opens a past date (%s: %s)' % (sel, pd))
         check(state(page)['overflow'] <= 0, t + ' no sideways scroll on Games')
         errors_clear(log, t + ' games')
         # M5: posters letterboxed, chips name a team
