@@ -3388,13 +3388,49 @@ def r5_speed(browser):
             else:
                 check(after == cur + 1, '%s %s a full drag lands on the next tab (%s to %s)' % (tag, h, cur, after))
             check(state(page)['overflow'] <= 0, '%s %s no sideways overflow after dragging' % (tag, h))
-        # 5. sheets: a drag down from the grab handle closes the sheet; a nudge does not
-        go(page, '#following')
-        page.wait_for_timeout(300)
-        opened = page.evaluate("(() => { const b = [...document.querySelectorAll('[data-tab=following] button')].find(b => /edit/i.test((b.textContent || '') + (b.getAttribute('aria-label') || ''))); if (b) b.click(); return !!b; })()")
-        if check(opened, tag + ' Following has an Edit control'):
-            page.wait_for_selector('.ov.is-in .ov-sheet')
-            page.wait_for_timeout(350)
+        # 5a. Following (round 5 H: tabs Games, Teams, Players, Leagues): Edit on the Teams grid, and every change in it
+        # (Edit to Done, a move, an unfollow, a follow again from Popular teams) is drawn in the tap itself. ?fx=1 reads
+        # its follows from the fixture, so this runs on real (stored) follows under ?fx=real, as r4_following does.
+        fp = new_page(ctx, log)
+        fp.add_init_script("if (!sessionStorage.getItem('s')) { sessionStorage.setItem('s', '1'); localStorage.setItem('hw:favs', JSON.stringify({ nba: ['13', '2', '25'], wnba: [], ncaam: [], ncaaw: [] })); }")
+        fp.goto(BASE.replace('fx=1', 'fx=real') + '#following')
+        settle(fp)
+        fp.click('[data-tab=following] [role=tab]:has-text("Teams")')
+        fp.wait_for_selector('[data-tab=following] .fw-tile .fw-tile-n', state='attached')
+        fp.wait_for_timeout(400)
+        ed = fp.evaluate("""(() => { const b = [...document.querySelectorAll('[data-tab=following] .fw-st-a')].find(b => b.textContent.trim() === 'Edit'); if (!b) return null;
+          const r = b.getBoundingClientRect(), x = r.left + r.width / 2; let top = r.top, bot = r.bottom;
+          for (let y = r.top + r.height / 2; y > r.top - 30; y--) { const h = document.elementFromPoint(x, y); if (h === b || b.contains(h)) top = y; else break; }
+          for (let y = r.top + r.height / 2; y < r.bottom + 30; y++) { const h = document.elementFromPoint(x, y); if (h === b || b.contains(h)) bot = y; else break; }
+          return { hit: Math.round(bot - top + 1), tag: b.tagName }; })()""")
+        if check(ed, tag + ' Following has an Edit control on the Teams tab'):
+            check(ed['hit'] >= 44 and ed['tag'] == 'BUTTON', '%s the Teams Edit control is a button 44 px to tap (%r)' % (tag, ed))
+            f = fp.evaluate("""() => { const V = '[data-tab=following] '; const names = () => [...document.querySelectorAll(V + '.fw-tile:not(.fw-tile--add) .fw-tile-a')].map(e => e.getAttribute('href'));
+              const btn = (t) => [...document.querySelectorAll(V + '.fw-st-a')].find(b => b.textContent.trim() === t);
+              const out = { tiles0: names() }; btn('Edit').click();
+              out.done = !!btn('Done'); out.moves = document.querySelectorAll(V + '.fw-tile-e').length;
+              const later = document.querySelector(V + '.fw-tile .fw-er-b[aria-label^="Move"][aria-label$="later"]:not([disabled])');
+              if (later) { later.click(); out.moved = names(); }
+              const first = names()[0]; document.querySelector(V + '.fw-tile .fw-star').click();
+              out.gone = first; out.after = names();
+              const row = [...document.querySelectorAll(V + '.fw-pop .fw-row')].find(r => r.querySelector('.fw-row-a').getAttribute('href') === first);
+              out.pop = [...document.querySelectorAll(V + '.fw-pop .fw-row-a')].map(a => a.getAttribute('href')).slice(0, 4);
+              out.popular = !!row && row.querySelector('.fw-star').getAttribute('aria-pressed');
+              if (row) { row.querySelector('.fw-star').click(); out.back = names(); }
+              const d = btn('Done'); if (d) d.click(); out.edit = !!btn('Edit') && !document.querySelectorAll(V + '.fw-tile-e').length;
+              return out; }""")
+            check(f['done'] and f['moves'] >= 2, '%s Edit turns to Done and shows the move arrows in the tap itself (%r)' % (tag, {k: f[k] for k in ['done', 'moves']}))
+            check(f.get('moved') and f['moved'] != f['tiles0'] and sorted(f['moved']) == sorted(f['tiles0']), '%s a move arrow reorders the grid in the tap itself (%r)' % (tag, f.get('moved')))
+            check(f['gone'] not in f['after'] and len(f['after']) == len(f['tiles0']) - 1, '%s a star in the grid unfollows in the tap itself (%r gone)' % (tag, f['gone']))
+            # Popular teams comes from the standings, which ?fx=real does not hold; when it is there the check runs
+            if f.get('pop'): check(f['popular'] == 'false' and f.get('back') and f['gone'] in f['back'], '%s the team waits in Popular teams with an empty star and a tap follows it again at once (%r, %r, %r)' % (tag, f['popular'], f['gone'], f.get('pop')))
+            check(f['edit'], tag + ' Done goes back to Edit and hides the arrows')
+        fp.close()
+        # 5b. sheets: a drag down from the grab handle closes the sheet; a nudge does not (the Games calendar sheet)
+        go(page, '#today')
+        page.click('[data-tab=today] .gb-cal')
+        page.wait_for_timeout(500)
+        if check(page.locator('.ov.is-in .ov-sheet').count() == 1, tag + ' the calendar opens as a sheet'):
             r = page.evaluate("(() => { const b = document.querySelector('.ov-sheet').getBoundingClientRect(); return [Math.round(b.left + b.width / 2), Math.round(b.top + 8), Math.round(b.height)]; })()")
             mid = page.evaluate(HOLD, [r[0], r[1], r[0], r[1] + 40, True, 400])
             page.wait_for_timeout(500)
@@ -3404,7 +3440,7 @@ def r5_speed(browser):
             page.evaluate(HOLD, [r[0], r[1], r[0], r[1] + int(r[2] * 0.6), True, 30])
             page.wait_for_timeout(900)
             check(page.locator('.ov').count() == 0, tag + ' a drag down past a third closes the sheet')
-            check(page.evaluate("history.state && history.state.ov") is None and state(page)['page'] == 'following', tag + ' closing by drag pops the sheet entry and stays on the page')
+            check(page.evaluate("history.state && history.state.ov") is None and state(page)['page'] == 'today', tag + ' closing by drag pops the sheet entry and stays on the page')
         # 6. Watch: fill from the first frame; talk clips whole; the rule reads the clip's own data
         go(page, '#watch')
         page.wait_for_selector('[data-tab=watch] .wv')
