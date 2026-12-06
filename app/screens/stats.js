@@ -294,14 +294,17 @@ export function view(route, app) {
     S.lastLeague = pill;
   }
   const cat = route.params.cat;
-  const pills = statsPills(pill).map((p) => ({ key: p.key, label: p.label, name: p.name }));
+  /* colleges publish no injury reports: Injuries has no NCAAM or NCAAW pill (as News had) */
+  const noInj = S.section === 'injuries' && /^ncaa/.test(pill);
+  const pills = statsPills(pill).map((p) => ({ key: p.key, label: p.label, name: p.name })).filter((p) => !(S.section === 'injuries' && /^ncaa/.test(p.key)));
   const pickLeague = (k) => app.navigate(app.href('stats', { league: k === 'all' ? undefined : k }), { replace: true });
   const pickSection = (k) => { S.section = k; if (cat) app.navigate(app.href('stats', { league: pill === 'all' ? undefined : pill }), { replace: true }); else app.update(); };
   let body;
   if (cat && pill !== 'all' && S.section === 'leaders') body = fullList(pill, cat, app);
   else if (S.section === 'standings') body = standingsView(pill, app);
   else if (S.section === 'recruits') body = html`${newsSection('recruiting', 'all', app)}${recruitsView(pill, app)}`;
-  else if (S.section === 'news' || S.section === 'injuries') body = newsSection(S.section === 'news' ? 'latest' : 'injuries', pill, app);
+  else if (S.section === 'news') body = newsSection('latest', pill, app);
+  else if (S.section === 'injuries') body = newsSection('injuries', noInj ? 'all' : pill, app);   // a college pick falls back to All here
   else body = pill === 'all' ? leadersAllView(app) : leadersLeagueView(pill, app);
   /* round 5: no Unrivaled pill. The WNBA pill shows WNBA, then Unrivaled under its own heading */
   if (pill === 'wnba' && !cat && (S.section === 'leaders' || S.section === 'standings')) {
@@ -312,7 +315,7 @@ export function view(route, app) {
     ${ui.topBand({ title: 'Stats' })}
     ${ui.bandTabs(SECTIONS, S.section, { onPick: pickSection, label: 'Stats sections' })}
     <div class="stack">
-      ${S.section === 'recruits' ? nothing : ui.leaguePills(pills, leaguePill(pill), pickLeague)}
+      ${S.section === 'recruits' ? nothing : ui.leaguePills(pills, noInj ? 'all' : leaguePill(pill), pickLeague)}
       ${cat && S.section === 'leaders' && pill !== 'all' ? html`<a class="crumb" href=${app.href('stats', { league: leaguePill(pill) })}>${ui.glyph('back', { cls: 'gly gly--s' })}All ${pill === 'unrivaled' ? 'WNBA and Unrivaled' : pills.find((p) => p.key === pill).name} leaders</a>` : nothing}
       ${body}
     </div></div>`;

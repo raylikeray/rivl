@@ -475,7 +475,7 @@
 @layer tokens {
   :root, [data-theme="light"] {
     --tb-bg: var(--accent-l); --tb-ink: #FFFFFF; --tb-ink-off: rgb(255 255 255 / .86); --tb-field: #FFFFFF; --tb-field-ink: #5F6470; --tb-mag: #262626;
-    --tb-row: 60px; --tb-field-h: 42px; --tb-field-pad: 14px; --tb-mag-s: 22px; --t-tb: 1.0625rem; --tb-tabs-h: 46px;
+    --tb-row: 60px; --tb-field-h: 42px; --tb-field-pad: 14px; --tb-mag-s: 22px; --t-tb: 1.0625rem; --tb-tabs-h: 44px;
     --fb-bg: #FFFFFF; --fb-line: rgb(0 0 0 / .06); --fb-shadow: 0 6px 22px rgb(0 0 0 / .16); --fb-cap: #E6EEFC; --fb-on: var(--accent-l); --fb-off: #5E5E5E;
     --fb-h: 64px; --fb-in: 12px; --fb-low: 8px; --fb-r: 32px; --fb-cap-in: 5px; --fb-max: 480px; --fb-ico: 26px; --t-fb: 0.75rem; --lh-fb: 0.875rem; --fb-gap: 3px;
     --fb-sx: .76; --fb-sy: .8; --fb-ico-dy: 13px; --d-fb: 200ms;
