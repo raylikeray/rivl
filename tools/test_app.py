@@ -2935,7 +2935,7 @@ def r4_shell_games(browser):
         check(len(rows['live']) >= 1 and all(a <= 12 and b <= 12 and 0 <= c <= 2 and hue(d) is not None and (hue(d) < 20 or hue(d) > 340) and hue(e) is not None and (hue(e) < 20 or hue(e) > 340) for a, b, c, d, e in rows['live']), tag + ' live: the clock in red over the score, both red and centred between the teams (round 5 V, X) %s' % rows['live'])
         check(rows['mine'] == 0 and rows['follow'] <= 1, tag + ' no My teams or My players blocks on Games; at most the one Following card (round 5)')
         check(rows['rows'] > 0 and rows['rows'] == rows['total'], tag + ' every game of the day is listed once (%d rows, %d games)' % (rows['rows'], rows['total']))
-        check([c for c in rows['cards'] if c != 'Following'][:1] == ['NBA'] and rows['cards'].index('Following') == 0 and not rows['heads'], tag + ' one card per league, no game count in the header (Sofascore, round 5 J) %s %s' % (rows['cards'], rows['heads']))
+        check([c for c in rows['cards'] if c != 'Following'][:1] == ['NBA'] and rows['cards'].index('Following') == 0 and all(h in ('USA', 'NCAA Men', 'NCAA Women') for h in rows['heads']), tag + ' one card per league, no game count in the header, only the scope at its right (round 5 X, the Unrivaled hub) %s %s' % (rows['cards'], rows['heads']))
         # 3. Live pill on
         page.click('[data-tab=today] .livep'); page.wait_for_timeout(250)
         lv = page.evaluate("""(() => { const root = document.querySelector('[data-tab=today]'); const p = root.querySelector('.livep');
@@ -2943,7 +2943,7 @@ def r4_shell_games(browser):
             note: (root.querySelector('.liveonly-n') || {}).textContent || '', heads: [...root.querySelectorAll('.lc--one .lc-k')].map(t => t.textContent) }; })()""")
         check(lv['on'] == 'true' and re.match(r'^Live ?\d+$', lv['text']) and hue(lv['bg']) is not None and (hue(lv['bg']) < 20 or hue(lv['bg']) > 340), tag + ' Live on is filled red with the live count (round 5) (%s, %s)' % (lv['text'], lv['bg']))
         check(lv['rows'] == lv['live'] and lv['live'] >= 1 and int(re.sub(r'\D', '', lv['text'])) == lv['live'], tag + ' only live games are listed (%d of %d)' % (lv['live'], lv['rows']))
-        check('Tap Live again to see all %d' % rows['total'] in lv['note'] and all(re.match(r'^\d+ live$', h) for h in lv['heads']), tag + ' it says how to see all games (%s)' % lv['note'])
+        check('Tap Live again to see all %d' % rows['total'] in lv['note'] and all(re.match(r'^\d+ live$', h) or h in ('USA', 'NCAA Men', 'NCAA Women') for h in lv['heads']), tag + ' it says how to see all games; a card head shows its scope or a live count (round 5 X) (%s, %s)' % (lv['note'], lv['heads']))
         check(state(page)['overflow'] <= 0, tag + ' no sideways overflow with Live on')
         page.click('[data-tab=today] .livep'); page.wait_for_timeout(200)
         check(page.evaluate("document.querySelectorAll('[data-tab=today] .lc--one:not(.lc--following) .sr').length") == rows['rows'], tag + ' Live off brings every game back')
@@ -3078,7 +3078,7 @@ def r4_shell_games(browser):
     page = new_page(ctx, log)
     page.goto(BASE + '#today'); settle(page); page.wait_for_timeout(900)
     c = page.evaluate("""(() => { const out = {}; for (const k of ['ncaam', 'ncaaw']) { const card = document.querySelector('[data-tab=today] .lc--' + k); if (!card) { out[k] = null; continue; }
-      out[k] = { head: card.querySelector('.lc-sc').textContent, secs: [...card.querySelectorAll('.lc-st')].map(s => s.textContent), more: [...card.querySelectorAll('.lc-more')].map(b => b.textContent.trim()), rows: card.querySelectorAll('.sr').length, top: Math.round(card.getBoundingClientRect().top) }; }
+      out[k] = { head: (card.querySelector('.lc-sc, .lc-h--band .lc-k') || {}).textContent, secs: [...card.querySelectorAll('.lc-st')].map(s => s.textContent), more: [...card.querySelectorAll('.lc-more')].map(b => b.textContent.trim()), rows: card.querySelectorAll('.sr').length, top: Math.round(card.getBoundingClientRect().top) }; }
       out.order = [...document.querySelectorAll('[data-tab=today] .lc--one .lc-t')].map(t => t.textContent); out.split = document.querySelectorAll('[data-tab=today] .lc--split').length; return out; })()""")
     check(c['order'].index("Men's college") < c['order'].index("Women's college") and c['split'] == 0, tag + " Men's then Women's, one card each %s" % c['order'])
     OPEN = ['My teams', 'Top 25', 'ACC', 'Big Ten', 'Big 12', 'SEC', 'Big East']
@@ -3638,7 +3638,7 @@ def r5_games(browser):
           const bar = document.querySelector('#tabbar'), a = bar.querySelector('a');
           return { first: cards[0] && cards[0].querySelector('.lc-t').textContent, folRows: fol ? [...fol.querySelectorAll('.sr')].map(r => [r.dataset.game, r.classList.contains('sr--live')]) : [],
             ids: [...root.querySelectorAll('.lc--one:not(.lc--following) .sr')].map(r => r.dataset.game),
-            name: Math.min(...rows.map(r => px(r.querySelector('.sr-n'), 'fontSize'))), score: Math.min(...[...root.querySelectorAll('.lc--one .sr-v')].map(e => px(e, 'fontSize'))),
+            name: Math.min(...rows.flatMap(r => [...r.querySelectorAll('.sr-n:not(.is-small):not(.is-xsmall)')]).map(e => px(e, 'fontSize'))), stepped: Math.min(99, ...rows.flatMap(r => [...r.querySelectorAll('.sr-n.is-small, .sr-n.is-xsmall')]).map(e => px(e, 'fontSize'))), score: Math.min(...[...root.querySelectorAll('.lc--one .sr-v')].map(e => px(e, 'fontSize'))),
             rec: Math.min(...[...root.querySelectorAll('.lc--one .sr-s, .lc--one .sr-d, .lc--one .sr-rank')].map(e => px(e, 'fontSize'))),
             logo: Math.min(...[...root.querySelectorAll('.lc--one .sr .logo')].map(e => e.getBoundingClientRect().width)), rowH: Math.min(...rows.map(h)),
             cut: [...root.querySelectorAll('.lc--one .sr-n')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent),
@@ -3657,12 +3657,12 @@ def r5_games(browser):
         lives = [l for _, l in m['folRows']]
         check(lives == sorted(lives, reverse=True), tag + ' live games first in Following')
         check(all(i in m['ids'] for i, _ in m['folRows']), tag + ' followed games still sit in their league below')
-        check(m['name'] >= 16.5 and m['score'] >= 16.5 and m['rec'] >= 12, tag + ' Sofascore sizes (round 5 S): names %s px, scores %s px, status and ranks %s px (16.5, 16.5, 12 small labels)' % (m['name'], m['score'], m['rec']))
+        check(m['name'] >= 16.5 and m['stepped'] >= 13 and m['score'] >= 16.5 and m['rec'] >= 12, tag + ' Sofascore sizes (round 5 S): names %s px (a long one steps down to %s, never under 13, before any ellipsis: round 5 X), scores %s px, status and ranks %s px' % (m['name'], m['stepped'], m['score'], m['rec']))
         check(m['logo'] >= 24 and m['rowH'] >= 59, tag + ' Unrivaled-hub rows (round 5 X): 24 px logos (%s), rows 59 px or taller (%s)' % (m['logo'], m['rowH']))
         check(not m['cut'], tag + ' no team name is cut %s' % m['cut'])
         check(m['gap'] >= 8, tag + ' Sofascore space between league cards, 8 px (%d)' % m['gap'])
-        check(all(a >= 16 and b >= 700 and c >= 28 and d >= 56 and e == m['cardBg'] for a, b, c, d, e in m['head']), tag + ' Sofascore league header (round 5 J): 16 px bold title, 28 px or larger mark, no coloured band, on the white card %s' % m['head'])
-        check(len(m['ncaa']) >= 1 and all(a >= 28 and _lum_css(b) > 0.9 for a, b in m['ncaa']), tag + ' the NCAA mark is 28 px on a white disc %s' % m['ncaa'])
+        check(all(a >= 16 and b >= 700 and c >= 24 and d >= 44 and e != m['cardBg'] for a, b, c, d, e in m['head']), tag + ' the Unrivaled hub\'s card head (round 5 X): 16.5 px bold title, 24 px mark, a light grey band apart from the white card, 48 px tall %s' % m['head'])
+        check(len(m['ncaa']) >= 1 and all(a >= 24 and _lum_css(b) > 0.9 for a, b in m['ncaa']), tag + ' the NCAA mark is 24 px on a white disc %s' % m['ncaa'])
         check([p[0] for p in m['pills']] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'] and all(p[1] >= 12 and p[2] >= 44 for p in m['pills']) and m['fit'] == '', tag + ' league strip (round 5 X): All, NBA, WNBA, NCAAM, NCAAW, names only (no counts), 12.5 px labels as Sofascore\'s sport strip, 48 px tall, no Unrivaled, no grey pill row %s %s' % (m['pills'], m['fit']))
         b = m['bar']
         # round 5 K: Sofascore's floating pill at its measured size: 60 px, 20 px icons, 11 px labels, 8 px above the bottom; the page leaves room for the pill and the gap under it
