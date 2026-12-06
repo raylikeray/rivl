@@ -293,7 +293,7 @@ a.sq:active, a.lr:active, a.ij:active { background: var(--row-hi); }
 /* recent form */
 .rf { padding: var(--s4) var(--s3); }
 .rf-t { text-align: center; font-size: var(--t-sec); font-weight: var(--w-bold); }
-.rf-g { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--s2); margin-top: var(--s4); }
+.rf-g { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--s1); margin-top: var(--s4); }
 .rf-i { display: grid; justify-items: center; gap: var(--s3); }
 .rf-c { display: grid; place-items: center; width: var(--full); height: var(--rf-chip-h); border-radius: var(--r-chip); font-size: var(--t-rf); font-weight: var(--w-bold); color: var(--on-chip); white-space: nowrap; letter-spacing: var(--track-tight); }
 .rf-c--W { background: var(--rf-win); } .rf-c--L { background: var(--rf-loss); }

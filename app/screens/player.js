@@ -296,7 +296,7 @@ export function view(route, app) {
   const pool = section === 'info' && TRAIT_LEAGUES.includes(lk) ? query('leaders', lk, { stat: 'min', limit: 2000 }) : null;
   return page(m, {
     traits: pool && pool.data ? traitsModel(pool.data, { league: lk, id: String(id) }) : null,
-    section, back, shotsLeague: lk, shotsId: id,
+    section, back, shotsLeague: lk, shotsId: id, compareHref: '#compare/' + id,   // stream Q's Compare screen
     onSection: (k) => app.navigate(app.href('player', { league: lk, id, section: k === 'season' ? undefined : k }), { replace: true }),
     sectionHref: (k) => app.href('player', { league: lk, id, section: k }),
     following: follows.hasPlayer(lk, id),
