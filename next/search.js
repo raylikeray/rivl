@@ -311,7 +311,7 @@ function returnText(st, ymd) {
   const t = today(), d = RV.fmt.whenDay(ymd);
   if (ymd < U.addDays(t, -1)) return `No new date (was ${d.date})`;
   if (ymd > U.addDays(t, 150)) return 'Not before next season';
-  return `Back around ${d.date}`;
+  return `Out until about ${d.date}`;   // minor 9: never "Back, Back ..." after a body part named Back
 }
 function injPlayer(L, x, C, ppg, logAll) {
   const a = x.athlete || {}, det = x.details || {}, st = String(x.status || '');

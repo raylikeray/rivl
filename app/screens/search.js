@@ -64,7 +64,7 @@ function group(g, app, onTap) {
       sub: [p.team ? p.team.name : null, p.leagueLabel].filter(Boolean).join(', '), value: p.lineText || '', href: p.href }))); break;
     case 'games': body = g.items.map((r) => key(r.league + r.id, ui.matchRow(asGame(r), { href: r.href }))); break;
     case 'injuries': body = g.items.map((p, i) => key(i, ui.statRow({ player: P(p.player), team: p.team, title: p.player ? p.player.name : '',
-      sub: [p.team ? p.team.name : null, p.detail, p.returnText].filter(Boolean).join(', '), value: html`<span class=${'inj inj--' + (p.severity >= 2 ? 'out' : 'q')}>${p.statusText}</span>`, href: p.href }))); break;
+      sub: [p.team ? p.team.name : null, p.detail, p.returnText ? p.returnText.charAt(0).toLowerCase() + p.returnText.slice(1) : null].filter(Boolean).join(', '), value: html`<span class=${'inj inj--' + (p.severity >= 2 ? 'out' : 'q')}>${p.statusText}</span>`, href: p.href }))); break;
     case 'recruits': body = g.items.map((r, i) => key(i, ui.statRow({ player: { name: { full: r.name }, photo: r.photo, jersey: null }, team: null, title: r.name,
       sub: [r.classText, r.position, r.school].filter(Boolean).join(', '), value: html`<span class="rc-o">${r.rankText || ''}</span>`, href: r.href }))); break;
     case 'leagues': body = g.items.map((l) => key(l.key, html`<a class="lr" href=${l.href}>${ui.leagueMark(l.key, 'list')}<span class="lr-text"><span class="lr-title">${l.label}</span></span>${ui.glyph('chevronRight', { cls: 'gly gly--s card-chev' })}</a>`)); break;

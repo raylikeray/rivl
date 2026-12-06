@@ -193,7 +193,7 @@ function todayModel(t, opts) {
   /* who is out on followed teams or followed players (needs RV.injuries()) */
   if (opts.injuries && Array.isArray(opts.injuries.rows)) {
     out.injuries = opts.injuries.rows.filter((r) => (r.player && r.player.followed) || (r.team && r.team.followed))
-      .map((r) => ({ player: playerOf(r.player, r.league), team: teamOf(r.team, r.league), statusText: injuryWord(r.statusWord || r.status), severity: injurySeverity(r.status), detail: clean(r.detail), returnText: r.returnDate ? 'Back ' + dateOnly(r.returnDate, ref) : null }))
+      .map((r) => ({ player: playerOf(r.player, r.league), team: teamOf(r.team, r.league), statusText: injuryWord(r.statusWord || r.status), severity: injurySeverity(r.status), detail: clean(r.detail), returnText: r.returnDate ? 'out until ' + dateOnly(r.returnDate, ref) : null }))
       .sort((a, b) => b.severity - a.severity || String(a.player && a.player.name).localeCompare(String(b.player && b.player.name)));
   } else missing.injuries = 'Who is out on your teams comes from RV.injuries(); pass it as opts.injuries.';
 

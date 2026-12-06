@@ -98,7 +98,7 @@ function teamModel(t, opts) {
 
   const injuries = (t.injuries || []).map((r) => ({
     player: playerOf(r.player, lk), statusText: injuryWord(r.status), severity: injurySeverity(r.status), detail: clean(r.detail), comment: clean(r.comment),
-    reportedText: r.date ? dateOnly(r.date, ref) : null, returnText: r.returnDate ? 'Back ' + dateOnly(r.returnDate, ref) : null,
+    reportedText: r.date ? dateOnly(r.date, ref) : null, returnText: r.returnDate ? 'Out until ' + dateOnly(r.returnDate, ref) : null,
     ppg: isNum(r.pointsPerGame) ? r.pointsPerGame : null, ppgText: isNum(r.pointsPerGame) ? oneDec(r.pointsPerGame) + ' PPG' : null,
   })).sort((a, b) => b.severity - a.severity || (b.ppg || 0) - (a.ppg || 0));
   if (lk === 'ncaam' || lk === 'ncaaw') missing.injuries = 'ESPN has no college injury report (parity X).';

@@ -115,4 +115,6 @@ a.sp-c:active { background: var(--row-hi); }
 .inj { font-size: var(--t-xs); font-weight: var(--w-semi); color: var(--ink2); }
 .inj--out { color: var(--loss); }
 .ans .card-t { font-size: var(--t-lead); font-weight: var(--w-bold); }
+/* M1: names in search results wrap to two lines before they are cut */
+.pg--search .sr-name, .pg--search .sr-sub, .pg--search .lr-title, .pg--search .sp-st { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: normal; }
 }
