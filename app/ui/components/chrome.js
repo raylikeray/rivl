@@ -149,11 +149,11 @@ export function dayRow({ live = null, prev, day, next, onPick, onCalendar }) {
     ${live ? html`<button type="button" class=${'livep livep--r5' + (live.on ? ' is-on' : '')} aria-pressed=${live.on ? 'true' : 'false'}
       aria-label=${live.on ? `Live games only, on${live.count ? ', ' + live.count + ' live' : ''}` : 'Show live games only'} @click=${live.onToggle}>
       Live${live.on && live.count ? html`<span class="livep-n">${live.count}</span>` : html`<span class="livep-o" aria-hidden="true"></span>`}</button>` : nothing}
-    <div class="dsw" role="tablist" aria-label="Day" data-pager>
+    ${live && live.on ? nothing : html`<div class="dsw" role="tablist" aria-label="Day" data-pager>
       <button type="button" role="tab" class="dsw-a" data-key=${prev.key} aria-selected="false" aria-label=${'Previous day, ' + prev.long} @click=${() => onPick(prev.key)}>${glyph('chevronRight', { cls: 'gly dsw-g dsw-g--prev' })}</button>
       <button type="button" role="tab" class="dsw-l" data-key=${day.key} data-day=${day.key} aria-selected="true" aria-label=${day.long + '. Pick a date'} @click=${onCalendar}><span class="dsw-t">${day.label}</span></button>
       <button type="button" role="tab" class="dsw-a" data-key=${next.key} aria-selected="false" aria-label=${'Next day, ' + next.long} @click=${() => onPick(next.key)}>${glyph('chevronRight', { cls: 'gly dsw-g' })}</button>
-    </div></div>`;
+    </div>`}</div>`;
 }
 
 /* ---------- round 5, stream K: Sofascore's frame ---------- */

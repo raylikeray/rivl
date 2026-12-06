@@ -15,8 +15,6 @@ import { query } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
 import * as follows from '../core/follows.js';
 import { following as followingModel, moved } from '../models/following.js';
-import { storyCircles } from '../models/watch.js';
-import { openStory } from './watch.js';
 import { TABS as BAR_TABS } from '../core/router.js';
 import { holdBar } from '../core/barshrink.js';
 import { installReveal, holdReveal } from '../core/reveal.js';
@@ -47,24 +45,7 @@ function modelOf(input) {
   return memo.model;
 }
 
-/* ---------- story circles (video only), at the top of Games ---------- */
-function readSeen() { try { return JSON.parse(localStorage.getItem('hw:v5:storyseen') || '{}') || {}; } catch (e) { return {}; } }
-function teamNames() {
-  const o = {};
-  follows.players().forEach((p) => { if (p && p.lk && p.teamId && p.team) o[p.lk + ':' + p.teamId] = p.team; });
-  return o;
-}
-function circleRow(app, league = 'all') {
-  const st = query('stories').data; const w = query('watch').data;
-  const every = st || w ? storyCircles(st || {}, { watch: w, seen: readSeen(), teamNames: teamNames() }).circles : [];
-  const circles = league === 'all' ? every : every.filter((c) => (c.league === 'unrivaled' ? 'wnba' : c.league) === league);
-  if (!circles.length) return nothing;
-  return html`<div class="fw-circles">${ui.strip(circles.map((c, i) => key(c.key, ui.storyCircle({ name: c.kind === 'player' ? c.short.split(' ').slice(-1)[0] : c.short, unseen: c.unseen,
-    onOpen: () => openStory(circles, i, { app }),
-    player: c.kind === 'player' ? { name: { full: c.label, short: c.short }, photo: c.image } : null,
-    team: { logo: c.image, color: c.color }, mark: c.kind === 'league' ? ui.leagueMark(c.league, 'band') : null }))), 'Story circles')}</div>`;
-}
-
+/* round 7 (Ray, Dec 6): no story circles on Following */
 /* ---------- Games: open at today, and the Today pill ---------- */
 function dayEl(m) { return m && m.games.anchor ? document.querySelector(V + `.fw-day[data-day="${m.games.anchor}"]`) : null; }
 /* where the header ends on screen (round 5 X: the whole header sticks, and is out of view while hidden) */
@@ -148,14 +129,14 @@ function gridTab(app, kind, part, { title: t, add, popular, popularTitle }) {
 function gamesTab(app, m) {
   const f = allFollows();
   if (!(f.teams || []).length) {
-    return html`${circleRow(app, m.league)}${ui.card({ body: html`<p class="fw-note">Follow a team and its games of the season show here, by day.</p>
+    return html`${ui.card({ body: html`<p class="fw-note">Follow a team and its games of the season show here, by day.</p>
       <div class="fw-none-b"><button type="button" class="fw-btn" @click=${() => search('teams')}>Find teams</button></div>` })}`;
   }
   const days = m.games.days;
   const body = days.length ? ui.fwDays({ days })
     : m.games.loading ? ui.card({ body: ui.skeleton('list', 4) })
     : ui.card({ body: html`<p class="fw-note">${m.league === 'all' ? 'No games on the schedules of your teams this season.' : 'No games of your teams in this league.'}</p>` });
-  return html`${circleRow(app, m.league)}${body}
+  return html`${body}
     <div class="fw-today-w" ?hidden=${!S.pill.show}>${ui.followTodayPill({ up: S.pill.up, onClick: () => { toToday(m, true); } })}</div>`;
 }
 

@@ -21,6 +21,7 @@ import { lineIcon } from './following.js';
 import { hides } from '../../core/spoiler.js';
 import { hasTeam, toggleTeam } from '../../core/follows.js';
 import { showScore } from './games.js';
+import { scored } from '../../core/scoreflash.js';   // round 7
 
 const bright = (t) => { const c = teamColors(t); return !!(c && c.light.inkName === 'black'); };
 
@@ -94,7 +95,9 @@ export function matchHeader({ game: g, sections = [], selected = null, onPick = 
     line = null;
   } else if (live || final) {
     const lo = (k) => { const o = k === 'away' ? 'home' : 'away'; return final && g[k] && g[k].winner === false && g[o] && g[o].winner ? ' is-lo' : ''; };
-    big = html`<span class="mh-score"><span class=${'gh-n' + lo('away')}>${g.away.score}</span><span class="gh-dash"> - </span><span class=${'gh-n' + lo('home')}>${g.home.score}</span></span>`;
+    /* round 7: a live score that just went up sits in a red box for a few seconds (core/scoreflash.js, ui/r7.css) */
+    const hit = (k) => (live && scored(g.id, k, g[k].score) ? ' is-hit' : '');
+    big = html`<span class="mh-score"><span class=${'gh-n' + lo('away') + hit('away')}>${g.away.score}</span><span class="gh-dash"> - </span><span class=${'gh-n' + lo('home') + hit('home')}>${g.home.score}</span></span>`;
     st = live ? g.pillText || (g.clock && g.clock.text) || g.clockText || g.statusText || 'Live' : finished(g);
     small = `${g.away.score} - ${g.home.score}`;
   } else if (OFF_WORDS[g.status]) {
@@ -122,8 +125,8 @@ export function matchHeader({ game: g, sections = [], selected = null, onPick = 
   return html`<span class=${'gh-back gh-p gh--' + state + (sections.length ? '' : ' gh-back--bar')} aria-hidden="true">${bg()}</span>
     <div class=${'mh-top gh-p gh--' + state}>${navBar({ back, actions: acts, trailing: gameStar(g, A, H) })}${mini}</div>
     <header class=${'mh gh-p gh--' + state}>${bg()}
-    ${date ? html`<p class="mh-date mh-fade"><span>${date}</span></p>` : nothing}
-    ${comp ? html`<p class="mh-note mh-fade"><a class="mh-comp" href=${comp.href} aria-label=${comp.text + ', open the league'}><span>${comp.text}</span></a></p>` : note ? html`<p class="mh-note mh-fade"><span>${note}</span></p>` : nothing}
+    ${date && !live ? html`<p class="mh-date mh-fade"><span>${date}</span></p>` : nothing}
+    ${live ? nothing : comp ? html`<p class="mh-note mh-fade"><a class="mh-comp" href=${comp.href} aria-label=${comp.text + ', open the league'}><span>${comp.text}</span></a></p>` : note ? html`<p class="mh-note mh-fade"><span>${note}</span></p>` : nothing}
     <div class="mh-row">${teamStar(g, g.away)}${side(g.away, 'away', g, teamHref, hid, timeouts)}<div class="mh-mid mh-morph">${big}${st ? stEl(st, live && !hid) : nothing}</div>${side(g.home, 'home', g, teamHref, hid, timeouts)}${teamStar(g, g.home)}</div>
     ${line ? html`<p class="mh-line mh-fade">${line}</p>` : nothing}
   </header>

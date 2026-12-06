@@ -154,7 +154,7 @@ export function fwDays({ days = [] }) {
   return html`<div class="fw-days" aria-label="Games of my teams">${days.map((d) => key(d.key, html`<section class=${'fw-day' + (d.today ? ' is-today' : '')} data-day=${d.key} aria-label=${d.title}>
     <h3 class="fw-day-h">${d.title}</h3>
     ${d.leagues.map((L) => key(L.league, html`<div class="card fw-lg">${leagueHead({ mark: leagueMark(L.league, 'league'), title: L.label, scope: FW_SCOPE[L.league] || null })}
-      ${L.games.map((g) => key(g.id, compactRow(g, { href: g.href })))}</div>`))}</section>`))}</div>`;
+      ${L.games.map((g) => key(g.id, compactRow(g, { href: g.href, stack: true })))}</div>`))}</section>`))}</div>`;
 }
 
 /** todayPill({up, onClick}): the floating "Today" pill, with the arrow toward today. */

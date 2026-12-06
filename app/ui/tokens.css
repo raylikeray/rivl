@@ -891,3 +891,29 @@
     --fy-mk-bg: #FFFFFF; --fy-ab-bg: #26292E;
   }
 }
+/* Round 7 (Ray, Dec 6): deep red for the top band and the accent (was RIVL blue); the GAMES / LEAGUES switch inside the
+   band as on Sofascore (a darker strip under the league strip, a 36 px track, a 30 px light capsule, 16.5 px caps);
+   pills 32 tall with 12 px text (measured off Ray's Sofascore screenshot: the Filter and Live pills have 8.5 px caps);
+   Sofascore's stacked game row (59 tall, a 64 px time column, 16 px logos, 16.5 px names and scores); For you logos
+   larger and the league logo without its disc. Reds: #C8102E white text 5.9:1; the lifted dark accent #FF6B7D 6.2:1 on
+   the dark card. */
+@layer tokens {
+  :root, [data-theme="light"] {
+    --red-deep: #C8102E; --red-deep-2: #A50D26; --red-lift: #FF6B7D;
+    --accent-l: var(--red-deep); --accent-d: var(--red-lift);
+    --sofa-blue: var(--red-deep); --sofa-blue-d: var(--red-lift);
+    --tb-bg: var(--red-deep); --tb-bg-2: var(--red-deep-2); --tb-field: #FFFFFF; --tb-field-ink: #5F6470; --tb-mag: #262626;
+    --bb-on: var(--red-deep); --bb-cap: #FBE3E7; --bb-cap-w: #4A1A22;
+    --gsw-h: 30px; --gsw-pad: 3px; --gsw-track: rgb(0 0 0 / .28); --gsw-on: #F2F2F4; --gsw-on-ink: #1B1D21; --gsw-off-ink: #FFFFFF; --t-gsw: 1.03125rem;
+    --t-pill: 0.75rem; --lh-pill: 1rem; --pill-h: 32px; --spl-h: 32px; --dsw-h: 32px; --t-dsw: 0.75rem;
+    --gr-row: 59px; --gr-line: 23.5px; --gr-when: 64px; --gr-logo: 16px; --gr-gap: 12px; --gr-hit-r: 4px; --gr-hit-pad: 4px;
+    --gr-flash: #FBE3E7; --d-flash: 9s;
+    --fy-logo: 40px; --fy-mk: 22px; --fy-tile-h: 100px;
+    --ls-mark: 26px;
+  }
+  [data-theme="dark"] {
+    --tb-bg: var(--red-deep); --tb-bg-2: var(--red-deep-2); --tb-field: rgb(0 0 0 / .24); --tb-field-ink: rgb(255 255 255 / .82); --tb-mag: #FFFFFF;
+    --bb-on: var(--red-lift); --bb-cap: #3A1A20;
+    --gr-flash: #4A1A1E;
+  }
+}

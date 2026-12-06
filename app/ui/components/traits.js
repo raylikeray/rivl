@@ -38,18 +38,27 @@ export function traitsChart(areas) {
 }
 
 /** traitsCard({traits, team, open, onToggle}): the Profile card. traits: models/player.js traits(). */
-export function traitsCard({ traits: t, team = null, open = false, onToggle = null }) {
-  if (!t) return nothing;
+export function traitsCard({ traits: t, team = null, open = false, onToggle = null, rating = null }) {
+  /* round 7 (Ray, Dec 6: a rating and traits side by side confused): one card. The RIVL rating heads it, the traits
+     chart under it shows what the rating is made of in this season's numbers; with no chart (college) the rating stands alone */
+  const r = rating && rating.overallText ? rating : null;
+  const rateHead = r ? html`<div class="trc-h trc-h--r"><h2 class="card-t">RIVL rating</h2><span class="trc-rt" aria-label=${'RIVL rating ' + r.overallText + (r.scale ? ', scale ' + r.scale : '')}>${r.overallText}</span></div>` : nothing;
+  if (!t) {
+    if (!r) return nothing;
+    return html`<section class="card trc trc--r" aria-label="RIVL rating">${rateHead}
+      ${r.summary ? html`<p class="trc-n"><span>${r.summary}</span></p>` : nothing}
+      <p class="trc-n"><span>One number${r.scale ? ' from ' + r.scale : ''}, built from the box score. It blends this season with last season.</span></p></section>`;
+  }
   const best = t.areas.slice().sort((a, b) => b.percentile - a.percentile)[0];
-  return html`<section class=${'card trc tc' + (teamColors(team) ? '' : ' is-noteam')} style=${teamStyle(team)} aria-label=${'Player traits, ' + t.groupText.charAt(0).toLowerCase() + t.groupText.slice(1)}>
-    <div class="trc-h"><h2 class="card-t">Player traits</h2></div>
-    <p class="trc-n"><span>Stats compared to other ${t.groupWord}</span>
+  return html`<section class=${'card trc tc' + (teamColors(team) ? '' : ' is-noteam')} style=${teamStyle(team)} aria-label=${(r ? 'RIVL rating and player traits, ' : 'Player traits, ') + t.groupText.charAt(0).toLowerCase() + t.groupText.slice(1)}>
+    ${r ? rateHead : html`<div class="trc-h"><h2 class="card-t">Player traits</h2></div>`}
+    <p class="trc-n"><span>${r ? 'What it is made of: stats compared to other ' : 'Stats compared to other '}${t.groupWord}</span>
       <button type="button" class="trc-q" aria-expanded=${open ? 'true' : 'false'} aria-label="How to read player traits" @click=${onToggle}><span aria-hidden="true">?</span></button></p>
     <div class="trc-c">${traitsChart(t.areas)}</div>
     ${open ? html`<div class="trc-tip"><p class="trc-tt">How to read this</p>
       <p>Each number is a percentile. ${best.percentile}% in ${best.label} means better than ${best.percentile} of every 100 ${t.groupWord}. A sector that reaches the outer edge is among the best; a small pale one is a weak area. Ball security is low when a player turns it over a lot.</p>
       <dl class="trc-dl">${ORDER.map((k) => t.areas.find((x) => x.key === k)).filter(Boolean).map((a) => html`<div><dt>${a.label}</dt><dd>${a.statText}</dd></div>`)}</dl>
       <p>${t.groupText}. ${t.count} ${t.groupWord} are compared${t.qualifierText ? ': ' + t.qualifierText.charAt(0).toLowerCase() + t.qualifierText.slice(1) : ''}.</p>
-      <p>These are not the RIVL rating's traits (Stats tab). The rating blends more stats and last season, so its numbers can differ.</p></div>` : nothing}
+      ${r ? html`<p>The RIVL rating is one number${r.scale ? ' from ' + r.scale : ''} built from the box score; it also counts last season, so a strong chart and a lower rating can go together early in a season.</p>` : nothing}</div>` : nothing}
   </section>`;
 }

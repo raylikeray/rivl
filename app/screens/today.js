@@ -21,8 +21,8 @@ import { leagueSide, leagueList, hsRecruits } from './league.js';
    preference (prefs.league, also Settings' "Open Games on"): the address's league wins and is remembered. */
 const SIDES = [{ key: 'games', label: 'Games' }, { key: 'leagues', label: 'Leagues' }];
 function sideSwitch(sel, onPick) {
-  return html`<div class="gsw" role="tablist" aria-label="Games or leagues">${SIDES.map((x) => key(x.key, html`<button type="button" role="tab" class="gsw-i" data-side=${x.key}
-    aria-selected=${x.key === sel ? 'true' : 'false'} @click=${() => { if (x.key !== sel) onPick(x.key); }}>${x.label}</button>`))}</div>`;
+  return html`<div class="gsw-band"><div class="gsw" role="tablist" aria-label="Games or leagues">${SIDES.map((x) => key(x.key, html`<button type="button" role="tab" class="gsw-i" data-side=${x.key}
+    aria-selected=${x.key === sel ? 'true' : 'false'} @click=${() => { if (x.key !== sel) onPick(x.key); }}>${x.label}</button>`))}</div></div>`;
 }
 
 export const title = (route) => (route && route.params.view === 'leagues' ? 'Leagues' : 'Games');
@@ -114,7 +114,7 @@ export function view(route, app) {
       ${m && S.live && !groups.length && q.status !== 'error' ? noLive(v) : nothing}
       ${emptyDay && (next || !groups.length) ? html`<div class="card nxd"><p class="nxd-t">${emptyText}${next ? '.' : ''}</p>
         ${next ? html`<button type="button" class="nxd-b" data-day=${next} aria-label=${`Next games: ${nd.long}. Go to that day`} @click=${() => pick(app, next)}>Next games: ${nd.weekday}, ${nd.short}${ui.glyph('right', { cls: 'gly gly--s' })}</button>` : nothing}</div>` : nothing}
-      ${groups.filter((g) => !(emptyDay && next && g.note && !g.failed)).map((g) => key(g.key, ui.leagueCard({ one: true, compact: true, band: true, tone: g.key, title: LEAGUE_NAMES[g.key] || g.label, mark: ui.leagueMark(g.key, 'league'), games: g.games,
+      ${groups.filter((g) => !(emptyDay && next && g.note && !g.failed)).map((g) => key(g.key, ui.leagueCard({ one: true, compact: true, stack: true, band: true, tone: g.key, title: LEAGUE_NAMES[g.key] || g.label, mark: ui.leagueMark(g.key, 'league'), games: g.games,
         scope: SCOPE[g.key] || null, href: g.key === 'following' ? null : g.key === 'unrivaled' ? '#unr' : '#league/' + g.key, star: g.key === 'following' ? null : { on: starred.includes(g.key), onToggle: () => follows.toggleLeague(g.key) },
         open: anyGames ? isOpen(g.key) : true,   /* round 5 X: the chevron in the head closes and opens one card */
         onToggle: anyGames ? () => { if (S.allClosed) { S.allClosed = false; groups.forEach((x) => { if (x.key !== g.key) S.closed.add(x.key); }); S.closed.delete(g.key); } else if (S.closed.has(g.key)) S.closed.delete(g.key); else S.closed.add(g.key); S.closed = new Set(S.closed); app.update(); } : null,   /* round 5 J: no collapse in the header (Sofascore); Hide all stays at the foot */   /* minor 3: with no games anywhere a card never sits collapsed behind Show all */

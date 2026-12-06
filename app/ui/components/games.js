@@ -7,6 +7,7 @@ import { gameColors, sideStyle } from '../../ui/color.js';
 import { logo, timeParts, teamName, rowName, shortName } from './util.js';
 import { glyph } from './glyphs.js';
 import { hides, reveal } from '../../core/spoiler.js';
+import { scored } from '../../core/scoreflash.js';
 
 /** showScore(id, {short}): Hide scores' "Tap to show score" control: shows this one game for the session. Inside a link
     it stops the tap there, so the link is not followed. short: "Show" in a table cell (the full words in its label). */
@@ -127,6 +128,7 @@ export function rowView(v) {
     opts: {href (default game.href), teamId (colours that team's final score W or L), date (a date line over the
     centre), anchor (today's row in a list), gendered (unused by the row: Men and Women never show in it)}. */
 export function compactRow(g, opts = {}) {
+  if (opts.stack) return stackRow(g, opts);
   const live = g.status === 'live', fin = g.status === 'final', pre = g.status === 'pre';
   const tid = opts.teamId != null ? String(opts.teamId) : null;
   const sides = [g.away, g.home].map((t, i) => {
@@ -146,6 +148,38 @@ export function compactRow(g, opts = {}) {
   return rowView({ id: g.id, href: opts.href !== undefined ? opts.href : g.href || null, status: g.status, isLive: live, isFinal: fin, isPre: pre,
     top: opts.date || (pre ? tip : status), bottom: opts.date ? (pre ? tip : status) : null, line, big: OFF[g.status] ? '-' : tip,
     sides, result: fin && us >= 0 ? (sides[us].won ? 'W' : sides[us].lost ? 'L' : null) : null, anchor: !!opts.anchor });
+}
+
+/* ---------- round 7 (Ray, Dec 6): Sofascore's stacked game row on Games and Following ----------
+   Left column: the tip time in grey over the state (the live clock or HT in red, Final, Postponed); the two teams
+   stacked, each a small logo and the name (home with "@ "); the two scores stacked at the right. A live score is in the
+   text colour (not the clock's red); a final's loser is grey. When a team scores the row turns red for a few seconds and
+   the new score sits in a red box (core/scoreflash.js, styles in ui/r7.css .gr). */
+function stackRow(g, opts) {
+  const live = g.status === 'live', fin = g.status === 'final', pre = g.status === 'pre';
+  const hid = hides(g);
+  const t = timeOf(g);
+  const tip = t ? t.digits + ' ' + t.unit : 'TBD';
+  const ot = fin ? (/(\d*OT)/.exec(g.statusText || '') || [])[1] : null;
+  const state = live ? (hid ? 'Live' : liveClock(g)) : fin ? (ot ? 'Final/' + ot : 'Final') : OFF[g.status] || null;
+  const top = opts.date || tip, bottom = opts.date ? (pre ? tip : state) : state;
+  const sides = [['away', g.away], ['home', g.home]].map(([role, tm]) => {
+    const o = role === 'away' ? g.home : g.away; const tbd = !tm || tm.tbd;
+    const lost = !hid && fin && tm && !tm.winner && o && o.winner;
+    const sc = (live || fin) && !hid && tm && tm.score != null ? String(tm.score) : null;
+    const hit = live && sc != null && scored(g.id, role, sc);
+    return { role, tm: tbd ? null : tm, lost, sc, hit, name: tbd ? 'To be decided' : tm.gender ? shortName(tm) : rowName(tm), rank: !tbd && tm.rank ? tm.rank : null,
+      at: role === 'home' && !g.neutral && !tbd };
+  });
+  const anyHit = sides.some((s) => s.hit);
+  const team = (s) => html`<span class=${'gr-tm' + (s.lost ? ' is-lost' : '')}>${logo(s.tm, 'xs')}<span class="gr-n">${s.at ? '@ ' : ''}${s.rank ? html`<span class="gr-rk">${s.rank}</span>` : nothing}${s.name}</span></span>`;
+  const score = (s) => html`<span class=${'gr-v' + (s.lost ? ' is-lost' : '') + (s.hit ? ' is-hit' : '')}>${s.sc}</span>`;
+  const scores = hid && (live || fin) ? html`<span class="gr-scs">${showScore(g.id, { short: true })}</span>`
+    : sides[0].sc != null ? html`<span class="gr-scs">${score(sides[0])}${score(sides[1])}</span>` : html`<span class="gr-scs"></span>`;
+  const href = opts.href !== undefined ? opts.href : g.href || null;
+  return html`<a class=${'gr gr--' + g.status + (anyHit ? ' is-scored' : '')} href=${href} data-game=${g.id} aria-label=${describe(g)}>
+    <span class="gr-when"><span class="gr-t">${top}</span>${bottom ? html`<span class=${'gr-st' + (live ? ' is-live' : '')}>${bottom}</span>` : nothing}</span>
+    <span class="gr-ts">${team(sides[0])}${team(sides[1])}</span>${scores}</a>`;
 }
 
 /** liveClock(g): Sofascore's live line, "07:14 Q4", "HT" at the half, the period alone when the clock is out. */
@@ -181,13 +215,13 @@ export function describe(g) {
     gendered: the card is one gender's (Men's or Women's college), so its rows leave Men or Women out.
     sections: [{key, label, countText, liveCount, games}] FotMob's competitions inside the card (Top 25, then
     conferences), each a header with its count that opens and closes (isOpen(key), onSection(key)). */
-export function leagueCard({ title, mark = null, games, open = true, onToggle = null, rowHref = null, kicker = null, live = false, body = null, gendered = false, sections = null, isOpen = null, onSection = null, more = null, one = false, tone = null, compact = false, scope = null, star = null, sofa = false, href = null, band = false }) {
+export function leagueCard({ title, mark = null, games, open = true, onToggle = null, rowHref = null, kicker = null, live = false, body = null, gendered = false, sections = null, isOpen = null, onSection = null, more = null, one = false, tone = null, compact = false, scope = null, star = null, sofa = false, href = null, band = false, stack = false }) {
   /* round 5 X (Ray): band draws the Unrivaled hub's card head on Games: a light grey band with the league logo, the name in
      bold, the scope in grey at the right (USA, NCAA Men) and a chevron that closes the card; sections stay plain labels */
   if (band) { kicker = kicker || scope; scope = null; }
   /* round 5, stream G: compact (Games) draws the shared compact row; scope is the line under the title ("USA", "NCAA");
      star {on, onToggle} is the follow-the-league button at the right of the header */
-  const row = (g) => key(g.league + ':' + g.id, compact ? compactRow(g, { href: rowHref ? rowHref(g) : g.href || null }) : matchRow(g, { href: rowHref ? rowHref(g) : g.href || null, gender: !gendered }));
+  const row = (g) => key(g.league + ':' + g.id, compact ? compactRow(g, { href: rowHref ? rowHref(g) : g.href || null, stack }) : matchRow(g, { href: rowHref ? rowHref(g) : g.href || null, gender: !gendered }));
   const secHead = (x, on) => html`<button type="button" class="lc-sh" aria-expanded=${on ? 'true' : 'false'} @click=${onSection ? () => onSection(x.key) : null}>
       <span class="lc-st">${x.label}</span>${x.liveCount ? html`<span class="lc-sl"><span class="live-dot" aria-hidden="true"></span>${x.liveCount} live</span>` : nothing}<span class="lc-sn">${x.countText}</span>
       ${glyph(on ? 'chevronUp' : 'chevronDown', { cls: 'gly gly--s lc-chev' })}</button>`;

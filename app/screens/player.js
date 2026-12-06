@@ -163,17 +163,6 @@ function seasonRows(line) {
   ].filter(([, rows]) => rows.length);
 }
 
-function ratingCardOld(m) {
-  const r = m.rating;
-  if (!r) return nothing;
-  return ui.card({ title: 'RIVL rating', id: 'pf-rating', aside: r.scale ? 'Scale ' + r.scale : null, body: html`
-    <dl class="sc"><div class="sc-i"><dd class="sc-v sc-pill">${r.overallText || '-'}</dd><dt class="sc-l">Overall</dt></div>${r.position ? html`<div class="sc-i"><dd class="sc-v">${r.position.charAt(0).toUpperCase() + r.position.slice(1)}</dd><dt class="sc-l">Position</dt></div>` : nothing}</dl>
-    ${r.summary ? html`<p class="pf-note">${r.summary}</p>` : nothing}
-    <p class="pf-note" data-rating-about>RIVL's own rating: one number${r.scale ? ' from ' + r.scale : ''}, built from the box score. It blends this season with last season and holds small samples near the position average.</p>
-    ${r.traits.length ? html`<p class="pf-note" data-rating-traits>Rating traits: the parts of the rating, each a percentile. They are not the Player traits chart on Info, which uses this season's numbers only, so the two can differ.</p>` : nothing}
-    ${r.traits.map((t) => ui.listRow({ title: t.label, trail: t.text || '-' }))}` });
-}
-
 function season(m, ctx, lk, id) {
   const where = ctx.getState('pfWhere') || 'all';
   const rows = logRows(m, where);
@@ -188,7 +177,6 @@ function season(m, ctx, lk, id) {
     ${boxes(m, line, where)}
     ${shotmap(m, rows, ctx, lk, id)}
     ${seasonRows(line).map(([t, r]) => so.rowsCard(t, r))}
-    ${ratingCardOld(m)}
     ${where === 'all' && sp.rows.length ? ui.card({ title: 'Splits', flush: true, body: ui.statTable({ caption: 'Splits', columns: sp.columns,
       sections: [{ label: 'Split', rows: sp.rows.map((x) => ({ name: x.label, sub: x.gamesText ? x.gamesText + ' GP' : null, cells: cellsBy(sp.columns, x.cells) })) }] }) }) : nothing}
     ${where === 'all' && sp.byOpponent.length ? ui.card({ title: 'By opponent', flush: true, body: ui.statTable({ caption: 'By opponent', columns: sp.columns,
@@ -255,7 +243,7 @@ function info(m, ctx) {
     ${id.team ? html`<section class="card inf" aria-label="Team"><a class="inf-t" href=${id.team.href || null}>${ui.logo(id.team, 'table')}<span><b>${id.team.name}</b></span></a>
       ${id.number ? html`<span class="inf-n">${id.number}</span>` : nothing}</section>` : nothing}
     ${ui.card({ body: ui.factsGrid(facts(id)) })}
-    ${traitsCard({ traits: ctx.traits || null, team: id.team, open: !!(ctx.getState && ctx.getState('traitsTip')), onToggle: () => { ctx.setState({ traitsTip: !ctx.getState('traitsTip') }); ctx.update(); } })}
+    ${traitsCard({ traits: ctx.traits || null, rating: m.rating || null, team: id.team, open: !!(ctx.getState && ctx.getState('traitsTip')), onToggle: () => { ctx.setState({ traitsTip: !ctx.getState('traitsTip') }); ctx.update(); } })}
     ${m.videos.length && ctx.sectionHref ? so.explore({ text: 'Explore videos, news, facts, and more about this player.', href: ctx.sectionHref('media'),
       clips: m.videos.slice(0, 2).map((v) => ({ poster: v.poster, title: v.title, href: clipHref(v) })), more: Math.max(0, m.videos.length - 2) }) : nothing}
     ${draft ? html`<section class="card rwc" aria-label="Draft history"><h2 class="rwc-t rwc-t--c">Draft history</h2><div class="dh-r">${id.team ? ui.logo(id.team, 'table') : nothing}
