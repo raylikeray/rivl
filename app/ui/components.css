@@ -176,6 +176,14 @@
 .lc-chev { color: var(--ink3); }
 /* FotMob's competitions inside a busy college card: Top 25, then conferences, each opening and closing */
 .lc-sec + .lc-sec { box-shadow: inset 0 var(--hair) var(--line); }
+/* M7: busy nights stay cheap to paint. A split card (one per competition) is a column of cards; the competition row
+   heads its own card. Rows off screen skip layout and paint (content-visibility) and keep their place by size; a long
+   single card drops the shadow, which would otherwise be painted around thousands of pixels. */
+.lc--split { display: flex; flex-direction: column; gap: var(--gap); }
+.lc--split > .lc-c { margin: var(--s0) var(--margin); }
+.lc--split > .lc-c + .lc-c > .lc-sec > .lc-sh { min-height: var(--row-head); background: var(--card-head); }
+.card.lc.is-long { box-shadow: none; }
+.mr { content-visibility: auto; contain-intrinsic-size: auto var(--row-match); }
 .lc-sh { display: flex; align-items: center; gap: var(--s2); width: var(--full); min-height: var(--row-mini); padding: var(--s1) var(--pad); text-align: left; }
 .lc-st { flex: 1; min-width: 0; font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-semi); color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lc-sn { flex: none; font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink3); }
@@ -209,7 +217,10 @@ a.mr:active { background: var(--row-hi); }
 .lm--text { background: var(--ink); color: var(--card); font-size: var(--t-xxs); font-weight: var(--w-heavy); }
 
 .live { display: inline-flex; align-items: center; gap: var(--s1); color: var(--live); font-size: var(--t-xs); font-weight: var(--w-semi); }
-.live-dot { width: var(--live-dot); height: var(--live-dot); border-radius: var(--r-round); background: var(--live); flex: none; animation: pulse var(--d-pulse) ease-in-out infinite; }
+.live-dot { width: var(--live-dot); height: var(--live-dot); border-radius: var(--r-round); background: var(--live); flex: none; }
+/* M7: only the match header's dot breathes. A running animation anywhere in a long list makes the browser repaint and
+   re-layer the whole page on every scroll frame (p95 66 ms at 4x CPU slowdown on a busy night); FotMob's lists are still */
+.mh-st .live-dot { animation: pulse var(--d-pulse) ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
 
 /* ---------- form chips ---------- */

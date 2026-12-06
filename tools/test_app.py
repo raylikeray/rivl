@@ -1294,6 +1294,49 @@ def back_keeps_place(browser):
         ctx.close()
 
 
+BUSY_INIT = """(() => { const t = setInterval(() => { try { const d = window.RVFIX && RVFIX.vm && RVFIX.vm.today && RVFIX.vm.today.default; if (!d) return; clearInterval(t);
+  for (const l of d.leagues) { if (!/ncaa/.test(JSON.stringify(l.key || l.league || l.id || ''))) continue; const g = l.games || []; if (!g.length) continue;
+    const base = g.slice(); for (let i = 0; i < 120; i++) { const c = JSON.parse(JSON.stringify(base[i % base.length])); c.id = String(c.id) + 'x' + i; if (c.href) c.href = c.href + 'x' + i; g.push(c); } }
+} catch (e) { window.__busyErr = String(e); } }, 5); })()"""
+
+
+def busy_night(browser):
+    """M7: a busy night (250 college rows) stays cheap to paint: rows off screen skip layout and paint
+    (content-visibility), a card with competitions is one card per competition, no animation runs in the lists, a long
+    single card has no shadow. Frame times at 4x CPU slowdown are printed with -v (p95 target under 20 ms)."""
+    tag = '[busy night]'
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=3, is_mobile=True, has_touch=True)
+    ctx.add_init_script(BUSY_INIT)
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE + '#today')
+    settle(page)
+    page.wait_for_timeout(800)
+    s = page.evaluate("""(() => { const rows = document.querySelectorAll('[data-tab=today] .mr');
+      const big = [...document.querySelectorAll('[data-tab=today] .card')].map(c => c.getBoundingClientRect().height);
+      return { rows: rows.length, cv: getComputedStyle(rows[0]).contentVisibility, split: document.querySelectorAll('[data-tab=today] .lc--split > .lc-c').length,
+        tallest: Math.max(...big), anims: document.getAnimations().filter(a => a.playState === 'running').length,
+        longShadow: [...document.querySelectorAll('[data-tab=today] .card.lc.is-long')].map(c => getComputedStyle(c).boxShadow) }; })()""")
+    check(s['rows'] >= 250, tag + ' 250 or more rows (%d)' % s['rows'])
+    check(s['cv'] == 'auto', tag + ' match rows skip layout and paint off screen')
+    check(s['split'] >= 2, tag + ' a card with competitions is split into one card per competition (%d)' % s['split'])
+    check(s['anims'] == 0, tag + ' no animation runs on Games (%d)' % s['anims'])
+    check(all(x == 'none' for x in s['longShadow']), tag + ' a long single card has no shadow')
+    cdp = ctx.new_cdp_session(page)
+    cdp.send('Emulation.setCPUThrottlingRate', {'rate': 4})
+    page.evaluate("scrollTo(0, 300)")
+    page.evaluate("""() => { window.__f = []; let last = performance.now(); window.__run = true; const loop = (t) => { window.__f.push(t - last); last = t; if (window.__run) requestAnimationFrame(loop); }; requestAnimationFrame(loop); }""")
+    cdp.send('Input.synthesizeScrollGesture', {'x': 195, 'y': 500, 'yDistance': -6000, 'speed': 2500, 'gestureSourceType': 'touch'})
+    page.wait_for_timeout(300)
+    cdp.send('Input.synthesizeScrollGesture', {'x': 195, 'y': 300, 'yDistance': 6000, 'speed': 2500, 'gestureSourceType': 'touch'})
+    f = page.evaluate("() => { window.__run = false; const f = window.__f.slice(2).sort((a, b) => a - b); return { n: f.length, p95: f[Math.floor(f.length * .95)], max: f[f.length - 1] }; }")
+    if VERBOSE:
+        print('info %s 4x CPU scroll: %d frames, p95 %.1f ms, max %.1f ms' % (tag, f['n'], f['p95'], f['max']))
+    cdp.send('Emulation.setCPUThrottlingRate', {'rate': 1})
+    errors_clear(log, tag)
+    ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -1318,6 +1361,7 @@ def main():
         game_page(b)
         overlays_back(b)
         back_keeps_place(b)
+        busy_night(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')
