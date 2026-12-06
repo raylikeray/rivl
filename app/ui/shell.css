@@ -237,7 +237,8 @@ html.ss-on, html.ss-on body { overflow: hidden; }
 [data-page="watch"] .tabbar a[aria-current="page"], [data-page="watch"] .tabbar a[aria-current="page"] .gly { color: var(--white); }
 
 /* a player's Last games table still fits the card at 360 with the bigger type */
-.gl--fit th, .gl--fit td { padding-left: var(--s-3q); padding-right: var(--s-3q); }
+.gl--fit :is(th, td):not(.tb-name) { padding-left: var(--s-3q); }
+.gl--fit :is(th, td):not(:last-child) { padding-right: var(--s-3q); }
 
 /* ---- item 9: top bars at FotMob's size, on Games, the other tab roots and child pages ---- */
 .nav .ib .gly, .gb .ib .gly, .ph-top .ib .gly, .fw-top .ib .gly { width: var(--ico-top); height: var(--ico-top); }

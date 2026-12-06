@@ -378,6 +378,9 @@
 /* Round 5, stream A: a narrow phone (360) gives the names the room the bigger row would take from them */
 @layer tokens {
   @media (max-width: 374px) {
+    /* the lineup court and the game flow figures keep round 4's small steps at this width (five players a side and four
+       figure cells have no spare room at 360; the game page's own sizes are stream D's this round) */
+    .crt, .gf-side, .gf-cell { --t-sm: 0.8125rem; --lh-sm: 1.0625rem; --t-xs: 0.75rem; --lh-xs: 1rem; --t-xxs: 0.6875rem; --lh-xxs: 0.875rem; }
     :root { --mr-logo: 28px; --mr-mid: 78px; --mr-pad: 10px; --t-mr: 1rem; --lh-mr: 1.25rem; --t-mr-score: 1.125rem; --t-mr-time: 1rem; }
   }
 }
