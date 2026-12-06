@@ -35,7 +35,6 @@
 /* ---------- glyphs and icon buttons ---------- */
 .gly--s { width: var(--ico-s); height: var(--ico-s); }
 .gly--line { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.gly-day { fill: currentColor; stroke: none; font-size: var(--t-day); font-weight: var(--w-bold); font-family: var(--font-text); }
 .ib { display: inline-grid; place-items: center; width: var(--tap); height: var(--tap); flex: none; color: inherit; border-radius: var(--r-round); }
 .ib:active { opacity: var(--press); }
 

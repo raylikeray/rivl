@@ -1405,6 +1405,33 @@ def safe_area(browser):
     ctx.close()
 
 
+SMALL = r"""(() => { const out = new Map(); const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
+  while ((n = tw.nextNode())) { const t = n.nodeValue.trim(); if (!t) continue; const el = n.parentElement; if (!el || el.closest('[hidden],.vh')) continue;
+    const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
+    let fs = parseFloat(getComputedStyle(el).fontSize); const svg = el.closest('svg'); if (svg) { const vb = svg.viewBox && svg.viewBox.baseVal; if (vb && vb.width) fs = fs * svg.getBoundingClientRect().width / vb.width; }
+    if (fs < 10.95) { const k = (typeof el.className === 'string' ? el.className : el.tagName) + ' ' + fs.toFixed(1); if (!out.has(k)) out.set(k, t.slice(0, 20)); } }
+  return [...out.entries()]; })()"""
+
+
+def small_text(browser):
+    """Minor 18: no word or figure under 11 px on any screen at 360 wide, text inside icons measured at its drawn size
+    (the calendar icon's day number was 8.5 px and is gone)."""
+    tag = '[small text]'
+    ctx = browser.new_context(viewport={'width': 360, 'height': 780}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE + '#today')
+    settle(page)
+    for h in ['#today', '#news', '#news/injuries', '#stats', '#stats/nba', '#standings', '#search', '#settings', '#watch', '#game/nba/401909952', '#game/nba/401909952/box',
+              '#game/nba/401909952/plays', '#game/nba/401909952/shots', '#game/nba/401909952/stats', '#game/nba/401909952/meetings', '#game/nba/401910203',
+              '#team/nba/13', '#team/nba/13/games', '#player/nba/3945274', '#player/nba/3945274/gamelog', '#article/nba/12345', '#unr', '#recruit/girls/2028/sydney-douglas']:
+        go(page, h)
+        small = page.evaluate(SMALL)
+        check(not small, '%s %s: nothing under 11 px %s' % (tag, h, small))
+    errors_clear(log, tag)
+    ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -1432,6 +1459,7 @@ def main():
         busy_night(b)
         contrast(b)
         safe_area(b)
+        small_text(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

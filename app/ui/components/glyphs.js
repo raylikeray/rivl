@@ -50,7 +50,8 @@ export function glyph(name, { label = null, cls = 'gly' } = {}) {
 }
 
 /** The calendar with today's day number in it, as FotMob's top bar draws it. */
+/* minor 18: the day number drew at 8.5 px inside a 24 px icon, too small to read; the icon is a plain calendar (FotMob's)
+   and the selected day is in the day row under it. day is kept in the signature for callers. */
 export function calendarGlyph(day) {
-  return html`<svg class="gly gly--line" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1ZM4 9.5h16M8 3.5v3M16 3.5v3"></path>
-    <text class="gly-day" x="12" y="18.6" text-anchor="middle">${day}</text></svg>`;
+  return html`<svg class="gly gly--line" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1ZM4 9.5h16M8 3.5v3M16 3.5v3M8 13h2M11 13h2M14 13h2M8 16.5h2M11 16.5h2"></path></svg>`;
 }
