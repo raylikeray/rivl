@@ -435,7 +435,8 @@
 @layer tokens {
   :root {
     --fw-grid-gap: 8px; --fw-cell-h: 132px; --fw-cell-m: 52px; --fw-star: 22px;
-    --fw-add-bg: color-mix(in srgb, var(--accent) 12%, var(--card)); --fw-add-i: 36px; --fw-add-g: 22px; --fw-add-ring: 2px;
+    --fw-add-bg: #E6EEFC; --fw-add-i: 36px; --fw-add-g: 22px; --fw-add-ring: 2px;
     --fw-row-h: 64px; --fw-row-st: 58px; --fw-row-sc: 28px;
   }
+  [data-theme="dark"] { --fw-add-bg: #1E2A40; }
 }

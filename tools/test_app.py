@@ -3099,6 +3099,7 @@ def r5_d(browser):
             # ---- Following (rewritten for round 5 stream H): the league pills filter the tab in view
             go(page, '#following')
             page.wait_for_selector('.fw .fw-day')
+            page.evaluate("window.scrollTo(0, 0)"); page.wait_for_timeout(300)   # Games opens at today: back to the top to see the pills under the tab row
             FW = """(() => { const q = (s) => [...document.querySelectorAll('main > section:not([hidden]) .fw ' + s)]; const rc = (e) => e.getBoundingClientRect();
               const pills = q('.fw-pills .pill'); const circ = q('.fw-circles')[0]; const bar = q('.fw-bar')[0];
               return { pills: pills.map(e => e.textContent.trim()), sel: pills.filter(e => e.getAttribute('aria-selected') === 'true').map(e => e.textContent.trim()), pillH: pills.length ? rc(pills[0]).height : 0,

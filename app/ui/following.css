@@ -11,7 +11,7 @@
 .fw-st { display: flex; align-items: baseline; gap: var(--s3); padding: var(--s-20) var(--pad) var(--s0); }
 .fw-st-t { flex: 1; min-width: 0; font-size: var(--fw-st); line-height: var(--fw-st-lh); font-weight: var(--w-heavy); }
 .fw-st-n { font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-semi); color: var(--ink2); }
-.fw-st-a { position: relative; font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-semi); color: var(--accent); }
+.fw-st-a { position: relative; z-index: 1; font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-semi); color: var(--accent); }
 .fw-st-a::after { content: ""; position: absolute; inset: calc((var(--lh-sm) - var(--tap)) / 2) calc(-1 * var(--s3)); }
 .fw { padding-bottom: var(--s5); }
 
@@ -99,6 +99,7 @@ button.sr2:active, a.sr2:active { background: var(--row-hi); }
   .fw-body > .card { margin-top: var(--s-10); }
 
   .fw-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--fw-grid-gap); padding: var(--s-10) var(--margin) var(--s0); }
+  .fw-st + .fw-grid { padding-top: var(--s4); }
   .fw-tile { position: relative; display: flex; flex-direction: column; min-height: var(--fw-cell-h); border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-card); }
   .fw-tile-a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s1); min-width: 0; padding: var(--s4) var(--s3) var(--s3); text-align: center; border-radius: var(--r-card); }
   .fw-tile-a:active, .fw-row-a:active, .fw-add:active, .fwr:active { background: var(--row-hi); }
