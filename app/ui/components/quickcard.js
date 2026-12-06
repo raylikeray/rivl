@@ -35,7 +35,7 @@ const faceOf = (c) => (c.player && c.player.name && typeof c.player.name === 'ob
   : { name: { full: c.name, first: c.first, last: c.last, initials: c.player && c.player.initials }, photo: c.player && c.player.photo, jersey: c.player && c.player.number ? c.player.number.replace('#', '') : null });
 
 /** quickCardView({card, state, following, onFollow, onClose}): the sheet's body. state: 'loading' | 'ready' | 'error'. */
-export function quickCardView({ card: c, state = 'ready', following = false, onFollow = null, onClose = null, onProfile = null }) {
+export function quickCardView({ card: c, state = 'ready', following = false, onFollow = null, onClose = null }) {
   const face = faceOf(c); const cut = cutoutOk(face.photo);
   const dot = (a) => a.join(' · ');
   return html`<div class="qc" role="dialog" aria-modal="true" aria-label=${c.name || 'Player'}>
@@ -59,7 +59,7 @@ export function quickCardView({ card: c, state = 'ready', following = false, onF
       <div class="qc-avg"><table><caption class="vh">Season averages</caption>
         <thead><tr><th scope="col">Season</th>${c.table.columns.map((l) => html`<th scope="col">${l}</th>`)}</tr></thead>
         <tbody>${c.table.rows.map((r) => html`<tr class=${r.current ? 'is-cur' : ''}><th scope="row">${r.season}</th>${r.cells.map((v) => html`<td>${v == null ? '-' : v}</td>`)}</tr>`)}</tbody></table></div>` : nothing}
-    <div class="qc-btns"><a class="qc-btn" href=${c.href} data-direct @click=${onProfile}>View profile</a>
+    <div class="qc-btns"><a class="qc-btn" href=${c.href} data-direct>View profile</a>
       <button type="button" class=${'qc-btn qc-btn--p' + (following ? ' is-on' : '')} aria-pressed=${following ? 'true' : 'false'} ?disabled=${!onFollow} @click=${onFollow}>${following ? 'Following' : 'Follow'}</button></div>
   </div>`;
 }
@@ -75,15 +75,10 @@ export function openPlayerCard(league, id, seed = null) {
   if (cached && cached.data && cached.data.header && cached.data.header.player) { st.raw = cached.data; st.state = 'ready'; }
   const cardOf = () => { const m = st.raw ? playerModel(st.raw) : null; return (m && quickCard(m)) || fromSeed(league, id, seed); };
   const follow = () => { if (!st.raw) return; follows.togglePlayer(follows.snapshot(league, st.raw.header.player, st.raw.header.team)); sheet.update(); };
-  /* View profile: close the sheet first (that pops its history entry), then go, so one Back returns to this list */
-  const toProfile = (e) => {
-    if (e) e.preventDefault();
-    let went = false; const go = () => { if (went) return; went = true; removeEventListener('popstate', go); location.hash = `#player/${league}/${id}`; };
-    addEventListener('popstate', go); setTimeout(go, 350);
-    sheet.close();
-  };
+  /* View profile is a plain link: the router closes the sheet and gives the page the sheet's history entry, so one Back
+     returns to the list and the tab in use stays lit (core/router.js navigate) */
   const sheet = openSheet(() => quickCardView({ card: cardOf(), state: st.state, following: follows.hasPlayer(league, id), onFollow: st.raw ? follow : null,
-    onClose: () => sheet.close(), onProfile: toProfile }), { label: 'Player card', onClose: () => { if (open === sheet) open = null; } });
+    onClose: () => sheet.close() }), { label: 'Player card', onClose: () => { if (open === sheet) open = null; } });
   sheet.host.classList.add('ov--qc');
   open = sheet;
   load('player', league, id).then((d) => { if (sheet.closed) return; if (d && d.header && d.header.player) { st.raw = d; st.state = 'ready'; } else if (!st.raw) st.state = 'error'; sheet.update(); },

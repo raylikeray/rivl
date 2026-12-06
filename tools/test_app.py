@@ -1225,6 +1225,9 @@ def bar_ownership(browser):
     page.fill('[data-tab=search] .sf-in', 'luka doncic')
     page.wait_for_selector('[data-tab=search] .sg a.sr')
     page.click('[data-tab=search] .sg a.sr >> nth=0')
+    page.wait_for_selector('.ov--qc.is-in .qc')   # round 4: the quick card first, then View profile
+    page.click('.qc-btn:not(.qc-btn--p)')
+    page.wait_for_timeout(400)
     settle(page)
     check(state(page)['visible'] == ['child'] and state(page)['current'] == ['search'], '[owner] a search result opened by a tap keeps Search lit (%s)' % state(page)['current'])
     errors_clear(log, '[owner]')
@@ -1504,7 +1507,11 @@ def back_keeps_place(browser):
         page.wait_for_timeout(150)
         y1 = page.evaluate('scrollY')
         page.evaluate("""(() => [...document.querySelectorAll('[data-tab=stats] a[href^="#player"]')].find((a) => { const r = a.getBoundingClientRect(); return r.top > 100 && r.bottom < 800; }).click())()""")
+        page.wait_for_selector('.ov--qc.is-in .qc')   # round 4: the quick card first, then View profile
+        page.click('.qc-btn:not(.qc-btn--p)')
+        page.wait_for_timeout(400)
         settle(page)
+        check(page.evaluate('location.hash').startswith('#player/'), tag + ' View profile opens the player page')
         page.evaluate('scrollTo(0, 400)')
         page.go_back()
         settle(page)
