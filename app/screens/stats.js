@@ -27,9 +27,20 @@ const S = { lastRoute: null, section: 'leaders', view: 'short', mode: 'perGame',
 const pillOf = (route) => route.params.league || 'all';
 const isCollege = (lk) => lk === 'ncaam' || lk === 'ncaaw';
 const shortSeason = (t) => { const m = /\d{4}(-\d{2})?/.exec(t || ''); return m ? m[0] : null; };
-/* per-game figures always carry one decimal; percentages and counts print as the model has them */
+/* minor 8: one format per stat. Per game always one decimal ("2.0" beside "2.2"), percentages one decimal with the sign,
+   totals and season counts (double-doubles, triple-doubles) whole numbers. A feed that sends the figure as text
+   ("2") is read as a number first. */
 const COUNT = { dd: true, td: true };
-const val = (r, stat, mode) => (mode !== 'totals' && !COUNT[stat] && typeof r.value === 'number' && !/%/.test(r.valueText || '') ? ui.perGame(r.value) : r.valueText);
+const PCT = { fgPct: true, tpPct: true, ftPct: true };
+const num = (v) => (typeof v === 'number' ? v : v == null ? NaN : parseFloat(String(v).replace(/,/g, '')));
+function val(r, stat, mode) {
+  const pct = PCT[stat] || /%/.test(r.valueText || '');
+  const n = pct && /%/.test(r.valueText || '') ? num(r.valueText) : Number.isFinite(num(r.value)) ? num(r.value) : num(r.valueText);
+  if (!Number.isFinite(n)) return r.valueText || '-';
+  if (pct) return n.toFixed(1) + '%';
+  if (COUNT[stat] || mode === 'totals') return Math.round(n).toLocaleString('en-US');
+  return n.toFixed(1);
+}
 
 /* a model player as the kit's face components want it */
 const P = (p) => (p ? { name: { full: p.name, first: p.first, last: p.last || p.name, suffix: null, short: p.short }, photo: p.photo, jersey: p.number } : { name: { full: '' }, photo: null });

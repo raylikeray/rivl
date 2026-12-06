@@ -10,7 +10,7 @@ import { news, ago, forYouFeed, gameForArticle } from '../news.js';
 import { settings } from '../settings.js';
 import { today } from '../today.js';
 import { team, unrivaledTeam } from '../team.js';
-import { unrivaledPlayer } from '../player.js';
+import { unrivaledPlayer, player as playerModel } from '../player.js';
 import { BETTING, basketballDay as basketballDayOf } from '../util.js';
 
 const RV = window.RV;
@@ -465,7 +465,8 @@ test('M13: recruit schools are named one way (ESPN\'s location: UConn, Michigan 
   const row = (team, name) => recruits({ gender: 'boys', cls: '2027', rows: [{ rank: 1, name: { full: 'X' }, committed: true, committedTo: { name, team }, gender: 'boys', cls: '2027', slug: 'x' }] }, O).rows[0].commitment.name;
   eq(row({ id: '127', name: 'Michigan State Spartans', short: 'Michigan St', location: 'Michigan State', nickname: 'Spartans' }, 'Michigan State Spartans'), 'Michigan State');
   eq(row({ id: '41', name: 'UConn Huskies', short: 'UConn', location: 'UConn' }, 'Connecticut Huskies'), 'UConn');
-  eq(row(null, 'Ohio State Buckeyes'), 'Ohio State Buckeyes');
+  eq(row(null, 'Ohio State Buckeyes'), 'Ohio State', 'M5 (round 2): an unmatched school loses its nickname too');
+  eq(row(null, 'Texas Tech Red Raiders'), 'Texas Tech'); eq(row(null, 'Saint Louis'), 'Saint Louis');
 });
 
 test('M9: Unrivaled table from real results: W-L, points for and against a game, form from its own games', () => {
@@ -535,6 +536,14 @@ test('M8: WNBA between seasons: RV.standings answers with the last completed sea
   eq(a.seasonFinal, true); eq(a.finalYear, year); eq(a.groups.length, 2); eq(a.empty, false);
   const m = standings(a, O); eq(m.final, true); eq(m.seasonText, year + ' final standings'); eq(m.groups[0].rows[0].wText, '30');
   const cur = standings(A.stNba, O); eq(cur.final, false); ok(/season$/.test(cur.seasonText));
+});
+
+test('minor 20: "9th season" in lower case; season ranks all or none within PTS REB AST and FG% 3P% FT%', async () => {
+  const p = copy(await RV.player('nba', '3945274')); p.bio = (p.bio || []).filter((b) => b.key !== 'experience').concat([{ key: 'experience', label: 'Experience', value: '9th Season' }]);
+  const m = playerModel(p, O); eq(m.identity.experienceText, '9th season');
+  const shoot = m.season.main.filter((x) => ['fgPct', 'tpPct', 'ftPct'].includes(x.key));
+  ok(shoot.every((x) => !x.rankText) || shoot.every((x) => x.rankText), 'shooting ranks all or none: ' + shoot.map((x) => x.key + '=' + x.rankText).join());
+  const count = m.season.main.filter((x) => ['pts', 'reb', 'ast'].includes(x.key)); ok(count.every((x) => x.rankText), 'the scoring ranks stay when all three have one');
 });
 
 run();

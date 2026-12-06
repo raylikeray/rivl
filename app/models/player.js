@@ -114,6 +114,8 @@ function playerModel(p, opts) {
     main: MAIN.filter((k) => byKey[k] && byKey[k].value != null).map((k) => ({ key: k, label: byKey[k].label, long: byKey[k].long, text: byKey[k].text || statText(byKey[k].value, byKey[k].unit), rankText: rankBy[k] || null })),
     averages: (sa.stats || []).map((s) => ({ key: s.key, label: s.label, long: s.long, text: s.text || statText(s.value, s.unit) })),
   };
+  /* minor 20: ranks all or none within a group (PTS REB AST; FG% 3P% FT%), so 3P% never stands alone without one */
+  [['pts', 'reb', 'ast'], ['fgPct', 'tpPct', 'ftPct']].forEach((grp) => { const g = season.main.filter((x) => grp.includes(x.key)); if (g.some((x) => !x.rankText)) g.forEach((x) => { x.rankText = null; }); });
 
   const glCols = cols(p.gameLog && p.gameLog.columns);
   const gameLog = { columns: glCols, rows: ((p.gameLog && p.gameLog.rows) || []).map((r) => logRow(r, lk, glCols, ref)).sort((a, b) => b.sortMs - a.sortMs) };
@@ -156,7 +158,7 @@ function playerModel(p, opts) {
       player: who, name: who.name, first: who.first, last: who.last, initials: who.initials, number: who.number,
       position: positionWord(H.player && H.player.position, H.positionLabel || bio.position), heightText: heightText(bio.height), weightText: weightText(bio.weight),
       ageText: bio.age != null ? String(bio.age) : null, bornText: bio.born || null, hometown: bio.birthplace || null, countryText: bio.country || null,
-      school, collegeText: bio.college || null, draftText: bio.draft || null, classText: bio.class || null, experienceText: bio.experience || null,
+      school, collegeText: bio.college || null, draftText: bio.draft || null, classText: bio.class || null, experienceText: bio.experience ? String(bio.experience).replace(/\bSeasons?\b/g, (w) => w.toLowerCase()) : null,   // ESPN sends "9th Season"
       team, teamColor: team ? team.color : null, altColor: team ? team.altColor : null, leagueLabel: team ? team.leagueLabel : null, genderLabel: team ? team.genderLabel : null,
       photo: who.photo, hasPhoto: who.hasPhoto, photoGuessed: who.photoGuessed, status: H.status || null, followed: who.followed, facts,
     },
