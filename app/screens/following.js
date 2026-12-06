@@ -147,7 +147,7 @@ function gamesTab(app, m) {
     : m.games.loading ? ui.card({ body: ui.skeleton('list', 4) })
     : ui.card({ body: html`<p class="fw-note">${m.league === 'all' ? 'No games on the schedules of your teams this season.' : 'No games of your teams in this league.'}</p>` });
   return html`${circleRow(app, m.league)}${body}
-    <div class="fw-today-w" ?hidden=${!S.pill.show}>${ui.todayPill({ up: S.pill.up, onClick: () => { toToday(m, true); } })}</div>`;
+    <div class="fw-today-w" ?hidden=${!S.pill.show}>${ui.followTodayPill({ up: S.pill.up, onClick: () => { toToday(m, true); } })}</div>`;
 }
 
 export function view(route, app) {

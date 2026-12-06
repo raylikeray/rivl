@@ -2520,8 +2520,8 @@ def r4_following(browser):
               if (cy < 60 || cy > innerHeight - 100) return false; let up = 0, dn = 0; while (up < 30 && hit(cy - up - 1)) up++; while (dn < 30 && hit(cy + dn + 1)) dn++; return up + dn + 1 < 43.5; }).map(e => e.className))()"""
             g = page.evaluate("""(() => { const q = (s) => [...document.querySelectorAll('main > section:not([hidden]) ' + s)];
               return { rows: q('.fw-days a.sr').length, live: q('.fw-days a.sr--live').length, left: q('.fw-days .sr-when').map(e => e.textContent.replace(/\\s+/g, ' ').trim()), cut: q('.fw-days .sr-n').filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent),
-                home: q('.fw-days .sr-ts').every(e => !/^@ /.test(e.children[0].textContent.trim()) && /^@ /.test(e.children[1].textContent.trim())) }; })()""")
-            check(g['rows'] >= 6 and g['live'] >= 1 and g['home'], '%s Games: compact rows, away first, home with "@" (%d rows, %d live)' % (tag, g['rows'], g['live']))
+                home: q('.fw-days .sr-ts').every(e => !/^@ /.test(e.children[0].textContent.trim())) && q('.fw-days .sr-ts').some(e => /^@ /.test(e.children[1].textContent.trim())) }; })()""")
+            check(g['rows'] >= 6 and g['live'] >= 1 and g['home'], '%s Games: compact rows, away first, home with "@" (a neutral site has none) (%d rows, %d live)' % (tag, g['rows'], g['live']))
             check(all(x for x in g['left']), '%s Games: every row has its time, FT or live clock on the left (%s)' % (tag, sorted(set(g['left']))[:8]))
             check(not g['cut'], '%s Games: no team name cut (%s)' % (tag, g['cut']))
             small = page.evaluate(SMALL)
