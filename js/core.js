@@ -477,8 +477,16 @@ function pollKey(p) { const t = String(p.type || '').toLowerCase(), n = String(p
 function pollRank(r) { const t = r.team || {}; const loc = t.location || t.nickname || t.name || ''; const mascot = t.name && t.name !== loc ? t.name : ''; return { rank: r.current, prev: r.previous, trend: r.trend, team: { id: String(t.id), name: mascot ? `${loc} ${mascot}` : loc, short: t.nickname || loc, abbr: t.abbreviation, logo: (t.logos && t.logos[0] && t.logos[0].href) || t.logo || null }, rec: r.recordSummary || (r.record && r.record.summary) || null, pts: r.points, first: r.firstPlaceVotes }; }
 function pollsFrom(d) { if (!d || !Array.isArray(d.rankings)) return []; return d.rankings.filter(p => p && Array.isArray(p.ranks) && p.ranks.length).map(p => ({ key: pollKey(p), name: p.name, week: (p.occurrence && p.occurrence.displayValue) || p.shortHeadline || p.headline || '', headline: p.headline || p.shortHeadline || '', date: p.date || null, ranks: p.ranks.map(pollRank) })); }
 async function polls(L) { if (!L.hasRankings) return []; return pollsFrom(await jSoft(`${API(L)}/rankings`, 1800000)); }
-/* the AP poll (or the first poll), as before: the old app's team pages and lists read this */
-async function rankings(L) { const all = await polls(L); const ap = all.find(p => p.key === 'ap') || all[0]; return ap ? { name: ap.name, week: ap.headline, ranks: ap.ranks } : null; }
+/* the AP poll (or the feed's first poll when there is no AP poll at all), exactly as before: the old app's team pages
+   and its "AP Top 25" list read this, so an AP poll with no ranks stays empty and is never filled from the Coaches Poll */
+async function rankings(L) {
+  if (!L.hasRankings) return null;
+  const d = await jSoft(`${API(L)}/rankings`, 1800000);
+  if (!d || !Array.isArray(d.rankings) || !d.rankings.length) return null;
+  const raw = d.rankings.find(r => pollKey(r) === 'ap') || d.rankings[0];
+  if (!raw) return null;
+  return { name: raw.name, week: raw.headline || raw.shortHeadline || '', ranks: (raw.ranks || []).map(pollRank) };
+}
 async function ratings(L) { return jSoft(`${HW.DATA || 'data/'}${L.key}/ratings.json?d=${todayCT()}`, 900000); }
 async function record(L) { return jSoft(`${HW.DATA || 'data/'}${L.key}/record.json?d=${todayCT()}`, 900000); }
 async function params(L) { return jSoft(`${HW.DATA || 'data/'}${L.key}/params.json?d=${todayCT()}`, 900000); }
