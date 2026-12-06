@@ -565,7 +565,7 @@
     --fch-line: #3A3F47; --fch-box-bg: #2A2F37;
     --page-so: #000000; --card-so: #1A1D22; --panel-so: #23272E;
     --sbx-bg: #23272E; --sbx-line: #343941; --bg-lost: #8F949C;
-    --rf-dot-bg: #6E737B; --rf-win: #1C8A41; --rf-loss: #C42F2B;
+    --rf-dot-bg: #6E737B; --rf-win: #17803D; --rf-loss: #C42F2B;
     --spl-on: #FFFFFF; --spl-on-ink: #111111; --spl-line: #3A3F47;
     --rkb-top: #1C8A41; --rkb-mid: #B35F00; --rkb-low: #C42F2B;
   }
@@ -717,4 +717,17 @@
   }
   :root, [data-theme="light"] { --mp-out: #D0302F; --mp-doubt: #E08A00; --mp-x-ink: #FFFFFF; }
   [data-theme="dark"] { --mp-out: #E5483F; --mp-doubt: #F0A020; --mp-x-ink: #FFFFFF; }
+}
+/* Round 5, stream V: the game row's centre column (state over the score, "11/30/26 · Final" fits) */
+@layer tokens {
+  :root { --sr-mid-w: 112px; }
+  @media (max-width: 374px) { :root { --sr-mid-w: 100px; } }
+}
+/* Round 5, stream V: the quiet ink (unselected tabs) on a team-colour page header, 4.5:1 on the darkest band */
+@layer tokens {
+  :root { --sh-tc-ink2: rgb(255 255 255 / .8); }
+}
+/* Round 5, stream V: the player header's round photo and its full-screen viewer */
+@layer tokens {
+  :root { --sh-ph-c: 40px; --sh-ph-c-bg: #FFFFFF; --sh-ph-c-ink: #23232A; --pv-dim: rgb(0 0 0 / .88); --pv-in: 180ms; }
 }

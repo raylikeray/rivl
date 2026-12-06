@@ -1,6 +1,6 @@
 // Shared pieces for components: icons, logos, team colour hooks, number formats.
 import { html, nothing } from '../../core/html.js';
-import { teamStyle, teamColors } from '../../ui/color.js';
+import { teamStyle, teamColors, parseHex, rgbToOklab, oklabToRgb, toHex, contrast, luminance } from '../../ui/color.js';
 
 // Address of the sprite, relative to the page (app/index.html and app/kit.html both live in app/).
 export const SPRITE = 'ui/icons.svg';
@@ -65,6 +65,59 @@ const readArt = (e) => {
   if (!CORS.test(src)) return;
   judge(src).then((art) => { if ((img.currentSrc || img.src) === src && img.dataset.art !== art) img.dataset.art = art; });
 };
+
+/* Round 5 V: a logo on a dark team-colour header (game header, team, player and compare pages) is the team's own
+   full-colour art. Only when that art would nearly vanish on the band is ESPN's dark-page (white) art used instead:
+   the band's colour is worked out the way game.css paints it (the team colour mixed into --gh-mute in oklab, a light
+   identity colour less), the logo's pixels are read, and a pixel counts as lost when it is under 1.3:1 against the band,
+   or darker than the band and under 2:1. More than 60% of the solid pixels lost: the white art. */
+export function bandOf(team) {
+  const cs = getComputedStyle(document.documentElement);
+  const mute = cs.getPropertyValue('--gh-mute').trim();
+  if (!parseHex(mute)) return null;
+  const c = team ? teamColors(team) : null;
+  if (!c) return toHex(parseHex(mute));
+  const pct = parseFloat(cs.getPropertyValue(c.light.inkName === 'black' ? '--gh-band-bright' : '--gh-band')) / 100;
+  if (!(pct >= 0)) return toHex(parseHex(mute));
+  const a = rgbToOklab(parseHex(c.light.fill)), b = rgbToOklab(parseHex(mute));
+  return toHex(oklabToRgb(a.map((v, i) => v * pct + b[i] * (1 - pct))));
+}
+export function lostOnBand(img, band) {
+  try {
+    const n = 32, cv = document.createElement('canvas'); cv.width = n; cv.height = n;
+    const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, n, n);
+    const d = x.getImageData(0, 0, n, n).data; const lb = luminance(band); let solid = 0, lost = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 128) continue;
+      solid++;
+      const px = [d[i] / 255, d[i + 1] / 255, d[i + 2] / 255]; const k = contrast(px, band);
+      if (k < 1.3 || (luminance(px) < lb && k < 2)) lost++;
+    }
+    return solid > 0 && lost / solid > 0.6;
+  } catch (e) { return false; }
+}
+const BAND = new Map();
+function judgeBand(src, band) {
+  const k = src + '|' + band;
+  if (!BAND.has(k)) BAND.set(k, new Promise((res) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.decoding = 'async';
+    im.onload = () => res(lostOnBand(im, band)); im.onerror = () => res(false); im.src = src; }));
+  return BAND.get(k);
+}
+/** bandLogo(team, size, {bandTeam}): the logo on a dark team-colour header. bandTeam: whose colour the band is
+    (default the team itself; null for the neutral slate). */
+export function bandLogo(team, size = 'head', { bandTeam } = {}) {
+  if (!team || !team.logo) return logo(team, size);
+  const alt = darkLogoOf(team);
+  const bt = bandTeam === undefined ? team : bandTeam;
+  const check = (e) => {
+    const img = e.currentTarget; const src = img.getAttribute('src');
+    if (src !== team.logo || !alt || !CORS.test(src)) return;
+    const band = bandOf(bt); if (!band) return;
+    judgeBand(src, band).then((lost) => { if (lost && img.getAttribute('src') === team.logo) { img.dataset.art = 'band-alt'; img.src = alt; } });
+  };
+  const fail = (e) => { const img = e.currentTarget; if (img.getAttribute('src') !== team.logo) img.src = team.logo; else img.hidden = true; };
+  return html`<span class=${'logo logo--' + size + ' logo--onband'} aria-hidden="true"><img class="logo-l" src=${team.logo} alt="" decoding="async" @load=${check} @error=${fail}></span>`;
+}
 
 /** A logo straight on the surface: no box, no ring. Equal slot sizes; the art is contained. darkBand: the logo sits on
     a band that turns neutral in dark mode (team and player headers), so the dark-page art is used there. */

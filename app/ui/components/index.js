@@ -23,3 +23,4 @@ export { starButton, favTile, addTile, favGrid, favRow, fwDays, todayPill as fol
 export { topBand, bandTabs } from './chrome.js';   // round 5, stream K: Sofascore's frame
 export { leagueHead, liveClock } from './games.js';   // round 5, stream J
 export { standingsBoard, sbCard, sbPills, sbRules } from './standingsboard.js';   // round 5, stream M
+export { bandLogo, bandOf } from './util.js';   // round 5, stream V: real logos on dark team-colour headers

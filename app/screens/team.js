@@ -276,7 +276,7 @@ export function page(m, ctx) {
     : sel === 'statistics' ? statistics(m) : sel === 'media' ? media(m, ctx) : details(m, ctx);
   const name = teamName(h.team);
   return html`<div class="pf pf--so">
-    ${so.sofaHead({ kind: 'team', back: ctx.back, name, lead: ui.logo(h.team, 'band'), sub: so.scopeLine(scopeText(m), USA.includes(m.league) && m.league !== 'unrivaled'), tabs: secs, selected: sel, onPick: ctx.onSection,
+    ${so.sofaHead({ kind: 'team', team: h.team, back: ctx.back, name, lead: ui.bandLogo(h.team, 'band'), sub: so.scopeLine(scopeText(m), USA.includes(m.league) && m.league !== 'unrivaled'), tabs: secs, selected: sel, onPick: ctx.onSection,
       following: ctx.following, onFollow: ctx.onFollow })}
     <div class="pf-b" data-sec=${sel}>${body}</div></div>`;
 }

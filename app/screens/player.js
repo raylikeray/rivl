@@ -278,7 +278,7 @@ export function page(m, ctx) {
   const body = sel === 'games' ? games(m, ctx) : sel === 'career' ? career(m, ctx) : sel === 'media' ? media(m, ctx) : sel === 'info' ? info(m, ctx) : season(m, ctx, lk, pid);
   const name = (id.player && id.player.name) || id.name || '';
   return html`<div class="pf pf--so">
-    ${so.sofaHead({ back: ctx.back, name: typeof name === 'string' ? name : name.full, lead: so.headPhoto(face(id.player)), sub: so.teamLine(id.team), tabs: secs, selected: sel, onPick: ctx.onSection,
+    ${so.sofaHead({ back: ctx.back, name: typeof name === 'string' ? name : name.full, lead: so.headPhoto(face(id.player)), sub: so.teamLine(id.team), team: id.team, tabs: secs, selected: sel, onPick: ctx.onSection,
       following: ctx.following, onFollow: ctx.onFollow, compareHref: ctx.compareHref || null })}
     <div class="pf-b" data-sec=${sel}>${body}</div></div>`;
 }
