@@ -660,7 +660,7 @@
     --t-nav: 1.03125rem; --ico-top: 24px; --nav-h: 48px; --tabs-h: 48px; --ul: 3px;
     --pill-h: 32px; --lp5-h: 32px; --lp5-fs: 0.875rem; --lp5-pad: 12px; --livep-h: 32px; --t-livep: 0.875rem;
     --bar-in: 56px; --bar-pad: 4px; --bar-h: 60px; --ico-bar: 24px; --bar-gap: 4px;
-    --r-card: 16px; --margin: 8px; --gap: 8px;
+    --r-card: 16px; --margin: 8px; --gap: 8px; --hit-pad: 8px;   /* a smaller pill still answers a 44 px tap */
     /* Games list (1ec2577e, 37c9605a): 59 px rows of two 23.5 px lines, 16.5 px names and score, 14 px time, 16 px logos */
     --t-g5-t: 1.03125rem; --t-g5-sc: 1.03125rem; --t-g5-when: 0.875rem; --lh-g5-when: 1.1875rem; --t-g5-sub: 0.875rem;
     --g5-row: 59px; --g5-line: 23.5px; --g5-logo: 16px; --g5-mark: 32px; --g5-gap: 8px;

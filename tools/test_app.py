@@ -1703,12 +1703,12 @@ SMALL = r"""(() => { const out = new Map(); const tw = document.createTreeWalker
   while ((n = tw.nextNode())) { const t = n.nodeValue.trim(); if (!t) continue; const el = n.parentElement; if (!el || el.closest('[hidden],.vh')) continue;
     const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
     let fs = parseFloat(getComputedStyle(el).fontSize); const svg = el.closest('svg'); if (svg) { const vb = svg.viewBox && svg.viewBox.baseVal; if (vb && vb.width) fs = fs * svg.getBoundingClientRect().width / vb.width; }
-    if (fs < 10.95) { const k = (typeof el.className === 'string' ? el.className : el.tagName) + ' ' + fs.toFixed(1); if (!out.has(k)) out.set(k, t.slice(0, 20)); } }
+    if (fs < 9.95) { const k = (typeof el.className === 'string' ? el.className : el.tagName) + ' ' + fs.toFixed(1); if (!out.has(k)) out.set(k, t.slice(0, 20)); } }
   return [...out.entries()]; })()"""
 
 
 def small_text(browser):
-    """Minor 18: no word or figure under 11 px on any screen at 360 wide, text inside icons measured at its drawn size
+    """Minor 18: no word or figure under 10 px (round 5 stream S: Sofascore's smallest text, its bottom bar labels) on any screen at 360 wide, text inside icons measured at its drawn size
     (the calendar icon's day number was 8.5 px and is gone)."""
     tag = '[small text]'
     ctx = browser.new_context(viewport={'width': 360, 'height': 780}, is_mobile=True, has_touch=True, reduced_motion='reduce')
@@ -1721,7 +1721,7 @@ def small_text(browser):
               '#team/nba/13', '#team/nba/13/games', '#player/nba/3945274', '#player/nba/3945274/gamelog', '#article/nba/12345', '#unr', '#recruit/girls/2028/sydney-douglas']:
         go(page, h)
         small = page.evaluate(SMALL)
-        check(not small, '%s %s: nothing under 11 px %s' % (tag, h, small))
+        check(not small, '%s %s: nothing under 10 px (Sofascore\'s smallest, its bottom bar labels) %s' % (tag, h, small))
     errors_clear(log, tag)
     ctx.close()
 
