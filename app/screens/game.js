@@ -115,8 +115,9 @@ function shots(m, app) {
   const { sel, toggle } = sidePick(m, app, 'shots');
   const t = m.header[sel]; const pts = m.shots.points.filter((p) => p.side === sel);
   const zones = m.shots.zones[sel] || [];
+  const tot = m.shots.totals[sel] || null; const un = m.shots.unplaced[sel] || { attempts: 0 };
   const players = m.shots.players.filter((p) => p.side === sel);
-  return html`${ui.card({ flush: true, body: html`${toggle}${ui.shotChart({ shots: pts, team: t, label: `${t.short} shots` })}` })}
+  return html`${ui.card({ flush: true, body: html`${toggle}${ui.shotChart({ shots: pts, team: t, label: `${t.short} shots`, made: tot ? tot.made : null, attempts: tot ? tot.attempts : null, unplaced: un.attempts })}` })}
     ${zones.length ? ui.card({ title: 'By zone', body: html`<div class="zones">${zones.map((z) => html`<div class="zone"><span>${z.label}</span><span class="zone-n">${z.text}</span><span class="zone-p">${z.pctText || '-'}</span></div>`)}</div>` }) : nothing}
     ${players.length ? ui.card({ title: 'Shooting', body: html`${players.map((p) => key(p.player.id, ui.listRow({ lead: { player: p.player, team: t }, title: p.player.name, sub: p.threesText ? p.threesText + ' from three' : null, trail: p.text, href: p.player.href })))}` }) : nothing}`;
 }
@@ -132,22 +133,62 @@ function headToHead(m) {
   if (!L || (!L.games.length && !L.upcoming.length)) return ui.card({ title: 'Head to head', body: ui.empty('No meetings this season yet') });
   const conv = (g) => {
     const sc = g.scoreText ? g.scoreText.split('-').map(Number) : null;
-    const winner = sc ? (sc[0] > sc[1] ? 'away' : sc[1] > sc[0] ? 'home' : null) : null;
-    return { id: g.id, href: g.href, dayText: g.dayText, away: g.away, home: g.home, awayScore: sc ? sc[0] : null, homeScore: sc ? sc[1] : null, winner, current: g.current, timeText: ((/\d{1,2}:\d{2}\s*[AP]M/i.exec(g.resultText || '') || [])[0]) || null,
-      winnerId: winner ? g[winner].id : null };
+    return { id: g.id, href: g.href, dayText: g.dayText, away: g.away, home: g.home, awayScore: sc ? sc[0] : null, homeScore: sc ? sc[1] : null, winner: g.winner || null,
+      current: g.current, live: g.isLive, statusText: g.statusText, tag: g.tag, timeText: ((/\d{1,2}:\d{2}\s*[AP]M/i.exec(g.resultText || '') || [])[0]) || null };
   };
-  const games = L.games.map(conv); const upcoming = L.upcoming.map(conv);
-  const wins = (t) => games.filter((g) => g.winnerId && g.winnerId === t.id).length;
-  const tag = /regular/i.test(L.title || '') ? 'Regular season' : /playoff|post/i.test(L.title || '') ? 'Playoffs' : null;
-  return html`${ui.h2h({ away: h.away, home: h.home, awayWins: wins(h.away), homeWins: wins(h.home), games, upcoming, tag })}
-    ${L.summaryText ? html`<p class="hide-note">${L.summaryText}</p>` : nothing}`;
+  return ui.h2h({ away: h.away, home: h.home, awayWins: L.awayWins, homeWins: L.homeWins, games: L.games.map(conv), upcoming: L.upcoming.map(conv), series: L.summaryText });
 }
 
 function headerSkeleton(app) {
   return html`<header class="mh">${ui.navBar({ back: () => app.back() })}<div class="mh-row mh-row--sk">${ui.skeleton('match', 1)}</div></header>`;
 }
 
+/* FotMob's match page: once the big score has scrolled under the pinned top bar, the bar shows a small score. One passive
+   scroll listener for the module; it only looks at the game page on screen. */
+const onScreen = () => document.querySelector('[data-child]:not([hidden]) > .gp');
+function checkMini() {
+  const gp = onScreen(); if (!gp) return;
+  const top = gp.querySelector('.mh-top'), row = gp.querySelector('.mh-row'); if (!top || !row) return;
+  gp.classList.toggle('is-mini', row.getBoundingClientRect().bottom <= top.getBoundingClientRect().bottom);
+}
+/* the selected tab is never cut off at the edge of the tab row */
+function showTab() {
+  const gp = onScreen(); const tabs = gp && gp.querySelector('.mh-tabs'); const t = tabs && tabs.querySelector('[aria-selected="true"]'); if (!t) return;
+  const l = t.getBoundingClientRect().left - tabs.getBoundingClientRect().left + tabs.scrollLeft, r = l + t.offsetWidth, pad = 16;
+  if (l - pad < tabs.scrollLeft) tabs.scrollLeft = Math.max(0, l - pad); else if (r + pad > tabs.scrollLeft + tabs.clientWidth) tabs.scrollLeft = r + pad - tabs.clientWidth;
+}
+let watching = false;
+function watchScroll() {
+  if (watching || typeof window === 'undefined') return;
+  watching = true;
+  let queued = false;
+  window.addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; checkMini(); }); } }, { passive: true });
+  document.addEventListener('rivl:route', () => requestAnimationFrame(checkMini));
+}
+/* after each draw: a tab row drawn anew, or another tab picked, shows its selected tab (once, so a row the person has
+   scrolled sideways is left alone on a live refresh) */
+function afterDraw(keyNow) {
+  requestAnimationFrame(() => {
+    const gp = onScreen(); const tabs = gp && gp.querySelector('.mh-tabs');
+    if (tabs && tabs.dataset.shown !== keyNow) { tabs.dataset.shown = keyNow; showTab(); }
+    checkMini();
+  });
+}
+
+/* A tab tap keeps the header where it is if it is still in view; if the page has scrolled past it, the new section starts
+   at its top, right under the pinned tab row (FotMob). */
+function pickSection(app, league, id, k, sel) {
+  if (k === sel) return;
+  const gp = document.querySelector('[data-child]:not([hidden]) > .gp');
+  const anchor = gp && gp.querySelector('.mh-anchor'), top = gp && gp.querySelector('.mh-top');
+  const target = anchor && top ? Math.max(0, Math.round(anchor.getBoundingClientRect().top + window.scrollY - top.offsetHeight)) : null;
+  const done = () => { const r = app.route; if (r && r.name === 'game' && r.params.id === id && target != null && window.scrollY > target) window.scrollTo(0, target); };
+  document.addEventListener('rivl:route', done, { once: true });
+  app.navigate(app.href('game', { league, id, section: k }), { replace: true });
+}
+
 export function view(route, app) {
+  watchScroll();
   const { league, id } = route.params;
   const q = query('game', league, id);
   const m = q.data && !q.data.empty ? gameModel(q.data) : null;
@@ -159,12 +200,14 @@ export function view(route, app) {
   const want = route.params.player ? 'box' : route.params.section === 'team' ? 'stats' : route.params.section;
   const sel = tabs.some((t) => t.key === want) ? want : tabs[0].key;
   const h = m.header;
+  afterDraw(league + '/' + id + '/' + sel);
   const body = sel === 'summary' ? summary(m) : sel === 'preview' ? preview(m) : sel === 'box' ? box(m, app, route.params.player)
     : sel === 'plays' ? plays(m, app) : sel === 'shots' ? shots(m, app) : sel === 'stats' ? teamStats(m) : headToHead(m);
+  /* the header names the competition ("NBA Cup - Quarterfinals") and only a real playoff series; ESPN's regular season
+     head to head ("MEM leads series 1-0") is said once, in Head to head */
   return html`<div class="gp">
-    ${ui.matchHeader({ game: h, sections: tabs, selected: sel, back: () => app.back(), note: h.note || h.seriesText,
-      line: m.lastMeetings && m.lastMeetings.summaryText && (m.isLive || m.isFinal) ? m.lastMeetings.summaryText : null,
-      onPick: (k) => app.navigate(app.href('game', { league, id, section: k }), { replace: true }) })}
+    ${ui.matchHeader({ game: h, sections: tabs, selected: sel, back: () => app.back(), note: h.note || null, line: h.seriesText || null,
+      onPick: (k) => pickSection(app, league, id, k, sel) })}
     <h1 class="vh">${h.away.name} at ${h.home.name}</h1>
     <div class="stack">${body}</div>
   </div>`;

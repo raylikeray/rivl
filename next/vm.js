@@ -219,6 +219,8 @@ function clean(v) {
   if (isObj(v)) { const o = {}; for (const k of Object.keys(v)) o[k] = clean(v[k]); return o; }
   return v;
 }
+/* a percentage from made and attempted, one decimal, rounded half up (5 of 13 is 38.5) */
+const pct1 = (m, a) => (a > 0 ? Math.round((m * 1000) / a) / 10 : null);
 const round1 = x => (x == null || !isFinite(+x) ? null : Math.round(+x * 10) / 10);
 const num = v => { if (v == null || v === '' || v === '--' || v === '-') return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(/,/g, '')); return isFinite(n) ? n : null; };
 const str = v => (v == null || v === '' ? null : String(v));
@@ -309,7 +311,7 @@ function cell(key, raw) {
 function fmtStat(v, unit) {
   if (v == null || v === '') return null;
   if (unit !== 'made-att' && !isFinite(+v)) return null;   // never the text "NaN"
-  if (unit === 'pct') return (Math.round(+v * 10) / 10).toFixed(1) + '%';
+  if (unit === 'pct') return (Math.round(+v * 10 + 1e-9) / 10).toFixed(1) + '%';
   if (unit === 'plusminus') return (+v > 0 ? '+' : '') + (Number.isInteger(+v) ? String(+v) : (+v).toFixed(1));
   if (unit === 'made-att') return String(v);
   if (unit === 'count') return String(Math.round(+v));
@@ -478,6 +480,13 @@ function chanceInputs(L, g, summary) { if (g && g.id && !g.tbd && !xcHit(L, g)) 
 function chanceOf(L, g, fctx) { if (!fctx || !g || g.tbd) return null; const ex = xcHit(L, g) || xcPut(L, g, null); return wcModel(L, Object.assign({}, g, { odds: null }), fctx, ex); }
 function forecastOf(L, g, fctx) { const ex = xcHit(L, g) || xcPut(L, g, null); return HW.forecast(L, Object.assign({}, g, { odds: null }), fctx, ex); }
 
+/* ESPN puts a "series" on every NBA game: the regular season's head to head ("MEM leads series 1-0") as well as a playoff
+   series. Only a playoff series is a series a game belongs to; the season's meetings are the game page's Head to head. */
+function playoffSeries(g) {
+  const s = g && g.series; if (!s) return false;
+  if (/regular season|season series/i.test(String(s.title || ''))) return false;
+  return g.stype === 3 || /playoff|round|semifinal|final|series/i.test(String(s.title || '')) && g.stype !== 2;
+}
 shape.gameRow = function (L, g, ctx, fctx) {
   const status = statusOf(g); const final = status === 'final'; const start = when(g.date, { timeTbd: g.timeValid === false });
   const statusText = g.off ? g.off : status === 'live' ? (g.detail || 'Live') : final ? HW.finalWord(g) : (start && start.time ? start.time : 'Time TBD');
@@ -487,7 +496,7 @@ shape.gameRow = function (L, g, ctx, fctx) {
   return { id: String(g.id), league: L.key, leagueLabel: LEAGUE_LABEL[L.key], status, statusText,
     clock: status === 'live' ? { period: g.period || null, periodLabel: g.period ? perLabel(L, g.period) : null, display: str(g.clock), text: g.detail || 'Live' } : null,
     start, home, away, neutral: !!g.neutral, conferenceGame: !!g.confGame, note: str(g.note),
-    series: g.series ? { title: str(g.series.title), summary: str(g.series.summary), game: g.series.game || null, homeWins: g.series.hw, awayWins: g.series.aw, total: g.series.total || null, done: !!g.series.done } : null,
+    series: playoffSeries(g) ? { title: str(g.series.title), summary: str(g.series.summary), game: g.series.game || null, homeWins: g.series.hw, awayWins: g.series.aw, total: g.series.total || null, done: !!g.series.done, playoff: true } : null,
     tv: { label: str(g.tv && g.tv.label), national: (g.tv && g.tv.national) || [], local: (g.tv && g.tv.local) || [] },
     venue: g.venue ? { name: g.venue, city: str(g.city) } : null, winChance,
     followed: home.followed || away.followed, featured: home.followed || away.followed || !!(home.rank || away.rank),
@@ -562,34 +571,66 @@ shape.gameReel = function (L, id, x) {
 };
 
 /* ---------- game ---------- */
-const HOOP = { x: 25, y: 5.25 };
+/* ESPN's shot coordinates are feet across the court (x, the hoop at 25) and feet out from the rim's line (y, the rim at 0,
+   the baseline at about -5). HOOP is where the rim sits on a half court measured from the baseline, for charts; RIM is the
+   rim in ESPN's own frame, for distances. A shot with no real location comes as a huge sentinel number and is kept as a
+   shot (it counts) with no place (x and y null). */
+const HOOP = { x: 25, y: 5.25 }, RIM = { x: 25, y: 0 };
+/* the three-point line from the rim: the arc, and the straight corner lines (distance across) */
+const ARC = { nba: [23.75, 22], wnba: [22.15, 22], ncaam: [22.15, 21.65], ncaaw: [22.15, 21.65], unrivaled: [22.15, 22] };
+const AT_RIM = /\b(dunk|layup|lay-up|tip|tip-in|putback|put back|alley oop|finger roll)\b/i;
+function shotZone(three, x, y, dist, kindText) {
+  if (three) return 'three';
+  if ((dist != null && dist <= 4) || AT_RIM.test(kindText || '')) return 'rim';
+  if (x != null && y != null && Math.abs(x - 25) <= 8 && y <= 13.75) return 'paint';
+  if (x == null && dist != null && dist <= 8) return 'paint';
+  return 'mid';
+}
+/* a three: ESPN says so on a make (scoreValue 3) and usually in the text ("three point"); a miss is often only
+   "misses 25-foot running jump shot", so its distance decides, against the league's line */
+function isThree(p, txt, x, y, dist, said, L) {
+  if (+p.scoreValue === 3 || /three point|3-pt|3pt/i.test(txt)) return true;
+  if (/two point/i.test(txt) || +p.scoreValue === 2) return false;
+  const [arc, corner] = ARC[L && L.key] || ARC.nba;
+  if (dist != null) return dist >= arc - 0.25 || (x != null && Math.abs(x - 25) >= corner - 0.25 && y != null && y <= 9);
+  return said != null && said >= Math.ceil(arc);
+}
 function shotsFrom(plays, g, L) {
   const out = [];
   (plays || []).forEach(p => {
-    const txt = String(p.text || ''), c = p.coordinate;
-    if (!p.shootingPlay || !c || !isFinite(+c.x) || !isFinite(+c.y)) return;
-    if (/free throw/i.test(txt) || (p.type && /free throw/i.test(p.type.text || ''))) return;
-    let x = +c.x, y = +c.y; if (y > 47) { x = 50 - x; y = 94 - y; }
-    const tid = p.team && String(p.team.id); const who = /^(.+?)\s+(makes|misses)\b/i.exec(txt); const dm = /(\d+)-foot/i.exec(txt);
-    const three = +p.scoreValue === 3 || /three point/i.test(txt), dist = Math.hypot(x - HOOP.x, y - HOOP.y);
-    out.push({ x, y, made: !!p.scoringPlay || /\bmakes\b/i.test(txt), three, side: tid === g.home.id ? 'home' : tid === g.away.id ? 'away' : null, playerId: (p.participants && p.participants[0] && p.participants[0].athlete && String(p.participants[0].athlete.id)) || null,
-      name: who ? who[1] : null, period: (p.period && p.period.number) || null, clock: (p.clock && p.clock.displayValue) || null, distance: round1(dist), said: dm ? +dm[1] : null, zone: three ? 'three' : dist <= 4 ? 'rim' : (Math.abs(x - 25) <= 8 && y <= 19) ? 'paint' : 'mid' });
+    const txt = String(p.text || ''), c = p.coordinate, kind = String((p.type && p.type.text) || '');
+    if (!p.shootingPlay) return;
+    if (/free throw/i.test(txt) || /free throw/i.test(kind)) return;
+    let x = c && isFinite(+c.x) ? +c.x : null, y = c && isFinite(+c.y) ? +c.y : null;
+    if (x == null || y == null || Math.abs(x) > 100 || Math.abs(y) > 100) { x = null; y = null; }   // no location
+    else if (y > 47) { x = 50 - x; y = 94 - y; }
+    const tid = p.team && String(p.team.id); const dm = /(\d+)-foot/i.exec(txt);
+    const blk = /^(.+?)\s+blocks\s+(.+?)\s*'s?\s/i.exec(txt); const who = blk ? [null, blk[2]] : /^(.+?)\s+(makes|misses)\b/i.exec(txt);
+    const dist = x != null ? Math.hypot(x - RIM.x, y - RIM.y) : null, said = dm ? +dm[1] : null;
+    const three = isThree(p, txt, x, y, dist, said, L);
+    out.push({ x, y, made: !!p.scoringPlay || /\bmakes\b/i.test(txt), three, side: tid === g.home.id ? 'home' : tid === g.away.id ? 'away' : null,
+      playerId: (p.participants && p.participants[0] && p.participants[0].athlete && String(p.participants[0].athlete.id)) || null,   // the shooter, a blocked shot too
+      name: who ? who[1] : null, period: (p.period && p.period.number) || null, clock: (p.clock && p.clock.displayValue) || null, distance: dist == null ? (said != null ? said : null) : round1(dist), said,
+      zone: shotZone(three, x, y, dist == null ? said : dist, `${kind} ${txt}`), kind: kind || null, playId: p.id != null ? String(p.id) : null, blocked: !!blk });
   });
   if (!out.length) return null;
-  const known = out.filter(s => s.said != null); let trusted = true;
+  const known = out.filter(s => s.said != null && s.x != null); let trusted = true;
   if (known.length >= 3) { const errs = known.map(s => Math.abs(s.distance - s.said)).sort((a, b) => a - b); trusted = errs[Math.floor(errs.length / 2)] <= 4; }
   out.forEach(s => { delete s.said; });
-  return { trusted, hoop: HOOP, list: out };
+  return { trusted, hoop: HOOP, frame: 'rim', list: out };
 }
 const TEAM_STAT_ORDER = ['fieldGoalsMade-fieldGoalsAttempted', 'fieldGoalPct', 'threePointFieldGoalsMade-threePointFieldGoalsAttempted', 'threePointFieldGoalPct', 'freeThrowsMade-freeThrowsAttempted', 'freeThrowPct', 'totalRebounds', 'offensiveRebounds', 'defensiveRebounds', 'assists', 'steals', 'blocks', 'turnovers', 'turnoverPoints', 'fastBreakPoints', 'pointsInPaint', 'fouls', 'largestLead'];
 const TEAM_STAT_LABEL = { 'fieldGoalsMade-fieldGoalsAttempted': 'Field goals', fieldGoalPct: 'Field goal %', 'threePointFieldGoalsMade-threePointFieldGoalsAttempted': 'Three-pointers', threePointFieldGoalPct: 'Three-point %', 'freeThrowsMade-freeThrowsAttempted': 'Free throws', freeThrowPct: 'Free throw %', totalRebounds: 'Rebounds', offensiveRebounds: 'Offensive rebounds', defensiveRebounds: 'Defensive rebounds', assists: 'Assists', steals: 'Steals', blocks: 'Blocks', turnovers: 'Turnovers', turnoverPoints: 'Points off turnovers', fastBreakPoints: 'Fast break points', pointsInPaint: 'Points in the paint', fouls: 'Fouls', largestLead: 'Largest lead' };
+const PCT_OF = { fieldGoalPct: 'fieldGoalsMade-fieldGoalsAttempted', threePointFieldGoalPct: 'threePointFieldGoalsMade-threePointFieldGoalsAttempted', freeThrowPct: 'freeThrowsMade-freeThrowsAttempted' };
 function teamStatRows(d, g) {
   const sides = (d.boxscore && d.boxscore.teams) || []; const of = s => { const t = sides.find(x => x.team && String(x.team.id) === s.id); const m = {}; ((t && t.statistics) || []).forEach(x => { m[x.name] = x; }); return m; };
   const H = of(g.home), A = of(g.away);
   return TEAM_STAT_ORDER.filter(k => H[k] || A[k]).map(k => {
     const unit = /Pct$/.test(k) ? 'pct' : /-/.test(k) ? 'made-att' : 'num';
-    const v = x => { if (!x) return { value: null, text: null }; const raw = x.displayValue; const value = unit === 'made-att' ? (/^\d+-\d+$/.test(String(raw)) ? String(raw) : null) : num(raw); return { value, text: fmtStat(value, unit) }; };
-    return { key: k.replace(/Made-.*$/, '').replace(/^totalRebounds$/, 'rebounds'), label: TEAM_STAT_LABEL[k], unit, home: v(H[k]), away: v(A[k]) };
+    /* ESPN sends a game's percentages as whole numbers ("38" for 5-13): work each one out from made and attempted */
+    const ma = PCT_OF[k]; const v = (x, S) => { if (!x) return { value: null, text: null }; const raw = x.displayValue; let value = unit === 'made-att' ? (/^\d+-\d+$/.test(String(raw)) ? String(raw) : null) : num(raw);
+      const m = ma && S[ma] && /^(\d+)-(\d+)$/.exec(String(S[ma].displayValue || '')); if (m && +m[2] > 0) value = pct1(+m[1], +m[2]); return { value, text: fmtStat(value, unit) }; };
+    return { key: k.replace(/Made-.*$/, '').replace(/^totalRebounds$/, 'rebounds'), label: TEAM_STAT_LABEL[k], unit, home: v(H[k], H), away: v(A[k], A) };
   });
 }
 const LEAD_KEY = { points: 'pts', rebounds: 'reb', assists: 'ast' };
@@ -604,6 +645,7 @@ shape.game = function (L, id, d, x) {
   if (!hc) return emptyOf('game', { league: L.key, id: String(id) }, 'feed', 'The game feed did not answer.');
   const ev = { id, competitions: [Object.assign({}, hc, { venue: d.gameInfo && d.gameInfo.venue, status: hc.status, broadcasts: hc.broadcasts, geoBroadcasts: hc.geoBroadcasts })], date: hc.date, status: hc.status, season: d.header.season, pickcenter: d.pickcenter };
   const g = HW.parseEvent(ev, L); if (!g.date || isNaN(new Date(g.date))) g.date = new Date(nowMs()).toISOString();
+  if (!g.note && d.header && d.header.gameNote) g.note = String(d.header.gameNote);   // "NBA Cup - Quarterfinals": the summary's header can carry it here; RV.game also asks the day's scoreboard
   x.g = g;   // the parity pass (PX.game) reads the parsed event
   /* a stuck status clock: the latest play carries the real one (same rule as the app's game page) */
   if (g.state === 'in' && !/HALFTIME|END_PERIOD/.test(g.status || '')) {
@@ -1115,7 +1157,7 @@ PX.game = function (vm, L, d, x) {
   vm.seasonSeries = null;
   if (ss) { const games = (ss.events || []).map(e => { const hc = (e.competitors || []).find(c => c.homeAway === 'home') || {}, ac = (e.competitors || []).find(c => c.homeAway === 'away') || {}; const done = /post/i.test(e.status || (e.statusType && e.statusType.state) || '');
       const tm = c => (c.team ? teamModel(L, fromEspnTeam(c.team), ctx) : null);
-      return { id: String(e.id), when: when(e.date, { timeTbd: e.timeValid === false }), status: done ? 'final' : 'pre', home: tm(hc), away: tm(ac), homeScore: done ? num(hc.score) : null, awayScore: done ? num(ac.score) : null, winner: done ? (hc.winner ? 'home' : ac.winner ? 'away' : null) : null, current: String(e.id) === String(vm.id) }; });
+      return { id: String(e.id), when: when(e.date, { timeTbd: e.timeValid === false }), status: done ? 'final' : 'pre', home: tm(hc), away: tm(ac), homeScore: done ? num(hc.score) : null, awayScore: done ? num(ac.score) : null, winner: done ? (hc.winner ? 'home' : ac.winner ? 'away' : null) : null, current: String(e.id) === String(vm.id), note: str(e.notes && e.notes[0] && e.notes[0].headline) }; });
     const won = t => games.filter(q => q.status === 'final' && q[q.winner] && q[q.winner].id === t.id).length;
     vm.seasonSeries = { title: str(ss.title || ss.description), summary: str(ss.summary), homeWins: won(H), awayWins: won(A), total: num(ss.totalCompetitions), completed: !!ss.completed, games, played: games.filter(q => q.status === 'final').length, left: games.filter(q => q.status !== 'final').length }; }
   /* the matchup, side by side (what the old game page called "why"), and the win chance's reasons in plain words */
@@ -1150,7 +1192,7 @@ PX.game = function (vm, L, d, x) {
   else if (vm.winChance) { vm.winChance.reasons = vm.winChanceReasons; vm.winChance.pregame = x.pregame || null; vm.winChance.projected = f && f.proj ? { home: f.proj.home, away: f.proj.away, margin: round1(f.margin) } : null; }
   else if (x.pregame) vm.winChance = { homePct: x.pregame.homePct, awayPct: x.pregame.awayPct, unit: 'pct', live: false, source: 'rivl', basis: 'pregame', series: null, reasons: vm.winChanceReasons, pregame: x.pregame, projected: f && f.proj ? { home: f.proj.home, away: f.proj.away, margin: round1(f.margin) } : null };
   vm.seriesChance = null;   // who wins a playoff series, from tonight's forecast (the app's own model, HW.seriesForecast)
-  if (x.g && x.g.series && f && x.fctx && HW.seriesForecast) { try { const sf = HW.seriesForecast(L, x.g, f, x.fctx); if (sf && isFinite(sf.pHome)) { const h = Math.min(99, Math.max(1, Math.round(sf.pHome * 100))); vm.seriesChance = { homePct: h, awayPct: 100 - h, game: sf.game, need: sf.need, total: sf.total }; } } catch (e) { vm.seriesChance = null; } }
+  if (x.g && playoffSeries(x.g) && f && x.fctx && HW.seriesForecast) { try { const sf = HW.seriesForecast(L, x.g, f, x.fctx); if (sf && isFinite(sf.pHome)) { const h = Math.min(99, Math.max(1, Math.round(sf.pHome * 100))); vm.seriesChance = { homePct: h, awayPct: 100 - h, game: sf.game, need: sf.need, total: sf.total }; } } catch (e) { vm.seriesChance = null; } }
   vm.venue = vm.venue || (d.gameInfo && d.gameInfo.venue ? { name: str(d.gameInfo.venue.fullName), city: str(d.gameInfo.venue.address && [d.gameInfo.venue.address.city, d.gameInfo.venue.address.state].filter(Boolean).join(', ')), attendance: num(d.gameInfo.attendance) } : null);
   vm.officialsDetail = ((d.gameInfo && d.gameInfo.officials) || []).map(o => ({ name: str(o.displayName || o.fullName), position: str(o.position && (o.position.displayName || o.position.name)) })).filter(o => o.name);
   vm.sections = [['summary', 'Summary', true], ['box', 'Box score', vm.box.available], ['plays', 'Plays', vm.plays.length > 0], ['shots', 'Shots', !!vm.shots], ['stats', 'Team stats', vm.teamStats.length > 0], ['highlights', 'Highlights', vm.highlights.length > 0]].map(([key, label, available]) => ({ key, label, available: !!available }));
@@ -1411,9 +1453,12 @@ async function game(league, id) {
   try {
     const [d, ctx, hub, feed, stories] = await Promise.all([HW.jSoft(`${HW.API(L)}/summary?event=${encodeURIComponent(id)}`, 20000), baseCtx([league]), dataFile('leaders.json'), dataFile('feed.json'), dataFile('stories.json')]);
     const date = d && d.header && d.header.competitions && d.header.competitions[0] && d.header.competitions[0].date;
-    const fctx = date ? await forecastCtxFor(L, HW.ymdOf(date)) : null;
+    /* the game summary's header has no competition note ("NBA Cup - Quarterfinals"); the day's scoreboard does */
+    const [fctx, board] = await Promise.all([date ? forecastCtxFor(L, HW.ymdOf(date)) : null, date ? soft(HW.scoreboard(L, HW.ymdOf(date)), CFG.softMs, []) : []]);
     const clips = clipIndex(feed, null); ctx.clipGames = clips.games;
     const x = { ctx, hub, fctx, clips, stories, clipsUpdated: feed && feed.updated, fetchedAt: Date.now() }; const vm = shape.game(L, id, d, x);
+    const onBoard = (board || []).find(q => String(q.id) === String(id));
+    if (onBoard && onBoard.note && vm.header && !vm.header.note) { vm.header.note = str(onBoard.note); if (x.g) x.g.note = onBoard.note; }
     /* the forecast behind the win chance, for its reasons, the pregame call and the matchup */
     /* the same inputs as the game's row (chanceOf): kept ones if a row got there first, else the summary's; the percent,
        its reasons and the projected score all come from that one forecast. ESPN's play by play trace stays for the chart. */

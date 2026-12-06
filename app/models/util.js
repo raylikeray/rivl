@@ -85,7 +85,9 @@ export const dateOnly = (w, ref) => { if (!w) return null; const x = w.ymd && !w
 
 /* ---------------------------------------------------------------- numbers and words */
 export const isNum = (v) => typeof v === 'number' && isFinite(v);
-export const pctText = (v) => (isNum(v) ? (Math.round(v * 10) / 10).toFixed(1) + '%' : null);
+export const pctText = (v) => (isNum(v) ? (Math.round(v * 10 + 1e-9) / 10).toFixed(1) + '%' : null);
+/** A percentage from made and attempted, one decimal, rounded half up: pctOf(5, 13) is "38.5%". */
+export const pctOf = (made, att) => (isNum(made) && isNum(att) && att > 0 ? (Math.round((made * 1000) / att) / 10).toFixed(1) + '%' : null);
 export const wholePct = (v) => (isNum(v) ? Math.round(v) + '%' : null);
 export const signed = (v) => (isNum(v) ? (v > 0 ? '+' : v < 0 ? '-' : '') + (Number.isInteger(v) ? String(Math.abs(v)) : Math.abs(v).toFixed(1)) : null);
 export const oneDec = (v) => (isNum(v) ? (Number.isInteger(v) ? String(v) : v.toFixed(1)) : null);
@@ -219,7 +221,7 @@ export function gameRow(g, ref) {
     sortMs: !start ? Infinity : start.time && start.ms != null ? start.ms : Date.parse(start.ymd + 'T00:00:00Z') + 30 * 36e5,
     away, home, winner: final ? (home && home.winner ? 'home' : away && away.winner ? 'away' : null) : null,
     neutral: !!g.neutral, joiner: g.neutral ? 'vs' : '@', conferenceGame: !!g.conferenceGame,
-    note: clean(g.note), seriesText: g.series ? clean(g.series.summary || g.series.text || null) : null,
+    note: clean(g.note), seriesText: g.series && g.series.playoff !== false && !/regular season|season series/i.test(g.series.title || '') ? clean(g.series.summary || g.series.text || null) : null,   // a playoff series only, never ESPN's regular season head to head
     tvText: tv, venueText: g.venue ? [g.venue.name, g.venue.city].filter(Boolean).join(', ') || null : null,
     winChance: wc ? {
       homePct: wc.homePct, awayPct: wc.awayPct, homeText: wholePct(wc.homePct), awayText: wholePct(wc.awayPct),

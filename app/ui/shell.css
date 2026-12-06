@@ -1,12 +1,14 @@
-/* Structure only, no design: the design agent replaces or extends this with tokens.css and components.css.
-   No raw values here (tools/lint.mjs). */
+/* Structure: hidden sections, the bottom bar pinned to the bottom of the screen on every page and every page length, and
+   room under the content for it. No raw values here (tools/lint.mjs). */
 [hidden] { display: none; }
 html { overflow-x: clip; }
-body { margin: 0; }
+body { margin: 0; padding-bottom: calc(var(--bar-h) + env(safe-area-inset-bottom)); }
 main { display: block; min-width: 0; }
 main > section { display: block; min-width: 0; overflow-wrap: anywhere; }
 main > section:focus { outline: none; }
-.tabbar { position: sticky; bottom: 0; display: flex; justify-content: space-around; background: Canvas; }
+/* The bar is fixed, above every page layer (sticky table columns, sticky headers, top players cards); only sheets and the
+   story viewer, which cover the whole screen, sit over it. It keeps still while a page changes. */
+.tabbar { position: fixed; left: var(--s0); right: var(--s0); bottom: var(--s0); z-index: var(--z-bar); display: flex; justify-content: space-around; view-transition-name: tabbar; }
 .tabbar a { flex: 1; text-align: center; }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none; }

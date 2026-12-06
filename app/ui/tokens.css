@@ -80,7 +80,7 @@
     --wc-bar: 6px; --wc-gap: 2px;
     --tile-w: 148px; --tile-h: 104px;                        /* followed team tile (FotMob Following, compact) */
     --h2-n: 44px; --h2-n-h: 32px; --srow-v: 44px; --pl-c: 40px; --zone-pct: 52px;
-    --chart-h: 120px; --hl-w: 264px; --flow-h: 132px; --court-w: 1px; --shot-dot: 10px;
+    --chart-h: 120px; --hl-w: 264px; --flow-h: 132px; --court-w: 1px; --hoop-w: 1.5px; --shot-dot: 10px;
     --bar-h: 49px;
     --live-dot: 6px;
     --skel-w1: 40%; --skel-w2: 64%; --skel-w3: 24%;
