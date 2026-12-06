@@ -863,6 +863,6 @@
     --sq-pt: 20px; --cmpb-h: 36px; --evi-ic: 20px;
   }
   [data-theme="dark"] {
-    --wp-bg: #1B1E24; --wp-grid: #2A2E36; --rg-bg: #2E323A; --cb-tr: #2A2D33; --inj-out: #FF6B5F; --inj-doubt: #FFA040; --bx-st-bg: #4C86FF;
+    --wp-bg: #1B1E24; --wp-grid: #2A2E36; --rg-bg: #2E323A; --cb-tr: #2A2D33; --inj-out: #FF6B5F; --inj-doubt: #FFA040; --bx-st-bg: #2C6BED;
   }
 }

@@ -431,7 +431,7 @@
 .gsq-n { min-width: 0; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gsq-pt { display: inline-grid; place-items: center; min-width: var(--sq-pt); height: var(--sq-pt); border-radius: var(--r-chip); background: var(--team); color: var(--team-ink); font-weight: var(--w-bold); }
 .cmpb { display: flex; justify-content: center; padding: var(--s1) var(--s0); }
-.cmpb-a { display: inline-grid; place-items: center; min-height: var(--tap); padding: var(--s0) var(--s5); border-radius: var(--r-round); background: var(--accent); color: var(--on-chip); font-size: var(--t-sm); font-weight: var(--w-semi); }
+.cmpb-a { display: inline-grid; place-items: center; min-height: var(--tap); padding: var(--s0) var(--s5); border-radius: var(--r-round); background: var(--sofa-blue); color: var(--on-chip); font-size: var(--t-sm); font-weight: var(--w-semi); }
 .cmpb-a:active { opacity: var(--press); }
 
 /* Event info and Where to watch */
