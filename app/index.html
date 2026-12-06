@@ -13,7 +13,10 @@
 <link rel="stylesheet" href="ui/profile.css">
 <link rel="stylesheet" href="ui/news.css">
 <link rel="stylesheet" href="ui/shell.css">
-<script src="../next/fixtures/real/boot.js"></script>
+<script>/* test only: with ?fx=real the saved ESPN answers (next/fixtures/real) load before anything else; nothing happens otherwise */
+(function () { try { if (!/[?&]fx=real\b/.test(location.search)) return; var base = new URL('../next/fixtures/real/', location.href).href;
+  window.RVREAL_BASE = base; var x = new XMLHttpRequest(); x.open('GET', base + 'loader.js', false); x.send();
+  if (x.status === 200) (0, eval)(x.responseText + '\n//# sourceURL=' + base + 'loader.js'); } catch (e) { /* not a test run */ } }());</script>
 <script defer src="../config.js"></script>
 <script defer src="../js/core.js"></script>
 <script defer src="../js/rating.js"></script>
