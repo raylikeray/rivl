@@ -24,7 +24,7 @@
 .sb-sec[class*="z-"]::before { content: ""; position: absolute; left: var(--s0); top: calc(var(--sb-head) / 2); bottom: var(--s0); width: var(--sb-tick);
   border: var(--sb-line) solid var(--sb-z); border-right: 0; pointer-events: none; }
 
-.sb-h, .sb-r { display: grid; grid-template-columns: var(--sb-rk) minmax(0, 1fr) var(--sb-col-w) var(--sb-col) var(--sb-col); align-items: center; column-gap: var(--s2); padding: var(--s0) var(--pad) var(--s0) var(--s5); }
+.sb-h, .sb-r { display: grid; grid-template-columns: var(--sb-rk) minmax(0, 1fr) var(--sb-col-w) var(--sb-col) var(--sb-col); align-items: center; column-gap: var(--s1); padding: var(--s0) var(--s3) var(--s0) var(--s5); }
 .sb-h { min-height: var(--sb-head); color: var(--ink3); font-size: var(--t-body); line-height: var(--lh-body); }
 .sb-h-l { grid-column: 1 / 3; }
 .sb-c { text-align: center; font-variant-numeric: tabular-nums; }
@@ -34,8 +34,8 @@
 .sb-r.is-away, .sb-r.is-mine { background: var(--sb-hi-away); }
 .sb-r.is-home { background: var(--sb-hi-home); }
 .sb-rk { font-variant-numeric: tabular-nums; }
-.sb-tm a { display: flex; align-items: center; gap: var(--s3); min-height: var(--sb-row); color: inherit; text-decoration: none; min-width: 0; }
-.sb-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-tm a { display: flex; align-items: center; gap: var(--s2); min-height: var(--sb-row); color: inherit; text-decoration: none; min-width: 0; }
+.sb-nm { min-width: 0; overflow-wrap: break-word; }
 .sb-tm a:focus-visible { outline: var(--focus-w) solid var(--accent); outline-offset: calc(-1 * var(--focus-w)); }
 
 .sb-upd { margin: var(--s0); padding: var(--s0) var(--s1); text-align: right; color: var(--ink3); font-size: var(--t-sm); line-height: var(--lh-sm); }
