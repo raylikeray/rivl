@@ -225,7 +225,7 @@
 /* Round 4, stream C: player header Option A, player traits, player quick card */
 @layer tokens {
   :root {
-    --pha-id-h: 206px; --pha-cut-w: 286px; --pha-cut-h: 208px; --pha-cut-x: -34px; --pha-text-w: 60%;
+    --pha-id-h: 206px; --pha-cut-w: min(286px, 73.3vw); --pha-cut-x: -34px; --pha-text-w: 60%;
     --pha-big: 14.375rem; --pha-big-top: 26px; --pha-big-x: -6px; --pha-big-track: -.06em; --pha-big-o: .1;
     --pha-ln: 2.25rem; --pha-lh: 2.375rem; --pha-ln-m: 1.75rem; --pha-lh-m: 1.9375rem; --pha-ln-s: 1.375rem; --pha-lh-s: 1.625rem;
     --pha-disc: 136px; --pha-disc-x: 20px; --pha-disc-b: 30px; --pha-disc-t: 2.5rem;

@@ -24,7 +24,7 @@
 .pha-chip::before { content: ""; position: absolute; inset: calc((var(--pha-chip-h) - var(--tap)) / 2) var(--s0); }
 .pha-chip > .logo { flex: none; }
 .pha-chip > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pha-cut { position: absolute; z-index: 1; right: var(--pha-cut-x); bottom: var(--s0); width: var(--pha-cut-w); height: var(--pha-cut-h); pointer-events: none; }
+.pha-cut { position: absolute; z-index: 1; right: var(--pha-cut-x); bottom: var(--s0); width: var(--pha-cut-w); aspect-ratio: 11 / 8; pointer-events: none; }
 .pha-cut img { position: absolute; left: var(--s0); bottom: var(--s0); width: var(--full); height: var(--full); object-fit: cover; object-position: center top; }
 .pha-disc { display: none; position: absolute; z-index: 1; right: var(--pha-disc-x); bottom: var(--pha-disc-b); }
 .pha.is-nocut .pha-disc { display: block; }

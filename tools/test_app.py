@@ -2128,6 +2128,91 @@ def r3_data(browser):
     ctx.close()
 
 
+def r4_player(browser):
+    """Round 4, stream C: player header Option A, the Player traits card, the player quick card."""
+    tag = '[r4 player]'
+    for w, scheme in [(390, 'dark'), (360, 'light')]:
+        ctx = browser.new_context(viewport={'width': w, 'height': 844}, reduced_motion='reduce', color_scheme=scheme)
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE + '#player/nba/3945274')
+        settle(page); page.wait_for_timeout(400)
+        h = page.evaluate("""(() => { const c = document.querySelector('[data-child]:not([hidden])'); const p = c.querySelector('.pha'); if (!p) return null;
+          const r = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height }; };
+          const tx = r(p.querySelector('.pha-tx')), foot = r(p.querySelector('.pha-foot')), id = r(p.querySelector('.pha-id'));
+          const chip = p.querySelector('.pha-chip'); const cut = p.querySelector('.pha-cut img');
+          return { fn: p.querySelector('.pha-fn').textContent, ln: p.querySelector('.pha-ln').textContent, meta: p.querySelector('.pha-meta').textContent, big: p.querySelector('.pha-big').textContent,
+            chip: chip.textContent.trim(), chipHref: chip.getAttribute('href'), stats: [...p.querySelectorAll('.pha-qs div')].map((d) => d.querySelector('dt').textContent + ' ' + d.querySelector('dd').textContent),
+            tabs: [...p.querySelectorAll('[role=tab]')].map((t) => t.textContent.trim()), cut: !!cut && !cut.hidden, cutRight: cut ? r(cut.parentNode).l > innerWidth * 0.3 : false,
+            cutOnEdge: cut ? Math.abs(r(cut.parentNode).b - id.b) < 1 : false, txIn: tx.b <= foot.t + 1 && tx.r <= innerWidth, bg: getComputedStyle(p).backgroundImage, ink: getComputedStyle(p).color,
+            follow: !!p.querySelector('.fb--band'), over: document.documentElement.scrollWidth - document.documentElement.clientWidth, old: c.querySelectorAll('.band').length }; })()""")
+        where = '%s %d %s' % (tag, w, scheme)
+        check(h and h['fn'] == 'Luka' and h['ln'] == 'Doncic' and h['meta'] == 'Guard · #77' and h['big'] == '77', where + ' header: first name small, last name large, position and number, ghost number: %r' % h)
+        check(h['chip'] == 'Los Angeles Lakers' and h['chipHref'] == '#team/nba/13', where + ' team chip leads to the team')
+        check(h['stats'] == ['PTS 36.3', 'REB 6.6', 'AST 7.9', 'FG% 45.8'], where + ' season line in the band: %r' % h['stats'])
+        check(h['tabs'][:4] == ['Profile', 'Games', 'Stats', 'Career'] and h['follow'], where + ' tabs and Follow in the band')
+        check(h['cut'] and h['cutRight'] and h['cutOnEdge'], where + ' the cut-out stands at the right on the strip\'s top edge')
+        check('gradient' in h['bg'] and h['ink'] == 'rgb(255, 255, 255)', where + ' the band is the team colour in this theme too (%s)' % h['bg'][:60])
+        check(h['txIn'] and h['over'] <= 0 and h['old'] == 0, where + ' nothing clipped or overflowing')
+        # traits
+        t = page.evaluate("""(() => { const c = document.querySelector('[data-child]:not([hidden]) .trc'); if (!c) return null; const b = c.getBoundingClientRect(); const s = c.querySelector('svg').getBoundingClientRect();
+          const tx = [...c.querySelectorAll('svg text')].map((e) => e.getBoundingClientRect());
+          return { labels: [...c.querySelectorAll('.trc-l')].map((e) => e.textContent), pcts: [...c.querySelectorAll('.trc-p')].map((e) => e.textContent), note: c.querySelector('.trc-n').textContent,
+            rings: c.querySelectorAll('polygon.trc-grid').length, dots: c.querySelectorAll('circle').length, shape: getComputedStyle(c.querySelector('.trc-shape')).fill,
+            inside: tx.every((r) => r.left >= b.left - 0.5 && r.right <= b.right + 0.5 && r.top >= s.top - 0.5 && r.bottom <= s.bottom + 0.5), tip: !!c.querySelector('.trc-tip') }; })()""")
+        check(t and sorted(t['labels']) == ['Ball security', 'Defense', 'Playmaking', 'Rebounding', 'Scoring', 'Shooting'] and all(re.match(r'^\d{1,2}%$', x) for x in t['pcts']) and len(t['pcts']) == 6, where + ' traits: six areas with percentiles: %r' % t)
+        check(t['rings'] == 1 and t['dots'] == 0 and t['inside'] and t['note'].startswith('Compared with other NBA guards') and not t['tip'], where + ' traits: one middle ring, no dots, labels inside the card')
+        page.click('.trc-q'); page.wait_for_timeout(150)
+        tip = page.evaluate("(document.querySelector('[data-child]:not([hidden]) .trc-tip') || {}).textContent || ''")
+        check('How to read this' in tip and 'Turnovers per 100 plays' in tip and 'guards are compared' in tip, where + ' traits: the ? opens the explainer with the stat behind each area')
+        go(page, '#player/ncaaw/5315599'); page.wait_for_timeout(300)
+        c = page.evaluate("(() => { const c = document.querySelector('[data-child]:not([hidden])'); const p = c.querySelector('.pha'); return { trc: c.querySelectorAll('.trc').length, nocut: p.classList.contains('is-nocut'), disc: getComputedStyle(p.querySelector('.pha-disc')).display, ln: p.querySelector('.pha-ln').textContent, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()")
+        check(c['trc'] == 0, where + ' traits: hidden for college (no whole-league comparison group)')
+        check(c['nocut'] and c['disc'] == 'block' and c['ln'] == 'Proctor' and c['over'] <= 0, where + ' header fallback: a disc when there is no clean cut-out: %r' % c)
+        # quick card from the stats leaders
+        go(page, '#stats/nba'); page.wait_for_timeout(300)
+        page.click('a[href="#player/nba/3945274"]'); page.wait_for_selector('.ov--qc.is-in .qc'); page.wait_for_timeout(300)
+        q = page.evaluate("""(() => { const c = document.querySelector('.qc'); const b = c.getBoundingClientRect(); const r = (e) => e.getBoundingClientRect();
+          const box = r(c.querySelector('.qc-box')), bio = r(c.querySelector('.qc-bio')), avg = r(c.querySelector('.qc-avg')), btn = [...c.querySelectorAll('.qc-btn')];
+          return { hash: location.hash, name: c.querySelector('.qc-name').textContent, meta: [...c.querySelectorAll('.qc-meta')].map((e) => e.textContent), stats: [...c.querySelectorAll('.qc-qs div')].map((d) => d.querySelector('dt').textContent + ' ' + d.querySelector('dd').textContent),
+            heads: [...c.querySelectorAll('.qc-h')].map((e) => e.textContent), cols: [...c.querySelectorAll('.qc-avg thead th')].map((e) => e.textContent), rows: c.querySelectorAll('.qc-avg tbody tr').length,
+            order: box.bottom <= bio.top && bio.bottom <= avg.top && avg.bottom <= r(btn[0]).top, fits: b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight && b.top >= 0,
+            btns: btn.map((e) => e.textContent.trim()), tap: btn.every((e) => r(e).height >= 44), surfaces: new Set([getComputedStyle(c.querySelector('.qc-box')).backgroundColor, getComputedStyle(c).backgroundColor, getComputedStyle(c.querySelector('.qc-avg')).backgroundColor]).size }; })()""")
+        check(q['hash'] == '#stats/nba' and q['name'] == 'LukaDoncic', where + ' quick card: a tap on a stats leader opens the card and stays on the page: %r' % q)
+        check(q['meta'][0] == 'G · #77 · LAL' and q['stats'] == ['PTS 36.3', 'REB 6.6', 'AST 7.9', 'FG% 45.8'], where + ' quick card: meta and the season box')
+        check(q['heads'] == ['About', 'Season averages'] and q['cols'] == ['Season', 'GP', 'MIN', 'PTS', 'REB', 'AST'] and 1 <= q['rows'] <= 5, where + ' quick card: About and the season averages table')
+        check(q['order'] and q['fits'] and q['tap'] and q['btns'] == ['View profile', 'Follow'], where + ' quick card: three blocks in order, inside the screen, 44 px buttons')
+        check(q['surfaces'] == (3 if scheme == 'dark' else 2) or q['surfaces'] == 3, where + ' quick card: the season box and the table sit on their own surfaces (%d)' % q['surfaces'])
+        page.click('.qc-btn--p'); page.wait_for_timeout(150)
+        f = page.evaluate("({ t: document.querySelector('.qc-btn--p').textContent.trim(), on: JSON.parse(localStorage.getItem('hw:v5:players') || '[]').some((p) => p.id === '3945274') })")
+        check(f['t'] == 'Following' and f['on'], where + ' quick card: Follow follows the player: %r' % f)
+        page.click('.qc-btn--p'); page.wait_for_timeout(100)
+        page.keyboard.press('Escape'); page.wait_for_timeout(400)
+        check(page.evaluate("document.querySelectorAll('.qc').length") == 0 and state(page)['hash'] == '#stats/nba', where + ' quick card: Escape closes it')
+        page.click('a[href="#player/nba/3945274"]'); page.wait_for_selector('.ov--qc.is-in .qc')
+        page.click('.qc-btn:not(.qc-btn--p)'); page.wait_for_timeout(700); settle(page)
+        st = state(page)
+        check(st['hash'] == '#player/nba/3945274' and page.evaluate("document.querySelectorAll('.qc').length") == 0, where + ' quick card: View profile opens the player page: %r' % st)
+        page.go_back(); page.wait_for_timeout(500); settle(page)
+        check(state(page)['hash'] == '#stats/nba', where + ' quick card: one Back returns to the list: %r' % state(page)['hash'])
+        # box score: the name is a button that opens the card
+        go(page, '#game/nba/401909952/box'); page.wait_for_timeout(300)
+        b = page.evaluate("(() => { const e = document.querySelector('[data-child]:not([hidden]) .tb-pl'); return e ? { h: e.getBoundingClientRect().height, t: e.textContent } : null; })()")
+        check(b and b['h'] >= 44, where + ' box score: a player name is a 44 px button: %r' % b)
+        page.click('[data-child]:not([hidden]) .tb-pl'); page.wait_for_selector('.ov--qc.is-in .qc'); page.wait_for_timeout(200)
+        check(page.evaluate("document.querySelector('.qc-ln').textContent.length > 0") and '#game/nba/401909952' in state(page)['hash'], where + ' box score: the card opens over the game')
+        page.keyboard.press('Escape'); page.wait_for_timeout(400)
+        # search results and a team roster go through the same listener
+        go(page, '#team/nba/13/roster'); page.wait_for_timeout(300)
+        n = page.evaluate("(() => { const a = document.querySelector('[data-child]:not([hidden]) a[href^=\"#player/nba/\"]'); if (!a) return 0; a.click(); return 1; })()")
+        page.wait_for_timeout(400)
+        check(n == 1 and page.evaluate("document.querySelectorAll('.qc').length") == 1 and state(page)['hash'].startswith('#team/nba/13'), where + ' roster: a player opens the card')
+        page.keyboard.press('Escape'); page.wait_for_timeout(400)
+        log[:] = [x for x in log if '/player' not in x and 'could not be loaded' not in x]
+        errors_clear(log, where)
+        ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -2172,6 +2257,7 @@ def main():
         last5_fit(b)
         player_ranks_news(b)
         r3_data(b)
+        r4_player(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')
