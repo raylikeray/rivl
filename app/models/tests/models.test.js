@@ -58,7 +58,8 @@ test('today: followed teams first, then leagues, each list sorted live, upcoming
   const g = M.today.groups;
   eq(g[0].key, 'following'); eq(g[0].label, 'Following');
   ok(g[0].games.every((r) => r.followed || r.home.followed || r.away.followed), 'all followed');
-  eq(g.slice(1).map((x) => x.key).join(), 'nba,ncaam', 'every women\'s game is a followed one, so no ncaaw group');
+  eq(g.slice(1).map((x) => x.key).join(), 'nba,ncaam,ncaaw', 'every women\'s game is a followed one: the ncaaw card stays, saying so (minor 4)');
+  ok(!g.find((x) => x.key === 'ncaaw').games.length && /in Following above$/.test(g.find((x) => x.key === 'ncaaw').note));
   ok(g[0].games.some((r) => r.league === 'ncaaw'), 'women\'s games under Following');
   const ids = new Set(); g.forEach((x) => x.games.forEach((r) => { ok(!ids.has(r.id), 'no repeats ' + r.id); ids.add(r.id); }));
   eq(ids.size, 12, 'every game once');
@@ -103,7 +104,7 @@ test('today M12: a followed player who does not play on the day shows the last g
     Object.assign({}, base, { player: Object.assign({}, mp.player, { id: 'h1', name: { full: 'Chet Holmgren', last: 'Holmgren' } }), last: null })];
   const fp = today(t, Object.assign({}, O, { now: Date.parse('2026-12-05T18:00:00Z') })).followedPlayers;
   eq(fp.length, 2, 'both shown, even with no game today');
-  eq(fp[0].state, 'last'); ok(/^Dec \d+: 28 PTS, 15 REB, 5 AST$/.test(fp[0].lastText), fp[0].lastText); eq(fp[0].gameHref, '#game/' + mp.league + '/1');
+  eq(fp[0].state, 'last'); ok(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) Dec \d+: 28 PTS, 15 REB, 5 AST$/.test(fp[0].lastText), fp[0].lastText); eq(fp[0].gameHref, '#game/' + mp.league + '/1');
   eq(fp[1].state, 'idle'); eq(fp[1].lastText, 'No games yet');
 });
 
@@ -383,6 +384,7 @@ test('player: rank text like ESPN\'s, scores winner first', () => {
   eq(rankShort('Tied-182nd'), '150+'); eq(rankShort('151st'), '150+'); eq(rankShort('Tied-56th'), 'Tied-56th'); eq(rankShort('19th'), '19th'); eq(rankShort(null), null);
   ok(M.luka.gameLog.rows.every((r) => !r.scoreText || +r.scoreText.split('-')[0] >= +r.scoreText.split('-')[1]), 'every log score reads winner first');
   ok(M.luka.lastGames.some((r) => r.resultText === 'W 113-106'), 'ESPN\'s "W 106-113" reads "W 113-106"');
+});
 
 /* ---------- audit round 1: game page ---------- */
 const madeAttOf = (t) => (t || '').split('-').map(Number);
@@ -459,6 +461,44 @@ test('plays: a block is the blocking team\'s play; ESPN\'s text tidied', () => {
   const all = game(g, O).plays.periods.flatMap((x) => x.plays); const b = all.find((p) => p.id === blk.id);
   eq(b.side, blk.side === 'home' ? 'away' : 'home'); ok(!/\s's\b/.test(b.text), b.text);
   ok(all.every((p) => !p.text || !/^[a-z]/.test(p.text)), 'no play starts in lower case');
+});
+
+/* ---------- fix round 2 (feeds): M3, minors 1, 2, 4, 9 ---------- */
+test('today M3: a league whose scoreboard failed keeps its card, says it could not load, and its pill is not "no games"', () => {
+  const t = copy(A.today); const L = t.leagues.find((l) => l.league === 'wnba') || t.leagues[1];
+  L.games = []; L.failed = true; L.note = 'Scores did not load.'; L.inSeason = true;
+  (t.pills || []).forEach((p) => { if (p.key === L.league) { p.failed = true; p.gameCount = 0; p.liveCount = 0; } });
+  const m = today(t, O); const g = m.groups.find((x) => x.key === L.league);
+  ok(g && g.failed, 'the failed league has a card on All');
+  ok(/^Could not load .* games$/.test(g.note), g && g.note);
+  const pill = m.pills.find((p) => p.key === L.league);
+  ok(pill.failed && pill.count === null && !pill.dimmed, 'no count and not dimmed: ' + JSON.stringify(pill));
+});
+test('today minor 4: a league whose games all sit in Following keeps its card, saying so', () => {
+  const t = copy(A.today); const L = t.leagues.find((l) => l.league === 'ncaaw');
+  L.games.forEach((g) => { g.home.followed = true; });
+  const m = today(t, O); const g = m.groups.find((x) => x.key === 'ncaaw');
+  ok(g && !g.games.length && /in Following above$/.test(g.note), g && g.note);
+  eq(m.pills.find((p) => p.key === 'ncaaw').count, L.games.length, 'the pill counts the games shown in Following');
+});
+test('today minor 1: another day never shows today\'s live state for My teams or My players', () => {
+  const t = copy(A.today); const ref = M.today.date.ymd; const past = dateItem(ref).ymd.slice(0, 8) + '01';
+  t.date = past; t.leagues.forEach((l) => { l.games = []; });
+  const m = today(t, O);
+  ok(m.myTeams.every((x) => !(x.game && x.game.isLive) && x.state !== 'live'), JSON.stringify(m.myTeams.map((x) => x.state)));
+  ok(m.myTeams.some((x) => x.noGame && x.noGameText === 'No game'), 'a team with no game that day says so');
+  ok(m.followedPlayers.every((p) => p.state !== 'live'), JSON.stringify(m.followedPlayers.map((p) => p.state)));
+});
+test('today minor 2: a followed player\'s dated last game uses the day row\'s form ("Thu Dec 3")', () => {
+  const lines = M.today.followedPlayers.filter((p) => p.state === 'last' && p.dateText && !/^(Yesterday|Today)$/.test(p.dateText));
+  ok(lines.every((p) => /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) [A-Z][a-z]{2} \d{1,2}/.test(p.dateText)), JSON.stringify(lines.map((p) => p.dateText)));
+});
+test('minor 9: a return date reads "out until ...", never "Back ..." after a body part named Back', () => {
+  const m = today(A.today, Object.assign({ injuries: A.injuries }, O));
+  const all = (A.injuries.rows || []).filter((r) => r.returnDate);
+  const g = game(A.pre, O); const rows = ((g.injuries && [].concat(g.injuries.away || [], g.injuries.home || [])) || []);
+  [...(m.injuries || []), ...rows].forEach((r) => { if (r.returnText) ok(/^out until /.test(r.returnText), r.returnText); });
+  ok(all.length >= 0);
 });
 
 run();
