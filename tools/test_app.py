@@ -323,6 +323,9 @@ def stats_search_settings(browser, motion):
     page.fill('[data-tab=search] .sf-in', 'luka doncic')
     page.wait_for_selector('[data-tab=search] .sg a.sr')
     page.click('[data-tab=search] .sg a.sr >> nth=0')
+    page.wait_for_selector('.ov--qc.is-in .qc')   # round 4: a player in a list opens the quick card first
+    page.click('.qc-btn:not(.qc-btn--p)')
+    page.wait_for_timeout(700)
     settle(page)
     check(state(page)['visible'] == ['child'], tag + ' a search result opens its page')
     page.go_back()
@@ -416,7 +419,7 @@ def profiles(browser, motion):
     page.goto(BASE + '#player/nba/3945274')
     settle(page)
     page.wait_for_selector('[data-child] .facts')
-    tabs = page.evaluate("[...document.querySelectorAll('[data-child] .band .tab')].map(t => t.textContent.trim())")
+    tabs = page.evaluate("[...document.querySelectorAll('[data-child] .pha .tab')].map(t => t.textContent.trim())")
     check(tabs == ['Profile', 'Games', 'Stats', 'Career', 'Videos'], '%s player tabs with Videos (%s)' % (tag, tabs))
     facts = page.inner_text('[data-child] .facts')
     check('27 years' in facts and '1999' in facts, '%s age with birth date (%s)' % (tag, facts.replace(chr(10), ' ')))
@@ -435,7 +438,7 @@ def profiles(browser, motion):
     # a player with no clips has no Videos tab; an injured player shows the injury card
     page.goto(BASE + '#player/nba/3934672')
     settle(page)
-    tabs = page.evaluate("[...document.querySelectorAll('[data-child] .band .tab')].map(t => t.textContent.trim())")
+    tabs = page.evaluate("[...document.querySelectorAll('[data-child] .pha .tab')].map(t => t.textContent.trim())")
     check('Videos' not in tabs, '%s no Videos tab without clips (%s)' % (tag, tabs))
     page.goto(BASE + '#player/nba/4278104')
     settle(page)
@@ -445,9 +448,9 @@ def profiles(browser, motion):
     # women's college player with no photo: initials in the header, never an image
     page.goto(BASE + '#player/ncaaw/5315599')
     settle(page)
-    check(page.inner_text('[data-child] .band-av .face-ini').strip() == 'KP', tag + ' no photo: initials in the header')
-    check(page.locator('[data-child] .band-av img').count() == 0, tag + ' no photo: no image element')
-    check('Women' in page.inner_text('[data-child] .band-chip'), tag + " women's college team named with Women")
+    check(page.inner_text('[data-child] .pha-disc .face-ini').strip() == 'KP', tag + ' no photo: initials in the header')
+    check(page.locator('[data-child] .pha-disc img').count() == 0, tag + ' no photo: no image element')
+    check('Women' in page.inner_text('[data-child] .pha-chip'), tag + " women's college team named with Women")
 
     # recruit: commitment with the school, Rankings tab
     page.goto(BASE + '#recruit/girls/2027/jezelle-gg-banks')
@@ -508,9 +511,10 @@ def profiles_r2(browser):
             for h, want in [('#player/nba/4278073', 'Oklahoma City Thunder'), ('#player/nba/3945274', 'Los Angeles Lakers'), ('#team/nba/13', '17-5')]:
                 page.goto(BASE.replace('fx=1', 'fx=1&hdr=c') + h)
                 settle(page)
-                c = page.evaluate("""() => { const b = document.querySelector('[data-child] .band-c'); const l = b && b.querySelector('.band-cl'); const n = b && b.querySelector('.band-cn');
-                  return b && l && n ? { shown: !!b.offsetParent, line: l.innerText.trim(), bottom: l.getBoundingClientRect().bottom, name: n.innerText.trim(), cut: n.scrollHeight > n.clientHeight + 1 || l.scrollWidth > l.clientWidth + 1 } : null; }""")
-                check(c and c['shown'] and want in c['line'] and c['bottom'] < 200, '%s %s header C: team line under the name above the fold (%s)' % (tag, h, c))
+                c = page.evaluate("""() => { const pl = document.querySelector('[data-child] .pha');   /* round 4: a player has one header, Option A, whatever hdr says */
+                  const b = pl || document.querySelector('[data-child] .band-c'); const l = b && b.querySelector(pl ? '.pha-chip' : '.band-cl'); const n = b && b.querySelector(pl ? '.pha-ln' : '.band-cn');
+                  return b && l && n ? { a: !!pl, shown: !!b.offsetParent, line: l.innerText.trim(), bottom: l.getBoundingClientRect().bottom, name: n.innerText.trim(), cut: n.scrollHeight > n.clientHeight + 1 || l.scrollWidth > l.clientWidth + 1 } : null; }""")
+                check(c and c['shown'] and want in c['line'] and c['bottom'] < (260 if c['a'] else 200), '%s %s header C: team line under the name above the fold (%s)' % (tag, h, c))
                 check(c and not c['cut'], '%s %s header C: name and team line not cut (%s)' % (tag, h, c))
                 check(page.evaluate(STATE)['overflow'] <= 0, '%s %s header C: no sideways scroll' % (tag, h))
 
@@ -535,7 +539,7 @@ def profiles_r2(browser):
             for h in ['#team/nba/13/roster', '#player/nba/4278073', '#recruit/girls/2027/ivanna-wilson-manyacka']:
                 page.goto(BASE + h)
                 settle(page)
-                cut = page.evaluate(CLAMPED, '[data-child] .band-name, [data-child] .band-chip span, [data-child] .sq-n')
+                cut = page.evaluate(CLAMPED, '[data-child] .band-name, [data-child] .band-chip span, [data-child] .pha-ln, [data-child] .pha-chip span, [data-child] .sq-n')
                 check(not cut, '%s %s: no name cut (%s)' % (tag, h, cut))
                 check(page.evaluate(STATE)['overflow'] <= 0, '%s %s: no sideways scroll' % (tag, h))
 
@@ -549,7 +553,7 @@ def profiles_r2(browser):
             # M9: Follow keeps its 26 px look with a 44 px hit area; a game log row taps across the whole row
             page.goto(BASE + '#player/nba/3945274/games')
             settle(page)
-            hit = page.evaluate(HIT_ONE, '[data-child] .band-ab .fb')
+            hit = page.evaluate(HIT_ONE, '[data-child] .pha .fb')
             check(hit and hit['h'] < 44 and hit['top'] and hit['bottom'], '%s Follow: 44 px hit area around the pill (%s)' % (tag, hit))
             href = page.evaluate("document.querySelector('[data-child] .gl tbody tr.is-link .gl-g').getAttribute('href')")
             page.locator('[data-child] .gl tbody tr.is-link').first.locator('td').last.tap()
