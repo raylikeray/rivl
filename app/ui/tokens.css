@@ -54,6 +54,7 @@
     --hair: 1px; --line-w: 1px; --ring: 2px; --out: 1.5px; --ul: 3px; --zone-w: 3px; --focus-w: 2px; --focus-gap: 2px;
     --shadow-card: 0 1px 10px rgb(0 0 0 / .07);
     --shadow-seg: 0 1px 2px rgb(0 0 0 / .06);
+    --shadow-knob: 0 3px 8px rgb(0 0 0 / .15), 0 1px 1px rgb(0 0 0 / .16);
     --t-day: 8.5px;
 
     /* Sizes */
@@ -70,7 +71,8 @@
     --av-xs: 22px; --av-s: 26px; --av-m: 40px; --av-l: 52px; --av-xl: 64px; --av-top: 84px;
     --badge: 26px; --mr-side: 36px; --mr-mid: 56px;
     --chip: 22px; --chip-gap: 6px; --chip-ul-w: 14px;
-    --rank-col: 28px; --num-col: 26px; --num-col-w: 34px; --pts-col: 30px; --name-min: 7rem;
+    --rank-col: 28px; --num-col: 26px; --num-col-w: 38px; --pts-col: 30px; --name-min: 7rem; --name-full: 9.5rem; --form-col: 9.5rem;
+    --toggle-w: 51px; --toggle-h: 31px; --toggle-knob: 27px; --set-ico: 26px; --set-col: 58px; --badge-logo: 14px; --sp-h: 128px; --rc-w: 72px; --search-h: 40px;
     --top-w: 268px; --top-block: 129px; --band-b-h: 211px;
     --hero-h: 216px; --list-img-w: 130px; --list-img-h: 83px; --art-img: 300px; --news-ico: 19px; --src-logo: 12px; --src-logo-l: 20px;
     --check: 24px; --grabber-w: 36px; --grabber-h: 5px;
@@ -141,6 +143,7 @@
     --team-none-deep: #393A3F;
     --mark-neutral: #8B8D93;
     --ico-knock: var(--card);
+    --toggle-off: #E9E9EA;
   }
 
   [data-theme="dark"] {
@@ -181,5 +184,6 @@
     --mark-neutral: #6E7076;
     --zone-mid: #3D7BFF;
     --ico-knock: var(--card);
+    --toggle-off: #39393D;
   }
 }

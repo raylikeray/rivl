@@ -206,12 +206,23 @@ a.mr:active { background: var(--row-hi); }
 .st tr.z-playoff .st-rank::before { background: var(--zone-top); }
 .st tr.z-play-in .st-rank::before { background: var(--zone-mid); }
 .st .st-team { text-align: left; font-weight: var(--w-reg); padding-left: var(--s3); min-width: var(--name-min); }
-.st .st-team a { display: flex; align-items: center; gap: var(--s3); }
+.st .st-team a { display: flex; align-items: center; gap: var(--s3); min-width: 0; padding-right: var(--s3); }
+.st .st-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Short and Form: fixed layout, the team column takes what the number columns leave and the name ends in an ellipsis */
+.st--short table, .st--form table { table-layout: fixed; }
+.st--short thead .st-n, .st--form thead .st-n { width: var(--num-col); }
+.st--short thead .st-pct { width: var(--num-col-w); }
+.st--short thead th.st-n:last-child { width: calc(var(--num-col-w) + var(--pad)); }
+.st--form thead .st-form { width: var(--form-col); }
+.st--short .st-team, .st--form .st-team { min-width: 0; }
+.st--full .st-team { width: var(--name-full); min-width: var(--name-full); max-width: var(--name-full); }
+.st tbody tr.is-zend { box-shadow: inset 0 var(--hair) var(--line), inset 0 calc(-1 * var(--hair)) var(--line); }
 .st .st-n { width: var(--num-col); padding: var(--s0) var(--s-half); text-align: center; white-space: nowrap; }
 .st--full table { width: max-content; min-width: var(--full); }
 .st--full .st-n { padding: var(--s0) var(--s1); }
 .st--full .st-team { position: sticky; left: var(--s0); z-index: 1; background: var(--card); }
 .st--full tr.is-hi .st-team { background: var(--row-hi); }
+.st--full tbody .st-team { box-shadow: inset 0 var(--hair) var(--line); }
 .st .st-pct, .st .st-home, .st .st-road, .st .st-l10, .st .st-diff { width: var(--num-col-w); }
 .st td.st-n:last-child, .st th.st-n:last-child { padding-right: var(--pad); width: calc(var(--num-col-w) + var(--pad)); }
 .st td.st-gb { font-weight: var(--w-reg); }
@@ -311,7 +322,8 @@ a.mr:active { background: var(--row-hi); }
 .sf { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--pad); }
 .sf-box { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s2); height: var(--pill-h); padding: var(--s0) var(--s3); border-radius: var(--r-card); background: var(--seg-track); color: var(--ink3); }
 .sf-in { flex: 1; min-width: 0; border: 0; background: none; outline: none; font-size: var(--t-read); color: var(--ink); }
-.sf-x { display: grid; place-items: center; width: var(--ico-m); height: var(--ico-m); border-radius: var(--r-round); background: var(--ink3); color: var(--card); font-size: var(--t-tab); line-height: 1; }
+.sf-x { display: grid; place-items: center; width: var(--tap); height: var(--tap); margin-right: calc(-1 * var(--s3)); color: var(--ink3); }
+.sf-x .gly { width: var(--ico-m); height: var(--ico-m); }
 .sf-cancel { font-size: var(--t-read); color: var(--accent); }
 
 /* ---------- bottom bar ---------- */

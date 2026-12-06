@@ -36,6 +36,8 @@ ROUTES = [
     ('#record', 'stats', 'stats', True),
     ('#today/unrivaled', 'today', 'today', True),
     ('#stats/unrivaled', 'stats', 'stats', True),
+    ('#stats/nba/reb', 'stats', 'stats', True),
+    ('#stats/unrivaled/ast', 'stats', 'stats', True),
     ('#news', 'news', 'news', True),
     ('#news/injuries', 'news', 'news', True),
     ('#article/nba/12345', 'article', 'news', False),
@@ -258,6 +260,75 @@ def flows(browser, motion):
     ctx.close()
 
 
+def stats_search_settings(browser, motion):
+    """Stats (pills, See all, category tabs, standings views and names that never run into the numbers), Search (the
+    field clears when leaving for another tab; Back from a result keeps the results) and Settings (theme choice)."""
+    tag = '[%s]' % motion
+    ctx = browser.new_context(viewport={'width': 360, 'height': 700}, reduced_motion=motion)
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE + '#stats')
+    settle(page)
+    page.wait_for_selector('[data-tab=stats] .tp')
+    check(page.evaluate("document.querySelectorAll('[data-tab=stats] .tp-s').length") >= 4, tag + ' Stats All shows a Top players card per league')
+    page.click('[data-tab=stats] .pill:has-text("NBA")')
+    settle(page)
+    check(state(page)['hash'] == '#stats/nba', '%s the NBA pill opens #stats/nba (%s)' % (tag, state(page)['hash']))
+    page.wait_for_selector('[data-tab=stats] .sr')
+    page.click('[data-tab=stats] .card-ha >> nth=0')
+    settle(page)
+    check(state(page)['hash'] == '#stats/nba/pts', '%s a category card opens its full list (%s)' % (tag, state(page)['hash']))
+    page.click('[data-tab=stats] [role=tab]:has-text("Rebounds")')
+    settle(page)
+    page.wait_for_timeout(300)
+    check(state(page)['hash'] == '#stats/nba/reb', '%s the category tabs switch the list (%s)' % (tag, state(page)['hash']))
+    check(page.evaluate("document.querySelectorAll('[data-tab=stats] .sr--list').length") >= 10, tag + ' the full list shows every qualified player')
+    page.click('[data-tab=stats] .tab:has-text("Standings")')
+    settle(page)
+    page.wait_for_selector('[data-tab=stats] .st')
+    for view in ['Short', 'Full', 'Form']:
+        page.click('[data-tab=stats] .seg-i:has-text("%s")' % view)
+        page.wait_for_timeout(200)
+        bad = page.evaluate("""[...document.querySelectorAll('[data-tab=stats] .st tbody tr')].filter(tr => {
+            const n = tr.querySelector('.st-name'), c = tr.querySelector('td.st-n, td.st-form .form'); if (!n || !c) return false;
+            return n.getBoundingClientRect().right > c.getBoundingClientRect().left - 4; }).length""")
+        check(bad == 0, '%s %s standings: no team name runs into the numbers at 360 (%d rows)' % (tag, view, bad))
+    errors_clear(log, tag + ' stats')
+
+    page.click('#tabbar [data-tab=search]')
+    settle(page)
+    page.fill('[data-tab=search] .sf-in', 'luka doncic')
+    page.wait_for_selector('[data-tab=search] .sg a.sr')
+    page.click('[data-tab=search] .sg a.sr >> nth=0')
+    settle(page)
+    check(state(page)['visible'] == ['child'], tag + ' a search result opens its page')
+    page.go_back()
+    settle(page)
+    kept = page.evaluate("document.querySelector('[data-tab=search] .sf-in').value === 'luka doncic' && !!document.querySelector('[data-tab=search] .sg a.sr')")
+    check(kept, tag + ' Back from a result keeps the query and the results')
+    page.click('#tabbar [data-tab=stats]')
+    settle(page)
+    page.click('#tabbar [data-tab=search]')
+    settle(page)
+    cleared = page.evaluate("document.querySelector('[data-tab=search] .sf-in').value === '' && !document.querySelector('[data-tab=search] .sg')")
+    check(cleared, tag + ' leaving Search for another tab clears the field')
+    errors_clear(log, tag + ' search')
+
+    page.goto(BASE + '#settings')
+    settle(page)
+    page.wait_for_selector('[data-child] .set')
+    page.click('[data-child] .ck:has-text("Dark")')
+    page.wait_for_timeout(200)
+    check(page.evaluate("document.documentElement.dataset.theme") == 'dark', tag + ' Settings: Dark turns the app dark')
+    page.click('[data-child] .ck:has-text("Light")')
+    page.click('[data-child] .seg-i:has-text("B")')
+    page.wait_for_timeout(200)
+    check(page.evaluate("document.documentElement.classList.contains('hdr-b')"), tag + ' Settings: header option B applies')
+    page.click('[data-child] .seg-i:has-text("A")')
+    errors_clear(log, tag + ' settings')
+    ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -265,6 +336,7 @@ def main():
         for motion in ['no-preference', 'reduce']:
             deep_links(b, motion)
             flows(b, motion)
+            stats_search_settings(b, motion)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

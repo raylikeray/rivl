@@ -3,7 +3,7 @@
    Routes keep the old app's grammar, so bookmarks, shared links, push links and the manifest shortcuts keep working:
      #today  (also '', #home, #scores, #daily, #daily/<x>)       Today tab root
      #nba | #wnba | #ncaam | #ncaaw  and  #today/<lk>            Today with that league pill
-     #stats  #stats/<lk>  #standings  #record  #record/<lk>       Stats tab root
+     #stats  #stats/<lk>  #standings  #record  #record/<lk>       Stats tab root (#stats/<lk>/<stat>: a full leader list)
      #watch                                                       Watch tab root
      #search                                                      Search tab root
      #game/<lk>/<id>[/p/<pid>|/<section>]                         child pages: they belong to the tab they were opened from
@@ -41,6 +41,7 @@ export function parse(hash) {
   if ((m = h.match(/^today\/([a-z]+)$/)) && LEAGUES.includes(m[1])) return R('today', { league: m[1] });
   if (h === 'stats') return R('stats');
   if ((m = h.match(/^stats\/([a-z]+)$/)) && LEAGUES.includes(m[1])) return R('stats', { league: m[1] });
+  if ((m = h.match(/^stats\/([a-z]+)\/([a-zA-Z]+)$/)) && LEAGUES.includes(m[1])) return R('stats', { league: m[1], cat: m[2] });   // a full leader list
   if (h === 'standings') return R('stats', { view: 'standings' });
   if ((m = h.match(/^record(?:\/([a-z]+))?$/))) return R('stats', { view: 'record', league: LEAGUES.includes(m[1]) ? m[1] : undefined });
   if (h === 'news') return R('news');
@@ -68,7 +69,7 @@ export function href(route, params) {
     case 'stats':
       if (p.view === 'standings') return '#standings';
       if (p.view === 'record') return '#' + clean(['record', p.league]);
-      return '#' + clean(['stats', p.league]);
+      return '#' + clean(['stats', p.league, p.league ? p.cat : null]);
     case 'news': return '#' + clean(['news', p.section]);
     case 'article': return '#' + clean(['article', p.league, p.id]);
     case 'watch': return '#watch';

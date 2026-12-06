@@ -94,6 +94,6 @@ export function searchField({ value = '', onInput = null, onClear = null, onCanc
   return html`<div class="sf"><label class="sf-box">${glyph('search', { cls: 'gly gly--s' })}
     <input class="sf-in" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false"
       aria-label="Search" placeholder=${placeholder} .value=${value} @input=${onInput}>
-    ${value ? html`<button class="sf-x" type="button" aria-label="Clear search" @click=${onClear}><span aria-hidden="true">×</span></button>` : nothing}
+    ${value ? html`<button class="sf-x" type="button" aria-label="Clear search" @click=${onClear}><svg class="gly" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20ZM8.7 7.3 7.3 8.7 10.6 12l-3.3 3.3 1.4 1.4 3.3-3.3 3.3 3.3 1.4-1.4-3.3-3.3 3.3-3.3-1.4-1.4-3.3 3.3Z"></path></svg></button>` : nothing}
   </label>${onCancel ? html`<button class="sf-cancel" type="button" @click=${onCancel}>Cancel</button>` : nothing}</div>`;
 }

@@ -53,8 +53,8 @@ export const statCard = ({ title, mark = null, items, href = null }) => card({ t
 
 /** topPlayers({title, href, cards:[{label, first:{player, team, value}, rest:[{player, team, value, href}], href}]})
     FotMob's Top players: cards scroll sideways, each a team-colour block with the No. 1 photo standing on its edge. */
-export function topPlayers({ title = 'Top players', href = null, cards }) {
-  return card({ title, href, flush: true, body: html`<div class="tp-s">${cards.map((c) => topCard(c))}</div>` });
+export function topPlayers({ title = 'Top players', href = null, cards, mark = null, aside = null }) {
+  return card({ title, href, mark, aside, flush: true, body: html`<div class="tp-s">${cards.map((c) => topCard(c))}</div>` });
 }
 
 function topCard({ label, first, rest = [], href = null }) {
