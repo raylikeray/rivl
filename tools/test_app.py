@@ -1368,67 +1368,51 @@ def game_page(browser):
             go(page, '#game/nba/po1')
             check(page.evaluate("(document.querySelector('[data-child] .mh-line') || {}).textContent || ''").strip() == 'LAL leads series 2-0', t + ' a playoff series shows its line')
 
-            # B7 and minor 15: Head to head with the live game first, NBA Cup tag, one series line, past newest first
+            # B7 and minor 15 (round 6 AC: Sofascore's Games tab, H2H): the live game in the meetings with its score, the
+            # Cup game kept by "This competition", one season series line, the meetings still to come listed too
             go(page, '#game/nba/cup1/meetings')
-            h2 = page.evaluate("""(() => { const gs = [...document.querySelectorAll('[data-child] .h2-g')];
-              return { rows: gs.map(g => ({ cur: g.classList.contains('is-cur'), s: g.querySelector('.h2-s').textContent.trim(), tag: (g.querySelector('.h2-tag') || {}).textContent || null, d: g.querySelector('.h2-d').textContent.trim() })),
-                series: [...document.querySelectorAll('[data-child] .h2-series')].map(e => e.textContent.trim()), page: document.querySelector('[data-child]').innerText,
-                score: document.querySelector('[data-child] .mh-score').textContent.trim(), sub: !!document.querySelector('[data-child] .h2-sub') }; })()""")
-            rows = h2['rows']
-            check(rows and rows[0]['cur'] and rows[0]['s'] == h2['score'], t + ' Head to head: this game first, live, with its score (%s vs %s)' % (rows[:1], h2['score']))
-            check(rows and rows[0]['tag'] == 'NBA Cup', t + ' Head to head: the Cup game is tagged NBA Cup (%s)' % (rows[:1],))
-            check('this game' in rows[0]['d'] and not re.search(r'\d:\d\d\s*[AP]M', rows[0]['d']), t + ' Head to head: no tip time on a live game (%s)' % rows[0]['d'])
+            H2 = """(() => { const r = document.querySelector('[data-child]:not([hidden]) .stack'); const rows = [...r.querySelectorAll('.gxh-l > *')];
+              return { rows: rows.map(e => ({ href: e.getAttribute('href') || (e.querySelector('a') || {}).hash || '', t: e.innerText.replace(/\\s+/g, ' ').trim() })), page: document.querySelector('[data-child]:not([hidden])').innerText,
+                series: [...r.querySelectorAll('.card-aside')].map(e => e.textContent.trim()), score: document.querySelector('[data-child]:not([hidden]) .mh-score').textContent.replace(/\\s+/g, ' ').trim() }; })()"""
+            h2 = page.evaluate(H2)
+            cur = [x for x in h2['rows'] if x['href'].endswith('/cup1')]
+            sc = re.sub(r'\s*-\s*', ' ', h2['score'])
+            check(cur and all(n in cur[0]['t'] for n in sc.split()), t + ' Head to head: this game in the meetings, live, with its score (%s vs %s)' % (cur[:1], h2['score']))
+            page.click('[data-child]:not([hidden]) .gm-ck input >> nth=1'); page.wait_for_timeout(150)
+            cup = page.evaluate(H2)
+            check([x['href'] for x in cup['rows']] and all(x['href'].endswith('/cup1') for x in cup['rows']), t + ' Head to head: "This competition" keeps the NBA Cup game only (%s)' % [x['href'] for x in cup['rows']])
+            page.click('[data-child]:not([hidden]) .gm-ck input >> nth=1'); page.wait_for_timeout(150)
+            check(not re.search(r'\d:\d\d\s*[AP]M', cur[0]['t'] if cur else 'x'), t + ' Head to head: no tip time on a live game (%s)' % (cur[:1],))
             check(h2['series'] == ['Season series: LAL leads 1-0'], t + ' one season series line, worded as the season series (%s)' % h2['series'])
             check(h2['page'].count('leads') == 1, t + ' the series is said once on the page')
-            check(h2['sub'], t + ' meetings still to come sit under their own heading')
+            check(len(h2['rows']) >= 2 and any(re.search(r'\d:\d\d [AP]M', x['t']) and not re.search(r'\d+ - \d+', x['t']) for x in h2['rows']), t + ' meetings still to come are listed too (%s)' % [x['t'] for x in h2['rows']])
 
-            # B6: percentages from made and attempted, one decimal, correctly rounded
+            # B6 and B4 (round 6 AC: Sofascore's Statistics): the rings read the box score's totals, made/attempts outside and
+            # the percent from made and attempted in the ring, both sides; 2 pointers are field goals less threes
             go(page, '#game/nba/401909952/stats')
-            by = page.evaluate(PCT_ROWS)
-            for pk, mk in [('Field goal %', 'Field goals'), ('Three-point %', 'Three-pointers'), ('Free throw %', 'Free throws')]:
-                if pk in by and mk in by:
-                    for i in [0, 2]:
-                        m, a = [int(x) for x in by[mk][i].split('-')]
-                        check(by[pk][i] == pct_of(m, a), '%s %s: %s from %s (got %s)' % (t, pk, pct_of(m, a), by[mk][i], by[pk][i]))
-            pcts = page.evaluate(r"[...document.querySelectorAll('[data-child] .stack')].map(e => e.innerText).join(' ').match(/\d+(\.\d+)?%/g) || []")
-            check(all(re.match(r'^\d+\.\d%$', x) for x in pcts), t + ' every percent on Team stats has one decimal (%s)' % pcts[:6])
+            rg = page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .rgp')].map(e => [e.dataset.stat, ...[...e.querySelectorAll('.rgp-m')].map(x => x.textContent.trim()), ...[...e.querySelectorAll('.rg-t')].map(x => x.textContent.trim())])")
+            tot = page.evaluate("['away', 'home'].map(s => window.RVFIX.vm.game['nba/401909952'].box[s].totals)")
+            for i, side in [(0, 'away'), (1, 'home')]:
+                T = tot[i]; fg = [int(x) for x in T['fg'].split('-')]; tp = [int(x) for x in T['tp'].split('-')]; ft = [int(x) for x in T['ft'].split('-')]
+                want = {'ft': ft, 'two': [fg[0] - tp[0], fg[1] - tp[1]], 'three': tp, 'fg': fg}
+                for r in rg:
+                    m, a = want[r[0]]
+                    check(r[1 + i] == '%d/%d' % (m, a) and r[3 + i] == '%d%%' % round(m * 100.0 / a), '%s Statistics %s %s: %s and %s from the box score %d/%d' % (t, side, r[0], r[1 + i], r[3 + i], m, a))
+            check(len(rg) == 4, t + ' Statistics: four shooting rings (%d)' % len(rg))
+            # the zone courts hold only shots the box score counts: made and attempts per zone never pass the box totals
+            page.click('[data-child]:not([hidden]) .tes-c[data-side=away] .shz-b >> nth=1'); page.wait_for_timeout(150)
+            zz = page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .tes-c')].map(c => [...c.querySelectorAll('.shz-t')].map(e => e.textContent.trim()))")
+            for i in [0, 1]:
+                ma = [tuple(int(x) for x in z.split('/')) for z in zz[i] if re.match(r'^\d+/\d+$', z)]
+                fg = [int(x) for x in tot[i]['fg'].split('-')]
+                check(ma and 0 < sum(x[1] for x in ma) <= fg[1] and sum(x[0] for x in ma) <= fg[0], '%s Team Event Shotmap side %d: zones %s within box FG %s' % (t, i, ma, tot[i]['fg']))
+            check(page.evaluate("!!document.querySelector('[data-child]:not([hidden]) .shz-ln circle')"), t + ' Team Event Shotmap: the court draws the hoop')
 
-            # B4: Shots agree with the box score, numbers in the app's font, the hoop drawn
-            for side in [0, 1]:
-                go(page, '#game/nba/401909952/box')
-                if side:
-                    page.click('[data-child] .pills--card .pill >> nth=1')
-                    page.wait_for_timeout(150)
-                bx = page.evaluate("""(() => { const t = document.querySelector('[data-child] .tb table'); const hs = [...t.querySelector('tr.tb-h').children].map(e => e.textContent.trim());
-                  const tot = [...t.querySelectorAll('tr')].find(r => /Totals/.test(r.textContent)); const c = [...tot.children].map(e => e.textContent.trim());
-                  return { fg: c[hs.indexOf('FG')], tp: c[hs.indexOf('3PT')] }; })()""")
-                go(page, '#game/nba/401909952/shots')
-                if side:
-                    page.click('[data-child] .pills--card .pill >> nth=1')
-                    page.wait_for_timeout(150)
-                sh = page.evaluate("""(() => { const k = [...document.querySelectorAll('[data-child] .shc-key .w-semi')].map(e => +e.textContent);
-                  const z = [...document.querySelectorAll('[data-child] .zone')].map(e => [e.firstElementChild.textContent.trim(), e.querySelector('.zone-n').textContent.trim()]);
-                  const zn = document.querySelector('[data-child] .zone-n'); const body = getComputedStyle(document.body).fontFamily;
-                  const nt = document.querySelector('[data-child] .zone-note .zone-n'); if (nt) z.push(['No location', nt.textContent.trim()]);
-                  const wraps = [...document.querySelectorAll('[data-child] .zone-p')].filter(e => e.getClientRects().length > 1 || e.getBoundingClientRect().height > parseFloat(getComputedStyle(e).lineHeight) * 1.5).length;
-                  return { made: k[0], missed: k[1], zones: z, wraps, noRow: [...document.querySelectorAll('[data-child] .zone')].every(e => !/No location/.test(e.textContent)), font: getComputedStyle(zn).fontFamily === body, tnum: getComputedStyle(zn).fontVariantNumeric,
-                    hoop: !!document.querySelector('[data-child] .shc-rim') && !!document.querySelector('[data-child] .shc-board') }; })()""")
-                m, a = [int(x) for x in bx['fg'].split('-')]
-                check(sh['made'] == m and sh['made'] + sh['missed'] == a, '%s Shots side %d: key %s-%s agrees with box FG %s' % (t, side, sh['made'], sh['made'] + sh['missed'], bx['fg']))
-                zs = [tuple(int(x) for x in z[1].split('-')) for z in sh['zones']]
-                check(sum(z[0] for z in zs) == m and sum(z[1] for z in zs) == a, '%s Shots side %d: zones add up to FG %s (%s)' % (t, side, bx['fg'], sh['zones']))
-                check(sh['wraps'] == 0 and sh['noRow'], '%s M4 Shots side %d: zone percents on one line, no-location as a note, not a row' % (t, side))
-                three = dict(sh['zones']).get('Three-pointers')
-                check(three == bx['tp'], '%s Shots side %d: Three-pointers %s is box 3PT %s' % (t, side, three, bx['tp']))
-                rim = dict(sh['zones']).get('At the rim', '0-0')
-                check(int(rim.split('-')[0]) > 0, '%s Shots side %d: dunks and layups count at the rim (%s)' % (t, side, rim))
-                check(sh['font'] and 'tabular' not in sh['tnum'], '%s Shots: zone numbers in the app font (%s)' % (t, sh))
-                check(sh['hoop'], t + ' Shots: the chart draws the hoop')
-
-            # minor 1: the game flow names its number; minor 2: a block carries the blocking team's logo, no "Name 's"
+            # minor 1 (round 6 AC: the Time left chart and the Time in lead slide): the biggest lead is Team stats' Largest lead
             go(page, '#game/nba/401909952')
-            fl = page.evaluate("[...document.querySelectorAll('[data-child] .gf-side')].map(e => e.textContent.replace(/\\s+/g, ' ').trim())")
-            check(fl and all('Largest lead' in x for x in fl), t + ' game flow labels the largest lead (%s)' % fl)
+            bl = page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .ct-s[data-slide=lead] .ct-r')].map(r => [...r.children].map(e => e.textContent.trim())).find(r => r[1] === 'Biggest lead')")
+            ll = page.evaluate("(() => { const s = window.RVFIX.vm.game['nba/401909952'].teamStats.find(x => x.key === 'largestLead'); return [String(s.away.value), String(s.home.value)]; })()")
+            check(bl and [bl[0], bl[2]] == ll and page.evaluate("!!document.querySelector('[data-child]:not([hidden]) .gwp-svg')"), t + ' the Time left chart, and the biggest lead is Team stats\' largest lead (%s, %s)' % (bl, ll))
             go(page, '#game/nba/401909952/plays')
             # round 5 N: Plays shows one period at a time (Sofascore), so every period is read; the team logo is the badge on
             # the player's face (or the team's own mark on a team play)
