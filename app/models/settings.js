@@ -18,7 +18,7 @@
               following: {teams, players, teamsText, playersText},
               about: {sources (the data sources text)}}
    opts.timeZone: the zone the app prints times in (models/util.js zone()); opts.now for the zone's name on that day. */
-import { LEAGUE_ORDER, LEAGUE_LABEL, leagueRank, teamOf, plural, href } from './util.js';
+import { LEAGUE_ORDER, PILL_ORDER, pillOf, LEAGUE_LABEL, leagueRank, teamOf, plural, href } from './util.js';
 
 const SEG = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
 const THEME_SUB = { system: 'Follows your phone', light: 'Light', dark: 'Dark' };
@@ -68,7 +68,7 @@ export function settings(state, opts) {
 
   const sections = [
     { key: 'look', label: 'Appearance', choices: THEMES.map(([key, label]) => ({ key, label, selected: key === theme })) },
-    { key: 'league', label: 'Default league', body: 'The pill Games, Stats and Watch open on', choices: ['all', ...LEAGUE_ORDER].map((key) => ({ key, label: LEAGUE_LABEL[key], selected: key === (prefs.league || 'all') })) },
+    { key: 'league', label: 'Default league', body: 'The pill Games, Stats and Watch open on', choices: ['all', ...PILL_ORDER].map((key) => ({ key, label: LEAGUE_LABEL[key], selected: key === pillOf(prefs.league || 'all') })) },
     { key: 'following', label: 'Following', summary: followText, groups, teams, players, clubs, empty: !n && !players.length },
   ];
   const A = state.alerts;

@@ -28,7 +28,7 @@ function team(t, role, g, gender = true, hid = false) {
   const name = tbd ? 'To be decided' : college ? shortName(t) : rowName(t);
   const sub = [college && gender ? t.gender : null, t && !hid ? t.record : null].filter(Boolean).join(', ');
   return html`<span class=${'mr-t mr-t--' + role + (lost ? ' is-lost' : '')}>
-    <span class=${'mr-n' + (/^\S{8,}$/.test(name) ? ' is-word' : '')}>${t && t.rank ? html`<span class="mr-rank">${t.rank}</span>` : nothing}${name}</span>
+    <span class=${'mr-n' + (/^\S{6,}$/.test(name) ? ' is-word' : '')}>${t && t.rank ? html`<span class="mr-rank">${t.rank}</span>` : nothing}${name}</span>
     ${sub ? html`<span class="mr-rec">${sub}</span>` : nothing}</span>`;
 }
 
@@ -96,7 +96,7 @@ export function describe(g) {
 export function leagueCard({ title, mark = null, games, open = true, onToggle = null, rowHref = null, kicker = null, live = false, body = null, gendered = false, sections = null, isOpen = null, onSection = null, more = null, one = false, tone = null }) {
   const row = (g) => key(g.league + ':' + g.id, matchRow(g, { href: rowHref ? rowHref(g) : g.href || null, gender: !gendered }));
   const secHead = (x, on) => html`<button type="button" class="lc-sh" aria-expanded=${on ? 'true' : 'false'} @click=${onSection ? () => onSection(x.key) : null}>
-      <span class="lc-st">${x.label}</span>${x.liveCount ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing}<span class="lc-sn">${x.countText}</span>
+      <span class="lc-st">${x.label}</span>${x.liveCount ? html`<span class="lc-sl"><span class="live-dot" aria-hidden="true"></span>${x.liveCount} live</span>` : nothing}<span class="lc-sn">${x.countText}</span>
       ${glyph(on ? 'chevronUp' : 'chevronDown', { cls: 'gly gly--s lc-chev' })}</button>`;
   const sec = (x) => { const on = isOpen ? isOpen(x.key) : true;
     return html`<div class="lc-sec">${secHead(x, on)}${on ? x.games.map(row) : nothing}</div>`; };
@@ -130,13 +130,16 @@ export function leagueCard({ title, mark = null, games, open = true, onToggle = 
   </section>`;
 }
 
-/** leagueMark(league): the league's own logo (NBA, WNBA, NCAA, Unrivaled), never a team's. */
+/** leagueMark(league, size): the league's own logo (NBA, WNBA, NCAA, Unrivaled), never a team's. size 'league' is the
+    Games card header's (28 px). Round 5: the NCAA mark stands on a white disc with room around it in both themes (it
+    was a 16 px smudge straight on the card); if the picture does not load, the league's letters take its place. */
 const LEAGUE_ART = { nba: 'https://a.espncdn.com/i/teamlogos/leagues/500/nba.png', wnba: 'https://a.espncdn.com/i/teamlogos/leagues/500/wnba.png',
   ncaam: 'https://a.espncdn.com/i/espn/misc_logos/500/ncaa.png', ncaaw: 'https://a.espncdn.com/i/espn/misc_logos/500/ncaa.png' };
+const LEAGUE_LETTERS = { nba: 'NBA', wnba: 'WNBA', ncaam: 'NCAA', ncaaw: 'NCAA' };
 export function leagueMark(lk, size = 'flag') {
   if (lk === 'following') return html`<span class=${'logo logo--' + size + ' lm lm--star'} aria-hidden="true">${glyph('star', { cls: 'gly lm-g' })}</span>`;
   const src = LEAGUE_ART[lk];
-  if (src) return html`<span class=${'logo logo--' + size + ' lm'} aria-hidden="true"><img src=${src} alt="" loading="lazy" decoding="async" @error=${(e) => { e.currentTarget.hidden = true; }}></span>`;
+  if (src) return html`<span class=${'logo logo--' + size + ' lm lm--' + (/^ncaa/.test(lk) ? 'ncaa' : lk)} aria-hidden="true"><img src=${src} alt="" decoding="async" @error=${(e) => { e.currentTarget.hidden = true; }}><span class="lm-tx">${LEAGUE_LETTERS[lk]}</span></span>`;
   return html`<span class=${'logo lm lm--u logo--' + size} aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 3h16v10.5c0 4.4-3.6 7.6-8 8.5-4.4-.9-8-4.1-8-8.5Z"></path>
     <path class="lm-u" d="M8.2 7h2.2v6.2a1.6 1.6 0 0 0 3.2 0V7h2.2v6.2a3.8 3.8 0 0 1-7.6 0Z"></path></svg></span>`;
 }

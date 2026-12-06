@@ -581,21 +581,25 @@ test('r4 game: flow has a drawn line through its real peaks, period bands, time 
 });
 /* ---------- round 4, stream A: Games view, day tabs, calendar, search chips ---------- */
 const R4 = await import('../today.js'); const R4S = await import('../search.js'); const { deep } = await import('../../tests/harness.js');
-test('r4 gamesView: no Following card, followed games lead their league, counts match the pills', () => {
+test('r5 gamesView: a Following card first (live first), followed games still lead their league, counts match the pills', () => {
   const m = today(A.today, O); const v = R4.gamesView(m, {});
-  ok(!v.groups.some((g) => g.key === 'following'), 'no Following group');
+  const fc = v.groups.find((g) => g.key === 'following'), mf = m.groups.find((g) => g.key === 'following');
+  ok(mf ? v.groups[0] === fc && fc.games.length === mf.games.length : !fc, 'the Following card is first when a followed team plays, absent otherwise');
+  if (fc) { const firstNotLive = fc.games.findIndex((r) => !r.isLive); ok(firstNotLive < 0 || fc.games.slice(firstNotLive).every((r) => !r.isLive), 'live games first in Following'); }
+  const noFol = copy(A.today); noFol.leagues.forEach((l) => (l.games || []).forEach((g) => { g.followed = false; if (g.home) g.home.followed = false; if (g.away) g.away.followed = false; }));
+  ok(!R4.gamesView(today(noFol, O), {}).groups.some((g) => g.key === 'following'), 'no followed games that day: no card');
   const all = m.pills.find((p) => p.key === 'all');
   eq(v.total, all.count, 'every game of the day is in a league card');
   eq(v.liveCount, all.live, 'live count');
-  deep(v.pills.map((p) => p.label), ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW', 'Unrivaled'], 'pill labels');
+  deep(v.pills.map((p) => p.label), ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'], 'pill labels (round 5: no Unrivaled pill)');
   const fol = m.groups.find((g) => g.key === 'following');
-  if (fol) fol.games.forEach((r) => { const g = v.groups.find((x) => x.key === r.league); ok(g, 'league card for a followed game'); ok(g.games.indexOf(r) < g.games.filter((x) => x.followed || x.home.followed || x.away.followed).length, 'followed game sorts first in ' + g.key); });
+  if (fol) fol.games.forEach((r) => { const g = v.groups.find((x) => x.key === r.league && x !== fc); ok(g, 'league card for a followed game'); ok(g.games.indexOf(r) < g.games.filter((x) => x.followed || x.home.followed || x.away.followed).length, 'followed game sorts first in ' + g.key); });
   v.groups.forEach((g) => { if (g.games.length) eq(g.headText, g.games.length === 1 ? '1 game' : g.games.length + ' games', g.key + ' head'); ok(!/Following above/.test(g.note || ''), 'no note pointing at a Following card'); });
 });
 test('r4 gamesView: Live pill keeps only live games; with none live it names the next tip', () => {
   const m = today(A.today, O); const v = R4.gamesView(m, { live: true });
   ok(v.groups.length > 0 && v.groups.every((g) => g.games.length && g.games.every((r) => r.isLive)), 'only live games');
-  eq(v.groups.reduce((n, g) => n + g.games.length, 0), v.liveCount, 'as many as the pill says');
+  eq(v.groups.filter((g) => g.key !== 'following').reduce((n, g) => n + g.games.length, 0), v.liveCount, 'as many as the pill says');
   ok(v.groups.every((g) => /^\d+ live$/.test(g.headText)), 'heads say N live');
   const T = copy(A.today); T.leagues.forEach((l) => { l.games = (l.games || []).filter((g) => g.status !== 'live'); });
   const v2 = R4.gamesView(today(T, O), { live: true });

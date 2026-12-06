@@ -185,3 +185,102 @@ html[data-pager] main > section:not([hidden]) { overflow-x: clip; }
 .ov-sheet, .ss > .ss-sheet { overscroll-behavior: contain; will-change: transform; }
 .ov-dim, .ss-dim { touch-action: none; }
 .ss > .ss-sheet::before { content: ""; position: absolute; z-index: var(--z-sticky); left: 50%; top: var(--s-6); width: var(--grabber-w); height: var(--grabber-h); margin-left: calc(var(--grabber-w) / -2); border-radius: var(--r-round); background: var(--pill-line); pointer-events: none; }
+/* ================= Round 5, stream A: Games bigger and roomier =================
+   Ray, Dec 6: too tiny, not clean. Benchmarks: ESPN and the NBA app. Bigger names, score and logos, 72 px rows with a
+   clear divider, more air between league cards, league pills at a readable size (the row scrolls, nothing shrinks), a
+   league header that says at a glance which league it is, and conference bands inside the college cards. */
+
+/* ---- league pills: 14 px text, 36 px tall; the row scrolls sideways ---- */
+.pills.pills--lg { gap: var(--lp5-gap); padding-inline: var(--margin-list); overflow-x: auto; overflow-y: hidden; padding-block: calc((var(--tap) - var(--lp5-h)) / 2 + var(--s1)); margin-block: calc((var(--lp5-h) - var(--tap)) / 2 - var(--s1)); scroll-padding-inline: var(--margin-list); }
+.pills.pills--lg .pill, .pills.pills--lg[data-fit] .pill { flex: none; height: var(--lp5-h); padding: var(--s0) var(--lp5-pad); gap: var(--s-6); font-size: var(--lp5-fs); font-weight: var(--w-semi); letter-spacing: var(--track-0); }
+.pills.pills--lg .pill::after { inset: calc((var(--lp5-h) - var(--tap)) / 2) var(--s0); }
+.pills.pills--lg .pill .live-dot { top: var(--lp-dot-up); right: var(--s1); box-shadow: 0 0 0 var(--ring) var(--ground); }
+
+/* ---- league cards: more air between them, a stronger header ---- */
+.games .stack { gap: var(--lc-gap); }
+.lc--one .lc-h { min-height: var(--lc-head); gap: var(--s-10); padding: var(--s2) var(--mr-pad) var(--s2) var(--pad);
+  background: var(--lc-band, var(--card-head)); box-shadow: inset var(--lc-edge) 0 0 var(--lc-tone, transparent); }
+.lc--nba { --lc-band: var(--lcb-nba); } .lc--wnba { --lc-band: var(--lcb-wnba); } .lc--ncaam { --lc-band: var(--lcb-ncaam); } .lc--ncaaw { --lc-band: var(--lcb-ncaaw); }
+.lc--unrivaled { --lc-band: var(--lcb-unrivaled); } .lc--following { --lc-band: var(--lcb-following); }
+.lc--one .lc-t { font-size: var(--t-lc); line-height: var(--lh-lc); font-weight: var(--w-heavy); }
+.lc--one .lc-k { font-size: var(--t-sm); color: var(--ink-soft); font-weight: var(--w-med); }
+.lc--one .lc-chev { color: var(--ink-soft); }
+.lc--following { --lc-tone: var(--accent); }
+.logo--league { width: var(--lc-mark); height: var(--lc-mark); }
+.lm { position: relative; }
+.lm-tx { display: none; }
+.lm img[hidden] + .lm-tx { display: grid; place-items: center; position: absolute; inset: var(--s0); border-radius: var(--r-round); background: var(--lm-plate); color: var(--lm-plate-ink); font-size: var(--lm-tx); font-weight: var(--w-heavy); letter-spacing: var(--track-0); }
+.logo--league { --lm-tx: var(--lm-tx-l); }
+/* the NCAA mark: on a white disc with room around it, the same in dark and light */
+.lm--ncaa { background: var(--lm-plate); border-radius: var(--r-round); overflow: hidden; }
+.lm--ncaa img { width: calc(var(--full) - 2 * var(--lc-plate-pad)); height: calc(var(--full) - 2 * var(--lc-plate-pad)); }
+.logo--flag.lm--ncaa img { width: calc(var(--full) - var(--lc-plate-pad)); height: calc(var(--full) - var(--lc-plate-pad)); }
+[data-theme="light"] .lm--ncaa, :root:not([data-theme="dark"]) .lm--ncaa { box-shadow: 0 0 0 var(--hair) var(--pill-line); }
+
+/* ---- conference bands inside a college card ---- */
+.lc--one .lc-sec { box-shadow: none; }
+.lc--one .lc-sh { min-height: var(--lc-sub-h); padding: var(--s1) var(--mr-pad) var(--s1) var(--pad); background: var(--row-hi); border-top: var(--lc-sub-gap) solid var(--card); position: relative; }
+.lc--one .lc-b > .lc-sec:first-child .lc-sh { border-top-width: var(--s0); }
+.lc--one .lc-sh::after { content: ""; position: absolute; inset: calc((var(--lc-sub-h) - var(--tap)) / 2) var(--s0); }
+.lc--one .lc-st { font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-heavy); color: var(--ink); text-transform: uppercase; letter-spacing: var(--track-sub); }
+.lc--one .lc-sn { font-size: var(--t-xs); color: var(--ink2); font-weight: var(--w-med); }
+.lc-sl { display: inline-flex; align-items: center; gap: var(--s1); flex: none; font-size: var(--t-xs); font-weight: var(--w-semi); color: var(--live); }
+.lc--one .lc-sh + .mr { box-shadow: none; }
+
+/* ---- game rows ---- */
+.lc--one .mr { grid-template-columns: minmax(0, 1fr) var(--mr-logo) minmax(var(--mr-mid), auto) var(--mr-logo) minmax(0, 1fr); column-gap: var(--s-6); min-height: var(--mr-row); padding: var(--s-10) var(--mr-pad); contain-intrinsic-size: auto var(--mr-row); position: relative; box-shadow: none; }
+.lc--one .mr + .mr::before, .lc--one .lc-b > .mr:first-child::before { content: ""; position: absolute; top: var(--s0); left: var(--mr-div-in); right: var(--mr-div-in); height: var(--hair); background: var(--line); }
+.lc--one .lc-b > .mr:first-child { box-shadow: none; }
+.lc--one .mr .logo--row { width: var(--mr-logo); height: var(--mr-logo); }
+.lc--one .mr-t--away { margin-right: var(--s0); } .lc--one .mr-t--home { margin-left: var(--s0); }
+.lc--one .mr-n { font-size: var(--t-mr); line-height: var(--lh-mr); font-weight: var(--w-semi); }
+.lc--one .mr-n.is-small { font-size: var(--t-mr-1); line-height: var(--lh-mr-1); }
+.lc--one .mr-n.is-xsmall { font-size: var(--t-mr-2); line-height: var(--lh-mr-2); }
+.lc--one .mr-t.is-lost .mr-n { font-weight: var(--w-reg); }
+.lc--one .mr-rank { font-size: var(--t-xs); font-weight: var(--w-semi); }
+.lc--one .mr-rec { font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink2); }
+.lc--one .mr-mid { min-width: var(--mr-mid); gap: var(--s-half); }
+.lc--one .mr-st { font-size: var(--t-xs); line-height: var(--lh-xs); font-weight: var(--w-semi); color: var(--ink2); }
+.lc--one .mr-st.is-live { color: var(--live); font-weight: var(--w-bold); }
+.lc--one .mr-score { font-size: var(--t-mr-score); line-height: var(--lh-mr-score); font-weight: var(--w-heavy); }
+.lc--one .mr-time { font-size: var(--t-mr-time); line-height: var(--lh-mr-score); font-weight: var(--w-bold); }
+.lc--one .mr-note { margin-top: var(--s1); font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink2); }
+.lc--one .lc-more { height: var(--more-h); font-size: var(--t-body); }
+
+/* ---- an empty day: the next day with games ---- */
+.nxd { display: flex; flex-direction: column; align-items: center; gap: var(--s3); padding: var(--s5) var(--pad); text-align: center; }
+.nxd-t { font-size: var(--t-body); line-height: var(--lh-body); color: var(--ink2); }
+.nxd-b { display: inline-flex; align-items: center; gap: var(--s1); min-height: var(--nxd-h); padding: var(--s0) var(--s4) var(--s0) var(--s-20); border-radius: var(--r-round); background: var(--accent); color: var(--card); font-size: var(--t-body); font-weight: var(--w-bold); }
+.nxd-b:active { opacity: var(--press); }
+
+/* ---- Stats under the WNBA pill: Unrivaled under its own heading ---- */
+.lg-sub { display: flex; align-items: center; gap: var(--s-10); padding: var(--s3) var(--pad) var(--s0); }
+.lg-sub-t { font-size: var(--t-sec); line-height: var(--lh-sec); font-weight: var(--w-heavy); }
+
+/* ---- item 8: the bottom bar at FotMob's size. Taller, sitting higher; the selected tab in strong ink with a filled
+   icon, the others grey. The fill is drawn here from the same line icons: the outer shape fills, its inner lines are
+   knocked out in the bar's own colour. ---- */
+.tabbar { --bar-knock: var(--bar); padding-bottom: calc(env(safe-area-inset-bottom) + var(--bar-pad)); }
+.tabbar a { height: var(--bar-in); gap: var(--bar-gap); color: var(--bar-off); font-weight: var(--w-med); }
+.tabbar a[aria-current="page"], .tabbar a[aria-current="page"] .gly { color: var(--bar-on); }
+.tabbar a[aria-current="page"] .tab-label { font-weight: var(--w-bold); }
+.tabbar a[aria-current="page"] :is(circle, rect), .tabbar a[data-tab="following"][aria-current="page"] path { fill: currentColor; }
+.tabbar a[aria-current="page"]:is([data-tab="today"], [data-tab="news"]) path { stroke: var(--bar-knock); }
+.tabbar a[data-tab="watch"][aria-current="page"] .gly-solid { fill: var(--bar-knock); stroke: var(--bar-knock); }
+[data-page="watch"] .tabbar { --bar-knock: var(--video-bg); }
+[data-page="watch"] .tabbar a[aria-current="page"], [data-page="watch"] .tabbar a[aria-current="page"] .gly { color: var(--white); }
+
+/* a player's Last games table still fits the card at 360 with the bigger type */
+.gl--fit :is(th, td):not(.tb-name) { padding-left: var(--s-3q); }
+.gl--fit :is(th, td):not(:last-child) { padding-right: var(--s-3q); }
+
+/* ---- item 9: top bars at FotMob's size, on Games, the other tab roots and child pages ---- */
+.nav .ib .gly, .gb .ib .gly, .ph-top .ib .gly, .fw-top .ib .gly { width: var(--ico-top); height: var(--ico-top); }
+.nav-title { font-size: var(--t-nav); font-weight: var(--w-bold); }
+.games-top, .ph { padding-top: calc(env(safe-area-inset-top) + var(--top-gap)); }
+.games .gb { padding-left: var(--pad); }
+.livep { font-size: var(--t-livep); margin-right: var(--s2); }
+.days { height: var(--days-h); }
+.day { gap: var(--s-half); }
+.day-l { font-size: var(--t-day); line-height: var(--lh-day); font-weight: var(--w-bold); }
+.day-s { font-size: var(--t-day-s); line-height: var(--lh-day-s); }

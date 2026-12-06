@@ -379,3 +379,55 @@
     --art-vs-name: 1rem; --art-vs-name-lh: 1.25rem; --art-vs-name-w: 140px;
   }
 }
+/* Round 5, stream A: Ray's "everything is too tiny". The small type steps each go up one size (labels never under 12,
+   secondary text never under 13), and Games gets its own bigger row: 17 px names, 19 px bold score, 32 px logos, 72 px
+   rows, 14 px league pills 36 px tall, a 28 px league mark and an 18 px league title. */
+@layer tokens {
+  :root {
+    --t-lead: 1.0625rem;  --lh-lead: 1.375rem;    /* 17 / 22  (was 16) */
+    --t-body: 1rem;       --lh-body: 1.3125rem;   /* 16 / 21  (was 15) */
+    --t-tab: 0.9375rem;   --lh-tab: 1.1875rem;    /* 15 / 19  (was 14) */
+    --t-sm: 0.875rem;     --lh-sm: 1.125rem;      /* 14 / 18  (was 13) */
+    --t-xs: 0.8125rem;    --lh-xs: 1.0625rem;     /* 13 / 17  (was 12) */
+    --t-xxs: 0.75rem;     --lh-xxs: 0.9375rem;    /* 12 / 15  (was 11) */
+    --fw-live-t: 0.75rem; --fw-live-h: 18px;      /* the Live tag on a followed team tile (was 10 px) */
+    --logo-flag: 20px;                            /* league marks on cards (was 16) */
+
+    --t-mr: 1.0625rem;    --lh-mr: 1.3125rem;     /* 17 / 21  team name in a game row */
+    --t-mr-1: 0.9375rem;  --lh-mr-1: 1.1875rem;   /* 15 / 19  a long one-word name, one step down */
+    --t-mr-2: 0.8125rem;  --lh-mr-2: 1.0625rem;   /* 13 / 17  two steps down */
+    --t-mr-score: 1.1875rem; --lh-mr-score: 1.5rem;   /* 19 / 24  score */
+    --t-mr-time: 1.0625rem;                       /* 17  tip time */
+    --mr-logo: 32px; --mr-row: 72px; --mr-mid: 86px; --mr-pad: 12px; --mr-div-in: 12px;
+    --lp5-h: 36px; --lp5-fs: 0.875rem; --lp5-pad: 14px; --lp5-gap: 8px;
+    --lc-mark: 28px; --lc-head: 56px; --t-lc: 1.125rem; --lh-lc: 1.375rem;   /* 18 / 22 league title */
+    --lc-tint: 16%; --lc-gap: 18px; --lc-sub-h: 40px; --lc-sub-gap: 8px; --lc-plate-pad: 3px;
+    --lm-plate: #FFFFFF; --lm-plate-ink: #0B5CAD;
+    /* item 8, the bottom bar at FotMob's proportions: 64 px of content (28 px icons, 13 px labels) and 10 px of room under
+       it, above the phone's home indicator. --bar-h is the whole bar without the safe area, so every screen that leaves
+       room for the bar (page padding, Watch, the game page) follows. */
+    --bar-in: 64px; --bar-pad: 10px; --bar-h: 74px; --ico-bar: 28px; --bar-gap: 5px; --bar-bold: 3.4;
+    --t-bar: 0.8125rem;   --lh-bar: 1rem;         /* 13 / 16 */
+    /* item 9, the top bars at FotMob's proportions: a taller bar that sits a little lower, 28 px icons, a 30 px wordmark,
+       a 36 px Live pill with 15 px text, 60 px day tabs with 18 px labels. --nav-h is every top bar's height (tab roots
+       and child pages), so all of them grow together. */
+    --nav-h: 52px; --ico-top: 28px; --top-gap: 6px; --t-nav: 1.125rem;
+    --wm-w: 61px; --wm-h: 30px; --livep-h: 36px; --livep-pad: 14px; --livep-dot: 9px; --t-livep: 0.9375rem;
+    --days-h: 60px; --t-day: 1.125rem; --lh-day: 1.375rem; --t-day-s: 0.8125rem; --lh-day-s: 1rem;
+    /* the league header bands: each league's tone mixed into the card, as plain colours so their contrast can be checked */
+    --lcb-nba: #E2E6F0; --lcb-wnba: #FDE9E1; --lcb-ncaam: #DFF0EC; --lcb-ncaaw: #F7E4F0; --lcb-unrivaled: #EEE8FB; --lcb-following: #E2EAFB;
+    --nxd-h: 48px; --lm-tx: 0.4375rem; --lm-tx-l: 0.5625rem; --pill-see: 8px;
+  }
+}
+@layer tokens {
+  [data-theme="dark"] { --lcb-nba: #1D2433; --lcb-wnba: #47281D; --lcb-ncaam: #19342C; --lcb-ncaaw: #3E2133; --lcb-unrivaled: #302644; --lcb-following: #29354A; }
+}
+/* Round 5, stream A: a narrow phone (360) gives the names the room the bigger row would take from them */
+@layer tokens {
+  @media (max-width: 374px) {
+    /* the lineup court and the game flow figures keep round 4's small steps at this width (five players a side and four
+       figure cells have no spare room at 360; the game page's own sizes are stream D's this round) */
+    .crt, .gf-side, .gf-cell { --t-sm: 0.8125rem; --lh-sm: 1.0625rem; --t-xs: 0.75rem; --lh-xs: 1rem; --t-xxs: 0.6875rem; --lh-xxs: 0.875rem; }
+    :root { --mr-logo: 28px; --mr-mid: 78px; --mr-pad: 10px; --t-mr: 1rem; --lh-mr: 1.25rem; --t-mr-score: 1.125rem; --t-mr-time: 1rem; }
+  }
+}

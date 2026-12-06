@@ -76,8 +76,9 @@ function walk(v, fn, path = '') {
 }
 
 test('stats: the pill row is All, NBA, WNBA, Men\'s college, Women\'s college, Unrivaled', () => {
-  eq(statsPills('ncaaw').map((p) => p.label).join('|'), "All|NBA|WNBA|NCAAM|NCAAW|Unrivaled");   // one short label map on every pill row
-  eq(statsPills('ncaaw').map((p) => p.name).join('|'), "All|NBA|WNBA|Men's college|Women's college|Unrivaled");
+  eq(statsPills('ncaaw').map((p) => p.label).join('|'), "All|NBA|WNBA|NCAAM|NCAAW");   // round 5: no Unrivaled pill
+  eq(statsPills('unrivaled').find((p) => p.selected).key, 'wnba', 'Unrivaled sits under the WNBA pill');   // one short label map on every pill row
+  eq(statsPills('ncaaw').map((p) => p.name).join('|'), "All|NBA|WNBA|Men's college|Women's college");
   eq(statsPills('ncaaw').find((p) => p.selected).href, '#stats/ncaaw');
 });
 
@@ -351,12 +352,12 @@ test('settings minor 10: every followed player\'s team in one style (the short n
   eq(settings({ follows: { teams: [], players: [{ lk: 'ncaam', id: '3', name: 'X', team: 'DUKE' }] } }, {}).sections[2].players[0].teamText, 'Duke', 'no team list: the stored letters tidied');
 });
 
-test('Unrivaled as a league on Games: its own pill, its own card, links to its pages', () => {
-  const p = M.todayU.pills; eq(p.map((x) => x.key).join(), 'all,nba,wnba,ncaam,ncaaw,unrivaled');
-  const u = p.find((x) => x.key === 'unrivaled'); eq(u.count, night.length); eq(u.label, 'Unrivaled'); eq(p.find((x) => x.key === 'wnba').count, 0, 'WNBA no longer counts Unrivaled');
+test('Unrivaled on Games (round 5): no pill of its own, counted under WNBA, its own card, links to its pages', () => {
+  const p = M.todayU.pills; eq(p.map((x) => x.key).join(), 'all,nba,wnba,ncaam,ncaaw');
+  eq(p.find((x) => x.key === 'wnba').count, night.length, 'the WNBA pill counts Unrivaled games');
   const g = M.todayU.groups.find((x) => x.key === 'unrivaled'); eq(g.games.length, night.length); ok(g.games[0].href.startsWith('#unr/game/'));
-  eq(M.todayUsel.groups.map((x) => x.key).join(), 'unrivaled');
-  eq(today(A.today, O).pills.find((x) => x.key === 'unrivaled').count, 0);
+  eq(M.todayUsel.groups.filter((x) => x.key !== 'following').map((x) => x.key).filter((k) => k !== 'wnba').join(), 'unrivaled', 'the WNBA pill (and the old Unrivaled address) shows the Unrivaled card'); eq(M.todayUsel.pills.find((x) => x.selected).key, 'wnba');
+  ok(!today(A.today, O).pills.some((x) => x.key === 'unrivaled'), 'never an Unrivaled pill');
 });
 
 test('Unrivaled club and player in the team and player shapes', () => {

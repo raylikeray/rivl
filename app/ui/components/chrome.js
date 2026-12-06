@@ -76,9 +76,10 @@ export function dateRow({ days, selected, onPick = null }) {
       @click=${onPick ? (e) => { e.preventDefault(); onPick(d.key); } : null}><span class="tab-l">${d.label}</span></a>`))}</div>`;
 }
 
-/** leaguePills(pills, selected, onPick): All, NBA, WNBA, NCAAM, NCAAW, Unrivaled (labels: models/util.js PILL_LABEL).
-    The one league pill row, on Games, Stats, News and Watch: all six in one row, never scrolled (ui/fit.js steps the
-    type down when it runs long). Game counts and live dots show only where the pills carry them (Games). */
+/** leaguePills(pills, selected, onPick): All, NBA, WNBA, NCAAM, NCAAW (labels: models/util.js PILL_LABEL; round 5: no
+    Unrivaled pill, Unrivaled sits under WNBA). The one league pill row, on Games, Stats, News and Watch: one readable
+    size, and the row scrolls sideways when it runs long (ui/fit.js keeps the selected pill in view). Game counts and
+    live dots show only where the pills carry them (Games). */
 export function leaguePills(pills, selected, onPick = null) {
   const counted = pills.some((p) => 'gameCount' in p);
   fitPillsSoon();
