@@ -72,7 +72,7 @@
 
 /* ---------- the "Search player" sheet ---------- */
 .ov--cmp .ov-sheet { height: calc(var(--full) - var(--s6)); max-height: none; display: flex; flex-direction: column; }
-.pcx-sheet { display: flex; flex-direction: column; min-height: 0; flex: 1; padding: var(--s0) var(--s4); }
+.pcx-sheet { display: flex; flex-direction: column; min-height: 0; flex: 1; padding: var(--s0) var(--s4); background: var(--card); border-radius: var(--r-sheet) var(--r-sheet) var(--r-0) var(--r-0); color: var(--ink); }
 .pcx-sheet > .sheet-grab { margin-bottom: var(--s3); }
 .pcx-sf { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap); padding: var(--s0) var(--s3); border-radius: var(--r-chip); background: var(--seg-track); color: var(--ink2); }
 .pcx-sin { flex: 1; min-width: 0; min-height: var(--tap); border: 0; background: transparent; color: var(--ink); font-size: var(--t-lead); }
