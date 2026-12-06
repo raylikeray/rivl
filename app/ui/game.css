@@ -543,3 +543,6 @@
 
 /* Team compare: the logos in the header faces */
 .ctx-face .logo { width: var(--av-m); height: var(--av-m); }
+/* minor 6 kept: a detailed box score wider than the screen shows the soft right edge until scrolled to its end */
+.bx-sc.is-wide { background: linear-gradient(var(--card), var(--card)) right center / var(--s5) var(--full) no-repeat local,
+  linear-gradient(to left, var(--tb-fade), transparent) right center / var(--s5) var(--full) no-repeat scroll; }

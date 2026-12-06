@@ -1820,21 +1820,21 @@ def game_minors(browser):
     s = {'n': len(ev), 'marked': sum(1 for r in ev if r['mark']), 'tag': sum(1 for r in ev if '[' in r['t'])}
     check(s['n'] > 0 and s['marked'] == s['n'] and s['tag'] == 0, tag + ' minor 5: a play tagged with its team carries the mark, the tag dropped: %r' % s)
     go(page, '#game/nba/401909952/box')
-    bg = page.evaluate("getComputedStyle(document.querySelector('[data-child] .tb .tbl-s')).backgroundImage")
-    sc = page.evaluate("(() => { const e = document.querySelector('[data-child] .tb .tbl-s'); return e.scrollWidth > e.clientWidth; })()")
+    page.click('[data-child]:not([hidden]) .bx-tg'); page.wait_for_timeout(150)   # round 6 AC: Detailed view is the wide table
+    bg = page.evaluate("getComputedStyle(document.querySelector('[data-child]:not([hidden]) .bx-sc')).backgroundImage")
+    sc = page.evaluate("(() => { const e = document.querySelector('[data-child]:not([hidden]) .bx-sc'); return e.scrollWidth > e.clientWidth; })()")
     check(sc and bg.count('gradient') == 2, tag + ' minor 6: the wide box score shows its scroll edge (%s)' % bg[:60])
+    page.click('[data-child]:not([hidden]) .bx-tg')
     go(page, '#game/nba/401909952/stats')
-    s = page.evaluate("""(() => { const h = document.querySelector('[data-child] .ts-hd'); const l = h.querySelectorAll('.logo'); const v = document.querySelector('[data-child] .srow');
-      const a = v.querySelector('.srow-v--away').getBoundingClientRect(), b = v.querySelector('.srow-v--home').getBoundingClientRect(), la = l[0].getBoundingClientRect(), lb = l[1].getBoundingClientRect();
-      const lead = [...document.querySelectorAll('[data-child] .srow')].find(r => /Largest lead/.test(r.textContent));
-      return { logos: l.length, left: Math.abs(la.left - a.left) < 24, right: Math.abs(lb.right - b.right) < 24, lead: lead ? [lead.querySelector('.srow-v--away').textContent, lead.querySelector('.srow-v--home').textContent] : null }; })()""")
-    check(s['logos'] == 2 and s['left'] and s['right'], tag + ' minor 7: each logo sits over its own column: %r' % s)
-    if s['lead']:
-        go(page, '#game/nba/401909952')
-        fl = page.evaluate("[...document.querySelectorAll('[data-child] .gf-lead b')].map(b => b.textContent)")
-        check(fl == s['lead'], tag + ' minor 10: Game flow largest lead %s is Team stats %s' % (fl, s['lead']))
+    # minor 7 (round 6 AC: Sofascore's bars): each team's number sits on its own side of the label, the away team left
+    s = page.evaluate("""(() => { const rows = [...document.querySelectorAll('[data-child]:not([hidden]) .cb-r')]; const out = rows.map(r => { const v = r.querySelectorAll('.cb-v'), l = r.querySelector('.cb-l').getBoundingClientRect(), b = r.querySelector('.cb-bar').getBoundingClientRect();
+        const a = v[0].getBoundingClientRect(), h = v[1].getBoundingClientRect(); return a.right <= l.left + 1 && h.left >= l.right - 1 && Math.abs(a.left - b.left) < 24 && Math.abs(h.right - b.right) < 24; });
+      const lead = rows.find(r => r.dataset.stat === 'biggestLead'); return { n: rows.length, ok: out.every(Boolean), lead: lead ? [...lead.querySelectorAll('.cb-v')].map(e => e.textContent.trim()) : null }; })()""")
+    check(s['n'] >= 8 and s['ok'], tag + ' minor 7: each number sits over its own side: %r' % s)
+    ll = page.evaluate("(() => { const s = window.RVFIX.vm.game['nba/401909952'].teamStats.find(x => x.key === 'largestLead'); return [String(s.away.value), String(s.home.value)]; })()")
+    check(s['lead'] == ll, tag + ' minor 10: Statistics biggest lead %s is Team stats largest lead %s' % (s['lead'], ll))
     go(page, '#game/nba/401909952/meetings')
-    s = page.evaluate("""(() => [...document.querySelectorAll('[data-child] .h2-t')].map(e => [e.textContent.trim(), e.getBoundingClientRect().height > parseFloat(getComputedStyle(e).lineHeight) * 1.5]))()""")
+    s = page.evaluate("""(() => [...document.querySelectorAll('[data-child]:not([hidden]) .gxh-l .sr-n')].map(e => [e.textContent.trim(), e.getBoundingClientRect().height > parseFloat(getComputedStyle(e).lineHeight) * 1.5]))()""")
     check(s and not any(w for _, w in s) and not any((' Men' in n or ' Women' in n) for n, _ in s), tag + ' minor 16: head to head names short, one line: %r' % s[:4])
     errors_clear(log, tag)
     ctx.close()
