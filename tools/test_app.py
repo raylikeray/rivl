@@ -2333,7 +2333,7 @@ def r4_game(browser):
               const mid = (e) => (rc(e).left + rc(e).right) / 2;
               return { bgs: d.querySelectorAll('.gh-back > .gh-bg, .mh > .gh-bg, .gh-tabs > .gh-bg').length, st: st.textContent.trim(), live: st.classList.contains('is-live'), under: rc(st).top >= rc(sc).bottom - 1,
                 dateAbove: rc(date).bottom <= rc(sc).top, date: date.textContent.trim(), centred: Math.abs(mid(date) - innerWidth / 2) <= 2 && Math.abs(mid(sc) - innerWidth / 2) <= 2 && Math.abs(mid(st) - innerWidth / 2) <= 2,
-                stColor: getComputedStyle(st).color, score: sc.textContent.trim(), ls: d.querySelectorAll('.mh .mh-ls, .mh table').length, lsCard: [...d.querySelectorAll('.card')].filter(c => /Scoring/.test((c.querySelector('.card-t') || {}).textContent || '') && c.querySelector('.ls tbody tr')).length,
+                stColor: getComputedStyle(st).color, score: sc.textContent.trim(), ls: d.querySelectorAll('.mh .mh-ls, .mh table').length, lsCard: [...d.querySelectorAll('.card')].filter(c => /Scoring by quarter/.test(c.getAttribute('aria-label') || '') && c.querySelector('.ls tbody tr')).length,
                 tabs: [...d.querySelectorAll('.mh-tabs .tab')].map(e => e.textContent.trim()), names: [...d.querySelectorAll('.mh-name')].map(e => e.textContent.trim()),
                 sub: [...d.querySelectorAll('.mh-sub')].map(e => e.textContent.trim()), stars: [...d.querySelectorAll('.mh-row > .mh-star')].map(e => [Math.round(rc(e).left), Math.round(innerWidth - rc(e).right), e.getAttribute('aria-label')]),
                 bar: [...d.querySelectorAll('.mh-top .nav-act [aria-label]')].map(e => e.getAttribute('aria-label')),
@@ -2343,8 +2343,8 @@ def r4_game(browser):
             check(h['st'].upper() == 'Q3 · 4:39' and h['live'] and h['under'] and h['centred'] and (lambda c: c[0] > c[1] + 80 and c[0] > c[2] + 80)([int(v) for v in re.findall(r'\d+', h['stColor'])[:3]]), t + ' live: the clock in red under the centred score (%s)' % h)
             check(h['dateAbove'] and re.match(r'^\d\d/\d\d/\d{4} • \d{1,2}:\d\d [AP]M$', h['date']), t + ' a centred date pill above the score (%s)' % h['date'])
             check(h['score'] == '83 - 76', t + ' live score (%s)' % h['score'])
-            check(h['ls'] == 0 and h['lsCard'] == 1, t + ' scoring by period out of the header, kept as a Scoring card in Summary (%s, %s)' % (h['ls'], h['lsCard']))
-            check(h['tabs'][:3] == ['Summary', 'Lineup', 'Box score'], t + ' Lineup is the second tab (%s)' % h['tabs'])
+            check(h['ls'] == 0 and h['lsCard'] == 1, t + ' scoring by period out of the header, kept as the quarter table in Details (%s, %s)' % (h['ls'], h['lsCard']))
+            check(h['tabs'][:3] == ['Details', 'Lineup', 'Box score'], t + ' Lineup is the second tab (%s)' % h['tabs'])
             check(h['names'] == ['Lakers', '@ Hawks'] and h['sub'] == ['17-5', '13-8'], t + ' short names (home with @) and records (%s, %s)' % (h['names'], h['sub']))
             check(len(h['stars']) == 2 and h['stars'][0][0] <= 8 and h['stars'][1][1] <= 8 and 'Lakers' in h['stars'][0][2] and 'Hawks' in h['stars'][1][2] and h['bar'] == ['Notifications', 'Follow both teams'],
                   t + ' a follow star at each outer edge, bell and star in the bar (%s %s)' % (h['stars'], h['bar']))
@@ -2354,33 +2354,21 @@ def r4_game(browser):
             check(lft[2] > lft[1] + 15 and lft[0] > lft[1] and rgt[0] > rgt[1] + 25 and rgt[0] > rgt[2] + 25 and max(lft) < 130 and max(rgt) < 140 and max(mid) <= max(max(lft), max(rgt)),
                   t + ' live: muted Lakers purple on the left blending into muted Hawks red on the right (%s %s %s)' % (lft, mid, rgt))
 
-            # ---- game flow (live): one smooth line, fills, period labels, the four figures
+            # ---- the Time left chart (round 6 AC replaces Game flow): inside its card, a fill above and below the middle in
+            # each team's colour, the axis texts, "now" marked while live
             def flow(tag, through):
-                f = page.evaluate("""(() => { const d = document.querySelector('[data-child]:not([hidden])'); const g = d.querySelector('.gf'); if (!g) return null; const card = g.closest('.card').getBoundingClientRect(); const sv = g.querySelector('.gf-svg'); const r = sv.getBoundingClientRect();
-                  const vb = sv.viewBox.baseVal; const line = g.querySelector('.gf-line').getAttribute('d'); const inside = (e) => { const b = e.getBBox(); return b.x >= -0.5 && b.y >= -0.5 && b.x + b.width <= vb.width + 0.5 && b.y + b.height <= vb.height + 0.5; };
-                  const boxes = [...sv.querySelectorAll('text, .gf-pill')].map(e => e.getBoundingClientRect()).filter(b => b.width > 0);
-                  let clash = 0; for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) { const a = boxes[i], b = boxes[j]; const pillText = false;
-                    if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) clash++; }
-                  const cells = [...g.querySelectorAll('.gf-st > div')];
-                  return { fits: r.left >= card.left - 0.5 && r.right <= card.right + 0.5 && r.width > 300, curves: (line.match(/C/g) || []).length, bad: /NaN|undefined|Infinity/.test(sv.outerHTML), lines: g.querySelectorAll('.gf-line').length, areas: g.querySelectorAll('.gf-area').length,
-                    periods: [...g.querySelectorAll('.gf-xl')].map(e => e.textContent.trim()).filter(Boolean), quarters: g.querySelectorAll('.gf-q').length, pills: [...g.querySelectorAll('.gf-pill-t')].map(e => e.textContent.trim()),
-                    inside: [...sv.querySelectorAll('text, .gf-pill, .gf-pt, .gf-end')].every(inside), clash: clash - g.querySelectorAll('.gf-pill').length,
-                    cells: cells.map(e => e.textContent.replace(/\\s+/g, ' ').trim()), cellsFit: cells.every(e => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().height < 100),
-                    fillA: getComputedStyle(g.querySelector('.gf-a')).stroke, fillH: getComputedStyle(g.querySelector('.gf-h')).stroke, aside: g.closest('.card').querySelector('.card-aside').textContent.trim(),
-                    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
-                check(f is not None, '%s %s: game flow is drawn' % (t, tag))
+                f = page.evaluate("""(() => { const d = document.querySelector('[data-child]:not([hidden])'); const g = d.querySelector('.gwp'); if (!g) return null; const card = g.getBoundingClientRect(); const sv = g.querySelector('.gwp-svg'); const r = sv.getBoundingClientRect();
+                  const a = [...g.querySelectorAll('.gwp-a')]; return { fits: r.left >= card.left - 0.5 && r.right <= card.right + 0.5 && r.width > 250, bad: /NaN|undefined|Infinity/.test(sv.outerHTML), areas: a.length,
+                    fills: a.map(e => getComputedStyle(e).fill), y: [...g.querySelectorAll('.gwp-y span')].map(e => e.textContent.trim()), x: [...g.querySelectorAll('.gwp-x span')].map(e => e.textContent.trim()),
+                    now: !!g.querySelector('.gwp-now'), label: g.querySelector('.gwp-t').textContent.trim(), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
+                check(f is not None, '%s %s: the Time left chart is drawn' % (t, tag))
                 if not f:
                     return
-                check(f['fits'] and f['inside'] and f['overflow'] <= 0 and not f['bad'], '%s %s: the chart sits inside its card, every label and pill inside the chart (%s)' % (t, tag, f))
-                check(f['curves'] >= 20 and f['lines'] == 2 and f['areas'] == 2, '%s %s: one smooth line, a fill above and a fill below the middle (%s curves)' % (t, tag, f['curves']))
-                check(f['periods'] == ['1st', '2nd', '3rd', '4th'] and f['quarters'] == 5, '%s %s: period lines and labels (%s)' % (t, tag, f['periods']))
-                check(f['pills'] == ['LAL +20', 'ATL +8'], '%s %s: a pill on each team\'s largest lead (%s)' % (t, tag, f['pills']))
-                check(f['clash'] == 0, '%s %s: no label on top of another (%s)' % (t, tag, f['clash']))
-                check(len(f['cells']) == 4 and re.match(r'^\d+ ?Largest lead ?Lakers$', f['cells'][0]) and re.match(r'^\d+ ?Largest lead ?Hawks$', f['cells'][1]) and re.match(r'^\d+ ?Lead changes? ?\d+ ties?$', f['cells'][2]) and re.match(r'^\d+% ?Time led ?Lakers$', f['cells'][3]) and f['cellsFit'],
-                      '%s %s: largest leads, lead changes with ties, time led (%s)' % (t, tag, f['cells']))
-                check(f['fillA'] != f['fillH'], '%s %s: each side of the line has its own team colour' % (t, tag))
-                check(f['aside'] == through, '%s %s: the card says what it shows (%s)' % (t, tag, f['aside']))
-            flow('live', 'Score margin, through Q3 4:39')
+                check(f['fits'] and f['overflow'] <= 0 and not f['bad'], '%s %s: the chart sits inside its card (%s)' % (t, tag, f))
+                check(f['areas'] == 2 and f['fills'][0] != f['fills'][1], '%s %s: a fill above and below the middle, each in its team colour (%s)' % (t, tag, f['fills']))
+                check(f['y'] == ['100%', '50%', '100%'] and f['label'] == 'Win probability', '%s %s: the axis (%s)' % (t, tag, f['y']))
+                check(f['now'] == (through == 'live') and (f['x'][1] == 'FT') == (through != 'live'), '%s %s: now marked while live, FT at the end of a final (%s)' % (t, tag, f['x']))
+            flow('live', 'live')
 
             # ---- header: final and before tip
             go(page, '#game/nba/401909952')
@@ -2388,11 +2376,11 @@ def r4_game(browser):
               return { pill: pill.textContent.trim(), live: pill.classList.contains('is-live'), lo: n.map(e => e.classList.contains('is-lo')), col: n.map(e => getComputedStyle(e).color), ls: d.querySelectorAll('.mh .mh-ls').length, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
             check(h['pill'] == 'Finished' and not h['live'] and h['lo'] == [False, True] and h['col'][0] != h['col'][1] and h['ls'] == 0 and h['overflow'] <= 0, t + ' final: Finished under the score, the losing score grey, the winner white (%s)' % h)
             white_reads('final')
-            flow('final', 'Score margin')
+            flow('final', 'final')
             go(page, '#game/nba/401910203')
             h = page.evaluate("""(() => { const d = document.querySelector('[data-child]:not([hidden])'); return { pill: d.querySelector('.mh-mid .mh-st').textContent.trim(), time: !!d.querySelector('.mh-time'), ls: !!d.querySelector('.mh-ls'),
               calm: d.querySelector('.mh').classList.contains('gh--pre') && getComputedStyle(d.querySelector('.mh .gh-c')).getPropertyValue('--gh-veil').trim() !== getComputedStyle(document.querySelector('.gh-back')).getPropertyValue('--gh-shade-0').trim() ? '0.8' : '1', tabs: [...d.querySelectorAll('.mh-tabs .tab')].map(e => e.textContent.trim()) }; })()""")
-            check(h['time'] and not h['ls'] and float(h['calm']) < 1 and h['tabs'][:3] == ['Preview', 'Lineup', 'Head to head'] and h['tabs'][3:] in ([], ['Standings']), t + ' before tip: tip time, calm colours, no period scores, a Lineup tab (%s)' % h)
+            check(h['time'] and not h['ls'] and float(h['calm']) < 1 and h['tabs'][:2] == ['Details', 'Lineup'] and h['tabs'][2:] in (['Games'], ['Standings', 'Games']), t + ' before tip: tip time, calm colours, no period scores, a Lineup tab (%s)' % h)
             white_reads('before tip')
 
             # ---- lineup (live)
