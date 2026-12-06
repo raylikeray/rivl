@@ -283,3 +283,20 @@
     --q-shadow: 0 8px 22px rgb(0 0 0 / .35); --q-btn: #2E2E31;
   }
 }
+/* Round 4, stream B: the Following tab and the Settings rows (mockups sections 6 and 13) */
+@layer tokens {
+  :root {
+    --fw-h1: 1.875rem; --fw-h1-lh: 2.25rem;                 /* 30 / 36  the Following title */
+    --fw-st: 1.125rem; --fw-st-lh: 1.375rem;                /* 18 / 22  section titles */
+    --fw-edit-h: 32px; --fw-r: 14px; --fw-rail-gap: 10px;
+    --fw-tile-w: 164px; --fw-tile-h: 150px; --fw-wm: 120px; --fw-wm-x: -26px; --fw-wm-y: -18px; --fw-wm-o: .22;
+    --fw-strip: rgb(0 0 0 / .3); --fw-strip-r: 9px; --fw-strip-h: 30px; --fw-live-h: 16px; --fw-live-t: 0.625rem;
+    --fw-pp-w: 142px; --fw-pp-pic: 118px; --fw-pp-cut: 112px; --fw-pp-disc: 84px; --fw-no: 1.875rem; --fw-no-o: .3;
+    --fw-sto-w: 104px; --fw-sto-h: 70px; --fw-sto-lg-o: .35;
+    --fw-none-i: 56px; --fw-btn-h: 44px;
+    --set-ic: 30px; --set-ic-g: 18px; --set-row: 52px; --set-cap: 0.78125rem; --set-cap-track: 0.05em;
+    --set-indigo: #5B5BD6; --set-grey: #8E8E93; --set-orange: #C96A12; --set-green: #17964A; --set-blue: #1F7FD1; --set-red: #D8413A;
+    --set-yellow: #B98200; --set-pink: #C2318A; --set-purple: #7B4BE0; --set-teal: #0A8F6A;
+    --swipe-shift: 6%; --d-swipe: 180ms;
+  }
+}

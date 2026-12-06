@@ -106,14 +106,15 @@ export function view(route, app) {
   if (W.items.length && items[0] && W.items[0] !== items[0] && W.items.map((i) => i.id).join() !== items.map((i) => i.id).join()) { st.active = 0; const el = pager(); if (el) el.scrollTop = 0; }
   W.items = items;
   requestAnimationFrame(sync);
-  const feeds = m && m.feeds.length ? m.feeds : [{ key: 'following', label: 'Following' }, { key: 'forYou', label: 'For you' }, { key: 'top', label: 'Top plays' }];
+  /* round 4: the Following feed left Watch (personal content lives on the Following tab); clips keep their team chips */
+  const feeds = (m && m.feeds.length ? m.feeds : [{ key: 'forYou', label: 'For you' }, { key: 'top', label: 'Top plays' }]).filter((f) => f.key !== 'following');
   const pills = leaguePills(st.league, 'watch').map((p) => ({ key: p.key, label: p.label }));
   const reset = () => { st.active = 0; st.paused = false; const el = pager(); if (el) el.scrollTop = 0; };
   return html`<div class="wp-wrap">
     <div class="wp" @scroll=${syncSoon} @scrollend=${sync} tabindex="0" aria-label="Clips"
       @keydown=${(e) => { if (e.key === ' ') { e.preventDefault(); tap(); } }}>
       ${items.length ? items.map((it, i) => key(it.id, ui.watchSlide(it, { index: i, active: i === st.active, onTap: tap })))
-        : html`<div class="wv wv--empty">${q.status === 'loading' ? html`<span class="wv-spin" role="status" aria-label="Loading clips"></span>` : html`<p class="wv-none">${st.feed === 'following' ? 'No clips from your teams and players yet' : 'No clips right now'}</p>`}</div>`}
+        : html`<div class="wv wv--empty">${q.status === 'loading' ? html`<span class="wv-spin" role="status" aria-label="Loading clips"></span>` : html`<p class="wv-none">No clips right now</p>`}</div>`}
     </div>
     ${ui.watchTop({ feeds, feed: st.feed, onFeed: (k) => { st.feed = k; reset(); app.update(); }, pills, league: st.league,
       onLeague: (k) => { st.league = k; reset(); app.update(); }, muted: st.muted,
