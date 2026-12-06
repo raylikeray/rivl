@@ -1199,9 +1199,16 @@ PX.game = function (vm, L, d, x) {
   const lu = (s, t) => { const bp = vm.box[s].players || []; if (bp.some(r => r.starter)) return { starters: bp.filter(r => r.starter).map(r => r.player), bench: bp.filter(r => !r.starter && r.played).map(r => r.player), dnp: bp.filter(r => !r.played).map(r => ({ player: r.player, reason: r.reason })), source: 'box score' };
     const five = rosterOf(t).filter(q => q.starter && q.athlete).slice(0, 5); return five.length === 5 ? { starters: five.map(q => playerMini(L, q.athlete, ctx)), bench: [], dnp: [], source: 'announced' } : null; };
   vm.lineups = { home: lu('home', H), away: lu('away', A) };
-  /* who is on the floor right now: the starters, then every substitution in order (ESPN names the player coming in first) */
+  /* who is on the floor right now. First ESPN's own flag: in a live summary each box score athlete carries `active`, true
+     for exactly the five on the floor; used when it gives five a side. Otherwise the starters, then every substitution in
+     order (ESPN names the player coming in first). Neither gives five a side: null (the page then shows the starters). */
   vm.onFloor = null;
-  if (g0.status === 'live' && vm.lineups.home && vm.lineups.away && vm.lineups.home.source === 'box score') {
+  if (g0.status === 'live') {
+    const act = { home: [], away: [] };
+    ((d.boxscore && d.boxscore.players) || []).forEach(t => { const s = side(t.team && t.team.id); if (!s) return; ((t.statistics && t.statistics[0] && t.statistics[0].athletes) || []).forEach(a => { if (a.active === true && a.athlete && boxPlayers[String(a.athlete.id)]) act[s].push(boxPlayers[String(a.athlete.id)].player); }); });
+    if (act.home.length === 5 && act.away.length === 5) vm.onFloor = { home: act.home, away: act.away, basis: 'box score on-court flags' };
+  }
+  if (!vm.onFloor && g0.status === 'live' && vm.lineups.home && vm.lineups.away && vm.lineups.home.source === 'box score') {
     const on = { home: new Set(vm.lineups.home.starters.map(p => p.id)), away: new Set(vm.lineups.away.starters.map(p => p.id)) }; let ok = true;
     raw.forEach(p => { if (playKind(p) !== 'substitution') return; const s = side(p.team && p.team.id); const ps = (p.participants || []).map(q => q.athlete && String(q.athlete.id)).filter(Boolean); if (!s || ps.length < 2) return; on[s].delete(ps[1]); on[s].add(ps[0]); });
     ['home', 'away'].forEach(s => { if (on[s].size !== 5) ok = false; });
