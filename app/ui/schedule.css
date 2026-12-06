@@ -146,24 +146,33 @@
 :root .lc-sh--s .lc-st, :root .lc--one .lc-sh--s .lc-st { flex: none; font-size: var(--t-g5-sub); line-height: var(--lh-sm); font-weight: var(--w-semi); color: var(--ink2); text-transform: none; letter-spacing: var(--track-0); }
 :root .lc--one .lc-more { justify-content: flex-start; height: var(--tap); padding: var(--s0) var(--pad) var(--s0) calc(var(--g5-in) + var(--g5-when) + var(--g5-colgap)); box-shadow: none; color: var(--accent); font-size: var(--t-g5-sub); }
 
-/* the row: time over state, logos and names stacked (away first, "@ " before home), scores right, no dividers */
-:root .sr--c { grid-template-columns: var(--g5-when) minmax(0, 1fr) auto auto; column-gap: var(--g5-colgap); row-gap: var(--s0); min-height: var(--g5-row); padding: var(--s1) var(--g5-right) var(--s1) var(--g5-in); }
-:root .sr--c + .sr--c, :root .lc--one .sr--c { box-shadow: none; }
-:root .lc .sr--c { contain-intrinsic-size: auto var(--g5-row); }
-:root .sr--c .sr-when { gap: var(--s0); font-size: var(--t-g5-when); line-height: var(--lh-g5-when); color: var(--g5-when-ink); }
-:root .sr--c .sr-s { font-weight: var(--w-reg); }
-:root .sr--c .sr-s.is-live { color: var(--live); font-weight: var(--w-semi); }
-:root .sr--c .sr-s .live-dot { display: none; }
-:root .sr--c .sr-t { min-height: var(--g5-line); }
-:root .sr--c .sr-t .logo { width: var(--g5-logo); height: var(--g5-logo); }
-:root .sr--c .sr-n { line-height: var(--g5-line); font-weight: var(--w-reg); }
-:root .sr--c .sr-v { line-height: var(--g5-line); font-weight: var(--w-reg); color: var(--ink); }
-:root .sr--c .sr-v.is-win { font-weight: var(--w-bold); color: var(--ink); }
-:root .sr--c .sr-v.is-lost { font-weight: var(--w-reg); color: var(--sr-lost); }
-:root .sr--c.sr--live .sr-v { padding: var(--s0) var(--g5-sc-pad); color: var(--live); font-weight: var(--w-semi);
-  background: linear-gradient(var(--g5-live-bg), var(--g5-live-bg)) center / var(--full) calc(var(--full) - var(--g5-sc-in)) no-repeat; border-radius: var(--g5-sc-r); }
-:root .sr--c .sr-end:empty { display: none; }
-:root .sr--c .sr-end { width: auto; min-width: var(--s0); }
+/* the row (round 5 V, Ray: back to our row): away name and logo at the left, the centre column (state over the score,
+   or the tip time), home logo and name at the right, a record under each name; no dividers inside the white card */
+:root .sr--c.sr--h { grid-template-columns: minmax(0, 1fr) var(--sr-mid-w) minmax(0, 1fr); grid-template-rows: auto; column-gap: var(--s1); row-gap: var(--s0);
+  align-items: center; min-height: var(--mr-row); padding: var(--s2) var(--mr-pad); }
+:root .sr--c.sr--h + .sr--c.sr--h, :root .lc--one .sr--c.sr--h { box-shadow: none; }
+:root .lc .sr--c.sr--h { contain-intrinsic-size: auto var(--mr-row); }
+:root .sr--h .sr-t { grid-row: 1; display: flex; align-items: center; gap: var(--s2); min-width: var(--s0); min-height: var(--s0); }
+:root .sr--h .sr-t--away { grid-column: 1; justify-content: flex-end; text-align: right; }
+:root .sr--h .sr-t--home { grid-column: 3; justify-content: flex-start; }
+:root .sr--h .sr-t .logo { width: var(--mr-logo); height: var(--mr-logo); flex: none; }
+:root .sr--h .sr-tx { display: flex; flex-direction: column; min-width: var(--s0); }
+:root .sr--h .sr-t--away .sr-tx { align-items: flex-end; }
+:root .sr--h .sr-n { font-size: var(--t-mr); line-height: var(--lh-mr); font-weight: var(--w-semi); color: var(--ink); overflow-wrap: break-word; white-space: normal; }
+:root .sr--h .sr-t.is-lost .sr-n { font-weight: var(--w-reg); color: var(--ink2); }
+:root .sr--h .sr-rank { margin-right: var(--s1); font-size: var(--t-xs); font-weight: var(--w-semi); color: var(--ink2); }
+:root .sr--h .sr-rec { font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink2); white-space: nowrap; }
+:root .sr--h .sr-mid { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-half); min-width: var(--s0); text-align: center; }
+:root .sr--h .sr-s { gap: var(--s1); font-size: var(--t-xs); line-height: var(--lh-xs); font-weight: var(--w-semi); color: var(--ink2); white-space: nowrap; }
+:root .sr--h .sr-s.is-live { color: var(--live); font-weight: var(--w-bold); }
+:root .sr--h .sr-sc { display: inline-flex; align-items: center; gap: var(--s1); font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+:root .sr--h .sr-v, :root .sr--h .sr-dash { font-size: var(--t-mr-score); line-height: var(--lh-mr-score); font-weight: var(--w-heavy); color: var(--ink); min-width: var(--s0); padding: var(--s0); background: none; }
+:root .sr--h .sr-v.is-lost { font-weight: var(--w-heavy); color: var(--ink2); }
+:root .sr--h .sr-sc.is-live .sr-v, :root .sr--h .sr-sc.is-live .sr-dash { color: var(--live); }
+:root .sr--h .sr-sc.sr-pill--W, :root .sr--h .sr-sc.sr-pill--L { padding: var(--s-half) var(--s2); border-radius: var(--r-chip); }
+:root .sr--h .sr-pill--W .sr-v, :root .sr--h .sr-pill--W .sr-dash, :root .sr--h .sr-pill--L .sr-v, :root .sr--h .sr-pill--L .sr-dash { color: var(--on-chip); }
+:root .sr--h .sr-tip { font-size: var(--t-mr-time); line-height: var(--lh-mr-score); font-weight: var(--w-bold); color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+:root .sr--h .sc-show { white-space: normal; text-align: center; }
 
 /* the day row: Live, then a white pill with its arrows in boxes */
 :root .dsw { background: var(--g5-pill-mid); box-shadow: var(--g5-pill-shadow); }

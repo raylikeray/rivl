@@ -683,3 +683,8 @@
   :root, [data-theme="light"] { --cmp-best: #E3E8FF; --cmp-best-ink: #374EF6; }
   [data-theme="dark"] { --cmp-best: #27305F; --cmp-best-ink: #C9D1FF; --cmp-fld: #2A2D33; --cmp-fld-ink: #FFFFFF; --shm-floor: #D9BC86; --shm-line: #8C6A37; }
 }
+/* Round 5, stream V: the game row's centre column (state over the score, "11/30/26 · Final" fits) */
+@layer tokens {
+  :root { --sr-mid-w: 112px; }
+  @media (max-width: 374px) { :root { --sr-mid-w: 100px; } }
+}

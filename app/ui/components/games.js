@@ -98,37 +98,52 @@ function rowLabel(v, hid) {
   return vs + ', ' + (v.isLive ? 'live, ' + (v.bottom || v.top) : v.isFinal ? 'final' : (v.bottom || v.top)) + sc + (v.result ? ', ' + (v.result === 'W' ? 'won' : 'lost') : '');
 }
 /** rowView(v): draws a normalised row: {id, href, status, isLive, isFinal, isPre, top, bottom (null: one line),
-    sides:[{team, name, rank, at, score, won, lost}] (away, home), result ('W' | 'L' | null), anchor}. */
+    sides:[{team, name, rank, rec, at, score, won, lost}] (away, home), result ('W' | 'L' | null), anchor,
+    line (optional: the small line over the centre), big (optional: the tip time in the centre before tip)}.
+    Round 5 V (Ray: back to our row): the away team at the left (name, then its logo), the centre column (the state small
+    on top, the score or the tip time under it), the home team at the right (logo, then name), a record under each name.
+    A final of one team's schedule colours the score (W green, L red). Styles: ui/schedule.css (.sr--h). */
 export function rowView(v) {
   const hid = hides(v);
   const showSc = !hid && (v.isLive || v.isFinal);
-  const teams = html`<span class="sr-ts">${v.sides.map((s) => html`<span class=${'sr-t' + (!hid && s.lost ? ' is-lost' : '')}>${logo(s.team, 'xs')}<span class="sr-n">${s.at ? '@ ' : ''}${s.name}</span></span>`)}</span>`;   /* round 5 J: no rank, as Sofascore's college rows */
-  const scores = showSc ? html`<span class=${'sr-sc' + (v.isLive ? ' is-live' : '')}>${v.sides.map((s) => html`<span class=${'sr-v' + (s.won ? ' is-win' : '') + (s.lost ? ' is-lost' : '')}>${s.score == null ? '-' : s.score}</span>`)}</span>` : nothing;
-  const end = hid ? html`<span class="sr-end">${showScore(v.id, { short: true })}</span>`
-    : v.result ? html`<span class="sr-end"><span class=${'sr-wl sr-wl--' + v.result} aria-hidden="true">${v.result}</span></span>` : html`<span class="sr-end"></span>`;
-  return html`<a class=${'sr sr--c sr--' + v.status + (v.anchor ? ' is-anchor' : '')} href=${v.href || null} data-game=${v.id} ?data-anchor=${!!v.anchor} aria-label=${rowLabel(v, hid)}>
-    ${rowWhen(v.top, v.bottom, v.isLive && !hid)}${teams}${scores}${end}</a>`;
+  const line = v.line !== undefined ? v.line : v.isPre ? (v.bottom != null ? v.top : null) : v.isLive ? (v.bottom || v.top) : [v.top, v.bottom].filter(Boolean).join(' \u00b7 ');
+  const big = v.big !== undefined ? v.big : v.isPre ? (v.bottom != null ? v.bottom : v.top) : null;
+  const side = (s, role) => html`<span class=${'sr-t sr-t--' + role + (!hid && s.lost ? ' is-lost' : '')}>${role === 'home' ? logo(s.team, 'xs') : nothing}<span class="sr-tx">
+      <span class="sr-n">${s.rank ? html`<span class="sr-rank">${s.rank}</span>` : nothing}${s.name}</span>${s.rec && !hid ? html`<span class="sr-rec">${s.rec}</span>` : nothing}</span>${role === 'away' ? logo(s.team, 'xs') : nothing}</span>`;
+  const teams = html`<span class="sr-ts">${side(v.sides[0], 'away')}${side(v.sides[1], 'home')}</span>`;
+  const [a, h] = v.sides;
+  const sv = (s) => html`<span class=${'sr-v' + (s.won ? ' is-win' : '') + (s.lost ? ' is-lost' : '')}>${s.score == null ? '-' : s.score}</span>`;
+  const centre = hid ? showScore(v.id, { short: true })
+    : showSc ? html`<span class=${'sr-sc' + (v.isLive ? ' is-live' : '') + (v.result ? ' sr-pill--' + v.result : '')}>${sv(a)}<span class="sr-dash" aria-hidden="true">-</span>${sv(h)}</span>`
+    : html`<span class="sr-tip">${big || 'TBD'}</span>`;
+  const live = v.isLive && !hid;
+  const mid = html`<span class="sr-when sr-mid">${line || hid ? html`<span class=${'sr-s' + (live || (hid && v.isLive) ? ' is-live' : '')}>${liveDot(live || (hid && v.isLive))}${hid ? (v.isLive ? 'Live' : 'Final') : line}</span>` : nothing}${centre}</span>`;
+  return html`<a class=${'sr sr--c sr--h sr--' + v.status + (v.anchor ? ' is-anchor' : '')} href=${v.href || null} data-game=${v.id} ?data-anchor=${!!v.anchor} aria-label=${rowLabel(v, hid)}>
+    ${teams}${mid}</a>`;
 }
 /** compactRow(game, opts): the shared row from a game row (RV's shape or models/util.gameRow's).
-    opts: {href (default game.href), teamId (a W or L circle for that team's side of a final), date (a date line over the
-    status), anchor (today's row in a list), gendered (unused by the row: Men and Women never show in it)}. */
+    opts: {href (default game.href), teamId (colours that team's final score W or L), date (a date line over the
+    centre), anchor (today's row in a list), gendered (unused by the row: Men and Women never show in it)}. */
 export function compactRow(g, opts = {}) {
   const live = g.status === 'live', fin = g.status === 'final', pre = g.status === 'pre';
   const tid = opts.teamId != null ? String(opts.teamId) : null;
   const sides = [g.away, g.home].map((t, i) => {
     const o = i ? g.away : g.home; const tbd = !t || t.tbd;
     const won = !!(fin && t && t.winner), lost = !!(fin && t && !t.winner && o && o.winner);
-    return { team: tbd ? null : t, name: tbd ? 'To be decided' : t.gender ? shortName(t) : rowName(t), rank: !tbd && t.rank ? t.rank : null, at: i === 1 && !g.neutral,
+    return { team: tbd ? null : t, name: tbd ? 'To be decided' : t.gender ? shortName(t) : rowName(t), rank: !tbd && t.rank ? t.rank : null, rec: !tbd && t.record ? t.record : null, at: i === 1 && !g.neutral,
       score: (live || fin) && t && t.score != null ? String(t.score) : null, won, lost, us: !!(tid && t && String(t.id) === tid) };
   });
   const us = sides.findIndex((s) => s.us);
   const ot = fin ? (/(\d*OT)/.exec(g.statusText || '') || [])[1] : null;
   const t = timeOf(g);
-  /* round 5 J (Sofascore): the tip time on top, the state under it: "-" before tip, "07:14 Q4" or "HT" live, "FT" final */
   const tip = t ? t.digits + ' ' + t.unit : 'TBD';
-  const status = live ? liveClock(g) : fin ? ot || 'FT' : OFF[g.status] || '-';
+  /* round 5 V: the old centre column: "Q4 7:14" or "Half" live, "Final" or "Final/OT", the tip time before tip */
+  const clock = clockParts(g).join(' ').trim();
+  const status = live ? (/half/i.test(clock) ? 'Half' : clock) : fin ? (ot ? 'Final/' + ot : 'Final') : OFF[g.status] || null;
+  const line = live ? status : [opts.date || null, pre ? (OFF[g.status] ? status : null) : status].filter(Boolean).join(' \u00b7 ') || null;
   return rowView({ id: g.id, href: opts.href !== undefined ? opts.href : g.href || null, status: g.status, isLive: live, isFinal: fin, isPre: pre,
-    top: opts.date || tip, bottom: opts.date ? (pre ? tip : status) : status, sides, result: fin && us >= 0 ? (sides[us].won ? 'W' : sides[us].lost ? 'L' : null) : null, anchor: !!opts.anchor });
+    top: opts.date || (pre ? tip : status), bottom: opts.date ? (pre ? tip : status) : null, line, big: OFF[g.status] ? '-' : tip,
+    sides, result: fin && us >= 0 ? (sides[us].won ? 'W' : sides[us].lost ? 'L' : null) : null, anchor: !!opts.anchor });
 }
 
 /** liveClock(g): Sofascore's live line, "07:14 Q4", "HT" at the half, the period alone when the clock is out. */

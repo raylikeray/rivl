@@ -773,11 +773,11 @@ def games_screens(browser, motion):
         page.wait_for_selector('[data-tab=today] .lc .sr')
         row = page.evaluate("""(() => { const r = document.querySelector('[data-tab=today] .lc .sr[data-game="401910201"]');
           return r && { names: [...r.querySelectorAll('.sr-t .sr-n')].map(e => e.textContent.trim()), recs: [...r.querySelectorAll('.mr-rec, .sr-rec')].map(e => e.textContent.trim()),
-            when: r.querySelector('.sr-when').textContent.trim(), whenFirst: r.firstElementChild.classList.contains('sr-when'), scores: [...r.querySelectorAll('.sr-v')].map(e => e.textContent.trim()) }; })()""")
+            when: r.querySelector('.sr-when').textContent.trim(), whenMid: (() => { const a = r.querySelector('.sr-t--away').getBoundingClientRect(), m = r.querySelector('.sr-mid').getBoundingClientRect(), h = r.querySelector('.sr-t--home').getBoundingClientRect(); return a.right <= m.left + 1 && m.right <= h.left + 1; })(), scores: [...r.querySelectorAll('.sr-v')].map(e => e.textContent.trim()) }; })()""")
         check(row is not None, t + ' the live game is on Games')
         if row:
-            check(row['names'] == ['Lakers', '@ Hawks'], t + ' away team on top, the home team under it with @ (%s)' % row['names'])
-            check(row['whenFirst'] and 'Q3' in row['when'] and len(row['scores']) == 2 and not row['recs'], t + ' the live clock in the left column, the scores stacked on the right, no records (%s)' % row)
+            check(row['names'] == ['Lakers', 'Hawks'], t + ' away team at the left, the home team at the right (round 5 V) (%s)' % row['names'])
+            check(row['whenMid'] and 'Q3' in row['when'] and len(row['scores']) == 2 and len(row['recs']) == 2, t + ' the live clock and the score in the centre column, a record under each name (round 5 V) (%s)' % row)
         marks = page.evaluate("[...document.querySelectorAll('[data-tab=today] .lc-mark img')].map(i => i.getAttribute('src'))")
         check(marks and all(('/leagues/' in m or 'misc_logos' in m) for m in marks), t + ' league cards use league logos (%s)' % marks[:3])
         tr = page.evaluate(TEXT_RULES)
@@ -1821,7 +1821,7 @@ R2_NAMES = r"""(() => { const cut = (e) => e.scrollHeight > e.clientHeight + 1 |
   const q = (s) => [...document.querySelectorAll(s)].filter(e => !e.closest('[hidden]'));
   return { cut: q('.mr-n, .sr-n, .sty-name, .pc-name, .tt-name').filter(cut).map(e => e.textContent.trim()),
     wrap: q('[data-tab=today] .sr-n').every(e => getComputedStyle(e).whiteSpace === 'normal' && getComputedStyle(e).textOverflow !== 'ellipsis'),
-    mids: [...new Set(q('[data-tab=today] .lc .sr .sr-v').map(e => Math.round(e.getBoundingClientRect().right)))],
+    mids: [...new Set(q('[data-tab=today] .lc .sr .sr-mid').map(e => { const r = e.getBoundingClientRect(); return Math.round(r.left + r.width / 2); }))],
     stories: q('.sty-name').map(e => e.textContent.trim()) }; })()"""
 
 
@@ -1861,7 +1861,7 @@ def r2_feeds(browser):
         nm = page.evaluate(R2_NAMES)
         check(not nm['cut'], t + ' no name cut on Games (%s)' % nm['cut'])
         check(nm['wrap'], t + ' a long name wraps to two lines beside its score, never "South C..." (round 5 G compact rows)')
-        check(len(nm['mids']) == 1, t + ' every row lines its scores up on one right edge (%s)' % nm['mids'])
+        check(len(nm['mids']) == 1, t + ' every row lines its centre column (state and score) up on one line (round 5 V) (%s)' % nm['mids'])
         go(page, '#following')
         page.wait_for_selector('[data-tab=following] .sty-name')
         fs = page.evaluate(R2_NAMES)
@@ -2574,8 +2574,8 @@ def r4_following(browser):
               if (cy < 60 || cy > innerHeight - 100) return false; let up = 0, dn = 0; while (up < 30 && hit(cy - up - 1)) up++; while (dn < 30 && hit(cy + dn + 1)) dn++; return up + dn + 1 < 43.5; }).map(e => e.className))()"""
             g = page.evaluate("""(() => { const q = (s) => [...document.querySelectorAll('main > section:not([hidden]) ' + s)];
               return { rows: q('.fw-days a.sr').length, live: q('.fw-days a.sr--live').length, left: q('.fw-days .sr-when').map(e => e.textContent.replace(/\\s+/g, ' ').trim()), cut: q('.fw-days .sr-n').filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent),
-                home: q('.fw-days .sr-ts').every(e => !/^@ /.test(e.children[0].textContent.trim())) && q('.fw-days .sr-ts').some(e => /^@ /.test(e.children[1].textContent.trim())) }; })()""")
-            check(g['rows'] >= 6 and g['live'] >= 1 and g['home'], '%s Games: compact rows, away first, home with "@" (a neutral site has none) (%d rows, %d live)' % (tag, g['rows'], g['live']))
+                home: q('.fw-days .sr-ts').every(e => e.children[0].classList.contains('sr-t--away') && e.children[1].classList.contains('sr-t--home') && e.children[0].getBoundingClientRect().right <= e.children[1].getBoundingClientRect().left) }; })()""")
+            check(g['rows'] >= 6 and g['live'] >= 1 and g['home'], '%s Games: the shared rows, away at the left, home at the right (round 5 V) (%d rows, %d live)' % (tag, g['rows'], g['live']))
             check(all(x for x in g['left']), '%s Games: every row has its time, FT or live clock on the left (%s)' % (tag, sorted(set(g['left']))[:8]))
             check(not g['cut'], '%s Games: no team name cut (%s)' % (tag, g['cut']))
             small = page.evaluate(SMALL)
@@ -2840,13 +2840,14 @@ def r4_shell_games(browser):
         # 6, 8. rows and blocks
         rows = page.evaluate("""(() => { const root = document.querySelector('[data-tab=today]');
           const live = [...root.querySelectorAll('.sr--live')].map(r => { const s = r.querySelector('.sr-s').getBoundingClientRect(), m = r.getBoundingClientRect(), v = [...r.querySelectorAll('.sr-sc .sr-v')].map(e => e.getBoundingClientRect());
-            /* .sr-sc is display: contents (no box of its own): the stacked scores are its two .sr-v cells */
-            return [Math.round(s.left - m.left), v.length ? Math.round(m.right - Math.max(...v.map(e => e.right))) : 999, v.length === 2 ? Math.round(v[1].top - v[0].bottom) : -1, getComputedStyle(r.querySelector('.sr-s')).color]; });
+            /* round 5 V: the clock and the score share the centre column: their centres against the row's, the two scores on one line */
+            const mc = m.left + m.width / 2;
+            return [Math.round(Math.abs(s.left + s.width / 2 - mc)), v.length === 2 ? Math.round(Math.abs((v[0].left + v[1].right) / 2 - mc)) : 999, v.length === 2 ? Math.round(Math.abs(v[1].top - v[0].top)) : -1, getComputedStyle(r.querySelector('.sr-s')).color]; });
           return { tv: document.querySelectorAll('.mr-tv').length, live, mine: root.querySelectorAll('[aria-label="My teams"], [aria-label="My players"], .tts').length,
             follow: [...root.querySelectorAll('.lc-t')].filter(t => t.textContent === 'Following').length, cards: [...root.querySelectorAll('.lc--one .lc-t')].map(t => t.textContent),
             heads: [...root.querySelectorAll('.lc--one .lc-k')].map(t => t.textContent), rows: root.querySelectorAll('.lc--one:not(.lc--following) .sr').length, total: +root.querySelector('.pills .lp-n').textContent }; })()""")
         check(rows['tv'] == 0, tag + ' no TV network line in any game row')
-        check(len(rows['live']) >= 1 and all(a <= 24 and 0 <= b <= 80 and c >= 0 and hue(d) is not None and (hue(d) < 20 or hue(d) > 340) for a, b, c, d in rows['live']), tag + ' live: the clock in red at the left edge, the two scores stacked at the right (round 5) %s' % rows['live'])
+        check(len(rows['live']) >= 1 and all(a <= 12 and b <= 12 and 0 <= c <= 2 and hue(d) is not None and (hue(d) < 20 or hue(d) > 340) for a, b, c, d in rows['live']), tag + ' live: the clock in red over the score, both centred between the teams (round 5 V) %s' % rows['live'])
         check(rows['mine'] == 0 and rows['follow'] <= 1, tag + ' no My teams or My players blocks on Games; at most the one Following card (round 5)')
         check(rows['rows'] == rows['total'], tag + ' every game of the day is listed once (%d rows, All %d)' % (rows['rows'], rows['total']))
         check([c for c in rows['cards'] if c != 'Following'][:1] == ['NBA'] and rows['cards'].index('Following') == 0 and not rows['heads'], tag + ' one card per league, no game count in the header (Sofascore, round 5 J) %s %s' % (rows['cards'], rows['heads']))
@@ -3573,7 +3574,7 @@ def r5_games(browser):
         check(lives == sorted(lives, reverse=True), tag + ' live games first in Following')
         check(all(i in m['ids'] for i, _ in m['folRows']), tag + ' followed games still sit in their league below')
         check(m['name'] >= (17 if big else 16) and m['score'] >= (17 if big else 16) and m['rec'] >= 13, tag + ' names %s px, scores %s px, status and ranks %s px' % (m['name'], m['score'], m['rec']))
-        check(m['logo'] >= 20 and m['rowH'] >= 60, tag + ' Sofascore rows (round 5 J, measured): 20 px logos (%s) beside each stacked name, rows 60 px tall (%s)' % (m['logo'], m['rowH']))
+        check(m['logo'] >= (32 if big else 28) and m['rowH'] >= 72, tag + ' our row (round 5 V): away, centre, home; %s px logos (%s), rows 72 px tall (%s)' % (32 if big else 28, m['logo'], m['rowH']))
         check(not m['cut'], tag + ' no team name is cut %s' % m['cut'])
         check(m['gap'] >= 12, tag + ' Sofascore space between league cards (%d)' % m['gap'])
         check(all(a >= 16 and b >= 700 and c >= 28 and d >= 56 and e == m['cardBg'] for a, b, c, d, e in m['head']), tag + ' Sofascore league header (round 5 J): 16 px bold title, 28 px or larger mark, no coloured band, on the white card %s' % m['head'])
