@@ -51,6 +51,7 @@ export function parse(hash) {
   if ((m = h.match(/^article\/([a-z]+)\/([A-Za-z0-9-]+)$/))) return R('article', { league: m[1], id: m[2] });
   if (h === 'watch') return R('watch');
   if (h === 'search') return R('search');
+  if (h === 'following') return R('following');   // TEMP (stream B, for testing): stream A adds the real tab route
   if ((m = h.match(/^game\/([a-z]+)\/([A-Za-z0-9]+)(?:\/p\/(\d+)|\/([a-z]+))?$/))) return R('game', { league: m[1], id: m[2], player: m[3], section: m[4] });
   if ((m = h.match(/^(team|player)\/([a-z]+)\/([A-Za-z0-9]+)(?:\/([a-z]+))?$/))) return R(m[1], { league: m[2], id: m[3], section: m[4] });
   if ((m = h.match(/^recruit\/(boys|girls)\/(\d{4})\/([a-z0-9-]+)$/))) return R('recruit', { gender: m[1], year: m[2], slug: m[3] });
@@ -92,6 +93,7 @@ export function href(route, params) {
     case 'article': return '#' + clean(['article', p.league, p.id]);
     case 'watch': return '#watch';
     case 'search': return '#search';
+    case 'following': return '#following';   // TEMP (stream B)
     case 'game': return '#' + clean(['game', p.league, p.id, p.player ? 'p/' + p.player : p.section]);
     case 'team': case 'player': return '#' + clean([route.name, p.league, p.id, p.section]);
     case 'recruit': return '#' + clean(['recruit', p.gender, p.year, p.slug]);

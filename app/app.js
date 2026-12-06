@@ -21,6 +21,7 @@ const screens = {
   recruit: () => import('./screens/recruit.js'),
   unrivaled: () => import('./screens/unrivaled.js'),
   settings: () => import('./screens/settings.js'),
+  following: () => import('./screens/following.js'),   // TEMP (stream B, for testing): stream A adds the real entry
 };
 
 /* index.html's first script set __rivlAway when 'old' is stored: the page is on its way to the old app, start nothing */
