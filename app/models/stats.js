@@ -20,7 +20,7 @@
      RV.leaders(lk, {stat, season: year}) for a past season.
 
    standings(answer, opts) takes RV.standings(lk) (or RV.unrivaled() for Unrivaled) and returns FotMob's table:
-     {league, label, seasonText, views:[short, full, form], columns:{short, full, form}, groups:[{id, name, followed,
+     {league, label, seasonText ("2026-27 season", or "2026 final standings" between seasons), final, views:[short, full, form], columns:{short, full, form}, groups:[{id, name, followed,
       rows:[row]}], groupList, legend:[{zone, label}], rankings:{polls:[poll], ap, coaches}, missing}
    row: {rank, rankText, team, href, followed, wText, lText, pctText, gbText, homeText, awayText, conferenceText,
          last10Text, streakText, diffText, pfText, paText, group, zone (playoff | play-in | out | null), zoneLabel,
@@ -149,8 +149,10 @@ const COLUMNS = {
 const cols = (list) => list.map(([key, label]) => ({ key, label }));
 /* Form: each team's last five real results, newest last (FotMob's order: the newest chip at the right, underlined).
    opts.forms is {teamId: RV.teamForm answer, or ['W', 'L', ...] oldest first}; opts.teams (RV.team answers) also works.
-   A team whose results are not in hand has no chips (formState 'loading' while asked, 'none' when the schedule did not
-   answer): nothing is ever worked out from the streak. */
+   Exactly five chips for a team that has played five or more, fewer only when fewer were played (the standings row's
+   wins plus losses). formState: 'ready' (chips, or none because no game was played), 'loading' while asked, 'none' when
+   the schedule did not answer or answered with fewer finished games than the team has played (a schedule cut short is
+   not shown as a short form). Nothing is ever worked out from the streak. */
 function formOf(teamId, row, opts) {
   let list = null; let state = 'none';
   const f = opts.forms ? opts.forms[teamId] : undefined;
@@ -161,8 +163,10 @@ function formOf(teamId, row, opts) {
     const t = [].concat(opts.teams).find((x) => x && String(x.id) === String(teamId));
     if (t && t.schedule) list = t.schedule.filter((s) => s.result && s.game && s.game.status === 'final').sort((x, y) => Date.parse((x.game.start || {}).iso || 0) - Date.parse((y.game.start || {}).iso || 0)).map((s) => ({ letter: s.result.won ? 'W' : 'L', won: !!s.result.won }));
   }
-  if (list) { const form = list.slice(-5); return { form, known: form.length, source: 'results', state: 'ready' }; }
-  return { form: [], known: 0, source: null, state };
+  const played = row && isNum(row.wins) && isNum(row.losses) ? row.wins + row.losses : null;
+  if (list && played != null && list.length < Math.min(5, played)) return { form: [], known: 0, source: null, state: 'none', played };
+  if (list) { const form = list.slice(-5); return { form, known: form.length, source: 'results', state: 'ready', played }; }
+  return { form: [], known: 0, source: null, state, played };
 }
 const gbText = (v) => (v == null ? null : v === '0' || v === 0 || v === '-' ? '-' : String(v));
 function standingRowModel(r, lk, opts, group) {
@@ -176,7 +180,7 @@ function standingRowModel(r, lk, opts, group) {
     diffText: isNum(r.margin) ? (r.margin > 0 ? '+' : r.margin < 0 ? '-' : '') + Math.abs(r.margin).toFixed(1) : null,
     pfText: oneDec(r.pointsFor), paText: oneDec(r.pointsAgainst), group: group || null,
     seedText: isNum(r.seed) ? String(r.seed) : null, zone: r.zone || null, zoneLabel: r.zone ? ZONE_LABEL[r.zone] || null : null, zoneEnd: false,
-    clinchText: r.clinch ? r.clinch.label || null : null, form: f.form, formKnown: f.known, formSource: f.source, formState: f.state,
+    clinchText: r.clinch ? r.clinch.label || null : null, form: f.form, formKnown: f.known, formSource: f.source, formState: f.state, played: f.played,
     overallText: isNum(r.wins) && isNum(r.losses) ? r.wins + '-' + r.losses : null,
   };
 }
@@ -243,7 +247,9 @@ function standingsModel(answer, opts) {
   if (college && !ap) missing.ap = 'No AP poll in this answer (preseason or the rankings feed did not answer).';
   if (!college) missing.rankings = 'Pro leagues have no poll.';
   return {
-    league: lk, label: LEAGUE_LABEL[lk], href: href.stats(lk), seasonText: s.season ? s.season + ' season' : null, views: views(opts.view),
+    league: lk, label: LEAGUE_LABEL[lk], href: href.stats(lk), views: views(opts.view),
+    /* between seasons RV answers with the last completed season's final table: say so ("2026 final standings") */
+    final: !!s.seasonFinal, seasonText: s.seasonFinal && s.finalYear ? s.finalYear + ' final standings' : s.season ? s.season + ' season' : null,
     columns: { short: cols(college ? COLUMNS.collegeShort : COLUMNS.short), full: cols(college ? COLUMNS.collegeFull : COLUMNS.full), form: cols(COLUMNS.form) },
     rankedBy: college ? 'conference' : 'overall',
     groups, groupList: (s.groupList || []).map((g) => ({ id: g.id, name: g.name, followed: !!g.followed, selected: g.id === s.selectedGroup })),
@@ -255,11 +261,21 @@ function standingsModel(answer, opts) {
 /* ---------------------------------------------------------------- recruits */
 /* one way to name a school everywhere on Recruits: ESPN's location ("UConn", "Michigan State", "Ohio State"); a school ESPN
    does not list keeps the source's name without its nickname when the nickname is known */
+/* college nicknames, for a school the team list did not match (the list did not load, or the source spells the school its
+   own way): "Indiana Hoosiers" prints "Indiana", as a matched school would */
+const MASCOTS = ['Crimson Tide', 'Red Raiders', 'Blue Devils', 'Tar Heels', 'Fighting Irish', 'Golden Eagles', 'Golden Gophers', 'Nittany Lions', 'Sun Devils', 'Yellow Jackets',
+  'Demon Deacons', 'Horned Frogs', 'Fighting Illini', 'Scarlet Knights', 'Mountaineers', 'Boilermakers', 'Cornhuskers', 'Razorbacks', 'Commodores', 'Seminoles', 'Wolverines', 'Buckeyes',
+  'Hoosiers', 'Spartans', 'Wildcats', 'Bulldogs', 'Tigers', 'Bears', 'Huskies', 'Bluejays', 'Gators', 'Cougars', 'Rebels', 'Orange', 'Hawkeyes', 'Cyclones', 'Sooners', 'Gamecocks', 'Cardinal',
+  'Longhorns', 'Bruins', 'Hokies', 'Jayhawks', 'Cardinals', 'Volunteers', 'Terrapins', 'Hurricanes', 'Ducks', 'Trojans', 'Utes', 'Cavaliers', 'Badgers', 'Shockers', 'Mustangs', 'Billikens',
+  'Friars', 'Panthers', 'Aggies', 'Gaels', 'Cowboys', 'Owls', 'Rams', 'Flyers', 'Musketeers', 'Bonnies', 'Colonials', 'Patriots', 'Red Storm', 'Hilltoppers', 'Lions', 'Eagles', 'Knights', 'Beavers', 'Buffaloes'];
+const MASCOT_END = new RegExp(' (' + MASCOTS.map((m) => m.replace(/ /g, ' ')).join('|') + ')$');
 function schoolText(team, fallback) {
   if (team && team.location) return team.location;
   if (team && team.name && team.nickname && team.name.endsWith(' ' + team.nickname)) return team.name.slice(0, -team.nickname.length - 1);
-  return (team && (team.short || team.name)) || fallback || null;
+  const n = (team && (team.short || team.name)) || fallback || null;
+  return n ? n.replace(/ University$/, '').replace(MASCOT_END, '') || n : null;
 }
+const svcName = { 247: '247Sports', ON3: 'On3', ESPN: 'ESPN', RIVALS: 'Rivals' };
 function recruitModelRow(r, ref) {
   const name = r.name && typeof r.name === 'object' ? r.name.full : r.name;
   const c = r.committedTo; const ct = c && c.team ? teamOf(c.team) : null;
@@ -271,6 +287,9 @@ function recruitModelRow(r, ref) {
     heightText: heightText(r.height), weightText: weightText(r.weight), school: r.school || null, hometown: r.hometown || null, club: r.club || null,
     stars: isNum(r.stars) && r.stars > 0 ? r.stars : null, starsText: isNum(r.stars) && r.stars > 0 ? plural(r.stars, 'star') : null,
     status: r.committed ? 'committed' : 'uncommitted', statusText: r.committed ? 'Committed' : 'Uncommitted',
+    classText: r.cls ? 'Class of ' + r.cls : null, consensusRankText: isNum(r.consensusRank) ? 'No. ' + r.consensusRank : null,
+    services: (r.services || []).filter((x) => isNum(x.rank) || isNum(x.rating)).map((x) => ({ name: svcName[String(x.name).toUpperCase()] || x.name,
+      rankText: isNum(x.rank) ? 'No. ' + x.rank : null, ratingText: isNum(x.rating) ? String(x.rating) : null })),
     commitment: c ? { name: schoolText(c.team, c.name), fullName: c.name, logo: c.logo || (ct && ct.logo) || null, team: ct, href: ct ? ct.href : null, flip: !!r.flip, dayText: r.committedOn ? dateOnly(r.committedOn, ref) : null } : null,
     schools: r.committed ? [] : (r.offers || []).map((o) => { const t = o.team ? teamOf(o.team) : null; return { name: schoolText(o.team, o.name), logo: t ? t.logo : null, href: t ? t.href : null }; }),
     schoolsKind: r.committed ? null : r.offersKind === 'top schools' ? 'Top schools' : r.offersKind || null,

@@ -738,6 +738,13 @@ def games_screens(browser, motion):
         errors_clear(log, t)
         ctx.close()
 
+# test only: RV.teamForm answering the way ESPN's team schedule does (eight finals), except the 76ers (schedule failed)
+# and the Hawks (three finals though they have played more)
+FORM_STUB = r"""(() => { RV.teamForm = async (lk, id) => { await new Promise(r => setTimeout(r, 700));
+  if (id === '20') return { league: lk, teamId: id, results: [], available: false, empty: true, error: { code: 'feed', message: 'The team schedule did not answer.' } };
+  const n = id === '1' ? 3 : 8;
+  return { league: lk, teamId: id, available: true, empty: false, error: null, results: Array.from({ length: n }, (_, i) => ({ gameId: id + '-' + i, letter: (i + +id) % 3 ? 'W' : 'L', won: !!((i + +id) % 3), score: '100-90' })) }; }; return 1; })()"""
+
 
 def stats_fixes(browser, motion):
     """Audit round 1, Stats: Form from real results (B5), poll records (B9), conference order (M11), recruits (M13),
@@ -749,19 +756,41 @@ def stats_fixes(browser, motion):
         log = []
         page = new_page(ctx, log)
         t = '%s [%s]' % (tag, theme)
-        # B5: Form chips are the team's real last results, newest last; a team without results shows none
+        # M2 (round 2): Form, with RV.teamForm answering as ESPN's schedule would: exactly five chips for a team with five or
+        # more finals, "Not available" for a schedule that failed or lists fewer finals than the team has played, grey
+        # chips while asked, and the segmented control keeps its width beside the conference pill (minor 22)
         page.goto(BASE + '#stats/nba')
         settle(page)
+        page.evaluate(FORM_STUB)
         page.click('[data-tab=stats] [role=tab]:has-text("Standings")')
         settle(page)
         page.click('[data-tab=stats] .seg-i:has-text("Form")')
+        page.wait_for_timeout(120)
+        check(page.locator('[data-tab=stats] .fc--wait').count() >= 5, t + ' M2 grey chips while the results load')
         page.wait_for_function("document.querySelectorAll('[data-tab=stats] .fc--wait').length === 0", timeout=8000)
-        want = page.evaluate("RV.teamForm('nba', '13').then(f => f.results.map(r => r.letter).join(''))")
-        got = page.evaluate("""(() => { const a = [...document.querySelectorAll('[data-tab=stats] .st tbody tr')].find(tr => /Lakers/.test(tr.textContent));
-          return a ? [...a.querySelectorAll('.fc')].map(c => c.textContent.trim()).join('') : null; })()""")
-        check(want and got == want, '%s B5 Lakers form is the schedule\'s last results, newest last (%s vs %s)' % (t, got, want))
-        none = page.evaluate("""(() => { const a = [...document.querySelectorAll('[data-tab=stats] .st tbody tr')].find(tr => /76ers/.test(tr.textContent)); return a ? a.querySelectorAll('.fc').length : -1; })()""")
-        check(none == 0, '%s B5 a team without saved results shows no chips (%s)' % (t, none))
+        cells = page.evaluate("""[...document.querySelectorAll('[data-tab=stats] .st tbody tr')].map(tr => [tr.querySelector('.st-name').textContent.trim(), tr.querySelectorAll('.fc').length, (tr.querySelector('.fc-none') || {}).textContent || ''])""")
+        by = {c[0]: c for c in cells}
+        check(by.get('76ers', [0, -1, ''])[1:] == [0, 'Not available'], '%s M2 a schedule that failed says Not available (%s)' % (t, by.get('76ers')))
+        check(by.get('Hawks', [0, -1, ''])[1:] == [0, 'Not available'], '%s M2 a schedule with fewer finals than games played is not a short form (%s)' % (t, by.get('Hawks')))
+        rest = [c for c in cells if c[0] not in ('76ers', 'Hawks')]
+        check(len(rest) >= 20 and all(c[1] == 5 for c in rest), '%s M2 exactly five chips for every other team (%s)' % (t, [c for c in rest if c[1] != 5][:3]))
+        order = page.evaluate("""(() => { const tr = [...document.querySelectorAll('[data-tab=stats] .st tbody tr')].find(x => /Lakers/.test(x.textContent)); return [...tr.querySelectorAll('.fc')].map(c => c.textContent.trim()).join(''); })()""")
+        want = page.evaluate("RV.teamForm('nba', '13').then(f => f.results.slice(-5).map(r => r.letter).join(''))")
+        check(order == want, '%s M2 chips are the last five, newest last (%s vs %s)' % (t, order, want))
+        # every schedule failing: one plain line on the card
+        page.evaluate("(() => { RV.teamForm = async (lk, id) => ({ league: lk, teamId: id, results: [], available: false, empty: true, error: { code: 'feed', message: 'The team schedule did not answer.' } }); return 1; })()")
+        page.goto(BASE + '#stats/ncaaw')
+        settle(page)
+        page.click('[data-tab=stats] .seg-i:has-text("Form")')
+        page.wait_for_timeout(600)
+        check(page.locator('[data-tab=stats] .card .empty:has-text("Form not available")').count() == 1, t + ' M2 Form not available when every schedule fails')
+        segw = page.evaluate("[...document.querySelectorAll('[data-tab=stats] .tools .seg-i')].map(b => b.getBoundingClientRect().width)")
+        check(segw and min(segw) >= 56, '%s minor 22: Form does not squeeze the segmented control (%s)' % (t, segw))
+        page.goto(BASE + '#stats/nba')
+        settle(page)
+        page.evaluate(FORM_STUB)
+        page.click('[data-tab=stats] .seg-i:has-text("Form")')
+        page.wait_for_function("document.querySelectorAll('[data-tab=stats] .fc--wait').length === 0", timeout=8000)
         head = page.evaluate("(() => { const h = document.querySelector('[data-tab=stats] thead .st-form'); return [h.textContent.trim(), getComputedStyle(h).textTransform]; })()")
         check(head == ['Last 5', 'none'], '%s minor 5: the Form head is not in capitals (%s)' % (t, head))
         # minor 4: digits in full ink, the leader's GB is "-"
@@ -833,6 +862,108 @@ def stats_fixes(browser, motion):
         settle(page)
         check(peek < 70, '%s M8 the second leader card only peeks (%dpx), so no photo sliver' % (t, peek))
         errors_clear(log, t + ' stats fixes')
+
+
+HITS_JS = r"""(sel) => { const out = []; const root = document.querySelector(sel);
+  for (const el of root.querySelectorAll('.pill, .seg-i, .mp-s, a.sr, a.lr, .tp-row, .st tbody tr.is-link')) {
+    const r = el.getBoundingClientRect(); const x = r.left + r.width / 2;
+    if (!r.width || x < 1 || x > innerWidth - 1 || r.top < 60 || r.bottom > innerHeight - 90) continue;
+    let top = null, bot = null;
+    for (let y = Math.floor(r.top + r.height / 2); y > r.top - 20; y--) { const h = document.elementFromPoint(x, y); if (!h || !(h === el || el.contains(h))) break; top = y; }
+    for (let y = Math.floor(r.top + r.height / 2); y < r.bottom + 20; y++) { const h = document.elementFromPoint(x, y); if (!h || !(h === el || el.contains(h))) break; bot = y; }
+    out.push([(el.className || el.tagName).split(' ')[0], (el.textContent || '').trim().slice(0, 16), top == null ? 0 : bot - top + 1]); }
+  return out; }"""
+CUT_JS = r"""(sel) => [...document.querySelectorAll(sel)].filter(e => e.getClientRects().length && (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1)).map(e => e.textContent.trim())"""
+WNBA_FINAL_JS = r"""(() => { const o = RV.standings; RV.standings = async (lk, x) => (lk === 'wnba' ? Object.assign(JSON.parse(JSON.stringify(await o('nba'))), { league: 'wnba', label: 'WNBA', seasonFinal: true, finalYear: 2026, error: null, empty: false }) : o(lk, x)); return 1; })()"""
+
+
+def stats_round2(browser):
+    """Audit round 2, Stats: names wrap (M1), commitments (M5), WNBA final table (M8), tap targets (M9), value formats
+    (minor 8), recruit page (minor 14), at 360, 390 and 430 wide, light and dark, on a phone (touch, scale 3)."""
+    for w, hgt in [(360, 780), (390, 844), (430, 932)]:
+        for theme in ['light', 'dark']:
+            ctx = browser.new_context(viewport={'width': w, 'height': hgt}, device_scale_factor=3, is_mobile=True, has_touch=True)
+            ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+            log = []
+            page = new_page(ctx, log)
+            t = '[r2 stats %d %s]' % (w, theme)
+            # M8: the WNBA between seasons shows the last completed season's final table, labelled
+            page.goto(BASE + '#stats/wnba')
+            settle(page)
+            page.evaluate(WNBA_FINAL_JS)
+            page.click('[data-tab=stats] [role=tab]:has-text("Standings")')
+            settle(page)
+            asides = page.evaluate("[...document.querySelectorAll('[data-tab=stats] .card .card-aside')].map(e => e.textContent.trim())")
+            check(asides and all(a == '2026 final standings' for a in asides), '%s M8 WNBA final table labelled (%s)' % (t, asides[:2]))
+            check(page.locator('[data-tab=stats] :text("No standings in the off season")').count() == 0, t + ' M8 no off-season message')
+            # M9: every tappable thing on standings answers a 44 px tap; a row opens its team from the rank cell
+            small = [h for h in page.evaluate(HITS_JS, '[data-tab=stats]') if h[2] < 44]
+            check(not small, '%s M9 standings hit areas under 44 px: %s' % (t, small[:4]))
+            page.goto(BASE + '#stats/nba')
+            settle(page)
+            href = page.evaluate("document.querySelector('[data-tab=stats] .st tbody tr .st-team a').getAttribute('href')")
+            page.tap('[data-tab=stats] .st tbody tr >> nth=0 >> td.st-rank')
+            settle(page)
+            check(state(page)['hash'] == href, '%s M9 a tap on the rank opens the team (%s vs %s)' % (t, state(page)['hash'], href))
+            page.go_back()
+            settle(page)
+            # M1: college team names wrap rather than cut (South Carolina in the SEC)
+            page.goto(BASE + '#stats/ncaaw')
+            settle(page)
+            page.select_option('[data-tab=stats] select[aria-label=Conference]', label='Southeastern Conference')
+            settle(page)
+            cut = page.evaluate(CUT_JS, '[data-tab=stats] .st-name')
+            check(not cut, '%s M1 standings names cut: %s' % (t, cut[:3]))
+            check(page.locator('[data-tab=stats] .st-name:text-is("South Carolina")').count() == 1, t + ' M1 "South Carolina" in full')
+            # leaders: names wrap, one format per stat (minor 8)
+            page.goto(BASE + '#stats')
+            settle(page)
+            page.click('[data-tab=stats] [role=tab]:has-text("Leaders")')
+            settle(page)
+            cut = page.evaluate(CUT_JS, '[data-tab=stats] .tp-row-n, [data-tab=stats] .sr-name')
+            check(not cut, '%s M1 leader names cut: %s' % (t, cut[:3]))
+            small = [h for h in page.evaluate(HITS_JS, '[data-tab=stats]') if h[2] < 44]
+            check(not small, '%s M9 leaders hit areas under 44 px: %s' % (t, small[:4]))
+            for stat, rx in [('stl', r'^\d+\.\d$'), ('fgPct', r'^\d+\.\d%$'), ('dd', r'^\d+$')]:
+                page.goto(BASE + '#stats/nba/' + stat)
+                settle(page)
+                vals = page.evaluate("[...document.querySelectorAll('[data-tab=stats] .sr-v')].map(e => e.textContent.trim())")
+                check(vals and all(re.match(rx, v) for v in vals), '%s minor 8 %s values in one format (%s)' % (t, stat, [v for v in vals if not re.match(rx, v)][:3]))
+            # M5: commitments in one style, beside Uncommitted on the same line and size; names wrap
+            for gender in ['Boys', 'Girls']:
+                page.goto(BASE + '#stats')
+                settle(page)
+                page.click('[data-tab=stats] [role=tab]:has-text("Recruits")')
+                settle(page)
+                page.click('[data-tab=stats] .pill:has-text("%s")' % gender)
+                settle(page)
+                rows = page.evaluate("""[...document.querySelectorAll('[data-tab=stats] a.sr')].map(a => { const c = a.querySelector('.rc-c'); const n = c.querySelector('.rc-n'); const r = n.getBoundingClientRect(); const row = a.getBoundingClientRect();
+                  return { committed: !c.classList.contains('rc-c--o'), mark: !!c.querySelector('.scm'), text: n.textContent.trim(), size: getComputedStyle(n).fontSize, mid: Math.round(r.top + r.height / 2 - row.top - row.height / 2), lines: Math.round(r.height / parseFloat(getComputedStyle(n).lineHeight)) }; })""")
+                com = [r for r in rows if r['committed']]
+                check(com and all(r['mark'] for r in com), '%s M5 %s: every commitment has a school mark' % (t, gender))
+                check(len({r['size'] for r in rows}) == 1, '%s M5 %s: commitment and Uncommitted the same size (%s)' % (t, gender, {r['size'] for r in rows}))
+                check(all(abs(r['mid']) <= 2 for r in rows if r['lines'] == 1), '%s M5 %s: one line of text sits on the row\'s middle like Uncommitted (%s)' % (t, gender, [r for r in rows if abs(r['mid']) > 2][:2]))
+                mascot = [r['text'] for r in com if re.search(r'\b(Hoosiers|Rebels|Boilermakers|Tigers|Huskies|Spartans|Bulldogs|Gamecocks|Tar Heels|Buckeyes|Bears)\b', r['text'])]
+                check(not mascot, '%s M5 %s: school names without the nickname (%s)' % (t, gender, mascot[:3]))
+                cut = page.evaluate(CUT_JS, '[data-tab=stats] .sr-name, [data-tab=stats] .rc-n')
+                check(not cut, '%s M1 %s recruit names cut: %s' % (t, gender, cut[:3]))
+            # minor 14: the recruit page has Follow, fuller facts, and every top school a mark
+            page.goto(BASE + '#recruit/girls/2027/jordyn-palmer')
+            settle(page)
+            fb = page.locator('[data-child] .band button.fb:visible').first
+            check(fb.count() == 1, t + ' minor 14 recruit Follow button')
+            if fb.count():
+                fb.click()
+                page.wait_for_timeout(200)
+                saved = page.evaluate("JSON.parse(localStorage.getItem('hw:v5:recruits') || '[]')")
+                check('girls-2027-jordyn-palmer' in saved, '%s minor 14 Follow saves the recruit (%s)' % (t, saved))
+            labels = page.evaluate("[...document.querySelectorAll('[data-child] .fact-l')].map(e => e.textContent.trim())")
+            check(all(x in labels for x in ['Class', 'Rank', 'Consensus rank']), '%s minor 14 fuller facts (%s)' % (t, labels))
+            rows = page.evaluate("[...document.querySelectorAll('[data-child] .card a.lr, [data-child] .card div.lr')].filter(r => r.querySelector('.rc-s')).map(r => !!r.querySelector('.scm'))")
+            check(rows and all(rows), '%s minor 14 every top school has a mark, none indented (%s)' % (t, rows))
+            check(state(page)['overflow'] <= 0, '%s no sideways scroll' % t)
+            errors_clear(log, t)
+            ctx.close()
 
 
 BUSY_JS = r"""
@@ -1541,6 +1672,7 @@ def main():
 
             feeds_fixes(b, motion)
 
+        stats_round2(b)
         bottom_bar(b)
         bar_ownership(b)
         game_page(b)

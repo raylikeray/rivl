@@ -27,9 +27,20 @@ const S = { lastRoute: null, section: 'leaders', view: 'short', mode: 'perGame',
 const pillOf = (route) => route.params.league || 'all';
 const isCollege = (lk) => lk === 'ncaam' || lk === 'ncaaw';
 const shortSeason = (t) => { const m = /\d{4}(-\d{2})?/.exec(t || ''); return m ? m[0] : null; };
-/* per-game figures always carry one decimal; percentages and counts print as the model has them */
+/* minor 8: one format per stat. Per game always one decimal ("2.0" beside "2.2"), percentages one decimal with the sign,
+   totals and season counts (double-doubles, triple-doubles) whole numbers. A feed that sends the figure as text
+   ("2") is read as a number first. */
 const COUNT = { dd: true, td: true };
-const val = (r, stat, mode) => (mode !== 'totals' && !COUNT[stat] && typeof r.value === 'number' && !/%/.test(r.valueText || '') ? ui.perGame(r.value) : r.valueText);
+const PCT = { fgPct: true, tpPct: true, ftPct: true };
+const num = (v) => (typeof v === 'number' ? v : v == null ? NaN : parseFloat(String(v).replace(/,/g, '')));
+function val(r, stat, mode) {
+  const pct = PCT[stat] || /%/.test(r.valueText || '');
+  const n = pct && /%/.test(r.valueText || '') ? num(r.valueText) : Number.isFinite(num(r.value)) ? num(r.value) : num(r.valueText);
+  if (!Number.isFinite(n)) return r.valueText || '-';
+  if (pct) return n.toFixed(1) + '%';
+  if (COUNT[stat] || mode === 'totals') return Math.round(n).toLocaleString('en-US');
+  return n.toFixed(1);
+}
 
 /* a model player as the kit's face components want it */
 const P = (p) => (p ? { name: { full: p.name, first: p.first, last: p.last || p.name, suffix: null, short: p.short }, photo: p.photo, jersey: p.number } : { name: { full: '' }, photo: null });
@@ -176,9 +187,12 @@ function formsFor(lk, ids) {
 }
 const idsOf = (groups) => groups.flatMap((g) => (g.rows || []).map((r) => r.team && r.team.id).filter(Boolean));
 
-function tableCard(m, g, { lk, legend = true, title = null }) {
-  return ui.card({ title: title || g.name, mark: ui.leagueMark(lk), aside: m.seasonText ? shortSeason(m.seasonText) : null, flush: true,
-    body: html`${ui.standings({ rows: g.rows, view: S.view, columns: m.columns[S.view], caption: g.name })}${legend && m.legend.length && S.view !== 'form' ? ui.legend(m.legend) : nothing}` });
+function tableCard(m, g, { lk, legend = true, title = null, aside = null }) {
+  /* Form whose every schedule failed: one plain line instead of a column of "Not available" */
+  const noForm = S.view === 'form' && g.rows.length && g.rows.every((r) => r.formState === 'none');
+  return ui.card({ title: title || g.name, mark: ui.leagueMark(lk), aside: aside || (m.final ? m.seasonText : m.seasonText ? shortSeason(m.seasonText) : null), flush: true,
+    body: noForm ? ui.empty('Form not available')
+      : html`${ui.standings({ rows: g.rows, view: S.view, columns: m.columns[S.view], caption: g.name })}${legend && m.legend.length && S.view !== 'form' ? ui.legend(m.legend) : nothing}` });
 }
 
 function standingsLeague(lk, app, { compact = false } = {}) {
@@ -215,7 +229,7 @@ function standingsLeague(lk, app, { compact = false } = {}) {
     const shown = gsel === 'all' ? m.groups : m.groups.filter((g) => g.id === gsel);
     return html`${ui.choicePills(pills, sel, (k) => { S.college[lk] = k; app.update(); }, 'Table')}
       ${ui.toolRow(ui.segmented({ items: VIEWS, selected: S.view, label: 'Table view', onPick: (v) => { S.view = v; app.update(); } }),
-        ui.menuPill({ label: 'Conference', value: gsel, options: [...(S.view === 'form' ? [] : [{ key: 'all', label: 'All conferences' }]), ...m.groups.map((g) => ({ key: g.id, label: g.name }))],
+        ui.menuPill({ label: 'Conference', value: gsel, options: [...(S.view === 'form' ? [] : [{ key: 'all', label: 'All conferences', short: 'All' }]), ...m.groups.map((g) => ({ key: g.id, label: g.name, short: g.abbr || null }))],
           onPick: (v) => { S.group[lk] = v; app.update(); } }))}
       ${shown.filter((g) => g.rows.length).map((g) => key(g.id, tableCard(m, g, { lk })))}`;
   }
@@ -246,8 +260,7 @@ function recruitsView(pill, app) {
     body: html`${m.empty ? ui.empty('No rankings for this class yet') : m.rows.map((r) => key(r.id || r.rank + r.name, ui.statRow({
       rank: r.rankText, player: { name: { full: r.name }, photo: r.photo, jersey: null }, team: null, title: r.name,
       sub: [r.position, r.heightText, r.school].filter(Boolean).join(', '), href: r.href,
-      value: r.commitment ? html`<span class="rc-c">${ui.logo(r.commitment.team || { logo: r.commitment.logo }, 'table')}<span class="rc-n">${r.commitment.name}</span></span>`
-        : html`<span class="rc-o">${r.statusText}</span>` })))}
+      value: ui.commitLine(r) })))}
       ${ui.footNote([m.sourceText, m.updatedText].filter(Boolean).join(', ') || null)}` })}`;
 }
 

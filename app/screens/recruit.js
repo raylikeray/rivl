@@ -3,6 +3,7 @@
    board around the recruit, teammates committed to the same school). The band takes the committed school's colour. */
 import { html, nothing } from '../core/html.js';
 import { query, peek } from '../core/data.js';
+import { hasRecruit, toggleRecruit } from '../core/follows.js';
 import * as ui from '../ui/components/index.js';
 import { recruits as recruitsModel } from '../models/stats.js';
 import { loadingPage, errorPage } from './player.js';
@@ -37,22 +38,28 @@ function profile(m) {
       { label: 'Height', value: r.heightText },
       { label: 'Position', value: r.position },
       { label: 'Weight', value: r.weightText },
+      { label: 'Class', value: m.cls },
+      { label: 'Rank', value: r.rankText ? 'No. ' + r.rankText : null },
       { label: 'Position rank', value: r.positionRankText },
-      { label: 'School', value: r.school },
+      { label: 'Consensus rank', value: r.consensusRankText },
+      ...r.services.map((x) => ({ label: x.name + (x.rankText ? ' rank' : ' rating'), value: x.rankText || x.ratingText })),
+      { label: 'High school', value: r.school },
       { label: 'Hometown', value: r.hometown },
       { label: 'Club', value: r.club },
     ]) })}
-    ${c ? ui.card({ title: 'Committed', aside: c.dayText, body: ui.commitCard({ name: c.fullName || c.name, team: c.team, logoSrc: c.logo, flip: c.flip, href: c.href,
+    ${c ? ui.card({ title: 'Committed', aside: c.dayText, body: ui.commitCard({ name: c.name, team: c.team, logoSrc: c.logo, flip: c.flip, href: c.href,
         line: [m.genderLabel === 'Girls' ? "Women's college" : "Men's college", c.dayText ? 'since ' + c.dayText : null].filter(Boolean).join(', ') }) })
       : ui.card({ title: r.schoolsKind || 'Offers', aside: r.statusText, flush: !!r.schools.length,
-        body: r.schools.length ? r.schools.map((s) => ui.schoolRow({ name: s.name, logoSrc: s.logo, href: s.href })) : ui.empty('No offers listed yet') })}
+        /* every school gets a mark (its logo, or its letter) so the names line up with no empty indent */
+        body: r.schools.length ? r.schools.map((s) => ui.listRow({ lead: null, title: html`<span class="rc-s">${ui.schoolMark({ logo: s.logo, name: s.name }, 'row')}<span>${s.name}</span></span>`, href: s.href }))
+          : ui.empty('No offers listed yet') })}
     ${r.sourceRankText ? html`<p class="pf-note">${r.sourceRankText}</p>` : nothing}
     ${m.source ? html`<p class="pf-note">Rankings from ${m.source}</p>` : nothing}`;
 }
 
 const boardRow = (x, me) => ui.listRow({ rank: x.rankText, lead: { player: face(x) }, title: x.name, href: x === me ? null : x.href,
   sub: [x.position, x.heightText, x.school].filter(Boolean).join(', '),
-  trail: x.commitment ? html`<span class="lr-trail is-rank">${x.commitment.name}</span>` : html`<span class="lr-trail is-rank">${x.statusText}</span>` });
+  trail: ui.commitLine(x) });
 
 function rankings(m) {
   const me = m.me;
@@ -74,7 +81,8 @@ export function view(route, app) {
   const c = r.commitment;
   const chipText = [r.rankText ? 'No. ' + r.rankText : null, `Class of ${m.cls}`].filter(Boolean).join(', ');
   const header = ui.bandShell({
-    team: c && c.team ? c.team : null, title: r.name, back, tabs, selected: sel, following: false, onFollow: null, noFollow: true,
+    team: c && c.team ? c.team : null, title: r.name, back, tabs, selected: sel,
+    following: hasRecruit(r.id), onFollow: () => { toggleRecruit(r.id); app.update(); },
     onPick: (k) => { app.setState({ section: k }); app.update(); },
     small: ui.avatar(face(r), null, 'xs'),
     ident: html`<span class="band-av">${ui.avatar(face(r), null, 'l', { ring: true })}</span><div class="band-t"><h1 class="band-name">${r.name}</h1>

@@ -747,8 +747,23 @@ shape.standings = function (L, st, pl, opts, ctx) {
   return { league: L.key, label: LEAGUE_LABEL[L.key], season: str(st.season), mode: L.standingsMode, playoffLines: L.playoffLine || [], selectedGroup: want && shown.length ? shown[0].id : null,
     groupList: groups.map(g => ({ id: g.id, name: g.name, followed: g.rows.some(r => r.team && r.team.followed) })), groups: shown,
     rankings: pollModels(L, pl, ctx, recs).find(p => p.key === 'ap') || pollModels(L, pl, ctx, recs)[0] || null, polls: pollModels(L, pl, ctx, recs),
+    /* off season: the last completed season's final table (FotMob shows it until the new season starts) */
+    seasonFinal: !!st.final, finalYear: st.final ? st.finalYear || null : null,
     empty: !shown.length, error: null, updatedAt: stamp(null, 'ESPN standings') };
 };
+/* The seasons to read when this season's table is empty (the WNBA from October to May): the WNBA names a season by its
+   calendar year, so in December the last completed one is this year's and from January last year's */
+function finalSeasons(L, now) {
+  const d = now ? new Date(now) : new Date(); const y = d.getUTCFullYear();
+  return L.key === 'wnba' ? [y, y - 1] : [HW.seasonYear() - 1];
+}
+async function lastFinalTable(L) {
+  for (const y of finalSeasons(L)) {
+    const p = await soft(HW.standings(L, y), 12000);
+    if (p && (p.groups || []).some(g => (g.rows || []).length)) return Object.assign(p, { final: true, finalYear: y });
+  }
+  return null;
+}
 function hubTeamPlayers(hub, L, abbr) { return (((hub && hub.leagues && hub.leagues[L.key]) || {}).players || []).filter(p => abbr && String(p.team || '').toUpperCase() === String(abbr).toUpperCase()); }
 function lastBlock(row, teamId) { const res = resultFor(row, teamId); if (!res) return null; const opp = row.home.id === String(teamId) ? row.away : row.home; return { game: row, won: res.won, text: res.text, opponent: opp, hasHighlights: row.hasHighlights === true }; }
 shape.team = function (L, id, raw, ctx) {
@@ -1584,7 +1599,12 @@ async function standings(league, opts) {
     return v;
   }
   const L = LEAGUES[league]; if (!L) return finish(emptyOf('standings', null, 'not-found', 'League not found.'));
-  try { const [st, pl, ctx] = await Promise.all([soft(HW.standings(L), 12000), soft(HW.polls(L)), baseCtx([league])]); return finish(shape.standings(L, st, pl, opts || {}, ctx)); } catch (e) { return fail('standings', { league }, e); }
+  try {
+    let [st, pl, ctx] = await Promise.all([soft(HW.standings(L), 12000), soft(HW.polls(L)), baseCtx([league])]);
+    /* the feed answered with no table (a pro league between seasons): the last completed season's final standings */
+    if (st && !(st.groups || []).some(g => (g.rows || []).length) && L.key === 'wnba') st = (await lastFinalTable(L)) || st;
+    return finish(shape.standings(L, st, pl, opts || {}, ctx));
+  } catch (e) { return fail('standings', { league }, e); }
 }
 async function recruits(opts) {
   await FX.ready; opts = opts || {}; if (isEmptyAsk(opts.cls, opts.gender, opts)) return finish(emptyOf('recruits'));
@@ -1631,6 +1651,12 @@ shape.teamForm = function (L, id, evs, source) {
     return { gameId: String(g.id), letter: won ? 'W' : 'L', won, score: `${num(us.score)}-${num(them.score)}`, opponent: { id: str(them.id), abbr: str(them.abbr), name: str(them.name || them.short) }, isHome: home, when: when(g.date) }; });
   return { league: L.key, teamId: id, results, available: true, empty: !results.length, error: null, updatedAt: stamp(null, source) };
 };
+const FORM_MAX = 6; let formBusy = 0; const formWait = [];
+async function formTurn(run) {
+  if (formBusy >= FORM_MAX) await new Promise(r => formWait.push(r));   // the slot is handed over by the one finishing
+  else formBusy++;
+  try { return await run(); } finally { const next = formWait.shift(); if (next) next(); else formBusy--; }
+}
 async function teamForm(league, id) {
   await FX.ready; const L = LEAGUES[league];
   if (!L || !id || isEmptyAsk(league, id)) return finish(emptyOf('teamForm', { league: L ? league : null, teamId: id == null ? null : String(id), results: [], available: false }, L && id ? null : 'not-found', L && id ? null : 'Team not found.'));
@@ -1642,7 +1668,12 @@ async function teamForm(league, id) {
       if (!evs) return finish(Object.assign(emptyOf('teamForm', { league, teamId: String(id), results: [], available: false }, 'feed', 'No saved schedule for this team.')));
       return finish(shape.teamForm(L, id, evs, 'saved ESPN team schedule'));
     }
-    const sched = await soft(HW.jSoft(`${HW.API(L)}/teams/${id}/schedule`, 300000), 8000);
+    /* a team schedule is 0.35 to 1.4 MB (every game of the season), and the NBA Form view asks for 30 at once: so at most
+       FORM_MAX are read at a time (the rest wait their turn instead of timing out), each may take as long as the fetch
+       itself allows, and one that did not answer is asked once more before the form is called unavailable */
+    const url = `${HW.API(L)}/teams/${id}/schedule`;
+    let sched = await formTurn(() => soft(HW.jSoft(url, 300000), 26000));
+    if (!sched || !sched.events) sched = await formTurn(() => soft(HW.jSoft(url, 300000), 26000));
     if (!sched || !sched.events) return finish(emptyOf('teamForm', { league, teamId: String(id), results: [], available: false }, 'feed', 'The team schedule did not answer.'));
     const evs = sched.events.map(e => { try { return HW.parseEvent(e, L); } catch (err) { return null; } }).filter(Boolean);
     return finish(shape.teamForm(L, id, evs, 'ESPN team schedule'));

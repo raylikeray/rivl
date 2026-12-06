@@ -24,9 +24,14 @@ const MODEL = { w: 'wText', l: 'lText', pct: 'pctText', gb: 'gbText', home: 'hom
 const cellOf = (r, k) => ('wText' in r ? (k === 'gb' ? gbText(r.gbText) : r[MODEL[k]]) : cell(r, k));
 /* the model's form is newest last already; an RV row has no results, so no chips */
 const formOf = (r) => ('formKnown' in r ? (r.form || []).filter(Boolean).map((f) => f.letter) : []);
+/* loading: five grey chips; results: the chips; no game played yet, or the schedule did not answer: says so */
 const formCell = (r, label) => (r.formState === 'loading'
   ? html`<span class="form is-wait" role="img" aria-label=${label + ': loading results'}>${[0, 1, 2, 3, 4].map(() => html`<span class="fc fc--wait" aria-hidden="true"></span>`)}</span>`
-  : formOf(r).length ? formChips(formOf(r), { label }) : nothing);
+  : formOf(r).length ? formChips(formOf(r), { label })
+    : 'formKnown' in r ? html`<span class="fc-none">${r.formState === 'ready' ? 'No games yet' : 'Not available'}</span>` : nothing);
+
+/* the whole row opens the team (FotMob): a tap anywhere but the name's own link follows it; the link stays for keyboards */
+const rowTap = (to) => (e) => { if (e.defaultPrevented || e.target.closest('a')) return; location.hash = to.replace(/^#/, ''); };
 
 /** standings({rows, view, highlight, caption, columns}) rows: RV standings rows or the stats model's rows. columns:
     [{key, label}] for the number columns (the model's columns without rank and team); default W L PCT GB (+ splits).
@@ -39,12 +44,12 @@ export function standings({ rows, view = 'short', highlight = null, caption = 'S
     <thead><tr><th scope="col" class="st-rank">#</th><th scope="col" class="st-team">Team</th>${view === 'form'
       ? html`<th scope="col" class="st-form">Last 5</th>`
       : cols.map(([k, l]) => html`<th scope="col" class=${'st-c st-' + k}>${l}</th>`)}</tr></thead>
-    <tbody>${rows.map((r) => html`<tr class=${(r.zone && r.zone !== 'out' ? 'z-' + r.zone : '') + (isHi(r) ? ' is-hi' : '') + (r.zoneEnd ? ' is-zend' : '')}>
+    <tbody>${rows.map((r) => { const to = teamHref ? teamHref(r.team) : r.href || null; return html`<tr class=${(r.zone && r.zone !== 'out' ? 'z-' + r.zone : '') + (isHi(r) ? ' is-hi' : '') + (r.zoneEnd ? ' is-zend' : '') + (to ? ' is-link' : '')} @click=${to ? rowTap(to) : null}>
       <td class="st-rank">${r.rankText || r.position}</td>
-      <th scope="row" class="st-team"><a href=${teamHref ? teamHref(r.team) : r.href || null}>${logo(r.team, 'table')}<span class="st-name">${r.team.short || teamName(r.team)}</span></a></th>
+      <th scope="row" class="st-team"><a href=${to}>${logo(r.team, 'table')}<span class="st-name">${r.team.short || teamName(r.team)}</span></a></th>
       ${view === 'form' ? html`<td class="st-form">${formCell(r, r.team.short || teamName(r.team))}</td>`
         : cols.map(([k]) => html`<td class=${'st-c st-' + k}>${cellOf(r, k) == null ? '-' : cellOf(r, k)}</td>`)}
-    </tr>`)}</tbody></table></div></div>`;
+    </tr>`; })}</tbody></table></div></div>`;
 }
 
 /** legend(items:[{zone, label}]) */
