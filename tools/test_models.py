@@ -12,6 +12,7 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = int(os.environ.get('RV_PORT', '8895'))
 ZONES = [None, 'Asia/Tokyo', 'America/Los_Angeles']
+SUITES = ['models', 'models2']   # models2: stats, search, watch, news, settings, Unrivaled
 QUIET = '-q' in sys.argv
 
 
@@ -27,14 +28,14 @@ def main():
     failed = 0
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
-        for tz in ZONES:
+        for suite, tz in [(s, z) for s in SUITES for z in ZONES]:
             ctx = b.new_context(timezone_id=tz) if tz else b.new_context()
             page = ctx.new_page()
             errors = []
             page.on('pageerror', lambda e: errors.append(str(e)))
             page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
-            page.goto(f'http://127.0.0.1:{PORT}/app/models/tests/index.html?t=models')
-            label = 'models' + (' [' + tz + ']' if tz else '')
+            page.goto(f'http://127.0.0.1:{PORT}/app/models/tests/index.html?t={suite}')
+            label = suite + (' [' + tz + ']' if tz else '')
             try:
                 page.wait_for_function('window.RVTEST && window.RVTEST.done', timeout=60000)
                 res = page.evaluate('window.RVTEST.results')

@@ -24,9 +24,7 @@
    venueText, note, winChance ({homeText, awayText, favorite} or null), followed, featured, hasHighlights}
 
    opts: {league ('all' default; the selected pill), now (ms, for tests), injuries (an RV.injuries() answer)} */
-import { memo, dayOf, addDays, basketballDay, gameRow, byStage, teamOf, playerOf, plural, recordText, whenOf, injuryWord, injurySeverity, dateOnly, clean, statText, href } from './util.js';
-
-const LEAGUE_ORDER = ['nba', 'wnba', 'unrivaled', 'ncaam', 'ncaaw'];
+import { memo, dayOf, addDays, basketballDay, gameRow, byStage, teamOf, playerOf, plural, recordText, whenOf, injuryWord, injurySeverity, dateOnly, clean, statText, href, LEAGUE_ORDER, LEAGUE_LABEL, leagueRank } from './util.js';
 
 /** the date switch for any day: yesterday, today and tomorrow around the real today, plus the picker range */
 export function dateSwitch(selectedYmd, nowMs) {
@@ -91,18 +89,28 @@ function todayModel(t, opts) {
   };
   if (!t) return out;
 
-  /* pills: All first, then the league order; counts from RV (every league, whatever league was asked) */
-  const pills = (t.pills || []).slice().sort((a, b) => (a.key === 'all' ? -1 : b.key === 'all' ? 1 : LEAGUE_ORDER.indexOf(a.key) - LEAGUE_ORDER.indexOf(b.key)));
-  out.pills = pills.map((p) => ({
-    key: p.key, label: p.label, count: p.gameCount || 0, countText: String(p.gameCount || 0), live: p.liveCount || 0,
-    liveText: p.liveCount ? p.liveCount + ' live' : null, hasGames: !!p.hasGames, hasLive: !!p.hasLive,
-    dimmed: !!p.dimmed, failed: !!p.failed, selected: p.key === sel, href: p.key === 'all' ? '#today' : '#today/' + p.key,
-  }));
+  /* pills: All, NBA, WNBA, Men's college, Women's college, Unrivaled (fotmob-brief.md). RV files Unrivaled under the WNBA
+     pill; here it is its own pill, counted from its own league block. RV leaves that block out of an answer asked for one
+     other league, and then the split cannot be made: Unrivaled's count is null and WNBA's still includes it (wnbaIncludesUnrivaled). */
+  const unrL = (t.leagues || []).find((l) => l.league === 'unrivaled');
+  const unrKnown = !!unrL || !t.league || t.league === 'all' || t.league === 'wnba' || t.league === 'unrivaled';
+  const unrN = unrL ? (unrL.games || []).length : 0; const unrLive = unrL ? (unrL.games || []).filter((g) => g.status === 'live').length : 0;
+  const pill = (key, n, live, failed, known) => ({
+    key, label: LEAGUE_LABEL[key], count: known ? n : null, countText: known ? String(n) : null, live: known ? live : null, liveText: known && live ? live + ' live' : null,
+    hasGames: known && n > 0, hasLive: known && live > 0, dimmed: known ? n === 0 : false, failed: !!failed, selected: key === sel, href: key === 'all' ? '#today' : '#today/' + key,
+  });
+  const byKey = {}; (t.pills || []).forEach((p) => { byKey[p.key] = p; });
+  out.pills = ['all', ...LEAGUE_ORDER].map((key) => {
+    if (key === 'unrivaled') return pill(key, unrN, unrLive, unrL && unrL.failed, unrKnown);
+    const p = byKey[key]; if (!p) return pill(key, 0, 0, false, key !== 'all');
+    const minus = key === 'wnba' && unrKnown; const n = (p.gameCount || 0) - (minus ? unrN : 0), live = (p.liveCount || 0) - (minus ? unrLive : 0);
+    return Object.assign(pill(key, n, live, p.failed, true), key === 'wnba' ? { wnbaIncludesUnrivaled: !unrKnown } : {});
+  });
 
   /* games: following first, then each league */
-  const include = (lk) => sel === 'all' || lk === sel || (sel === 'wnba' && lk === 'unrivaled');
+  const include = (lk) => sel === 'all' || lk === sel;
   const following = []; const leagues = [];
-  const lgs = (t.leagues || []).slice().sort((a, b) => LEAGUE_ORDER.indexOf(a.league) - LEAGUE_ORDER.indexOf(b.league));
+  const lgs = (t.leagues || []).slice().sort((a, b) => leagueRank(a.league) - leagueRank(b.league));
   for (const L of lgs) {
     if (!include(L.league)) continue;
     const rows = (L.games || []).map((g) => gameRow(g, ref)).filter(Boolean);

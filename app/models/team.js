@@ -117,3 +117,43 @@ function teamModel(t, opts) {
 
 export const team = memo(teamModel);
 export { whenOf };
+
+/** unrivaledTeam(answer, opts) takes RV.unrivaled({club}) and returns the team model's shape for an Unrivaled club, so the
+    team page draws a club like any team. Unrivaled has no conferences, polls, injuries, news or team statistics in its data;
+    `missing` says so. The roster's numbers are last season's Unrivaled averages (lastSeason). */
+export const unrivaledTeam = memo(function unrivaledTeamModel(u, opts) {
+  opts = opts || {}; const ref = basketballDay(opts.now);
+  const c = u && u.club;
+  const missing = { injuries: 'Unrivaled publishes no injury report.', news: 'No Unrivaled news feed.', stats: 'No team statistics in data/unrivaled.json.', boxScores: 'Unrivaled box scores: not in the source (parity X).' };
+  if (!c || !c.team) return { id: null, league: 'unrivaled', header: null, empty: true, error: (u && u.error) || null, missing: Object.assign(missing, { all: 'No club in this answer: ask RV.unrivaled({club}).' }) };
+  const team = teamOf(c.team, 'unrivaled');
+  const mine = (u.games || []).filter((g) => (g.home && g.home.id === team.id) || (g.away && g.away.id === team.id));
+  const oppText = (row) => { const isHome = row.home && row.home.id === team.id; const o = isHome ? row.away : row.home; return o ? 'vs ' + o.name : null; };
+  const schedule = mine.map((g) => { const row = gameRow(g, ref); const isHome = row.home && row.home.id === team.id; const us = isHome ? row.home : row.away, them = isHome ? row.away : row.home;
+    const won = row.isFinal ? !!us.winner : null; return Object.assign(row, { isHome, opponent: them, opponentText: oppText(row), resultText: row.isFinal && us.score != null ? (won ? 'W ' : 'L ') + us.score + '-' + them.score : null, won, monthText: row.start && row.start.ymd ? new Date(row.start.ymd + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' }) : null }); })
+    .sort((a, b) => a.sortMs - b.sortMs);
+  const live = schedule.find((g) => g.isLive) || null; const next = schedule.find((g) => g.isPre) || null; const lastG = schedule.filter((g) => g.isFinal).slice(-1)[0] || null;
+  const form = schedule.filter((g) => g.isFinal).slice(-5).reverse().map((g) => ({ id: g.id, href: g.href, letter: g.won ? 'W' : 'L', won: g.won, resultText: g.resultText, opponentText: g.opponentText }));
+  const st = (u.standings || []).find((r) => r.team && r.team.id === team.id) || null;
+  const stat = (p, k) => { const s = ((p.lastSeason && p.lastSeason.stats) || []).find((x) => x.key === k); return s || null; };
+  const roster = (c.players || []).map((p) => { const pl = playerOf(p, 'unrivaled'); const tx = (k) => { const s = stat(p, k); return s ? s.text || statText(s.value, s.unit) : null; };
+    return { player: pl, number: null, position: p.positionLabel || positionWord(p.position), heightText: heightText(p.height), weightText: null, ageText: null, classText: null, experienceText: null, college: null, hometown: null, rookie: false, injury: null,
+      rating: isNum(p.rating) ? p.rating : null, ratingText: isNum(p.rating) ? String(p.rating) : null, seasonLabel: p.lastSeason ? p.lastSeason.label : null,
+      stats: { gp: tx('gp'), pts: tx('pts'), reb: tx('reb'), ast: tx('ast'), min: tx('min'), stl: tx('stl'), blk: tx('blk'), fgPct: tx('fgPct'), tpPct: tx('tpPct'), ftPct: tx('ftPct') }, ptsValue: stat(p, 'pts') ? stat(p, 'pts').value : null }; })
+    .sort((a, b) => (b.rating || 0) - (a.rating || 0) || String(a.player.last).localeCompare(String(b.player.last)));
+  const leaders = ['pts', 'reb', 'ast'].map((k) => { const top = (c.players || []).filter((p) => stat(p, k) && isNum(stat(p, k).value)).sort((a, b) => stat(b, k).value - stat(a, k).value)[0];
+    return top ? { key: k, label: stat(top, k).label, player: playerOf(top, 'unrivaled'), valueText: stat(top, k).text, unit: 'num', basis: top.lastSeason ? top.lastSeason.label : null } : null; }).filter(Boolean);
+  if (!st) missing.standing = u.preseason ? 'The season has not started; no table yet.' : 'This club has no table row.';
+  return {
+    id: team.id, league: 'unrivaled', href: team.href,
+    header: { team, name: team.name, short: team.short, nickname: null, genderLabel: null, leagueLabel: 'Unrivaled', logo: team.logo, logoDark: team.logoDark, logoGuessed: false, color: team.color, altColor: team.altColor, followed: team.followed,
+      recordText: recordText(c.record), rank: c.rank || null, rankText: c.rank ? 'No. ' + c.rank + ' in RIVL power' : null, standingText: st ? ordinal(st.position) + ' in Unrivaled' : null, streakText: st && st.streak ? st.streak.text : null, conferenceText: null },
+    record: { text: recordText(c.record), homeText: null, roadText: null, neutralText: null, conferenceText: null, last10Text: null, streakText: st && st.streak ? st.streak.text : null },
+    standing: st ? { group: 'Unrivaled', position: st.position, positionText: ordinal(st.position), ofText: 'of ' + (u.standings || []).length, gamesBehindText: st.gamesBehind === '0' ? 'Leads' : st.gamesBehind ? st.gamesBehind + ' GB' : null, seedText: null, zone: null, clinch: null, text: ordinal(st.position) + ' in Unrivaled' } : null,
+    live, next: next ? Object.assign(next, { opponentText: oppText(next) }) : null, last: lastG, schedule, scheduleNextIndex: schedule.findIndex((g) => !g.isFinal), form,
+    roster, rosterNote: roster.length && roster[0].seasonLabel ? 'Numbers are from the ' + roster[0].seasonLabel + ' season.' : null, leaders, leadersPartial: false,
+    stats: { perGame: [], groups: [], ratings: null, rankBasis: null, ofText: null }, splits: [], injuries: [], news: [],
+    sections: [{ key: 'overview', label: 'Overview', available: true }, { key: 'schedule', label: 'Schedule', available: schedule.length > 0 }, { key: 'roster', label: 'Roster', available: roster.length > 0 }],
+    note: clean(u.note), updatedText: u.updatedAt ? u.updatedAt.text : null, empty: false, error: u.error || null, missing,
+  };
+});

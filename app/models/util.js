@@ -124,12 +124,30 @@ const REASONS = { "COACH'S DECISION": "Coach's decision", 'DNP-COACH\'S DECISION
 export const sentenceCase = (s) => { if (!s) return null; const t = REASONS[s] || s; return t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; };
 
 /* ---------------------------------------------------------------- teams and players */
+/* Unrivaled has its own pages in the old grammar (#unr/club|game|player/<id>); every other league uses the shared ones */
+const UNR = 'unrivaled';
 export const href = {
-  game: (lk, id) => `#game/${lk}/${id}`,
-  team: (lk, id) => `#team/${lk}/${id}`,
-  player: (lk, id) => `#player/${lk}/${id}`,
+  game: (lk, id) => (lk === UNR ? `#unr/game/${id}` : `#game/${lk}/${id}`),
+  team: (lk, id) => (lk === UNR ? `#unr/club/${id}` : `#team/${lk}/${id}`),
+  player: (lk, id) => (lk === UNR ? `#unr/player/${id}` : `#player/${lk}/${id}`),
   recruit: (gender, cls, slug) => `#recruit/${gender}/${cls}/${slug}`,
+  /** the Stats tab on a league pill. #stats/unrivaled and #today/unrivaled need 'unrivaled' in core/router.js LEAGUES. */
+  stats: (lk) => (!lk || lk === 'all' ? '#stats' : `#stats/${lk}`),
+  unrivaled: () => '#unr',
 };
+
+/* ---------------------------------------------------------------- leagues, as the pill row prints them */
+/** the pill row on every tab: All, NBA, WNBA, Men's college, Women's college, Unrivaled (fotmob-brief.md) */
+export const LEAGUE_ORDER = ['nba', 'wnba', 'ncaam', 'ncaaw', 'unrivaled'];
+export const LEAGUE_LABEL = { all: 'All', nba: 'NBA', wnba: 'WNBA', ncaam: "Men's college", ncaaw: "Women's college", unrivaled: 'Unrivaled' };
+export const leagueRank = (lk) => { const i = LEAGUE_ORDER.indexOf(lk); return i < 0 ? 99 : i; };
+/** {key, label, selected, href} for All plus every league; `tab` picks the address family (today or stats) */
+export function leaguePills(selected, tab) {
+  const sel = selected || 'all';
+  return ['all', ...LEAGUE_ORDER].map((key) => ({ key, label: LEAGUE_LABEL[key], selected: key === sel, href: tab === 'stats' ? href.stats(key) : key === 'all' ? '#today' : '#today/' + key }));
+}
+/** "0:23", "1:05" from seconds */
+export const clockText = (sec) => (isNum(sec) && sec >= 0 ? Math.floor(sec / 60) + ':' + String(Math.round(sec % 60)).padStart(2, '0') : null);
 /** a team as every screen prints it. `name` is the label to print (college: "Duke Men", "USC Women"). */
 export function teamOf(t, lk) {
   if (!t) return null;

@@ -165,3 +165,36 @@ export const playerShots = memo(function playerShotsModel(s, opts) {
     zones: (s.zones || []).map((z) => ({ zone: z.zone, label: z.label, text: z.made + '-' + z.attempts, pctText: isNum(z.pct) ? z.pct.toFixed(1) + '%' : null })),
   };
 });
+
+/** unrivaledPlayer(answer, opts) takes RV.unrivaled({player}) and returns the player model's shape for an Unrivaled
+    player. Unrivaled's data has last season's averages, a game log and a RIVL rating; no bio beyond height and position,
+    no injuries, no news. `wnbaHref` opens the same player's WNBA page (the source links her ESPN id). */
+const ULOG = [['min', 'MIN', 'num'], ['pts', 'PTS', 'num'], ['reb', 'REB', 'num'], ['ast', 'AST', 'num'], ['fg', 'FG', 'made-att'], ['tp', '3PT', 'made-att']];
+export const unrivaledPlayer = memo(function unrivaledPlayerModel(u, opts) {
+  const p = u && u.player;
+  const missing = { bio: 'Unrivaled lists height and position only (no age, college or hometown).', injuries: 'Unrivaled publishes no injury report.', news: 'No Unrivaled news feed.', career: 'One Unrivaled season in the data.', boxScores: 'Unrivaled box scores: not in the source (parity X); the log comes from the season file.' };
+  if (!p) return { id: null, league: 'unrivaled', identity: null, empty: true, error: (u && u.error) || null, missing: Object.assign(missing, { all: 'No player in this answer: ask RV.unrivaled({player}).' }) };
+  const who = playerOf(p, 'unrivaled'); const team = teamOf(p.club, 'unrivaled');
+  const stats = (p.lastSeason && p.lastSeason.stats) || [];
+  const byKey = {}; stats.forEach((s) => { byKey[s.key] = s; });
+  const columns = ULOG.map(([key, label, unit]) => ({ key, label, unit }));
+  const rows = (p.log || []).map((r) => { const isHome = r.home && team && r.home.id === team.id; const opp = teamOf(isHome ? r.away : r.home, 'unrivaled');
+    return { gameId: null, href: null, dayText: r.dateText || null, opponent: opp, opponentText: opp ? (isHome ? 'vs ' : '@ ') + opp.name : null, isHome, resultText: null, won: null, scoreText: null, cells: columns.map((c) => statText(r.stats && r.stats[c.key], c.unit)), line: [['pts', 'PTS'], ['reb', 'REB'], ['ast', 'AST']].filter(([k]) => r.stats && r.stats[k] != null).map(([k, l]) => statText(r.stats[k], 'num') + ' ' + l).join(', ') || null }; });
+  missing.results = 'The Unrivaled game log has the date, both clubs and her numbers, not the score or a game id.';
+  const facts = [['height', 'Height', heightText(p.height)], ['position', 'Position', p.positionLabel || positionWord(p.position)]].filter(([, , v]) => v).map(([key, label, text]) => ({ key, label, text }));
+  return {
+    id: p.id, league: 'unrivaled', href: who.href, wnbaHref: p.espnId ? href.player('wnba', p.espnId) : null,
+    identity: { player: who, name: who.name, first: who.first, last: who.last, initials: who.initials, number: null, position: p.positionLabel || positionWord(p.position), heightText: heightText(p.height), weightText: null, ageText: null, bornText: null, hometown: null, countryText: null,
+      school: null, collegeText: null, draftText: null, classText: null, experienceText: null, team, teamColor: team ? team.color : null, altColor: null, leagueLabel: 'Unrivaled', genderLabel: null,
+      photo: who.photo, hasPhoto: who.hasPhoto, photoGuessed: false, status: null, followed: who.followed || !!(team && team.followed), facts },
+    injury: null, injuries: [],
+    season: { label: p.lastSeason ? p.lastSeason.label : null, ranksLabel: null, gamesText: byKey.gp && isNum(byKey.gp.value) ? byKey.gp.value + ' games' : null,
+      main: MAIN.filter((k) => byKey[k] && byKey[k].value != null).map((k) => ({ key: k, label: byKey[k].label, long: byKey[k].long, text: byKey[k].text || statText(byKey[k].value, byKey[k].unit), rankText: null })),
+      averages: stats.map((s) => ({ key: s.key, label: s.label, long: s.long, text: s.text || statText(s.value, s.unit) })) },
+    rating: isNum(p.rating) ? { overall: p.rating, overallText: String(p.rating), scale: '40 to 99', position: null, summary: clean(u.note), early: false, traits: [] } : null,
+    live: null, next: null, lastGames: rows.slice(0, 5), gameLog: { columns, rows }, splits: { columns: [], rows: [], byOpponent: [] }, career: { columns: [], totalsColumns: [], seasons: [], overall: null },
+    awards: null, recruit: null, shotChart: { available: false, gamesText: null }, videos: [], news: [],
+    sections: [{ key: 'overview', label: 'Overview', available: true }, { key: 'gameLog', label: 'Game log', available: rows.length > 0 }],
+    updatedText: u.updatedAt ? u.updatedAt.text : null, empty: false, error: u.error || null, missing,
+  };
+});
