@@ -4049,7 +4049,7 @@ def r5_standings(browser):
         page.goto(BASE + '#game/nba/401909952')
         settle(page)
         tabs = page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .mh-tabs [role=tab]')].map(t => t.textContent.trim())")
-        check(tabs and tabs[-1] == 'Standings' and 'Lineup' in tabs and 'Summary' in tabs, tag + ' game: Standings is the last tab, Summary and Lineup kept (%s)' % tabs)
+        check(tabs and tabs[-2:] == ['Standings', 'Games'] and 'Lineup' in tabs and 'Details' in tabs, tag + ' game: Standings before Games (round 6 AC, Sofascore\'s order), Details and Lineup kept (%s)' % tabs)
         page.click('[data-child]:not([hidden]) .mh-tabs [role=tab]:has-text("Standings")')
         settle(page)
         page.wait_for_selector('[data-child]:not([hidden]) .sb-r')
