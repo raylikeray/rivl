@@ -38,7 +38,7 @@ main > section:focus { outline: none; }
 .livep.is-on { background: var(--go); color: var(--go-ink); box-shadow: none; }
 .livep.is-on .livep-d { background: currentColor; }
 .livep-n { opacity: .85; font-variant-numeric: tabular-nums; }
-[data-theme="dark"] .livep { background: var(--badge-bg); box-shadow: none; }
+[data-theme="dark"] .livep:not(.is-on) { background: var(--badge-bg); box-shadow: none; }
 
 /* ---- day tabs: Yesterday, Today, Tomorrow, and a picked day ---- */
 .days { display: flex; height: var(--tap); box-shadow: inset 0 calc(-1 * var(--hair)) var(--line); }
@@ -149,3 +149,4 @@ html.ss-on, html.ss-on body { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .ss-dim, .ss > .ss-sheet { transition: none; transform: none; }
 }
+.games .pills .pill.is-dim[aria-selected="true"] { color: var(--card); }

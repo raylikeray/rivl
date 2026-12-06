@@ -537,4 +537,72 @@ test('minor 9: a return date reads "out until ...", never "Back ..." after a bod
   ok(all.length >= 0);
 });
 
+/* ---------- round 4, stream A: Games view, day tabs, calendar, search chips ---------- */
+const R4 = await import('../today.js'); const R4S = await import('../search.js'); const { deep } = await import('../../tests/harness.js');
+test('r4 gamesView: no Following card, followed games lead their league, counts match the pills', () => {
+  const m = today(A.today, O); const v = R4.gamesView(m, {});
+  ok(!v.groups.some((g) => g.key === 'following'), 'no Following group');
+  const all = m.pills.find((p) => p.key === 'all');
+  eq(v.total, all.count, 'every game of the day is in a league card');
+  eq(v.liveCount, all.live, 'live count');
+  deep(v.pills.map((p) => p.label), ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW', 'Unrivaled'], 'pill labels');
+  const fol = m.groups.find((g) => g.key === 'following');
+  if (fol) fol.games.forEach((r) => { const g = v.groups.find((x) => x.key === r.league); ok(g, 'league card for a followed game'); ok(g.games.indexOf(r) < g.games.filter((x) => x.followed || x.home.followed || x.away.followed).length, 'followed game sorts first in ' + g.key); });
+  v.groups.forEach((g) => { if (g.games.length) eq(g.headText, g.games.length === 1 ? '1 game' : g.games.length + ' games', g.key + ' head'); ok(!/Following above/.test(g.note || ''), 'no note pointing at a Following card'); });
+});
+test('r4 gamesView: Live pill keeps only live games; with none live it names the next tip', () => {
+  const m = today(A.today, O); const v = R4.gamesView(m, { live: true });
+  ok(v.groups.length > 0 && v.groups.every((g) => g.games.length && g.games.every((r) => r.isLive)), 'only live games');
+  eq(v.groups.reduce((n, g) => n + g.games.length, 0), v.liveCount, 'as many as the pill says');
+  ok(v.groups.every((g) => /^\d+ live$/.test(g.headText)), 'heads say N live');
+  const T = copy(A.today); T.leagues.forEach((l) => { l.games = (l.games || []).filter((g) => g.status !== 'live'); });
+  const v2 = R4.gamesView(today(T, O), { live: true });
+  eq(v2.groups.length, 0, 'nothing live'); ok(v2.next && v2.next.isPre, 'the next game'); ok(/^Next tip is at \d{1,2}:\d\d [AP]M$/.test(v2.nextText), v2.nextText);
+  ok(/ (at|vs) /.test(v2.nextTitle), v2.nextTitle);
+  const first = today(T, O).groups.flatMap((g) => g.games).filter((r) => r.isPre && !r.timeTbd).sort((a, b) => a.sortMs - b.sortMs)[0];
+  eq(v2.next.id, first.id, 'it is the earliest tip');
+});
+test('r4 gamesView: a busy college day opens My teams, Top 25 and the five conferences; the rest is one More row', () => {
+  const T = copy(A.today); const L = T.leagues.find((l) => l.league === 'ncaam'); const base = L.games.slice();
+  const confs = ['2', '7', '8', '23', '4', '3', '29', '44', '62', '18', '12', '13'];
+  for (let i = 0; i < 36; i++) { const c = copy(base[i % base.length]); c.id = c.id + 'x' + i; [c.home, c.away].forEach((t) => { t.rank = null; t.followed = false; t.conferenceId = confs[i % confs.length]; }); c.followed = false; L.games.push(c); }
+  const m = today(T, O); const g = R4.gamesView(m, {}).groups.find((x) => x.key === 'ncaam');
+  ok(g.sections && g.more, 'sections and a More row');
+  const allowed = ['my', 'top25', 'conf:2', 'conf:7', 'conf:8', 'conf:23', 'conf:4'];
+  ok(g.sections.every((x) => allowed.includes(x.key)), 'open sections: ' + g.sections.map((x) => x.key));
+  deep(g.sections.map((x) => x.key), allowed.filter((k) => g.sections.some((x) => x.key === k)), 'in order');
+  ok(g.more.sections.every((x) => !allowed.includes(x.key)), 'the rest is behind More');
+  const shown = g.sections.reduce((n, x) => n + x.count, 0);
+  eq(shown + g.more.count, g.games.length, 'no game lost'); eq(g.more.label, `More games (${g.more.count})`);
+  eq(g.headText, `${shown} of ${g.games.length} shown`);
+  const open = R4.gamesView(m, { more: ['ncaam'] }).groups.find((x) => x.key === 'ncaam');
+  ok(open.more.open, 'opens'); eq(open.headText, g.games.length + ' games');
+});
+test('r4 dayTabs: three tabs with dates; a picked day is a fourth until Today', () => {
+  const now = O.now; const ref = R4.dateSwitch(null, now).items[1].ymd;
+  const t = R4.dayTabs(null, now); deep(t.map((x) => x.label), ['Yesterday', 'Today', 'Tomorrow']); ok(t[1].selected && t.every((x) => /^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+$/.test(x.sub)), 'dates under each');
+  const far = new Date(Date.parse(ref + 'T12:00:00Z') + 7 * 864e5).toISOString().slice(0, 10);
+  const t4 = R4.dayTabs(far, now); eq(t4.length, 4); ok(t4[3].selected && t4[3].extra && !t4[1].selected, 'the picked day is selected, last'); ok(/^[A-Z][a-z]{2} \d+$/.test(t4[3].label), t4[3].label);
+  const past = new Date(Date.parse(ref + 'T12:00:00Z') - 9 * 864e5).toISOString().slice(0, 10);
+  ok(R4.dayTabs(past, now)[0].extra, 'an earlier day sits first');
+});
+test('r4 monthGrid and calendarDays', () => {
+  const g = R4.monthGrid('2026-12', { today: '2026-12-05', selected: '2026-12-12', games: ['2026-12-01', '2026-12-02'], mine: new Set(['2026-12-02']), min: '2025-11-01', max: '2027-06-23' });
+  eq(g.title, 'December 2026'); eq(g.cells.length, 35); eq(g.cells[0].ymd, '2026-11-29'); ok(g.cells[0].off, 'November days are off');
+  const c = (d) => g.cells.find((x) => x.ymd === d);
+  ok(c('2026-12-05').today && c('2026-12-12').selected, 'today and the picked day');
+  ok(c('2026-12-01').games && !c('2026-12-01').mine && c('2026-12-02').mine && c('2026-12-02').games && !c('2026-12-03').games, 'dots');
+  eq(g.prev, '2026-11'); eq(g.next, '2027-01'); eq(R4.monthGrid('2027-06', { max: '2027-06-23' }).next, null, 'no month past the range');
+  eq(R4.monthGrid('2027-02', {}).cells.length, 28 + 7, 'February 2027 starts on a Monday: five weeks');
+  const d = R4.calendarDays({ today: '2026-12-05', scoreboards: [{ leagues: [{ calendar: ['2026-12-04T08:00Z', '2026-12-06T08:00Z'] }] }, { leagues: [{ calendar: [{ label: 'Week 1', startDate: '2026-09-01T07:00Z' }] }] }, null],
+    schedules: [{ schedule: [{ game: { id: '1', status: 'pre', start: { iso: '2026-12-09T00:30:00Z', ymd: '2026-12-08' } } }] }, null] });
+  ok(d.games.includes('2026-12-04') && d.games.includes('2026-12-06') && !d.games.includes('2026-09-01'), 'days from day lists only: ' + d.games);
+  eq(d.mine.length, 1, 'one followed day'); ok(d.games.includes(d.mine[0]), 'a followed day is a game day');
+});
+test('r4 search chips', () => {
+  deep(R4S.CHIPS.map((c) => c.label), ['All', 'Teams', 'Players', 'Games', 'Leagues']);
+  const gs = [{ key: 'teams', items: [1] }, { key: 'players', items: [1] }, { key: 'injuries', items: [1] }];
+  eq(R4S.filterGroups(gs, 'all').groups.length, 3); deep(R4S.filterGroups(gs, 'players').groups.map((g) => g.key), ['players']); eq(R4S.filterGroups(gs, 'games').groups.length, 0); eq(R4S.filterGroups(gs, 'games').label, 'Games');
+});
+
 run();
