@@ -10,18 +10,42 @@ import { openPlayerCard } from '../ui/components/quickcard.js';
 import * as ui from '../ui/components/index.js';
 import { hides } from '../core/spoiler.js';
 import { game as gameModel } from '../models/game.js';
+import { standingsBoard, groupsWith } from '../models/standings.js';
 
 export const title = 'Game';
 
-const S = { side: {}, period: 'all', scoring: false };
+const S = { side: {}, period: 'all', scoring: false, sbMode: {} };
 
 const LIVE_TABS = [['summary', 'Summary'], ['lineup', 'Lineup'], ['box', 'Box score'], ['plays', 'Plays'], ['shots', 'Shots'], ['stats', 'Team stats'], ['meetings', 'Head to head']];
 const PRE_TABS = [['preview', 'Preview'], ['lineup', 'Lineup'], ['meetings', 'Head to head']];
 
 function tabsFor(m) {
-  if (!m.isLive && !m.isFinal) return PRE_TABS.filter(([k]) => k !== 'lineup' || (!m.isOff && m.lineup.available)).map(([k, label]) => ({ key: k, label }));
+  const sb = standingsTab(m) ? [{ key: 'standings', label: 'Standings' }] : [];   // round 5, stream M: after the main tabs
+  if (!m.isLive && !m.isFinal) return PRE_TABS.filter(([k]) => k !== 'lineup' || (!m.isOff && m.lineup.available)).map(([k, label]) => ({ key: k, label })).concat(sb);
   const has = { lineup: m.lineup.available, box: m.box.available, plays: m.plays.count > 0, shots: !!m.shots, stats: m.teamStats.length > 0 };
-  return LIVE_TABS.filter(([k]) => has[k] !== false).map(([k, label]) => ({ key: k, label }));
+  return LIVE_TABS.filter(([k]) => has[k] !== false).map(([k, label]) => ({ key: k, label })).concat(sb);
+}
+
+/* ---------- Standings tab (round 5, stream M): Sofascore's board, the away team green and the home team blue ---------- */
+const SB_LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw'];
+const sideIds = (m) => [m.header.away, m.header.home].map((t) => (t && t.id != null ? String(t.id) : null));
+/* the tab shows for NBA and WNBA games, and for college games whose teams are in a conference table we hold */
+function standingsTab(m) {
+  if (!SB_LEAGUES.includes(m.league) || !m.header) return false;
+  const q = query('standings', m.league);
+  if (m.league === 'nba' || m.league === 'wnba') return true;
+  if (!q.data) return false;
+  const b = standingsBoard(q.data, {});
+  return !b.empty && groupsWith(b, sideIds(m).filter(Boolean)).length > 0;
+}
+function standingsSection(m, app) {
+  const q = query('standings', m.league);
+  if (!q.data) return q.status === 'error' ? ui.card({ title: 'Standings', body: ui.empty('Standings did not load') }) : ui.card({ title: 'Standings', body: ui.skeleton('list', 6) });
+  const b = standingsBoard(q.data, { mode: S.sbMode[m.league] });
+  if (b.empty) return ui.card({ title: 'Standings', body: ui.empty('No standings yet') });
+  const [a, h] = sideIds(m); const hi = {}; if (a) hi[a] = 'away'; if (h) hi[h] = 'home';
+  return ui.standingsBoard({ board: b, hi, groups: b.college ? groupsWith(b, [a, h].filter(Boolean)) : null, pills: !b.college,
+    onMode: (k) => { S.sbMode[m.league] = k; app.update(); } });
 }
 
 /* ---------- cards ---------- */
@@ -214,7 +238,7 @@ export function view(route, app) {
   const hg = Object.assign({ id }, h); const hid = hides(hg);
   const body = hid ? ui.card({ title: 'Score hidden', body: html`<p class="sc-hid">${ui.showScore(id)}</p>` })
     : sel === 'summary' ? summary(m) : sel === 'lineup' ? ui.lineupTab({ lineup: m.lineup }) : sel === 'preview' ? preview(m) : sel === 'box' ? box(m, app, route.params.player)
-    : sel === 'plays' ? plays(m, app) : sel === 'shots' ? shots(m, app) : sel === 'stats' ? teamStats(m) : headToHead(m);
+    : sel === 'plays' ? plays(m, app) : sel === 'shots' ? shots(m, app) : sel === 'stats' ? teamStats(m) : sel === 'standings' ? standingsSection(m, app) : headToHead(m);
   /* the header names the competition ("NBA Cup - Quarterfinals") and only a real playoff series; ESPN's regular season
      head to head ("MEM leads series 1-0") is said once, in Head to head */
   return html`<div class="gp">

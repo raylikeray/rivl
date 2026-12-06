@@ -21,3 +21,4 @@ export { dayTabs, dayRow } from './chrome.js';   // round 4, stream A; dayRow ro
 export { schedSwitch, schedFilter, schedRow, schedHead, seasonList, seasonCalendar, todayPill, playerGames, syncSchedule, forgetSchedule, schedTop } from './schedule.js';   // round 5, stream G
 export { starButton, favTile, addTile, favGrid, favRow, fwDays, todayPill as followTodayPill } from './following.js';   // round 5, stream H
 export { leagueHead, liveClock } from './games.js';   // round 5, stream J
+export { standingsBoard, sbCard, sbPills, sbRules } from './standingsboard.js';   // round 5, stream M
