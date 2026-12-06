@@ -3,6 +3,7 @@
 import * as prefs from './core/prefs.js';
 import { start } from './core/router.js';
 import { whenReady } from './core/data.js';
+import { markSeen } from './core/design.js';
 
 prefs.apply();
 prefs.watch();
@@ -24,4 +25,4 @@ const screens = {
 
 whenReady().catch((e) => console.error('[rivl] data layer failed to start:', e));
 start({ main: document.getElementById('main'), bar: document.getElementById('tabbar'), screens })
-  .then(() => { document.documentElement.dataset.ready = '1'; });
+  .then(() => { document.documentElement.dataset.ready = '1'; markSeen(); });

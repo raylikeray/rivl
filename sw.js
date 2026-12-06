@@ -3,8 +3,8 @@
    ESPN's feeds go network-first with a short leash: a fresh answer when there is one, the last good copy
    when the network is slow, down, or ESPN is throttling (429/5xx). Logos, headshots and fonts are cached
    on first sight and served from cache after that. */
-const VERSION = 'rivl-v519';
-const SHELL = `${VERSION}-shell`, DATA = 'rivl-data', MEDIA = 'rivl-media-2';   // feed copies and media outlive a version: the app reads the feed copies for a warm start
+const VERSION = 'rivl-v520';
+const SHELL = `${VERSION}-shell`, DATA = 'rivl-data', MEDIA = 'rivl-media-2', APP = 'rivl-app';   // feed copies and media outlive a version: the app reads the feed copies for a warm start
 const Q = `?v=${VERSION.replace(/^rivl-v/, '')}`;   // the same stamp index.html puts on its assets
 const SHELL_FILES = ['./', './index.html', ...['./app.css', './app.js', './views.js', './screens.js', './config.js', './js/core.js', './js/sim.js', './js/hub.js', './js/rating.js', './js/ask.js', './js/ask2.js', './js/stats.js', './js/recruit.js', './js/bracket.js', './js/unr.js', './more.js', './v27.css', './js/v27.js', './js/daily.js'].map(f => f + Q), './manifest.webmanifest', './img/mark.svg', './img/badge-96.png', './img/icon-192.png', './img/icon-512.png', './img/apple-touch-icon.png'];
 const FEED = /(^|\.)espn\.com$|\.workers\.dev$|(^|\.)wikipedia\.org$|(^|\.)wikidata\.org$/;   // the venue and official lookups answer from the last copy when the network is slow
@@ -16,7 +16,7 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    const keep = new Set([SHELL, DATA, MEDIA, 'rivl-meta']);
+    const keep = new Set([SHELL, DATA, MEDIA, APP, 'rivl-meta']);   // v520: the new app's saved copies (rivl-app) outlive a version
     for (const k of await caches.keys()) if (!keep.has(k) && k.startsWith('rivl-')) await caches.delete(k);
     await self.clients.claim();
     const cs = await self.clients.matchAll({ type: 'window' }); cs.forEach(c => c.postMessage({ type: 'rivl:updated', version: VERSION }));
@@ -39,6 +39,31 @@ self.addEventListener('message', e => { if (e.data && e.data.type === 'rivl:skip
 const stamp = async r => { const b = await r.clone().arrayBuffer(); const h = new Headers(); const ct = r.headers.get('content-type'); if (ct) h.set('content-type', ct); h.set('x-rivl-t', String(Date.now())); return new Response(b, { status: 200, headers: h }); };
 const withTimeout = (p, ms) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('timeout')), ms); p.then(v => { clearTimeout(t); res(v); }, err => { clearTimeout(t); rej(err); }); });
 
+const scoped = p => new URL(p, self.registration.scope).pathname;
+const APP_BARE = ['./config.js', './js/core.js', './js/rating.js'];
+function isApp(url) {
+  const p = url.pathname;
+  return p.startsWith(scoped('./app/')) || p.startsWith(scoped('./next/')) || (!url.search && APP_BARE.some(f => p === scoped(f)));
+}
+async function appFetch(req, url) {
+  const c = await caches.open(APP);
+  const nav = req.mode === 'navigate';
+  const inApp = url.pathname.startsWith(scoped('./app/'));
+  // a navigation is saved under its page without the query (app/, app/?fx=1 and app/index.html are one page); files by their address
+  const key = nav ? new URL(inApp ? './app/index.html' : url.pathname, self.registration.scope).href : req;
+  const saved = () => c.match(key).then(hit => hit || (nav && inApp ? c.match(new URL('./app/index.html', self.registration.scope).href) : null));
+  const net = fetch(req).then(r => { if (r.status === 200 && r.type === 'basic' && !r.redirected) c.put(key, r.clone()).catch(() => { }); return r; });
+  net.catch(() => { });
+  try {
+    // a slow network: the saved copy after 4 seconds when there is one, otherwise keep waiting for the network
+    const r = await Promise.race([net, new Promise(res => setTimeout(() => res(null), 4000))]);
+    if (r) { if (r.status < 500) return r; return (await saved()) || r; }   // a server error: the saved copy when there is one
+    return (await saved()) || await net;
+  } catch {
+    return (await saved()) || Response.error();
+  }
+}
+
 self.addEventListener('fetch', e => {
   const req = e.request; if (req.method !== 'GET') return;
   const url = new URL(req.url);
@@ -51,11 +76,13 @@ self.addEventListener('fetch', e => {
         catch { const hit = await c.match(key); return hit || new Response('', { status: 504, statusText: 'offline' }); } })());
       return;
     }
-    /* review of next/: the preview pages under next/ are not the app. Left to the rules below, opening one would save
-       its HTML as the app's own offline page (the navigate rule stores every navigation as ./index.html), and its
-       scripts and fixtures, which carry no version stamp, would be kept forever by the cache-first rule. They always
-       go to the network; an old copy is used only when the network fails. */
-    if (url.pathname.startsWith(new URL('./next/', self.registration.scope).pathname) || url.pathname.startsWith(new URL('./app/', self.registration.scope).pathname)) { e.respondWith(fetch(req).catch(() => caches.match(req).then(hit => hit || Response.error()))); return; }
+    /* v520: the new app (app/), the preview layer it loads (next/) and the engine files it loads without a version stamp
+       (config.js, js/core.js, js/rating.js with no query) go network first, and the last good copy of each is kept in
+       its own cache, rivl-app, so the new app opens offline after one online visit. A navigation under app/ is saved
+       only as app/index.html and falls back to it; nothing here ever writes the old app's offline page (./index.html)
+       or the shell cache: left to the rules below, opening app/ would save its HTML as the old app's offline page (the
+       navigate rule stores every navigation as ./index.html) and keep its unstamped files forever (the cache-first rule). */
+    if (isApp(url)) { e.respondWith(appFetch(req, url)); return; }
     // the app itself: cache first (files are versioned by their query string), the network fills gaps; navigations fall back to the shell
     if (req.mode === 'navigate') { e.waitUntil(prune()); e.respondWith((async () => { try { const r = await withTimeout(fetch(req), 4000); const c = await caches.open(SHELL); c.put('./index.html', r.clone()); return r; } catch { return (await caches.match('./index.html')) || (await caches.match('./')) || Response.error(); } })()); return; }
     e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => { if (r.ok) caches.open(SHELL).then(c => c.put(req, r.clone())); return r; })));

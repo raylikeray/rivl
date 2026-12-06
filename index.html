@@ -2,6 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* v520 design switch, before anything else loads: ?old=1 opens this (old) design and keeps it; a stored 'new' opens app/
+   with the same query and hash (app/core/router.js reads the old addresses). With nothing stored, the default in config.js
+   decides (next script). Offline, app/ opens only once it has opened here online (its saved copy). The rest of this page is
+   turned into hidden text so the old app never starts and nothing flashes. */
+(function(){var K='rivl:design',s=location.search,v;try{if(/[?&]old=1(&|$)/.test(s)){localStorage.setItem(K,'old');return}v=localStorage.getItem(K)}catch(e){return}
+window.__rivlGo=function(){try{if(navigator.onLine===false&&!localStorage.getItem('rivl:app-seen'))return}catch(e){return}location.replace('app/'+s+location.hash);document.documentElement.hidden=true;document.write('<plaintext hidden>')};
+if(v==='new')__rivlGo();else if(v!=='old')window.__rivlAsk=1})();</script>
+<script src="config.js?v=520"></script>
+<script>if(window.__rivlAsk&&window.RIVL_DEFAULT_DESIGN==='new')__rivlGo()</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>RIVL</title>
 <meta name="description" content="RIVL: basketball, one screen. NBA, WNBA and college basketball with live scores, standings, players and your teams first.">
@@ -31,8 +40,8 @@
 <link rel="preconnect" href="https://site.api.espn.com" crossorigin>
 <link rel="preconnect" href="https://a.espncdn.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=519">
-<link rel="stylesheet" href="v27.css?v=519">
+<link rel="stylesheet" href="app.css?v=520">
+<link rel="stylesheet" href="v27.css?v=520">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -84,21 +93,20 @@
   </div>
 </div>
 
-<script src="config.js?v=519"></script>
-<script src="js/core.js?v=519"></script>
-<script src="js/sim.js?v=519"></script>
-<script src="js/hub.js?v=519"></script>
-<script src="js/rating.js?v=519"></script>
-<script src="views.js?v=519"></script>
-<script src="screens.js?v=519"></script>
-<script src="js/unr.js?v=519"></script>
-<script src="js/ask.js?v=519"></script>
-<script src="js/ask2.js?v=519"></script>
-<script src="js/stats.js?v=519"></script>
-<script src="js/recruit.js?v=519"></script>
-<script src="js/bracket.js?v=519"></script>
-<script src="js/v27.js?v=519"></script>
-<script src="app.js?v=519"></script>
-<script src="more.js?v=519"></script>
+<script src="js/core.js?v=520"></script>
+<script src="js/sim.js?v=520"></script>
+<script src="js/hub.js?v=520"></script>
+<script src="js/rating.js?v=520"></script>
+<script src="views.js?v=520"></script>
+<script src="screens.js?v=520"></script>
+<script src="js/unr.js?v=520"></script>
+<script src="js/ask.js?v=520"></script>
+<script src="js/ask2.js?v=520"></script>
+<script src="js/stats.js?v=520"></script>
+<script src="js/recruit.js?v=520"></script>
+<script src="js/bracket.js?v=520"></script>
+<script src="js/v27.js?v=520"></script>
+<script src="app.js?v=520"></script>
+<script src="more.js?v=520"></script>
 </body>
 </html>

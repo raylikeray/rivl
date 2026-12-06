@@ -58,6 +58,11 @@
      the clock face — every game starts and ends inside one calendar day in every US zone, so which day a game belongs to
      does not move. Central is the fallback when the device will not say. */
   const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Chicago'; } catch (e) { return 'America/Chicago'; } })();
-  const out = { LEAGUES, SPORTS, ORDER, ESPN, DIRECT, PUSH, WORKER, TZ, SITE: 'RIVL', DATA: '/tipoff/data/' };
+  /* v520: which design opens at the normal link for someone who has not chosen: 'old' (this folder's app) or 'new' (app/).
+     A choice made in either app's Settings is kept under localStorage 'rivl:design' and wins over this. index.html reads
+     it in its first script, before anything else loads; ?old=1 in the address always opens the old design and keeps it. */
+  const RIVL_DEFAULT_DESIGN = 'old';
+  if (typeof module === 'undefined') root.RIVL_DEFAULT_DESIGN = RIVL_DEFAULT_DESIGN;
+  const out = { LEAGUES, SPORTS, ORDER, ESPN, DIRECT, PUSH, WORKER, TZ, SITE: 'RIVL', DATA: '/tipoff/data/', RIVL_DEFAULT_DESIGN, DESIGN_KEY: 'rivl:design' };
   if (typeof module !== 'undefined' && module.exports) module.exports = out; else root.HW = Object.assign(root.HW || {}, out);
 })(typeof globalThis !== 'undefined' ? globalThis : this);

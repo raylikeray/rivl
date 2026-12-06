@@ -8,6 +8,7 @@ import * as prefs from '../core/prefs.js';
 import * as follows from '../core/follows.js';
 import * as ui from '../ui/components/index.js';
 import { settings as settingsModel } from '../models/settings.js';
+import * as design from '../core/design.js';
 
 export const title = 'Settings';
 
@@ -68,6 +69,8 @@ export function view(route, app) {
     <header class="ph"><div class="nav">${ui.iconButton({ icon: 'back', label: 'Back', onClick: () => app.back() })}</div>
     <h1 class="ph-title">Settings</h1></header>
     <div class="stack">
+      ${ui.setCard({ icon: 'history', title: 'Design', sub: 'New RIVL is on', id: 'set-design',
+        body: html`<div>${ui.linkRow({ label: 'Use the old RIVL', sub: 'Your follows and theme come along', onClick: () => design.useOld() })}</div>` })}
       ${choiceCard(sec('look'), (k) => prefs.set('theme', k))}
       ${choiceCard(sec('league'), (k) => prefs.set('league', k))}
       ${followingCard(sec('following'))}

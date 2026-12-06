@@ -98,6 +98,19 @@ The old app's grammar, so bookmarks, shared links, push links and manifest short
 | `#recruit/<boys\|girls>/<year>/<slug>` | recruit |
 | `#unr`, `#unr/<club\|game\|player>/<id>` | unrivaled |
 | `#settings[/<cat>]` | settings |
+| `#teams`, `#players` (the old app's pickers), `#watch/<clip>` | search, watch |
+
+## The design switch (v520)
+
+The normal link (`/rivl/`) opens the old app or this one. One stored choice, `localStorage['rivl:design']` = `'new'` or
+`'old'`; with nothing stored, `RIVL_DEFAULT_DESIGN` in `../config.js` decides. The old `index.html`'s first script sends
+a `'new'` visitor here with the same query and hash (the routes above read every old address), hides the old page and
+stops it from starting. `?old=1` on the normal link never redirects and stores `'old'`. The old app's You page and
+Settings list have "Try the new RIVL"; this app's Settings has the Design card with "Use the old RIVL"
+(`core/design.js`). Follows, theme and recent searches use the same keys in both apps. Offline: `../sw.js` keeps this
+app, `../next/` and the engine files it loads without a stamp in the cache `rivl-app` (network first), and the old page
+only redirects while offline once this app has opened on the device (`rivl:app-seen`). `python3 tools/test_switch.py`
+checks all of it, including a v519 install updating.
 
 Behaviour: tab roots stay in the DOM (hidden when not shown). A child page belongs to the tab it was opened from and
 keeps that tab lit. Tapping another tab returns to where that tab was left. Tapping the active tab at its root scrolls to
@@ -125,6 +138,7 @@ From the repo root:
 node tools/lint.mjs app                 # design-system lint; exit 1 on any finding
 node --test tools/lint.test.mjs         # the lint's own tests
 python3 tools/test_unit.py              # renderer, router, data and follows unit tests in headless Chrome
+python3 tools/test_switch.py [-v]       # the design switch: redirects, ?old=1, Settings rows, carried follows and theme, offline, v519 update
 python3 tools/test_app.py [-v]          # flow test: every route as a deep link at 360/390/430, rapid taps, Back, scroll, zero console errors
 ```
 

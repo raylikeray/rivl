@@ -82,7 +82,19 @@
   });
   const vqRow = () => { const cur = store.get('v5:vq', 'auto');
     return `<div class="gl setlook"><div class="gr ni"><span class="sico" data-k="watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9.500 4.500 2.500-4.500 2.500z" fill="currentColor"/></svg></span><span class="gm"><b>Clip quality</b></span><div class="segc fit" role="radiogroup" aria-label="Clip quality">${[['auto', 'Auto'], ['always', 'Sharpest'], ['never', 'Saver']].map(([k, l]) => `<button class="${cur === k ? 'on' : ''}" data-act="vq" data-vq="${k}" role="radio" aria-checked="${cur === k}">${l}</button>`).join('')}</div></div></div><p class="vq27">Auto plays clips at full size on Wi-Fi and lighter on cellular. A full-size clip is about 20 MB.</p>`; };
-  V.rv27 = { on, vq: vqRow, miss(el, cls) { const p = el.parentNode; if (p) { p.className = (cls || 'ph27') + ' no27'; p.innerHTML = I.me; } },
+  /* v520: the design switch. The new RIVL (app/) shares follows, theme and recent searches with this app. The choice is
+     kept under localStorage 'rivl:design'; index.html's first script opens app/ when it is 'new', with the same hash. */
+  const DSVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M9 8.5h6M9 12h6M9 15.5h3.5"/></svg>';
+  const CHV = '<svg class="chev" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1.5 1.5 5 5-5 5"/></svg>';
+  const DLINE = 'Old RIVL is on. Follows carry over.';
+  const designRow = () => `<div class="gl"><a class="gr" href="app/" data-act="design-new"><span class="sico" data-k="design">${DSVG}</span><span class="gm wrap"><b>Try the new RIVL</b><span>${DLINE}</span></span>${CHV}</a></div>`;
+  const designCard = () => `<a class="yd27" href="app/" data-act="design-new"><span class="ydi27">${DSVG}</span><span class="ydt27"><b>Try the new RIVL</b><span>${DLINE}</span></span>${CHV}</a>`;
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-act="design-new"]'); if (!b || e.metaKey || e.ctrlKey) return; e.preventDefault();
+    try { localStorage.setItem('rivl:design', 'new'); } catch (err) { /* refused storage: open it once anyway */ }
+    location.replace('app/' + location.search + location.hash);
+  });
+  V.rv27 = { on, vq: vqRow, design: designRow, miss(el, cls) { const p = el.parentNode; if (p) { p.className = (cls || 'ph27') + ' no27'; p.innerHTML = I.me; } },
     row: () => `<div class="gl"><button class="gr ni sw" data-act="rv27" role="switch" aria-checked="${!on()}"><span class="sico" data-k="look"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.500 13.900 9l5.600 1.900-5.600 1.900L12 18.300l-1.900-5.500L4.500 10.900 10.100 9z"/></svg></span><span class="gm wrap"><b>Legacy design</b><span>Go back to the look RIVL had before. Switch it off any time.</span></span><span class="switch"></span></button></div>` };
 
   /* Watch opens the clips the app has today: For you when there is one, otherwise the league's biggest plays */
@@ -330,7 +342,7 @@
     let tab = store.get('v5:youtab', 'teams'); if (!YT.some(t => t[0] === tab)) tab = 'teams';
     const face = me.photo ? `<img src="${me.photo}" alt="">` : `<b>${esc((name || 'You').charAt(0).toUpperCase())}</b>`;
     const head = `<header class="yh27" style="${vars}"><div class="bn27${own ? ' ph' : ''}"${own ? ` style="background-image:url(${me.header})"` : ''}><u>${own ? '' : esc(letters)}</u><span class="hs27"></span><span class="hg27"></span><span class="hr27"></span><i></i></div><a class="ym27" href="#settings/menu" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></a><span class="yp27f">${face}</span><div class="ynm27"><h1 class="${nmCls(name || 'You')}">${esc(name || 'You')}</h1><p>${top ? `Top team · <b>${esc(top.t.short || top.t.name)}</b>` : 'No top team yet'}</p></div><button class="ye27" data-you="edit">Edit profile</button></header>`;
-    const counts = `<div class="yc27"><div><b>${list.length}</b><span>Teams</span></div><div><b>${nPl}</b><span>Players</span></div><div><b>${nLikes}</b><span>Likes</span></div></div><div class="ya27"><a href="#settings/following">Add a team</a><a href="#settings/following">Add a player</a></div>`;
+    const counts = `<div class="yc27"><div><b>${list.length}</b><span>Teams</span></div><div><b>${nPl}</b><span>Players</span></div><div><b>${nLikes}</b><span>Likes</span></div></div><div class="ya27"><a href="#settings/following">Add a team</a><a href="#settings/following">Add a player</a></div>${designCard()}`;
     const tabs = `<nav class="ytb27" aria-label="Your things">${YT.map(([k, l]) => `<button data-you="tab" data-tab="${k}" class="${k === tab ? 'on' : ''}" aria-pressed="${k === tab}">${l}</button>`).join('')}</nav>`;
     /* each part is repainted only when it changed (v487): tapping a tab or closing a league must not redraw the top, or your
        name and photo play their entrance again. The entrance runs once per visit; .once27 switches it off after that. */

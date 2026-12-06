@@ -80,6 +80,11 @@ export function checkRow({ label, sub = null, on = false, onPick = null, lead = 
     ${lead}<span class="ck-tx"><span class="ck-t">${label}</span>${sub ? html`<span class="ck-s">${sub}</span>` : nothing}</span>
     <span class=${'ck-c' + (on ? ' is-on' : '')} aria-hidden="true">${on ? glyph('check', { cls: 'gly' }) : nothing}</span></button>`;
 }
+/** linkRow({label, sub, onClick}): a row in a card that leaves the card (a caret at the end), such as the design switch. */
+export function linkRow({ label, sub = null, onClick = null }) {
+  return html`<button type="button" class="ck lk" @click=${onClick}><span class="ck-tx"><span class="ck-t">${label}</span>${sub ? html`<span class="ck-s">${sub}</span>` : nothing}</span>
+    <span class="lk-c" aria-hidden="true">${glyph('chevronRight', { cls: 'gly' })}</span></button>`;
+}
 /** toggle({label, sub, on, onToggle}): a row with the iOS switch (accent when on). */
 export function toggle({ label, sub = null, on = false, onToggle = null }) {
   return html`<label class="tg"><span class="ck-tx"><span class="ck-t">${label}</span>${sub ? html`<span class="ck-s">${sub}</span>` : nothing}</span>

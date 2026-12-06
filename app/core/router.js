@@ -12,6 +12,7 @@
      #recruit/<boys|girls>/<year>/<slug>
      #unr  #unr/<club|game|player>/<id>                           Unrivaled
      #settings[/<cat>]
+     #teams #players (the old app's pickers: Search)  #watch/<clip> (Watch)
    Anything else lands on Today.
 
    Behaviour: the four tab roots stay alive in the DOM (hidden when not shown), so a tab keeps its place, images and
@@ -55,6 +56,10 @@ export function parse(hash) {
   if (h === 'unr') return R('unrivaled');
   if ((m = h.match(/^unr\/(club|game|player)\/([a-z0-9-]+)$/))) return R('unrivaled', { kind: m[1], id: m[2] });
   if ((m = h.match(/^settings(?:\/([a-z]+))?$/))) return R('settings', { cat: m[1] });
+  /* the old app's other addresses (bookmarks, shared links, the design switch carrying the hash across): its team and
+     player pickers are Search here, a clip address is Watch, a venue page has no screen of its own (Games) */
+  if (h === 'teams' || h === 'players') return R('search');
+  if (/^watch\/./.test(h)) return R('watch');
   return R('today');
 }
 

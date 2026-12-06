@@ -620,6 +620,14 @@ html.rv27 body .approf .tpanel[data-pg="roster"] .aglp .v small{display:inline!i
 .yp27 .ya27{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 16px 0}
 .yp27 .ya27 a{height:42px;border-radius:999px;display:grid;place-items:center;background:var(--c27);color:var(--i27);font-size:14px;font-weight:600;text-decoration:none}
 .yp27 .ya27 a:active{transform:scale(.97)}
+.yp27 .yd27{display:flex;align-items:center;gap:12px;margin:10px 16px 0;padding:12px 14px;border-radius:18px;background:var(--s27);color:var(--i27);text-decoration:none}
+.yp27 .yd27:active{transform:scale(.98)}
+.yp27 .ydi27{flex:none;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:#FF2D55;color:#fff}
+.yp27 .ydi27 svg{width:17px;height:17px}
+.yp27 .ydt27{flex:1;min-width:0}
+.yp27 .ydt27 b{display:block;font-size:16px;font-weight:600;line-height:1.2}
+.yp27 .ydt27 span{display:block;margin-top:2px;font-size:13px;line-height:1.35;color:var(--i27c)}
+.yp27 .yd27 .chev{flex:none;width:8px;height:13px;color:var(--i27c)}
 .yp27 .ytb27{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));height:40px;margin:16px 16px 12px;padding:3px;box-sizing:border-box;border-radius:999px;background:var(--s27)}
 .yp27 .ytb27 button{min-width:0;padding:0;text-align:center;height:34px;border-radius:999px;font:500 14px/1 var(--f27);color:var(--i27b)}
 .yp27 .ytb27 button.on{background:var(--i27);color:var(--b27);font-weight:700}
