@@ -5425,11 +5425,12 @@ def r6_following(browser):
     # a video card opens the clip that was tapped, in Watch, playing
     for h in ['#player/nba/3945274/media', '#team/nba/13/media', '#league/nba/news']:
         page.goto(BASE + h); settle(page)
-        page.wait_for_selector('[data-child] a[href^="#watch/"] >> nth=2')
-        hrefs = page.evaluate("[...document.querySelectorAll('[data-child] a[href^=\"#watch\"]')].map(a => a.getAttribute('href'))")
+        V6 = '[data-child]:not([hidden]), main > section:not([hidden])'   # #league/<lk>/news is the Games tab's LEAGUES side (round 6 AA)
+        page.wait_for_selector(':is(%s) a[href^="#watch/"] >> nth=2' % V6)
+        hrefs = page.evaluate("[...document.querySelectorAll(':is(%s) a[href^=\"#watch\"]')].map(a => a.getAttribute('href'))" % V6)
         check(hrefs and all(re.match(r'^#watch/[A-Za-z0-9]+$', x) for x in hrefs), '%s %s: every video card links to its clip (%s)' % (t, h, hrefs[:3]))
         want = hrefs[2]
-        page.click('[data-child] a[href="%s"] >> nth=0' % want); page.wait_for_timeout(1500)
+        page.click(':is(%s) a[href="%s"] >> nth=0' % (V6, want)); page.wait_for_timeout(1500)
         w = page.evaluate("""(() => { const el = document.querySelector('section[data-tab=watch] .wp'); const slides = [...el.querySelectorAll('.wv')]; const on = el.querySelector('.wv.is-on'); const v = on && on.querySelector('video');
           return { hash: location.hash, idx: slides.indexOf(on), at: Math.round(el.scrollTop / (el.clientHeight || 1)), vid: v ? v.dataset.id : null, tab: [...document.querySelectorAll('#tabbar [aria-current=page]')].map(a => a.dataset.tab) }; })()""")
         check(w['hash'] == want and w['idx'] == w['at'] and w['vid'] == want.split('/')[1] and w['tab'] == ['watch'], '%s %s: the tapped clip shows and plays in Watch (%s)' % (t, h, w))
@@ -5446,7 +5447,7 @@ def r6_following(browser):
             box = a.bounding_box()
             check(a.get_attribute('href') == want and box and box['height'] >= 43.5, '%s %s: the header line links to %s, 44 px to tap (%s)' % (t, h, want, box))
             a.click(); settle(page)
-            check(state(page)['page'] == 'league' and page.evaluate('location.hash') == want, '%s %s: the link opens the league page' % (t, h))
+            check(state(page)['page'] in ('league', 'today') and page.evaluate('location.hash').startswith(want), '%s %s: the link opens the league (round 6 AA: the Games tab LEAGUES side)' % (t, h))
     # Settings My teams / My players
     page.goto(BASE + '#settings'); settle(page)
     links = page.evaluate("[document.querySelector('#set-teams').getAttribute('href'), document.querySelector('#set-players').getAttribute('href')]")
