@@ -810,7 +810,7 @@ def games_screens(browser, motion):
             check(not tr['small'] and not tr['dash'] and not tr['betting'], '%s %s: text rules (%s)' % (t, sec, tr))
         go(page, '#game/nba/401910203')
         tabs = page.evaluate("[...document.querySelectorAll('[data-child] .mh-tabs .tab')].map(e => e.textContent.trim())")
-        check(tabs == ['Preview', 'Head to head'], t + ' pregame tabs (%s)' % tabs)
+        check(tabs == ['Preview', 'Lineup', 'Head to head'], t + ' pregame tabs (%s)' % tabs)   # round 4: Lineup shows before tip (announced starters)
         check(page.evaluate("!!document.querySelector('[data-child] .mh-time')"), t + ' pregame: tip time in the header')
         names = page.evaluate("[...document.querySelectorAll('[data-child] .mh-name')].map(e => e.textContent.trim())")
         check(names == ['Thunder', 'Mavericks'], t + ' pregame header: away left, home right (%s)' % names)
@@ -1429,12 +1429,20 @@ def overlays_back(browser):
     settle(page)
     page.wait_for_timeout(300)
     s = page.evaluate(OVL)
-    check(s['open'] == 0 and s['page'] == 'search', tag + ' a link in the sheet closes it and opens the page: %r' % s)
+    page.wait_for_selector('.ss .ss-sheet')
+    ss = page.evaluate("document.querySelectorAll('.ss .ss-sheet').length")
+    check(s['open'] == 0 and ss == 1 and s['hash'] == '#following' and s['ov'] is not None, tag + ' Add teams and players: the Edit sheet closes and the Search sheet opens over Following: %r' % s)
     page.go_back()
     settle(page)
+    page.wait_for_timeout(300)
     s = page.evaluate(OVL)
-    check(s['open'] == 0 and s['hash'] == '#following', tag + ' Back from that page lands on Following, sheet closed: %r' % s)
+    ss = page.evaluate("document.querySelectorAll('.ss').length")
+    check(s['open'] == 0 and ss == 0 and s['hash'] == '#following' and s['ov'] is None, tag + ' Back closes Search and leaves Following with no sheet: %r' % s)
+    page.go_back()
+    settle(page)
+    check(page.evaluate(OVL)['hash'] != '#following' or page.evaluate(OVL)['open'] == 0, tag + ' the next Back does not bring the Edit sheet back')
     # the story viewer from the Following circles (moved from Games): Back, X, Go to game
+    go(page, '#today')   # a fresh entry, with no sheet left open by the checks above
     go(page, '#following')
     circle = page.locator('[data-tab=following] [aria-label="Story circles"] .sty').first
     circle.click()
@@ -2149,7 +2157,7 @@ def r3_data(browser):
     ctx.close()
 
 
-R4D_CARD = "export function openPlayerCard(league, id, seed) { window.__card = [league, String(id), !!(seed && seed.name), !!(seed && seed.team)]; }"
+R4D_CARD = "export function openPlayerCard(league, id, seed) { window.__card = [league, String(id), !!(seed && seed.name), !!(seed && seed.team)]; }\nexport function installPlayerCards() {}\nexport function quickCardView() { return null; }"
 
 
 def _lum(px):
@@ -2313,18 +2321,19 @@ def r4_game(browser):
             errors_clear(log, t)
             ctx.close()
 
-    # the quick card file missing: the tap falls back to the profile; colours: near-identical and bright teams
+    # the quick card cannot open (the module loads with no card in it; the app imports the file at start, so a missing
+    # file would stop the whole app, not only the card): the tap falls back to the profile; colours: near-identical and bright teams
     ctx = browser.new_context(viewport={'width': 390, 'height': 844}, reduced_motion='reduce')
     ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify('dark'))")
     log = []
     page = new_page(ctx, log)
-    page.route('**/ui/components/quickcard.js', lambda r: r.fulfill(status=404, body=''))
+    page.route('**/ui/components/quickcard.js', lambda r: r.fulfill(status=200, content_type='text/javascript', body='export const openPlayerCard = null;\nexport function installPlayerCards() {}\nexport function quickCardView() { return null; }'))
     page.goto(BASE + '#game/nba/401910201/lineup')
     settle(page)
     href = page.get_attribute('[data-child]:not([hidden]) .crt-half .pn >> nth=0', 'href')
     page.click('[data-child]:not([hidden]) .crt-half .pn >> nth=0')
     page.wait_for_function("location.hash.startsWith('#player/')", timeout=5000)
-    check(page.evaluate('location.hash') == href, '[r4 game] with no quick card file the tap opens the profile (%s)' % href)
+    check(page.evaluate('location.hash') == href, '[r4 game] with no quick card to open the tap opens the profile (%s)' % href)
     ctx.close()
     for theme in ['light', 'dark']:
         for name, frm, to in [('same colours', '"color":"#c8102e"', '"color":"#552583"'), ('a bright colour', '"color":"#c8102e"', '"color":"#fdb927"')]:
@@ -2663,8 +2672,18 @@ def r4_swipe(browser):
             page.evaluate('scrollTo(0, 0)')
             s = state(page)
             check(s['overflow'] <= 0, tag + ' no sideways overflow after swiping')
+        # the league pill row (shared with Games) is one row with no sideways scroll, down to 320
+        for h in ['#news', '#stats', '#watch']:
+            go(page, h)
+            page.wait_for_selector('main > section:not([hidden]) .pills--lg')
+            page.set_viewport_size({'width': 320, 'height': 844})
+            page.wait_for_timeout(350)
+            pr = page.evaluate("(() => { const e = document.querySelector('main > section:not([hidden]) .pills--lg'); const l = e.lastElementChild.getBoundingClientRect(); return { over: e.scrollWidth - e.clientWidth, right: Math.round(l.right), n: e.children.length, page: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()")
+            check(pr['n'] == 6 and pr['over'] <= 1 and pr['right'] <= 320 and pr['page'] <= 0, '%s %s %s league pills: six in one row, no sideways scroll at 320: %r' % (t, motion, h, pr))
+            page.set_viewport_size({'width': 390, 'height': 844})
+            page.wait_for_timeout(150)
         # a swipe that starts on a sideways scroller scrolls it and leaves the tab alone
-        for h, sel in [('#news', '.nw-pills .pills'), ('#stats', '.pills'), ('#player/nba/3945274', '.tabs')]:
+        for h, sel in [('#player/nba/3945274', '.tabs')]:
             go(page, h)
             page.wait_for_selector('main > section:not([hidden]) ' + sel)
             page.wait_for_timeout(300)

@@ -1,7 +1,7 @@
 /* Entry module. The engine (config.js, js/core.js, js/rating.js) and RV (next/vm.js) are classic deferred scripts that
    run before this module, so window.HW and window.RV exist here. ?fx=1 in the address answers from RV's fixtures. */
 import * as prefs from './core/prefs.js';
-import { start } from './core/router.js';
+import { start, closeOverlays } from './core/router.js';
 import { whenReady } from './core/data.js';
 import { markSeen } from './core/design.js';
 import { installPlayerCards } from './ui/components/quickcard.js';
@@ -34,7 +34,10 @@ document.addEventListener('click', (e) => {
   const a = e.target.closest && e.target.closest('a[href="#search"]');
   if (!a || a.target) return;
   e.preventDefault();
-  screens.search().then((m) => m.openSearch()).catch((err) => console.error('[rivl] search did not open:', err));
+  const open = () => screens.search().then((m) => m.openSearch()).catch((err) => console.error('[rivl] search did not open:', err));
+  /* a Search link inside a sheet (Following's Edit sheet: Add teams and players): that sheet closes first, so Back from
+     Search leaves the page with no sheet open */
+  if (a.closest('.ov, .ly')) closeOverlays(open); else open();
 }, true);
 
 /* index.html's first script set __rivlAway when 'old' is stored: the page is on its way to the old app, start nothing */

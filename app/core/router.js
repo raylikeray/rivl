@@ -307,6 +307,18 @@ export function openLayer(close) {
 }
 export const openLayers = () => layers.length;
 
+/** closeOverlays(then): close every open overlay and pop its history entry, then run then(). For a control inside an
+    overlay that opens another one (Add teams and players in the Edit sheet opens the Search sheet): the first closes,
+    the second takes its place, and Back from the second leaves the page with nothing open. */
+export function closeOverlays(then) {
+  const n = layers.length;
+  const onTop = n > 0 && (history.state || {}).ov === layers[n - 1].id;
+  closeLayers();
+  if (onTop) { skipPops += 1; afterPop.push(then); history.go(-n); }
+  else if (skipPops > 0) afterPop.push(then);
+  else then();
+}
+
 /** navigate('#team/nba/13') or navigate(route). opts.replace: rewrite the current entry instead of adding one.
     opts.tab: the tab a child page belongs to (default: the tab in use).
     Uses pushState, so the browser never jumps the page to the top before the scroll is saved. */
