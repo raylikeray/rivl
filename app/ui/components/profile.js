@@ -41,6 +41,10 @@ export function teamForm(items) {
     ${logo(f.opponent, 'table')}</a>`)}</div>`;
 }
 
+/* A row that leads somewhere is tappable across the whole row (audit r2 M9); a tap on the link itself is left to it. */
+const rowTap = (href) => (href ? (e) => { if (!e.target.closest('a')) location.hash = href.replace(/^#/, ''); } : null);
+const rowCls = (href) => 'tb-r' + (href ? ' is-link' : '');
+
 /** logTable({caption, columns:[{key,label}], rows:[{href, dayText, opponent, opponentText, resultText, won, cells}], keys})
     A game log: date and opponent pinned on the left, the result pill, then the numbers. keys picks columns. */
 export function logTable({ caption, columns, rows, keys = null }) {
@@ -48,7 +52,7 @@ export function logTable({ caption, columns, rows, keys = null }) {
   const res = rows.some((r) => r.resultText);
   return html`<div class="tbl tb gl"><div class="tbl-s" tabindex="0" role="region" aria-label=${caption}><table><caption class="vh">${caption}</caption>
     <thead><tr class="tb-h"><th scope="col" class="tb-name">Game</th>${res ? html`<th scope="col" class="gl-res">Result</th>` : nothing}${idx.map((i) => html`<th scope="col">${columns[i].label}</th>`)}</tr></thead>
-    <tbody>${rows.map((r) => html`<tr class="tb-r">
+    <tbody>${rows.map((r) => html`<tr class=${rowCls(r.href)} @click=${rowTap(r.href)}>
       <th scope="row" class="tb-name"><a class="gl-g" href=${r.href || null}>${logo(r.opponent, 'table')}<span class="gl-t"><span class="gl-o">${r.opponentText || ''}</span><span class="gl-d">${r.dayText || ''}</span></span></a></th>
       ${res ? html`<td class="gl-res">${r.resultText ? html`<span class=${'gl-p ' + (r.won ? 'fc--W' : 'fc--L')}>${r.resultText}</span>` : '-'}</td>` : nothing}
       ${idx.map((i) => html`<td>${r.cells[i] == null ? '-' : r.cells[i]}</td>`)}</tr>`)}</tbody></table></div></div>`;
@@ -58,7 +62,7 @@ export function logTable({ caption, columns, rows, keys = null }) {
 export function seasonTable({ caption, columns, rows, total = null }) {
   return html`<div class="tbl tb gl"><div class="tbl-s" tabindex="0" role="region" aria-label=${caption}><table><caption class="vh">${caption}</caption>
     <thead><tr class="tb-h"><th scope="col" class="tb-name">Season</th>${columns.map((c) => html`<th scope="col">${c.label}</th>`)}</tr></thead>
-    <tbody>${rows.map((r) => html`<tr class="tb-r"><th scope="row" class="tb-name"><a class="gl-g" href=${r.team && r.team.href ? r.team.href : null}>${logo(r.team, 'table')}<span class="gl-t"><span class="gl-o">${r.season}</span><span class="gl-d">${r.teamText || ''}</span></span></a></th>
+    <tbody>${rows.map((r) => html`<tr class=${rowCls(r.team && r.team.href)} @click=${rowTap(r.team && r.team.href)}><th scope="row" class="tb-name"><a class="gl-g" href=${r.team && r.team.href ? r.team.href : null}>${logo(r.team, 'table')}<span class="gl-t"><span class="gl-o">${r.season}</span><span class="gl-d">${r.teamText || ''}</span></span></a></th>
       ${r.cells.map((c) => html`<td>${c == null ? '-' : c}</td>`)}</tr>`)}</tbody>
     ${total ? html`<tbody><tr class="tb-r is-total"><th scope="row" class="tb-name">${total.label}</th>${total.cells.map((c) => html`<td>${c == null ? '-' : c}</td>`)}</tr></tbody>` : nothing}</table></div></div>`;
 }

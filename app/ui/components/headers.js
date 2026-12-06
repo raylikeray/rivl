@@ -4,7 +4,10 @@
 //   B  The same band with the player's photo standing on the tab row's top edge at the right (FotMob's transfer
 //      cards use the same cut-out); a team shows its logo large in the same place. Only a clean league render stands
 //      free (photo.js cutoutOk); a college photo keeps option A's circle.
-//   C  FotMob's scrolled state as the resting state: name in the nav row with a small logo, tabs straight under it.
+//   C  FotMob's scrolled state as the resting state: name in the nav row with a small logo, tabs straight under it. Under
+//      the name sits the same second line as A and B (the team chip's logo and name, or the team's record line), so
+//      nothing A and B show above the fold is lost; a long name wraps to two lines and the row grows.
+//   Team B: the logo stands large and whole at the right, where a player's photo stands (no faint cropped watermark).
 // All three are in the markup; html.hdr-a / hdr-b / hdr-c picks one in CSS, so switching needs no repaint.
 import { html, nothing } from '../../core/html.js';
 import { teamStyle } from '../../ui/color.js';
@@ -14,10 +17,10 @@ import { navBar, tabRow, followButton } from './chrome.js';
 import { avatar } from './avatar.js';
 import { glyph } from './glyphs.js';
 
-export function bandShell({ team, title, ident, side = nothing, small, tabs, selected, onPick, following, onFollow, back, noFollow = false }) {
+export function bandShell({ team, title, ident, side = nothing, small, cline = nothing, tabs, selected, onPick, following, onFollow, back, noFollow = false }) {
   const fb = noFollow ? nothing : followButton({ following, onToggle: onFollow, name: title, kind: 'band' });
   return html`<header class="band tc" style=${teamStyle(team)}>
-    <div class="band-c">${navBar({ back, title: html`${small}<span>${title}</span>`, actions: [{ icon: 'bell', label: 'Notifications', onClick: () => {} }], trailing: fb })}</div>
+    <div class="band-c">${navBar({ back, title: html`${small}<span class="band-cn">${title}</span>`, actions: [{ icon: 'bell', label: 'Notifications', onClick: () => {} }], trailing: fb })}${cline}</div>
     <div class="band-ab">${navBar({ back, actions: [{ icon: 'bell', label: 'Notifications', onClick: () => {} }], trailing: fb })}
       <div class="band-id">${ident}</div>${side}</div>
     ${tabRow(tabs, selected, { onPick, onBand: true })}
@@ -29,6 +32,7 @@ export function teamHeader({ team, line = null, sections = [], selected = null, 
   const name = teamName(team);
   return bandShell({ team, title: name, back, following, onFollow, tabs: sections, selected, onPick,
     small: logo(team, 'xs', { onTeam: true, darkBand: true }),
+    cline: line ? html`<span class="band-cl">${line}</span>` : nothing,
     ident: html`${logo(team, 'band', { onTeam: true, darkBand: true })}<div class="band-t"><h1 class="band-name">${name}</h1>${line ? html`<p class="band-sub">${line}</p>` : nothing}</div>`,
     side: html`<span class="band-big" aria-hidden="true">${logo(team, 'big', { onTeam: true, darkBand: true })}</span>` });
 }
@@ -38,6 +42,7 @@ export function playerHeader({ player, team, sections = [], selected = null, onP
   const n = player.name;
   return bandShell({ team, title: n.full, back, following, onFollow, tabs: sections, selected, onPick,
     small: avatar(player, team, 'xs'),
+    cline: team ? html`<span class="band-cl">${logo(team, 'xs', { onTeam: true, darkBand: true })}<span>${teamName(team)}</span></span>` : nothing,
     ident: html`<span class="band-av">${avatar(player, team, 'l', { ring: true })}</span><div class="band-t"><h1 class="band-name">${n.full}</h1>
       <p class="band-chip">${logo(team, 'xs', { onTeam: true, darkBand: true })}<span>${teamName(team)}</span></p></div>`,
     side: cutoutOk(player.photo) ? html`<span class="band-photo photo" aria-hidden="true"><img class="shot" src=${player.photo} alt="" width="600" height="436"
