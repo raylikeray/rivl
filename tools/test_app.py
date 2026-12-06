@@ -294,7 +294,16 @@ def stats_search_settings(browser, motion):
     page.goto(BASE + '#stats')
     settle(page)
     page.wait_for_selector('[data-tab=stats] .tp')
-    check(page.evaluate("document.querySelectorAll('[data-tab=stats] .tp-s').length") >= 4, tag + ' Stats All shows a Top players card per league')
+    # round 5 B: the first league is asked for at once, the others one at a time when the browser is idle; wait for
+    # all four leagues (NBA, WNBA, NCAAM, NCAAW) to arrive, then require a card for each
+    TP_TITLES = "[...document.querySelectorAll('[data-tab=stats] .tp-s')].map(t => t.closest('.card').getAttribute('aria-label'))"
+    WANT = ['NBA', 'WNBA', "Men's college", "Women's college"]
+    try:
+        page.wait_for_function("((want) => { const t = %s; return want.every(w => t.includes(w)); })(%r)" % (TP_TITLES, WANT), timeout=15000)
+    except Exception:
+        pass
+    got = [w for w in WANT if w in page.evaluate(TP_TITLES)]
+    check(got == WANT, tag + ' Stats All shows a Top players card per league (%s)' % got)
     page.click('[data-tab=stats] .pill:has-text("NBA")')
     settle(page)
     check(state(page)['hash'] == '#stats/nba', '%s the NBA pill opens #stats/nba (%s)' % (tag, state(page)['hash']))
