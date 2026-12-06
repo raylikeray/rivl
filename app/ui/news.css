@@ -75,8 +75,10 @@
   .wp:focus-visible { outline-offset: calc(-1 * var(--focus-w)); }
   .wv { position: relative; height: var(--full); overflow: hidden; scroll-snap-align: start; scroll-snap-stop: always; background: var(--video-bg); }
   .wv-poster, .wv-slot, .wv-slot .vid { position: absolute; inset: var(--s0); width: var(--full); height: var(--full); }
-  .wv-poster { object-fit: contain; }   /* a poster is the broadcast frame: the whole picture, letterboxed (M5) */
-  .wv--wide .wv-poster, .vid.is-wide, .sv-slot.is-wide .vid { object-fit: contain; }
+  /* round 5: on Watch every clip fills the screen from its first frame, poster and video alike; only talk clips
+     (models/watch.js clipItem fit) show the whole wide picture. The story viewer keeps wide clips whole. */
+  .wv-poster { object-fit: cover; }
+  .wv--talk .wv-poster, .wv--talk .vid, .sv-slot.is-wide .vid { object-fit: contain; }
   .vid { object-fit: cover; background: transparent; display: block; }
   .wv-slot .vid, .sv-slot .vid { position: absolute; inset: var(--s0); width: var(--full); height: var(--full); }
   .wv::after { content: ""; position: absolute; inset: auto var(--s0) var(--s0); height: 40%; background: var(--wv-scrim-b); pointer-events: none; }

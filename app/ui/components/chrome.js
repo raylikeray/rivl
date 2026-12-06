@@ -47,7 +47,7 @@ export function gamesBar({ title = null, live = null, onCalendar = null, setting
 /** dayTabs({items:[{key, label, sub, selected, long}], onPick}): Yesterday, Today, Tomorrow with the date under each, and
     a fourth label for a day picked in the calendar (models/today.js dayTabs). */
 export function dayTabs({ items, onPick = null }) {
-  return html`<div class="days" role="tablist" aria-label="Day">${items.map((d) => key(d.key, html`
+  return html`<div class="days" role="tablist" aria-label="Day" ?data-pager=${!!onPick}>${items.map((d) => key(d.key, html`
     <button type="button" role="tab" class="day" data-day=${d.key} aria-selected=${d.selected ? 'true' : 'false'} aria-label=${d.label + ', ' + d.long}
       @click=${onPick ? () => onPick(d.key) : null}><span class="day-l">${d.label}</span><span class="day-s">${d.sub}</span></button>`))}</div>`;
 }

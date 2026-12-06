@@ -58,14 +58,21 @@ export function basketballDay(nowMs) {
 const noonUTC = (ymd) => new Date(ymd + 'T12:00:00Z');
 const U = (o) => Object.assign({ timeZone: 'UTC' }, o);
 /** a calendar day, by itself: {ymd, weekday "Sat", short "Dec 5", day ("Today", "Tomorrow", "Yesterday", "Sat, Dec 5"), long "Saturday, December 5"} */
+const dayFmt = {};
+const DF = (k, o) => dayFmt[k] || (dayFmt[k] = new Intl.DateTimeFormat('en-US', U(o)));
+const dayMemo = new Map();
 export function dayOf(ymd, ref) {
   if (!ymd) return null;
+  const k = ymd + '|' + (ref || ''); const hit = dayMemo.get(k); if (hit) return Object.assign({}, hit);
   const d = noonUTC(ymd); const sameYear = !ref || ymd.slice(0, 4) === ref.slice(0, 4);
-  const weekday = d.toLocaleDateString('en-US', U({ weekday: 'short' }));
-  const short = d.toLocaleDateString('en-US', U(Object.assign({ month: 'short', day: 'numeric' }, sameYear ? {} : { year: 'numeric' })));
-  const long = d.toLocaleDateString('en-US', U(Object.assign({ weekday: 'long', month: 'long', day: 'numeric' }, sameYear ? {} : { year: 'numeric' })));
+  const weekday = DF('wd', { weekday: 'short' }).format(d);
+  const short = (sameYear ? DF('md', { month: 'short', day: 'numeric' }) : DF('mdy', { month: 'short', day: 'numeric', year: 'numeric' })).format(d);
+  const long = (sameYear ? DF('long', { weekday: 'long', month: 'long', day: 'numeric' }) : DF('longy', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })).format(d);
   const relative = !ref ? null : ymd === ref ? 'Today' : ymd === addDays(ref, 1) ? 'Tomorrow' : ymd === addDays(ref, -1) ? 'Yesterday' : null;
-  return { ymd, weekday, short, long, relative, day: relative || weekday + ', ' + short };
+  const out = { ymd, weekday, short, long, relative, day: relative || weekday + ', ' + short };
+  if (dayMemo.size > 2000) dayMemo.clear();
+  dayMemo.set(k, out);
+  return Object.assign({}, out);
 }
 /** a moment from an RV `when` (or an ISO string): {iso, ymd, day, short, weekday, time ("7:30 PM" or null), timeText
     ("7:30 PM" or "Time TBD"), text ("Today, 7:30 PM"), ms}. A time ESPN has not set keeps RV's own day (Eastern), with no time. */

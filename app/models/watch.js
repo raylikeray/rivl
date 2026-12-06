@@ -3,7 +3,7 @@
    watch(answer, opts) takes RV.watch({feed, limit, page}) and returns the full-screen highlights feed:
      {feed, feeds:[{key, label, selected}], items:[item], total, nextPage, empty, error, updatedText, missing}
    item: {id, clip (RV's clip, for the player: RV.fmt.clipSource(clip) picks the file), title, poster, duration,
-          durationText ("0:23"), orientation ('upright' | 'wide'), upright, league, leagueLabel, team (the team the clip
+          durationText ("0:23"), orientation ('upright' | 'wide'), upright, fit ('cover' | 'contain': contain only for talk clips), talk, league, leagueLabel, team (the team the clip
           is about: see subjectTeam; null when that cannot be told), teams, players, gameId, gameHref, dayText, timeText,
           seen, followed (the clip's own team, a followed player in it, or a followed team's game reel), big}
    opts: {seen: Set or array of clip ids already watched, now}
@@ -72,6 +72,7 @@ export function subjectTeam(c, teams) {
   return null;
 }
 
+const TALK_TITLE = /\b(interview|press conference|presser|news conference|post-?game|pre-?game|media day|speaks|talks|discuss(es)?|reacts?|sits down|breaks down|panel|podcast|on what|explains|weighs in|addresses)\b/i;
 export function clipItem(c, ref, seen) {
   const teams = (c.teams || []).map((t) => teamOf(t, c.league)).filter((t) => t && t.name);
   const players = (c.players || []).map((p) => playerOf(p, c.league)).filter((p) => p && p.name);
@@ -79,7 +80,13 @@ export function clipItem(c, ref, seen) {
   const play = !c.kind || c.kind === 'play';
   const upright = !!(c.vertical || c.mp4Vertical || (c.sources || []).some((s) => s.shape === 'upright'));
   const w = whenOf(c.at, ref);
+  /* round 5: how the clip sits on the screen is decided here, from the clip's own data, before it is ever shown.
+     Everything fills the screen (cover) from its first frame, poster included. Only studio talk stays whole and
+     letterboxed: a clip ESPN files as an interview, analysis, feature, press conference, sound or show (RV: kind 'talk'),
+     or one whose title says so (TALK_TITLE). A play that only comes as a wide file is cropped to fill, not letterboxed. */
+  const talk = c.kind === 'talk' || TALK_TITLE.test(c.title || '');
   return {
+    fit: talk ? 'contain' : 'cover', talk,
     id: c.id, clip: c, title: clean(c.title), poster: c.poster || null, duration: c.duration || null, durationText: clockText(c.duration),
     orientation: upright ? 'upright' : 'wide', upright, league: c.league || null, leagueLabel: LEAGUE_LABEL[c.league] || null,
     team, teams, players, gameId: c.gameId || null, gameHref: c.gameId && c.league ? href.game(c.league, c.gameId) : null,

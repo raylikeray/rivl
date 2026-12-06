@@ -24,7 +24,7 @@ const hide = (e) => { e.currentTarget.hidden = true; };
 /** watchSlide(item, {index, active, onTap}): one clip: poster, the player slot, title, team, a link to the game. */
 export function watchSlide(it, { index, active = false, onTap = null }) {
   const team = it.team;
-  return html`<article class=${'wv' + (it.upright ? ' wv--up' : ' wv--wide') + (active ? ' is-on' : '')} data-i=${index} aria-label=${it.title}>
+  return html`<article class=${'wv' + (it.upright ? ' wv--up' : ' wv--wide') + (it.fit === 'contain' ? ' wv--talk' : ' wv--cover') + (active ? ' is-on' : '')} data-i=${index} aria-label=${it.title}>
     ${it.poster ? html`<img class="wv-poster" src=${it.poster} alt="" decoding="async" loading=${index < 2 ? 'eager' : 'lazy'} @error=${hide}>` : nothing}
     <div class="wv-slot"></div>
     <button class="wv-tap" type="button" aria-label="Play or pause" @click=${onTap}></button>

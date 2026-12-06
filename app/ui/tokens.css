@@ -297,6 +297,9 @@
     --set-indigo: #5B5BD6; --set-grey: #8E8E93; --set-orange: #C96A12; --set-green: #17964A; --set-blue: #1F7FD1; --set-red: #D8413A;
     --set-yellow: #B98200; --set-pink: #C2318A; --set-purple: #7B4BE0; --set-teal: #0A8F6A;
     --swipe-shift: 6%; --d-swipe: 180ms;
+    /* round 5, stream B: page slide (FotMob: about 280 ms, decelerating), tab fade, pager snap, sheet drag */
+    --d-nav: 280ms; --d-tab: 120ms; --ease-nav: cubic-bezier(.2, .8, .2, 1); --nav-under: -24%; --nav-dim: .55; --nav-in: 100%; --tab-from: .4;
+    --d-snap: 240ms; --ease-snap: cubic-bezier(.22, 1, .36, 1); --ink-w: 100px; --z-pager: 5;
   }
 }
 /* Round 4, stream A: shell (bottom bar, search sheet, calendar) and Games (top bar, day tabs, league pills, cards) */

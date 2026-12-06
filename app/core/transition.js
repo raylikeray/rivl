@@ -31,14 +31,39 @@ export function skip() {
   if (t) { try { t.skipTransition(); } catch (e) { /* already done */ } }
 }
 
+/* Round 5: how each kind of navigation moves (copied from FotMob, measured in Ray's recording):
+     push   the new page slides in from the right over the list, which shifts a little left and dims (--d-nav, decelerating)
+     pop    the page slides back out to the right and the list comes back from the left
+     tab    bottom tabs: no slide. The new tab is drawn in the same task as the tap and fades up quickly (--d-tab)
+     swap   a section of the same page: drawn at once, no motion here (core/swipe.js moves the panes)
+   Push and pop use a view transition, so both pages are pictures moved by the compositor (transform and opacity only,
+   smooth while the main thread is busy shaping data). Tabs and swaps skip it: its capture costs a frame before anything
+   new shows. With reduced motion everything is drawn at once. */
+let tabTimer = 0;
+function fadeTab(root, my) {
+  root.dataset.nav = 'tab';
+  clearTimeout(tabTimer);
+  return new Promise((res) => {
+    const done = () => { clearTimeout(tabTimer); if (my === seq) delete root.dataset.nav; res(); };
+    const sec = document.querySelector('main > section:not([hidden])');
+    if (sec) sec.addEventListener('animationend', (e) => { if (e.target === sec) done(); }, { once: true });
+    tabTimer = setTimeout(done, 260);
+  });
+}
+
 export function swap(type, update, opts) {
   const my = ++seq;
   skip();
   const root = document.documentElement;
+  if (root.dataset.nav) delete root.dataset.nav;
   const uaAnimated = !!(opts && opts.uaAnimated);
-  if (type === 'none' || uaAnimated || !canAnimate()) {
+  if (type === 'none' || type === 'swap' || uaAnimated || !canAnimate()) {
     safe(update);
     return Promise.resolve();
+  }
+  if (type === 'tab') {
+    safe(update);
+    return fadeTab(root, my);
   }
   root.dataset.nav = type;
   let t;
