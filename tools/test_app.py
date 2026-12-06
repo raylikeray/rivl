@@ -2428,23 +2428,17 @@ def r4_player(browser):
         page = new_page(ctx, log)
         page.goto(BASE + '#player/nba/3945274')
         settle(page); page.wait_for_timeout(400)
-        h = page.evaluate("""(() => { const c = document.querySelector('[data-child]:not([hidden])'); const p = c.querySelector('.pha'); if (!p) return null;
-          const r = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height }; };
-          const tx = r(p.querySelector('.pha-tx')), foot = r(p.querySelector('.pha-foot')), id = r(p.querySelector('.pha-id'));
-          const chip = p.querySelector('.pha-chip'); const cut = p.querySelector('.pha-cut img');
-          return { fn: p.querySelector('.pha-fn').textContent, ln: p.querySelector('.pha-ln').textContent, meta: p.querySelector('.pha-meta').textContent, big: p.querySelectorAll('.pha-big').length,
-            chip: chip.textContent.trim(), chipHref: chip.getAttribute('href'), stats: [...p.querySelectorAll('.pha-qs div')].map((d) => d.querySelector('dt').textContent + ' ' + d.querySelector('dd').textContent),
-            tabs: [...p.querySelectorAll('[role=tab]')].map((t) => t.textContent.trim()), cut: !!cut && !cut.hidden, cutRight: cut ? r(cut.parentNode).l > innerWidth * 0.3 : false,
-            cutOnEdge: cut ? Math.abs(r(cut.parentNode).b - id.b) < 1 : false, txIn: tx.b <= foot.t + 1 && tx.r <= innerWidth, bg: getComputedStyle(p).backgroundImage, ink: getComputedStyle(p).color,
-            follow: !!p.querySelector('.fb--band'), over: document.documentElement.scrollWidth - document.documentElement.clientWidth, old: c.querySelectorAll('.band').length }; })()""")
+        # round 5 O: Option A gave way to Sofascore's dark header (r5_player_team checks it in full); here the same facts
+        h = page.evaluate("""(() => { const c = document.querySelector('[data-child]:not([hidden])'); const p = c.querySelector('.sh'); if (!p) return null;
+          const sub = p.querySelector('.sh-sub'), ph = p.querySelector('.sh-ph');
+          return { name: p.querySelector('.sh-name').textContent, chip: sub.textContent.trim(), chipHref: sub.getAttribute('href'), tabs: [...p.querySelectorAll('[role=tab]')].map((t) => t.textContent.trim()),
+            star: !!p.querySelector('.sh-star'), ph: !!ph && !ph.classList.contains('is-ini'), ink: getComputedStyle(p).color,
+            over: document.documentElement.scrollWidth - document.documentElement.clientWidth, old: c.querySelectorAll('.band, .pha').length }; })()""")
         where = '%s %d %s' % (tag, w, scheme)
-        check(h and h['fn'] == 'Luka' and h['ln'] == 'Doncic' and h['meta'] == 'Guard · #77' and h['big'] == 0, where + ' header: first name small, last name large, position and number, no ghosted number (round 5): %r' % h)
-        check(h['chip'] == 'Los Angeles Lakers' and h['chipHref'] == '#team/nba/13', where + ' team chip leads to the team')
-        check(h['stats'] == ['PTS 36.3', 'REB 6.6', 'AST 7.9', 'FG% 45.8'], where + ' season line in the band: %r' % h['stats'])
-        check(h['tabs'][:4] == ['Profile', 'Games', 'Stats', 'Career'] and h['follow'], where + ' tabs and Follow in the band')
-        check(h['cut'] and h['cutRight'] and h['cutOnEdge'], where + ' the cut-out stands at the right on the strip\'s top edge')
-        check('gradient' in h['bg'] and h['ink'] == 'rgb(255, 255, 255)', where + ' the band is the team colour in this theme too (%s)' % h['bg'][:60])
-        check(h['txIn'] and h['over'] <= 0 and h['old'] == 0, where + ' nothing clipped or overflowing')
+        check(h and h['name'] == 'Luka Doncic' and h['chip'] == 'Los Angeles Lakers' and h['chipHref'] == '#team/nba/13', where + ' header: name, team line leads to the team: %r' % h)
+        check(h['tabs'] == ['Season', 'Games', 'Career', 'Media', 'Info'] and h['star'] and h['ph'], where + ' tabs, star and the photo in the header')
+        check(h['ink'] == 'rgb(255, 255, 255)' and h['over'] <= 0 and h['old'] == 0, where + ' white ink on the slate, nothing overflowing')
+        go(page, '#player/nba/3945274/info'); page.wait_for_timeout(400)
         # traits
         t = page.evaluate("""(() => { const c = document.querySelector('[data-child]:not([hidden]) .trc'); if (!c) return null; const b = c.getBoundingClientRect(); const s = c.querySelector('svg').getBoundingClientRect();
           const tx = [...c.querySelectorAll('svg text')].map((e) => e.getBoundingClientRect());
@@ -2460,11 +2454,11 @@ def r4_player(browser):
         go(page, '#player/nba/3945274/stats'); page.wait_for_timeout(300)
         rt = page.evaluate("(() => { const c = [...document.querySelectorAll('[data-child]:not([hidden]) .card')].find((x) => (x.querySelector('.card-t') || {}).textContent === 'RIVL rating'); return c ? { about: (c.querySelector('[data-rating-about]') || {}).textContent || '', traits: (c.querySelector('[data-rating-traits]') || {}).textContent || '', rows: c.querySelectorAll('.lr').length, hex: document.querySelectorAll('[data-child]:not([hidden]) .trc').length } : null; })()")
         check(rt and 'built from the box score' in rt['about'] and 'not the Player traits chart' in rt['traits'] and rt['rows'] >= 6, where + ' Stats tab: RIVL rating says what it measures and its traits are labelled apart from Player traits: %r' % rt)
-        go(page, '#player/ncaaw/5315599'); page.wait_for_timeout(300)
-        c = page.evaluate("(() => { const c = document.querySelector('[data-child]:not([hidden])'); const p = c.querySelector('.pha'); return { trc: c.querySelectorAll('.trc').length, nocut: p.classList.contains('is-nocut'), disc: getComputedStyle(p.querySelector('.pha-disc')).display, ghost: p.querySelector('.pha-big') ? getComputedStyle(p.querySelector('.pha-big')).display : 'none', meta: p.querySelector('.pha-meta').textContent, ln: p.querySelector('.pha-ln').textContent, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()")
+        go(page, '#player/ncaaw/5315599/info'); page.wait_for_timeout(300)
+        c = page.evaluate("(() => { const c = document.querySelector('[data-child]:not([hidden])'); const p = c.querySelector('.sh-ph'); return { trc: c.querySelectorAll('.trc').length, sq: p.classList.contains('is-sq') || p.classList.contains('is-ini'), round: getComputedStyle(p).borderRadius, ln: c.querySelector('.sh-name').textContent, num: (c.querySelector('.inf-n') || {}).textContent || '', over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()")
         check(c['trc'] == 0, where + ' traits: hidden for college (no whole-league comparison group)')
-        check(c['nocut'] and c['disc'] == 'block' and c['ln'] == 'Proctor' and c['over'] <= 0, where + ' header fallback: a disc when there is no clean cut-out: %r' % c)
-        check(c['ghost'] == 'none' and '#12' in c['meta'], where + ' header fallback: the ghosted number is hidden behind the disc and the number stays in the line under the name: %r' % c)
+        check(c['sq'] and c['round'] != '50%' and 'Proctor' in c['ln'] and c['over'] <= 0, where + ' header fallback: a square photo or initials block (never a circle) when there is no clean cut-out: %r' % c)
+        check('12' in c['num'], where + ' Info: the jersey number beside the team: %r' % c)
         # quick card from the stats leaders
         go(page, '#stats/nba'); page.wait_for_timeout(300)
         page.click('a[href="#player/nba/3945274"]'); page.wait_for_selector('.ov--qc.is-in .qc'); page.wait_for_timeout(300)
