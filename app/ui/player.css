@@ -9,8 +9,6 @@
 .pha .fb--band { position: relative; }
 .pha .fb--band::before { content: ""; position: absolute; inset: calc((var(--follow-h) - var(--tap)) / 2) calc(-1 * var(--s1)); }
 .pha .fb--band.is-on { background: var(--team-ink); color: var(--team); }
-.pha-big { position: absolute; z-index: 0; right: var(--pha-big-x); top: calc(var(--pha-big-top) + env(safe-area-inset-top)); font-size: var(--pha-big); line-height: 1; font-weight: 900;
-  letter-spacing: var(--pha-big-track); color: var(--team-ink); opacity: var(--pha-big-o); pointer-events: none; font-variant-numeric: tabular-nums; }
 .pha-id { position: relative; height: var(--pha-id-h); padding: var(--s3) var(--pad) var(--s0); }
 .pha-tx { position: relative; z-index: 2; max-width: var(--pha-text-w); display: flex; flex-direction: column; align-items: flex-start; }
 .pha-name { display: flex; flex-direction: column; min-width: 0; max-width: var(--full); }
@@ -31,12 +29,18 @@
 .pha.is-nocut .pha-cut { display: none; }
 .pha-disc .av { width: var(--pha-disc); height: var(--pha-disc); }
 .pha-disc .av .face-num { font-size: var(--pha-disc-t); color: var(--pha-disc-ink); }
-/* the fallback disc (no cut-out photo): the ghosted jersey number is hidden, so the disc never sits on top of it and the
-   number never runs under the name; the number still shows in the line under the name ("Guard · #77") */
-.pha.is-nocut .pha-big { display: none; }
 .pha-disc .av .face .logo { width: 50%; height: 50%; }
 .pha-foot { position: relative; z-index: 2; background: var(--pha-shade); padding-top: var(--s-10); }
-.pha-qs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; text-align: center; padding-bottom: var(--s1); }
+.pha-line { display: flex; align-items: center; padding-bottom: var(--s1); }
+.pha-qs { flex: 1; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; text-align: center; }
+/* the RIVL rating: a solid badge at the end of the season line; a tap opens Stats at the rating */
+.pha-rv { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: var(--pha-rv-w); min-height: var(--pha-rv-h); margin-right: var(--pad); padding: var(--s0) var(--s2);
+  border-radius: var(--pha-rv-r); background: var(--team-ink); color: var(--team-deep); }
+.pha-rv::before { content: ""; position: absolute; inset: calc((var(--pha-rv-h) - var(--tap)) / 2) var(--s0); }
+.pha-rv b { font-size: var(--pha-qs); line-height: var(--pha-qs-lh); font-weight: var(--w-heavy); font-variant-numeric: tabular-nums; }
+.pha-rv span { font-size: var(--t-xxs); line-height: var(--lh-xxs); font-weight: var(--w-heavy); letter-spacing: .06em; }
+.pha-rv:active { opacity: var(--press); }
+.pha.is-noteam .pha-rv { background: var(--accent-l); color: var(--white); }
 .pha-qs dd { font-size: var(--pha-qs); line-height: var(--pha-qs-lh); font-weight: var(--w-heavy); font-variant-numeric: tabular-nums; }
 .pha-qs dt { font-size: var(--t-xxs); line-height: var(--lh-xxs); font-weight: var(--w-semi); letter-spacing: .03em; opacity: .78; }
 .pha .tabs { height: var(--tabs-h); }
@@ -46,6 +50,8 @@
 /* a light team colour (black ink): lighter strip and chip so the ink keeps its contrast */
 .pha.is-lightink .pha-foot { background: var(--pha-shade-soft); }
 .pha.is-lightink .pha-chip { background: var(--pha-chip-soft); }
+
+#pf-rating { scroll-margin-top: var(--rating-top); }
 
 /* ---------- player traits ---------- */
 .trc-h { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--pad) var(--s0); }
