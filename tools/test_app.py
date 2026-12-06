@@ -1372,9 +1372,12 @@ def game_page(browser):
             fl = page.evaluate("[...document.querySelectorAll('[data-child] .gf-side')].map(e => e.textContent.replace(/\\s+/g, ' ').trim())")
             check(fl and all('Largest lead' in x for x in fl), t + ' game flow labels the largest lead (%s)' % fl)
             go(page, '#game/nba/401909952/plays')
-            pl = page.evaluate("""(() => { const rows = [...document.querySelectorAll('[data-child] .pl')]; const b = rows.filter(r => /\\bblocks\\b/.test(r.querySelector('.pl-x').textContent));
-              return { blocks: b.map(r => ({ t: r.querySelector('.pl-x').textContent.trim(), logo: (r.querySelector('img') || {}).getAttribute ? r.querySelector('img').getAttribute('src') : '' })),
-                stray: rows.filter(r => /\\s's\\b/.test(r.querySelector('.pl-x').textContent)).length, lower: rows.filter(r => /^[a-z]/.test(r.querySelector('.pl-x').textContent.trim())).length }; })()""")
+            # round 5 N: Plays shows one period at a time (Sofascore), so every period is read; the team logo is the badge on
+            # the player's face (or the team's own mark on a team play)
+            every = page.evaluate(PBP_ALL)
+            pl = {'blocks': [{'t': r['t'], 'logo': r['badge']} for r in every if re.search(r'\bblocks\b', r['t'])], 'stray': sum(1 for r in every if re.search(r"\s's\b", r['t'])),
+                  'lower': sum(1 for r in every if re.match(r'^[a-z]', r['t'])), 'n': len(every)}
+            check(pl['n'] == page.evaluate("window.RVFIX.vm.game['nba/401909952'].plays.length"), t + ' Plays: the periods together hold every play (%d)' % pl['n'])
             names = {'lal': ['Doncic', 'Vanderbilt', 'Kessler', 'Thybulle', 'Mamukelashvili', 'LaRavia', 'Williams', 'Sexton', 'Carr', 'Thiero'], 'atl': ['Ejiofor', 'Daniels', 'Johnson', 'McCollum', 'Okongwu', 'Alexander-Walker', 'Dort', 'Landale', 'Flemings', 'Wiggins']}
             okb = [b for b in pl['blocks'] if any(n in b['t'].split(' blocks ')[0] for n in names['lal']) == ('/lal.png' in (b['logo'] or ''))]
             check(pl['blocks'] and len(okb) == len(pl['blocks']), t + ' Plays: each block carries the team of the blocker (%d of %d)' % (len(okb), len(pl['blocks'])))
@@ -1752,8 +1755,8 @@ def game_minors(browser):
     page = new_page(ctx, log)
     page.goto(BASE + '#game/nba/401909952/plays')
     settle(page)
-    s = page.evaluate("""(() => { const r = [...document.querySelectorAll('[data-child] .pl')].filter(x => /REF-INITIATED REVIEW/.test(x.textContent));
-      return { n: r.length, marked: r.filter(x => x.querySelector('.logo img')).length, tag: r.filter(x => /\\[/.test(x.textContent)).length }; })()""")
+    ev = [r for r in page.evaluate(PBP_ALL) if 'REF-INITIATED REVIEW' in r['t']]   # round 5 N: one period at a time, so every period is read
+    s = {'n': len(ev), 'marked': sum(1 for r in ev if r['mark']), 'tag': sum(1 for r in ev if '[' in r['t'])}
     check(s['n'] > 0 and s['marked'] == s['n'] and s['tag'] == 0, tag + ' minor 5: a play tagged with its team carries the mark, the tag dropped: %r' % s)
     go(page, '#game/nba/401909952/box')
     bg = page.evaluate("getComputedStyle(document.querySelector('[data-child] .tb .tbl-s')).backgroundImage")
@@ -4022,6 +4025,164 @@ def r5_standings(browser):
     ctx.close()
 
 
+# ---------- round 5, stream N: the Plays tab as Sofascore's play-by-play ----------
+PBP_READ = r"""(() => {
+  const d = document.querySelector('[data-child]:not([hidden])'); const pbp = d.querySelector('.pbp'); if (!pbp) return null;
+  const rgb = (c) => (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+  const lum = (c) => { const v = rgb(c).map((x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const cs = (e) => getComputedStyle(e); const R = (e) => e.getBoundingClientRect();
+  const ground = cs(document.body).backgroundColor;
+  const bar = d.querySelector('.pbp-bar'), tabs = d.querySelector('.mh-tabs');
+  const segs = [...d.querySelectorAll('.pbp-seg .seg-i')]; const on = segs.find((b) => b.getAttribute('aria-checked') === 'true');
+  const track = d.querySelector('.pbp-seg');
+  const rows = [...d.querySelectorAll('.pbp-list > .pl')].map((r) => { const k = r.querySelector('.pl-k'), l = r.querySelector('.pl-l'), c = r.querySelector('.pl-c'), x = r.querySelector('.pl-x'), t = r.querySelector('.pl-t'), sc = r.querySelector('.pl-s'), pt = r.querySelector('.pl-p');
+    const f = r.querySelector('.pl-f'), b = r.querySelector('.pl-b img'), tm = r.querySelector('.pl-f--team img');
+    return { id: r.dataset.id, end: r.classList.contains('is-end'), icon: !!l.querySelector('svg'), clock: c ? c.textContent.trim() : null, text: x.textContent.trim(), title: t ? t.textContent.trim() : null,
+      score: sc ? sc.textContent.trim() : null, pts: pt ? pt.textContent.trim() : null, ptsAbove: pt && c ? R(pt).bottom <= R(c).top + 1 : null,
+      outside: c ? R(c).right <= R(k).left : R(l).right <= R(k).left, cardBg: cs(k).backgroundColor, radius: parseFloat(cs(k).borderTopLeftRadius), top: Math.round(R(r).top), bottom: Math.round(R(r).bottom),
+      face: !!(f && f.querySelector('.av')), ini: !!(f && f.querySelector('.face-ini')), badge: b ? b.getAttribute('src') : null, mark: tm ? tm.getAttribute('src') : null, faceRight: f ? R(f).right <= R(k).right && R(f).left > R(x).left : null,
+      badgeLL: f && b ? R(b).left < R(f).left + R(f).width / 2 && R(b).top > R(f).top + R(f).height / 2 : null,
+      fs: parseFloat(cs(x).fontSize), fw: +cs(x).fontWeight, tfs: t ? parseFloat(cs(t).fontSize) : null, tfw: t ? +cs(t).fontWeight : null, cfs: c ? parseFloat(cs(c).fontSize) : null,
+      cRatio: c ? ratio(cs(c).color, ground) : null, xRatio: ratio(cs(x).color, cs(k).backgroundColor), sRatio: sc ? ratio(cs(sc).color, cs(k).backgroundColor) : null, kept: !!r.__kept }; });
+  return { labels: segs.map((b) => b.textContent.trim()), on: on ? on.textContent.trim() : null, onBg: on ? cs(on).backgroundColor : null, onInk: on ? cs(on).color : null, onW: on ? +cs(on).fontWeight : 0,
+    onRatio: on ? ratio(cs(on).color, cs(on).backgroundColor) : 0, offRatio: segs.filter((b) => b !== on).every((b) => ratio(cs(b).color, cs(track).backgroundColor) >= 4.5), segH: Math.round(R(track).height),
+    barBg: cs(bar).backgroundColor, cardBg: cs(d.querySelector('.pl-k') || bar).backgroundColor, ground, underTabs: Math.abs(R(bar).top - R(tabs).bottom) <= 1, barFull: Math.round(R(bar).width) === innerWidth,
+    rows, y: Math.round(scrollY), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+})()"""
+PBP_FIX = """((id) => { const g = window.RVFIX.vm.game[id]; return g.plays.map((p) => ({ id: p.id, period: p.period, points: p.points, scoring: p.scoring, type: p.type, kind: p.kind, three: p.three, side: p.side, a: p.awayScore, h: p.homeScore, ids: p.playerIds, text: p.text })); })"""
+PBP_ALL = """(async () => { const d = document.querySelector('[data-child]:not([hidden])'); const out = [];
+  for (const b of [...d.querySelectorAll('.pbp-seg .seg-i')]) { b.click(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    d.querySelectorAll('.pbp-list > .pl').forEach((r) => out.push({ p: b.textContent.trim(), id: r.dataset.id, t: r.querySelector('.pl-x').textContent.trim(), badge: (r.querySelector('.pl-b img, .pl-f--team img') || { getAttribute: () => '' }).getAttribute('src'), mark: !!r.querySelector('.pl-f--team .logo img') })); }
+  return out; })()"""
+PBP_INJECT = """(() => { const G = window.RVFIX.vm.game; const g = JSON.parse(JSON.stringify(G['nba/401910201'])); g.id = g.header.id = 'pbp1'; G['nba/pbp1'] = g; return g.plays.length; })()"""
+PBP_ADD = """((n, period) => { const g = window.RVFIX.vm.game['nba/pbp1']; const last = g.plays[g.plays.length - 1]; const who = g.box.away.players[0].player;
+  for (let i = 0; i < n; i++) { const pts = i === 0 ? 3 : 0; const a = last.awayScore + pts;
+    g.plays.push({ id: 'pbp-new-' + period + '-' + i + '-' + g.plays.length, period, periodLabel: 'Q' + period, clock: '4:0' + i, text: i === 0 ? who.name.full + ' makes 25-foot three point jumper' : who.name.full + ' defensive rebound',
+      scoring: i === 0, points: i === 0 ? 3 : null, homeScore: last.homeScore, awayScore: a, side: 'away', teamId: String(g.header.away.id), playerIds: [who.id], type: i === 0 ? 'Jump Shot' : 'Defensive Rebound', kind: i === 0 ? 'shot' : 'rebound', made: i === 0 ? true : null, three: i === 0 }); }
+  return import(new URL('core/data.js', document.baseURI).href).then((m) => m.refresh()); })"""
+
+
+def _pbp_title(p):
+    t = p['type'] or ''
+    if p['kind'] == 'freeThrow' or 'Free Throw' in t or p['points'] == 1:
+        return 'Free throw made'
+    if p['three'] or p['points'] == 3:
+        return '3-pointer made'
+    for k, v in [('dunk', 'Dunk made'), ('layup', 'Layup made'), ('finger roll', 'Layup made'), ('hook', 'Hook shot made'), ('tip', 'Tip shot made')]:
+        if k in t.lower():
+            return v
+    return 'Jump shot made' if re.search(r'jump|fade|floating|bank|heave', t, re.I) else ('2-pointer made' if p['points'] == 2 else 'Basket made')
+
+
+def r5_plays(browser):
+    """Round 5, stream N: Plays copies Sofascore's play-by-play. A white strip under the tabs with a grey segmented control
+    Q1 to Q4 (latest period by default, near-black selected capsule, white bold text); each play a white rounded card on
+    the grey page with the clock outside on the left (a clock icon for a period end); a scoring play has a bold title from
+    the real play type, the text, the running score "ABBR away - home" in grey and the points in bold above the clock;
+    the player's face at the right with his team's logo at its lower left; newest first; a live refresh prepends new plays
+    without moving what the person reads; dark mode keeps 4.5:1. ?fx=1 and ?fx=real."""
+    shots = '/home/claude/audit/r5-shots/n'
+    os.makedirs(shots, exist_ok=True)
+    for theme in ['light', 'dark']:
+        t = '[r5 plays %s]' % theme
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE + '#game/nba/401909952/plays'); settle(page)
+        page.wait_for_selector('[data-child]:not([hidden]) .pbp-list .pl', timeout=5000)
+        A = page.evaluate(PBP_READ)
+        fx = {p['id']: p for p in page.evaluate(PBP_FIX + "('nba/401909952')")}
+        check(A['labels'] == ['Q1', 'Q2', 'Q3', 'Q4'] and A['on'] == 'Q4', t + ' the period control is Q1 to Q4, the latest picked (%s, %s)' % (A['labels'], A['on']))
+        check(A['underTabs'] and A['barFull'] and A['barBg'] == A['cardBg'] and A['barBg'] != A['ground'], t + ' a full-width strip in the card colour right under the tabs, on the grey page (%s %s %s)' % (A['barBg'], A['cardBg'], A['ground']))
+        dark_on = _lum_css(A['onBg']) < 0.25
+        check((dark_on if theme == 'light' else True) and A['onW'] >= 700 and A['onRatio'] >= 4.5 and A['offRatio'] and A['segH'] >= 36, t + ' selected period: solid capsule, bold, 4.5:1; the others 4.5:1 on the track (%s on %s, %.1f)' % (A['onInk'], A['onBg'], A['onRatio']))
+        R = A['rows']
+        check(len(R) == sum(1 for p in fx.values() if p['period'] == 4), t + ' Q4 lists every Q4 play (%d)' % len(R))
+        order = [r['id'] for r in R]; q4 = [p['id'] for p in fx.values() if p['period'] == 4][::-1]
+        check(order == q4, t + ' newest first')
+        check(all(r['cardBg'] == A['cardBg'] and r['radius'] >= 8 and r['outside'] for r in R), t + ' each play its own rounded card, the clock outside it on the left')
+        gaps = [R[i + 1]['top'] - R[i]['bottom'] for i in range(len(R) - 1)]
+        check(gaps and min(gaps) >= 6, t + ' gaps between the cards (min %s)' % (min(gaps) if gaps else None))
+        ends = [r for r in R if r['end']]
+        check(ends and all(r['icon'] and not r['clock'] for r in ends) and any(r['text'] == 'End of the 4th Quarter' for r in ends), t + ' a period end shows the clock icon, no time (%s)' % [r['text'] for r in ends])
+        sc = [r for r in R if r['title']]
+        ok_sc = [r for r in sc if fx[r['id']]['scoring'] and r['title'] == _pbp_title(fx[r['id']]) and r['pts'] == str(fx[r['id']]['points']) and r['ptsAbove']
+                 and r['score'] == '%s %d - %d' % ({'away': 'LAL', 'home': 'ATL'}[fx[r['id']]['side']], fx[r['id']]['a'], fx[r['id']]['h'])]
+        check(sc and len(ok_sc) == len(sc) == sum(1 for p in fx.values() if p['period'] == 4 and p['scoring']), t + ' scoring plays: title from the play type, points above the clock, "ABBR away - home" (%d of %d) %s' % (len(ok_sc), len(sc), [r for r in sc if r not in ok_sc][:2]))
+        check({'Free throw made', '3-pointer made'} <= {r['title'] for r in sc}, t + ' the titles seen in Q4 (%s)' % sorted({r['title'] for r in sc}))
+        check(all(not fx[r['id']]['scoring'] for r in R if not r['title']), t + ' only scoring plays carry a title')
+        check(all(r['fs'] >= 16 and r['fw'] < 600 and r['cfs'] >= 15 for r in R if not r['end']) and all(r['tfs'] >= 19 and r['tfw'] >= 700 for r in sc), t + ' text as big as Sofascore: plays 16+ regular, titles 19+ bold, clock 15+')
+        withp = [r for r in R if fx[r['id']]['ids']]
+        check(withp and all(r['face'] and r['ini'] and r['faceRight'] and r['badge'] and r['badgeLL'] for r in withp), t + ' a play with a player: face at the right (initials beneath), team logo badge at its lower left (%d)' % len(withp))
+        named = [r for r in R if re.match(r'^(Hawks|Lakers) ', r['text'])]
+        check(all(not r['face'] and not r['mark'] for r in named), t + ' a team play that names its team has no picture (%s)' % [r['text'] for r in named][:3])
+        dk = next((r for r in withp if fx[r['id']]['ids'][0] == '3945274' and 'blocks' not in r['text']), None)
+        check(dk is None or '/lal.png' in dk['badge'], t + ' Doncic carries the Lakers badge')
+        check(all(r['cRatio'] >= 4.5 and r['xRatio'] >= 4.5 and (r['sRatio'] is None or r['sRatio'] >= 4.5) for r in R), t + ' contrast 4.5:1: clock on the page, text and score on the card')
+        check(A['overflow'] <= 0, t + ' no sideways overflow')
+        tr = page.evaluate(TEXT_RULES)
+        check(not tr['small'] and not tr['dash'] and not tr['betting'], t + ' text rules (%s)' % tr)
+        page.screenshot(path='%s/plays-390-%s.png' % (shots, theme))
+        page.evaluate('scrollTo(0, 900)'); page.wait_for_timeout(100)
+        page.screenshot(path='%s/plays-390-%s-scrolled.png' % (shots, theme))
+        # another period
+        page.click('[data-child]:not([hidden]) .pbp-seg .seg-i:has-text("Q2")'); page.wait_for_timeout(150)
+        B = page.evaluate(PBP_READ)
+        check(B['on'] == 'Q2' and B['rows'] and all(fx[r['id']]['period'] == 2 for r in B['rows']) and len(B['rows']) == sum(1 for p in fx.values() if p['period'] == 2), t + ' Q2 shows only Q2 plays')
+        sc2 = {r['title'] for r in B['rows'] if r['title']} | {r['title'] for r in sc}
+        check(len(sc2 & {'Layup made', 'Dunk made', 'Jump shot made'}) >= 2, t + ' layups, dunks and jump shots named (%s)' % sorted(sc2))
+        errors_clear(log, t)
+
+        # live: opens on the current period; new plays arrive at the top without moving the card being read
+        page.evaluate(PBP_INJECT)
+        go(page, '#game/nba/pbp1/plays')
+        page.wait_for_selector('[data-child]:not([hidden]) .pbp-list .pl', timeout=5000)
+        L = page.evaluate(PBP_READ)
+        check(L['on'] == 'Q3' and L['labels'][-1] == 'Q3', t + ' live: opens on the current period (%s of %s)' % (L['on'], L['labels']))
+        page.evaluate("""(() => { const d = document.querySelector('[data-child]:not([hidden])'); const rows = d.querySelectorAll('.pbp-list > .pl'); rows.forEach((r) => { r.__kept = 1; });
+          const r = rows[6]; scrollTo(0, r.getBoundingClientRect().top + scrollY - 300); })()""")
+        page.wait_for_timeout(150)
+        before = page.evaluate("(() => { const r = document.querySelectorAll('[data-child]:not([hidden]) .pbp-list > .pl'); const a = [...r].find((x) => x.getBoundingClientRect().top >= 250); return { id: a.dataset.id, top: Math.round(a.getBoundingClientRect().top), y: Math.round(scrollY) }; })()")
+        page.evaluate(PBP_ADD + '(2, 3)')
+        page.wait_for_function("document.querySelectorAll('[data-child]:not([hidden]) .pbp-list > .pl.is-new').length === 2", timeout=5000)
+        after = page.evaluate("((id) => { const a = document.querySelector('[data-child]:not([hidden]) .pbp-list > .pl[data-id=\"' + id + '\"]'); return { top: Math.round(a.getBoundingClientRect().top), y: Math.round(scrollY) }; })", before['id'])
+        L2 = page.evaluate(PBP_READ)
+        check(abs(after['top'] - before['top']) <= 1 and after['y'] > before['y'], t + ' live: the card being read stays put while plays are added above (%s to %s)' % (before, after))
+        check([r['id'] for r in L2['rows']][:2] == [r for r in page.evaluate("(() => window.RVFIX.vm.game['nba/pbp1'].plays.slice(-2).map((p) => p.id).reverse())()")] and L2['rows'][1]['title'] == '3-pointer made' and L2['rows'][1]['pts'] == '3',
+              t + ' live: the new plays lead the list, newest first, the three scored (%s)' % [(r['id'], r['title']) for r in L2['rows'][:2]])
+        check(all(r['kept'] for r in L2['rows'][2:]), t + ' live: the cards already drawn are the same elements (no flicker)')
+        page.screenshot(path='%s/plays-390-%s-live.png' % (shots, theme))
+        page.evaluate(PBP_ADD + '(1, 4)')
+        page.wait_for_function("(() => { const b = document.querySelector('[data-child]:not([hidden]) .pbp-seg [aria-checked=true]'); return b && b.textContent.trim() === 'Q4'; })()", timeout=5000)
+        check(True, t + ' live: a new period is followed when none was picked')
+        page.click('[data-child]:not([hidden]) .pbp-seg .seg-i:has-text("Q2")'); page.wait_for_timeout(100)
+        page.evaluate(PBP_ADD + '(1, 4)'); page.wait_for_timeout(400)
+        check(page.evaluate(PBP_READ)['on'] == 'Q2', t + ' live: a picked period stays picked on a refresh')
+        errors_clear(log, t + ' live')
+
+        # ?fx=real: the live capture
+        page.goto(BASE.replace('fx=1', 'fx=real') + '#game/nba/401909453/plays'); settle(page)
+        page.wait_for_selector('[data-child]:not([hidden]) .pbp-seg', timeout=8000)
+        X = page.evaluate(PBP_READ)
+        none = page.evaluate("(document.querySelector('[data-child]:not([hidden]) .pbp-none') || {}).textContent || null")
+        check(X['labels'] == ['Q1', 'Q2', 'Q3', 'Q4'] and X['on'] == 'Q4', t + ' fx=real: every period played (live in Q4) is offered, Q4 picked (%s, %s)' % (X['labels'], X['on']))
+        check(X['rows'] or none == 'No plays in Q4 yet', t + ' fx=real: a period whose plays are not in yet says so (%s)' % none)   # the capture kept 11 Q1 plays
+        page.click('[data-child]:not([hidden]) .pbp-seg .seg-i:has-text("Q1")'); page.wait_for_timeout(150)
+        X = page.evaluate(PBP_READ)
+        check(X['on'] == 'Q1' and X['rows'] and all(r['outside'] for r in X['rows']), t + ' fx=real: Q1 plays drawn (%d)' % len(X['rows']))
+        check(all(re.match(r'^[A-Z]{2,4} \d+ - \d+$', r['score'] or '') and r['pts'] in ('1', '2', '3') for r in X['rows'] if r['title']), t + ' fx=real: scoring plays with score line and points %s' % [(r['title'], r['score']) for r in X['rows'] if r['title']])
+        tr = page.evaluate(TEXT_RULES)
+        check(not tr['small'] and not tr['dash'] and not tr['betting'] and X['overflow'] <= 0, t + ' fx=real: text rules (%s)' % tr)
+        page.screenshot(path='%s/plays-390-%s-real.png' % (shots, theme))
+        miss = page.evaluate("(window.RVREAL && RVREAL.misses || []).filter((u) => /summary\\?event=401909453/.test(u)).length")
+        check(miss == 0, t + ' fx=real: the game summary came from the capture')
+        errors_clear([x for x in log if 'status of 404' not in x], t + ' real')   # feeds not in the capture (scoreboards of other days) answer 404
+        ctx.close()
+
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -4081,6 +4242,7 @@ def main():
         r5_schedule(b)
         r5_live_lineup(b)
         r5_standings(b)
+        r5_plays(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')
