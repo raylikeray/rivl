@@ -246,7 +246,8 @@ const WIRE_KIND = [['injury', /injur|surgery|mri|sprain|strain|fracture|torn|tea
        day-to-day, will undergo or underwent a procedure, MRI). A description that only mentions an old injury in passing
        ("since rupturing his Achilles", "in his return from surgery") does not count: a big night or a podcast is not
        injury news.
-   Lineup, signing and season-schedule posts stay out (they are in Latest). The chip says the status where the words give
+   Lineup posts ("will start Vanderbilt in place of injured forward") stay out unless the headline gives a status, and so
+   do signing and season-schedule posts (they are all in Latest). The chip says the status where the words give
    one: Out, Doubtful, Questionable, Day-to-day, Probable, Returning; else Injury. */
 const INJ_WORDS = /\binjur(y|ies|ed)\b|\bsurger(y|ies)\b|\bsprain(s|ed)?\b|\bstrain(s|ed)?\b|\bfractur(e|es|ed)\b|\btorn\b|\bconcussion\b|\bmri\b|\bsoreness\b|\billness\b/i;
 const INJ_STATUS = /\bruled out\b|\bout (for|indefinitely|with|at least|\d+|until|again|vs|against|tonight|(mon|tues|wednes|thurs|fri|satur|sun)day)\b|\bwill miss\b|\bto miss\b|\bmiss(es)? (at least|\d|the rest|time|game)|\bsidelined\b|\bquestionable\b|\bdoubtful\b|\bprobable\b|\bday-to-day\b|\breturn(s|ing)? (from|after) (injury|surgery)|\bnears? return\b|\bback at practice\b|\bcleared (to|for)\b|\bactivated\b/i;
@@ -254,11 +255,14 @@ const INJ_DESC = /\bruled out\b|\bout (for|indefinitely|with|at least|\d+)\b|\bw
 const STATUS_OF = [['Questionable', /\bquestionable\b/i], ['Doubtful', /\bdoubtful\b/i], ['Day-to-day', /\bday-to-day\b/i], ['Probable', /\bprobable\b/i],
   ['Out', /\bruled out\b|\bout (for|indefinitely|with|at least|\d+|until|again|vs|against|tonight|(mon|tues|wednes|thurs|fri|satur|sun)day)\b|\bwill miss\b|\bto miss\b|\bmiss(es)? (at least|\d|the rest|time|game)|\bsidelined\b|season-ending/i],
   ['Returning', /\breturn(s|ing)?\b|\bback at practice\b|\bcleared (to|for)\b|\bactivated\b/i]];
+const LINEUP = /\bstart(s|ing)? (lineup|in place|five)\b|\blineup\b|\bwill start\b|\bto start\b|\bstarting five\b|\bbench(ed)?\b/i;
 /** injuryOf(feed article) -> {status ('Out' ... or 'Injury')} when the story is injury news, else null */
 export function injuryOf(a) {
   const espn = (a.categories || []).some((c) => /injur/i.test((c.type === 'topic' && c.description) || '')) || /injur/i.test(a.type || '');
   const h = String(a.headline || ''); const d = String(a.description || '');
   if (!(espn || INJ_WORDS.test(h) || INJ_STATUS.test(h) || INJ_DESC.test(d))) return null;
+  /* a lineup post ("will start X in place of injured forward") is lineup news unless it gives someone's status */
+  if (!espn && LINEUP.test(h) && !INJ_STATUS.test(h)) return null;
   const s = STATUS_OF.find(([, re]) => re.test(h)) || STATUS_OF.slice(0, 5).find(([, re]) => re.test(d));
   return { status: s ? s[0] : 'Injury' };
 }

@@ -44,6 +44,7 @@ test('injuries: injury news only, with the real status on the chip (Ray, Dec 6)'
   ok(!ids.includes('990105'), 'a big night is not injury news');
   ok(!ids.includes('990107'), 'a starting-five quote is not injury news');
   ok(!ids.includes('990202'), 'a season calendar is not injury news');
+  ok(!ids.includes('990103'), 'a lineup post about an injured forward is lineup news');
   ok(n.injuries.items.every((i) => i.kind === 'injury'), 'no Lineup items');
   const cade = n.injuries.items.find((i) => String(i.id) === '990106');
   ok(cade, 'the ruled-out post is in'); eq(cade.status, 'Out'); eq(cade.players[0].label, 'Cade Cunningham'); eq(String(cade.teams[0].id), '8');
@@ -58,6 +59,7 @@ test('injuries: the rule on words', () => {
   eq(st("Pacers' Quenton Jackson out 10-12 weeks with foot fracture"), 'Out');
   eq(st('Raptors say Kawhi Leonard will miss at least 1 more week due to knee swelling'), 'Out');
   eq(st('Embiid questionable for Friday'), 'Questionable'); eq(st('Booker day-to-day after the game'), 'Day-to-day'); eq(st('Murray doubtful vs. Suns'), 'Doubtful');
+  eq(st('Lakers will start Vanderbilt in place of injured forward'), null); eq(st('Lakers will start Vanderbilt with James ruled out'), 'Out');
   eq(st("Wings' Paige Bueckers, Azzi Fudd talk relationship on pod"), null);
   eq(st("Jayson Tatum takes 'big step' with efficient night", 'Tatum, in his return from Achilles surgery, scored 22.'), null, 'an old injury in passing is not injury news');
   eq(st('Guard has news', 'He will miss Saturday with a sprain and is listed as doubtful.'), 'Doubtful', 'a status in the description counts');
