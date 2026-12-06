@@ -75,4 +75,4 @@ html[data-bar="s"] .tabbar a:nth-child(4) { transform: translateX(calc(var(--bb-
 }
 
 /* Following: the league pills' touch area clears the sticky tab row on the band above them */
-.fw-bar + .fw-pills { padding-top: var(--s2); }
+.fw-bar + .fw-pills { padding-top: var(--s3); padding-bottom: var(--s2); }

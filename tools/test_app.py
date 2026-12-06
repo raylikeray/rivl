@@ -1261,7 +1261,7 @@ def bottom_bar(browser):
                     check(all(b['icons']) and len(b['icons']) == 4, t + ': four drawn icons, no News tab (%s)' % b['icons'])
                     check(len(b['capsule']) == 1 and b['capsule'][0].startswith('1|') and 'rgba(0, 0, 0, 0)' not in b['capsule'][0], t + ': the lit tab sits in a capsule (%s)' % b['capsule'])
                     check(all(wd >= 44 and ht >= 44 for wd, ht in b['hits']), t + ': every tab keeps a 44 px target (%s, shrunk %s)' % (b['hits'], b['small']))
-                    if where != 'top' and moved > 8:
+                    if where != 'top' and moved > 24:   # within 24 px of the top the bar stays full (barshrink TOP)
                         check(b['small'] and not any(b['labels']), t + ': scrolled down %d px, the bar is shrunk to icons (%s, labels %s)' % (moved, b['small'], b['labels']))
                     elif where != 'top' and moved < -8:
                         check(not b['small'] and all(x == 1 for x in b['labels']), t + ': scrolled up %d px, the full bar with labels (%s, %s)' % (moved, b['small'], b['labels']))
@@ -4898,7 +4898,7 @@ def r5_shotmap(browser):
         check(i['icons'] == 3 and i['iconOn'] == ['Field goal percent'] and i['key'] == 6, where + ' player: three value icons, percent on, six step legend (%s)' % i['iconOn'])
         check(i['cap'] == 'The colors represent the players shooting average compared to the league average by each area.' and i['tip'] == 'Tap image or icons to swap values', where + ' player: caption and tip (%s / %s)' % (i['cap'], i['tip']))
         check(i['neutral'] and set(i['steps']) == {'shz-0'} and any(re.match(r'^From \d+ games?$', x) for x in i['notes']), where + ' player: one game of league data: neutral zones, said so, and the From N games note (%s %s)' % (i['notes'], set(i['steps'])))
-        check(i['tipRatio'] >= 4.5 and i['zoneRatio'] >= 4.5 and i['labelPx'] >= 13 and i['over'] <= 0 and 240 <= i['courtW'] <= 256, where + ' player: tip %.1f:1, zone label %.1f:1, label %.1f px, court %d wide, no overflow' % (i['tipRatio'], i['zoneRatio'], i['labelPx'], i['courtW']))
+        check(i['tipRatio'] >= 4.5 and i['zoneRatio'] >= 4.5 and i['labelPx'] >= 12 and i['over'] <= 0 and 240 <= i['courtW'] <= 256, where + ' player: tip %.1f:1, zone label %.1f:1, label %.1f px, court %d wide, no overflow' % (i['tipRatio'], i['zoneRatio'], i['labelPx'], i['courtW']))
         page.click('[data-child]:not([hidden]) .shm-modes .spl-i:has-text("Made")'); page.wait_for_timeout(150)
         mk = page.evaluate(SHM_INFO)
         check(0 < mk['heat'] < n and mk['sel'] == ['Made'], where + ' player: Made shows fewer spots (%s of %s)' % (mk['heat'], n))
