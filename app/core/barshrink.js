@@ -1,0 +1,32 @@
+/* Round 5, stream K: the bottom bar shrinks while the page scrolls down and comes back on the way up (Sofascore).
+   Sets html[data-bar="s"]; ui/frame.css draws the two states (transform and opacity only, none with reduced motion).
+   Listens to the page's own scroll and to Watch's clip pager; scrolls inside sheets and sideways rows are ignored.
+   A new page, a tab change, or reaching the top restores the full bar. */
+const STEP = 8;      // px of travel before the bar changes, so a small jitter does nothing
+const TOP = 24;      // within this of the top the bar is always full
+const last = new WeakMap();
+
+function yOf(t) {
+  if (t === document || t === document.documentElement || t === document.scrollingElement) return { key: document, y: window.scrollY };
+  if (t instanceof Element && t.classList.contains('wp')) return { key: t, y: t.scrollTop };
+  return null;
+}
+
+function set(small) {
+  const r = document.documentElement;
+  if (small) { if (r.dataset.bar !== 's') r.dataset.bar = 's'; } else if (r.dataset.bar) delete r.dataset.bar;
+}
+
+function onScroll(e) {
+  const o = yOf(e.target);
+  if (!o) return;
+  const was = last.has(o.key) ? last.get(o.key) : 0;
+  if (o.y <= TOP) { set(false); last.set(o.key, o.y); return; }
+  if (o.y > was + STEP) { set(true); last.set(o.key, o.y); } else if (o.y < was - STEP) { set(false); last.set(o.key, o.y); }
+}
+
+export function installBarShrink() {
+  document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+  /* a page change restores the full bar; the place a page comes back to (its kept scroll) is the new starting point */
+  document.addEventListener('rivl:route', () => { set(false); last.set(document, window.scrollY); });
+}

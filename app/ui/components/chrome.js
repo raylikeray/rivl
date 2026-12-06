@@ -116,16 +116,15 @@ export function followButton({ following = false, onToggle = null, name = '', ki
     aria-label=${(following ? 'Following ' : 'Follow ') + name} @click=${onToggle}>${following ? glyph('check', { cls: 'gly fb-ck' }) : nothing}<span class="fb-t">${following ? 'Following' : 'Follow'}</span></button>`;
 }
 
-/** bottomBar(active): Games, Stats, Following, Watch, News (round 4). Line icons; the selected one in the accent.
+/** bottomBar(active): Games, Stats, Following, Watch (round 5 K: News moved into Following and Stats). Line icons; the selected one in the accent.
     Matches the shell's markup (app/index.html). */
 const BAR_ICON = {
   today: svg`<circle cx="12" cy="12" r="9"></circle><path d="M12 3v18M3 12h18M5.6 5.6c3.1 3.2 3.1 9.6 0 12.8M18.4 5.6c-3.1 3.2-3.1 9.6 0 12.8"></path>`,
   stats: svg`<path class="gly-bold" d="M5.5 20v-8M12 20V4.5M18.5 20v-5.5"></path>`,
   following: svg`<path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"></path>`,
   watch: svg`<rect x="3" y="5" width="18" height="14" rx="3.5"></rect><path class="gly-solid" d="M10 9.2v5.6l4.8-2.8z"></path>`,
-  news: svg`<rect x="4" y="4" width="16" height="16" rx="2.5"></rect><path d="M8 9h8M8 12.5h8M8 16h5"></path>`,
 };
-const TABS = [['today', 'Games'], ['stats', 'Stats'], ['following', 'Following'], ['watch', 'Watch'], ['news', 'News']];
+const TABS = [['today', 'Games'], ['stats', 'Stats'], ['following', 'Following'], ['watch', 'Watch']];   // round 5 K: no News tab
 export function bottomBar(active = 'today') {
   return html`<nav class="tabbar" aria-label="Sections">${TABS.map(([t, label]) => html`
     <a href=${'#' + t} data-tab=${t} aria-current=${t === active ? 'page' : null}><svg class="gly gly--line" viewBox="0 0 24 24" aria-hidden="true">${BAR_ICON[t]}</svg><span class="tab-label">${label}</span></a>`)}</nav>`;
@@ -155,4 +154,20 @@ export function dayRow({ live = null, prev, day, next, onPick, onCalendar }) {
       <button type="button" role="tab" class="dsw-l" data-key=${day.key} data-day=${day.key} aria-selected="true" aria-label=${day.long + '. Pick a date'} @click=${onCalendar}>${day.label}</button>
       <button type="button" role="tab" class="dsw-a" data-key=${next.key} aria-selected="false" aria-label=${'Next day, ' + next.long} @click=${() => onPick(next.key)}>${glyph('chevronRight', { cls: 'gly dsw-g' })}</button>
     </div></div>`;
+}
+
+/* ---------- round 5, stream K: Sofascore's frame ---------- */
+/** topBand({title}): the solid band at the top of every tab root (Games, Stats, Following, Watch): a rounded search
+    field reading "Search RIVL" (a link to #search, which the app opens as the search sheet) and Settings to its right.
+    The page title is for screen readers only. A tab row on the band follows it in the page (bandTabs). */
+export function topBand({ title }) {
+  return html`<header class="tb"><h1 class="vh">${title}</h1><div class="tb-row">
+    <a class="tb-sf" href="#search" aria-label="Search RIVL">${glyph('search', { cls: 'gly tb-mag' })}<span class="tb-ph" aria-hidden="true">Search RIVL</span></a>
+    ${iconButton({ icon: 'gear', label: 'Settings', href: '#settings' })}</div></header>`;
+}
+
+/** bandTabs(tabs, selected, opts): a tab row on the band colour, white text and a white underline (Sofascore's
+    Events / Teams row). It sticks under the top of the screen while the page scrolls. */
+export function bandTabs(tabs, selected, opts = {}) {
+  return html`<div class="tb-tabs">${tabRow(tabs, selected, Object.assign({}, opts, { onBand: true }))}</div>`;
 }

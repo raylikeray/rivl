@@ -17,14 +17,15 @@ import * as follows from '../core/follows.js';
 import { following as followingModel, moved } from '../models/following.js';
 import { storyCircles } from '../models/watch.js';
 import { openStory } from './watch.js';
+import { newsSection } from './news.js';
 
 export const title = 'Following';
 
-const TABS = [{ key: 'games', label: 'Games' }, { key: 'teams', label: 'Teams' }, { key: 'players', label: 'Players' }, { key: 'leagues', label: 'Leagues' }];
+const TABS = [{ key: 'games', label: 'Games' }, { key: 'teams', label: 'Teams' }, { key: 'players', label: 'Players' }, { key: 'leagues', label: 'Leagues' }, { key: 'news', label: 'News' }];   // News: round 5 K
 const MAX_TEAMS = 16;   // schedules asked for at most (each is one cached team answer)
 /* kept while the app is open: the tab, the pill, the grid in Edit, whether the Games list still has to open at today,
    and the Today pill (shown, and which way today lies) */
-const S = { tab: 'games', league: 'all', edit: null, anchor: true, hold: false, at: 0, pill: { show: false, up: true } };
+const S = { lastRoute: null, tab: 'games', league: 'all', edit: null, anchor: true, hold: false, at: 0, pill: { show: false, up: true } };
 const allFollows = () => (window.RV && window.RV.follows ? window.RV.follows.all() : { teams: [], players: [], clubs: [] });
 const V = 'main > section:not([hidden]) ';
 let APP = null;
@@ -152,6 +153,8 @@ function gamesTab(app, m) {
 
 export function view(route, app) {
   APP = app; wire();
+  /* round 5 K: #following/<tab> (and the old #news, #news/foryou) opens that tab */
+  if (route !== S.lastRoute) { S.lastRoute = route; if (TABS.some((t) => t.key === route.params.tab)) S.tab = route.params.tab; }
   const f = allFollows();
   const lfol = follows.followedLeagues();
   const tq = query('today', {});
@@ -168,12 +171,12 @@ export function view(route, app) {
   lastModel = m;
   m.teams.popular.forEach((it) => { if (!known[it.key]) known[it.key] = it.team; });
 
-  const top = html`<header class="fw-top"><span class="nav-act">${ui.iconButton({ icon: 'find', label: 'Search', href: '#search' })}${ui.iconButton({ icon: 'gear', label: 'Settings', href: '#settings' })}</span></header>`;
+  const top = ui.topBand({ title: 'Following' });   // round 5 K: Sofascore's band
   /* a new tab starts at its top (the tab row stays where it sticks); Games opens at today again */
   const pick = (k) => {
     if (k === S.tab) return; S.tab = k; S.edit = null; S.hold = false; S.pill = { show: false, up: true };
     if (k === 'games') S.anchor = true;
-    else { const t = document.querySelector(V + '.fw-lt'); const stick = t ? t.getBoundingClientRect().bottom + scrollY : 0; if (scrollY > stick) window.scrollTo({ top: stick, behavior: 'instant' }); }
+    else { const t = document.querySelector(V + '.tb'); const stick = t ? t.getBoundingClientRect().bottom + scrollY : 0; if (scrollY > stick) window.scrollTo({ top: stick, behavior: 'instant' }); }
     app.update();
   };
   const pills = ui.leaguePills(m.pills, m.league, (k) => { S.league = k; S.anchor = true; app.update(); });
@@ -188,13 +191,14 @@ export function view(route, app) {
   } else if (S.tab === 'leagues') {
     body = gridTab(app, 'league', m.leagues, { title: 'My leagues', add: { chip: 'leagues', aria: 'Add leagues' }, popularTitle: 'All leagues',
       popular: m.leagues.all.map((it) => Object.assign({}, it, { on: it.followed, onStar: () => follows.toggleLeague(it.key) })) });
+  } else if (S.tab === 'news') {
+    body = newsSection('foryou', S.league, app);
   } else {
     body = gamesTab(app, m);
     afterPaint(m);
   }
   return html`<div class="fw" data-fw-tab=${S.tab}>${top}
-    ${ui.followingTitle({})}
-    <div class="fw-bar">${ui.tabRow(TABS, S.tab, { onPick: pick, label: 'Following sections' })}</div>
+    <div class="fw-bar">${ui.bandTabs(TABS, S.tab, { onPick: pick, label: 'Following sections' })}</div>
     <div class="fw-pills">${pills}</div>
     <div class="fw-body">${body}</div>
   </div>`;

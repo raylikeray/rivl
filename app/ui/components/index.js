@@ -20,3 +20,4 @@ export { lineIcon, followingTitle, followingSection, followStory, followInjury, 
 export { dayTabs, dayRow } from './chrome.js';   // round 4, stream A; dayRow round 5, stream G
 export { schedSwitch, schedFilter, schedRow, schedHead, seasonList, seasonCalendar, todayPill, playerGames, syncSchedule, forgetSchedule, schedTop } from './schedule.js';   // round 5, stream G
 export { starButton, favTile, addTile, favGrid, favRow, fwDays, todayPill as followTodayPill } from './following.js';   // round 5, stream H
+export { topBand, bandTabs } from './chrome.js';   // round 5, stream K: Sofascore's frame

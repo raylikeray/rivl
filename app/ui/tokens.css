@@ -470,3 +470,20 @@
   }
   [data-theme="dark"] { --live5-bg: #3A1716; --live5-line: #FF5A52; --dsw-bg: #1D1D1D; --dsw-line: #333333; --dsw-arr-bg: #262626; }
 }
+/* Round 5, stream K: Sofascore's frame. The top band on every tab root (RIVL blue in light, deep navy in dark) with the
+   search field and Settings, and the floating bottom bar that shrinks to icons while the page scrolls down. */
+@layer tokens {
+  :root, [data-theme="light"] {
+    --tb-bg: var(--accent-l); --tb-ink: #FFFFFF; --tb-ink-off: rgb(255 255 255 / .86); --tb-field: #FFFFFF; --tb-field-ink: #5F6470; --tb-mag: #262626;
+    --tb-row: 60px; --tb-field-h: 42px; --tb-field-pad: 14px; --tb-mag-s: 22px; --t-tb: 1.0625rem; --tb-tabs-h: 46px;
+    --fb-bg: #FFFFFF; --fb-line: rgb(0 0 0 / .06); --fb-shadow: 0 6px 22px rgb(0 0 0 / .16); --fb-cap: #E6EEFC; --fb-on: var(--accent-l); --fb-off: #5E5E5E;
+    --fb-h: 64px; --fb-in: 12px; --fb-low: 8px; --fb-r: 32px; --fb-cap-in: 5px; --fb-max: 480px; --fb-ico: 26px; --t-fb: 0.75rem; --lh-fb: 0.875rem; --fb-gap: 3px;
+    --fb-sx: .76; --fb-sy: .8; --fb-ico-dy: 13px; --d-fb: 200ms;
+    --fb-bg-w: #1D1D1D; --fb-line-w: rgb(255 255 255 / .12); --fb-cap-w: #2C3A5C; --fb-on-w: #FFFFFF; --fb-off-w: #B0B0B0;
+    --bar-h: 80px;
+  }
+  [data-theme="dark"] {
+    --tb-bg: #0F1B3D; --tb-ink-off: rgb(255 255 255 / .8); --tb-field: #22305A; --tb-field-ink: #C3CBE0; --tb-mag: #FFFFFF;
+    --fb-bg: #1D1D1D; --fb-line: rgb(255 255 255 / .1); --fb-shadow: 0 6px 22px rgb(0 0 0 / .6); --fb-cap: #1E2C4E; --fb-on: var(--accent-d); --fb-off: #A3A3A3;
+  }
+}

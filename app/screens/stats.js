@@ -10,6 +10,7 @@ import { html, nothing, key } from '../core/html.js';
 import { query, later, refresh } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
 import { pillOf as leaguePill } from '../models/util.js';
+import { newsSection } from './news.js';
 import { statsPills, leadersAll, leaderBoard, standings as standingsModel, recruits as recruitsModel } from '../models/stats.js';
 
 export const title = 'Stats';
@@ -17,7 +18,8 @@ export const title = 'Stats';
 const LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw'];
 const BOARDS = ['pts', 'reb', 'ast'];
 const BOARD_WORDS = { pts: 'Points', reb: 'Rebounds', ast: 'Assists' };
-const SECTIONS = [{ key: 'leaders', label: 'Leaders' }, { key: 'standings', label: 'Standings' }, { key: 'recruits', label: 'Recruits' }];
+/* round 5 K: News left the bottom bar; league news, league injuries and recruiting news live here (screens/news.js newsSection) */
+const SECTIONS = [{ key: 'leaders', label: 'Leaders' }, { key: 'standings', label: 'Standings' }, { key: 'injuries', label: 'Injuries' }, { key: 'news', label: 'News' }, { key: 'recruits', label: 'Recruits' }];
 const VIEWS = [{ key: 'short', label: 'Short' }, { key: 'full', label: 'Full' }, { key: 'form', label: 'Form' }];
 const GIRLS = { wnba: true, ncaaw: true, unrivaled: true };
 /* leagues whose headshots are clean transparent cut-outs (ESPN's NBA and WNBA); the rest show a circle crop */
@@ -282,7 +284,7 @@ export function view(route, app) {
   const pill = pillOf(route);
   if (route !== S.lastRoute) {   // a new navigation (repaints keep the same route object)
     S.lastRoute = route;
-    if (route.params.view === 'standings') S.section = 'standings';
+    if (SECTIONS.some((x) => x.key === route.params.view)) S.section = route.params.view;
     if (route.params.cat) S.section = 'leaders';
   }
   if (S.lastLeague !== pill) {
@@ -298,16 +300,17 @@ export function view(route, app) {
   let body;
   if (cat && pill !== 'all' && S.section === 'leaders') body = fullList(pill, cat, app);
   else if (S.section === 'standings') body = standingsView(pill, app);
-  else if (S.section === 'recruits') body = recruitsView(pill, app);
+  else if (S.section === 'recruits') body = html`${newsSection('recruiting', 'all', app)}${recruitsView(pill, app)}`;
+  else if (S.section === 'news' || S.section === 'injuries') body = newsSection(S.section === 'news' ? 'latest' : 'injuries', pill, app);
   else body = pill === 'all' ? leadersAllView(app) : leadersLeagueView(pill, app);
   /* round 5: no Unrivaled pill. The WNBA pill shows WNBA, then Unrivaled under its own heading */
-  if (pill === 'wnba' && !cat && S.section !== 'recruits') {
+  if (pill === 'wnba' && !cat && (S.section === 'leaders' || S.section === 'standings')) {
     const u = S.section === 'standings' ? standingsLeague('unrivaled', app) : unrivaledLeaders(app);
     body = html`${body}<div class="lg-sub" data-league="unrivaled">${ui.leagueMark('unrivaled', 'league')}<h2 class="lg-sub-t">Unrivaled</h2></div>${u}`;
   }
   return html`<div class="pg pg--stats">
-    ${ui.pageHeader({ title: 'Stats', actions: [{ icon: 'find', label: 'Search', href: '#search' }] })}
-    ${ui.tabRow(SECTIONS, S.section, { onPick: pickSection, label: 'Stats sections' })}
+    ${ui.topBand({ title: 'Stats' })}
+    ${ui.bandTabs(SECTIONS, S.section, { onPick: pickSection, label: 'Stats sections' })}
     <div class="stack">
       ${S.section === 'recruits' ? nothing : ui.leaguePills(pills, leaguePill(pill), pickLeague)}
       ${cat && S.section === 'leaders' && pill !== 'all' ? html`<a class="crumb" href=${app.href('stats', { league: leaguePill(pill) })}>${ui.glyph('back', { cls: 'gly gly--s' })}All ${pill === 'unrivaled' ? 'WNBA and Unrivaled' : pills.find((p) => p.key === pill).name} leaders</a>` : nothing}

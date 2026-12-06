@@ -16,7 +16,8 @@
      #teams #players (the old app's pickers: Search)  #watch/<clip> (Watch)
    Anything else lands on Today.
 
-   Behaviour: the five tab roots stay alive in the DOM (hidden when not shown), so a tab keeps its place, images and
+     #news #news/<section>  (old)                                 moved: Following's News tab, Stats' News, Injuries, Recruits
+   Behaviour: the four tab roots stay alive in the DOM (hidden when not shown), so a tab keeps its place, images and
    state. Child pages draw into one child slot. Scroll is restored per tab root and per history entry (Back lands where you
    were). Tapping the active tab at its root scrolls to the top and dispatches `rivl:retap`; at a child page it goes to the
    tab root. Tapping another tab returns to where you left that tab. back() uses history.back() only when the previous
@@ -29,10 +30,14 @@ import * as data from './data.js';
 
 /* Round 4: Games, Stats, Following, Watch, News. Search left the bar: it opens as a sheet over the page (screens/search.js
    openSearch) and #search stays an address of its own, a child page. */
-export const TABS = ['today', 'stats', 'following', 'watch', 'news'];
+export const TABS = ['today', 'stats', 'following', 'watch'];   // round 5 K: News left the bar (Following and Stats hold it)
 export const CHILDREN = ['game', 'team', 'player', 'recruit', 'unrivaled', 'article', 'settings', 'search'];
 const LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw', 'unrivaled'];
-const NEWS = ['foryou', 'latest', 'injuries', 'recruiting'];
+/* round 5 K: the old News addresses and where each now lives (Following's News tab; Stats' News, Injuries, Recruits) */
+const NEWS_HOME = { '': ['following', { tab: 'news' }], foryou: ['following', { tab: 'news' }], latest: ['stats', { view: 'news' }],
+  injuries: ['stats', { view: 'injuries' }], recruiting: ['stats', { view: 'recruits' }] };
+const STATS_VIEWS = ['leaders', 'news', 'injuries', 'recruits'];
+const FOLLOW_TABS = ['games', 'teams', 'players', 'leagues', 'news'];
 
 /* ---------- grammar ---------- */
 
@@ -49,8 +54,9 @@ export function parse(hash) {
   if ((m = h.match(/^stats\/([a-z]+)\/([a-zA-Z]+)$/)) && LEAGUES.includes(m[1])) return R('stats', { league: m[1], cat: m[2] });   // a full leader list
   if (h === 'standings') return R('stats', { view: 'standings' });
   if ((m = h.match(/^record(?:\/([a-z]+))?$/))) return R('stats', { view: 'record', league: LEAGUES.includes(m[1]) ? m[1] : undefined });
-  if (h === 'news') return R('news');
-  if ((m = h.match(/^news\/([a-z]+)$/)) && NEWS.includes(m[1])) return R('news', { section: m[1] });
+  if ((m = h.match(/^news(?:\/([a-z]+))?$/))) { const to = NEWS_HOME[m[1] || ''] || NEWS_HOME['']; return Object.assign(R(to[0], to[1]), { moved: true }); }
+  if ((m = h.match(/^stats\/([a-z]+)$/)) && STATS_VIEWS.includes(m[1])) return R('stats', { view: m[1] });
+  if ((m = h.match(/^following\/([a-z]+)$/)) && FOLLOW_TABS.includes(m[1])) return R('following', { tab: m[1] });
   if ((m = h.match(/^article\/([a-z]+)\/([A-Za-z0-9-]+)$/))) return R('article', { league: m[1], id: m[2] });
   if (h === 'watch') return R('watch');
   if (h === 'following') return R('following');
@@ -77,7 +83,7 @@ const clean = (parts) => parts.filter((x) => x != null && x !== '').join('/');
 export function ownerTab(route) {
   if (!route) return 'today';
   if (route.tab) return route.name;
-  if (route.name === 'article') return 'news';
+  if (route.name === 'article') return 'stats';   // round 5 K: league news lives on Stats
   if (route.name === 'recruit') return 'stats';
   return 'today';
 }
@@ -91,11 +97,11 @@ export function href(route, params) {
     case 'stats':
       if (p.view === 'standings') return '#standings';
       if (p.view === 'record') return '#' + clean(['record', p.league]);
+      if (STATS_VIEWS.includes(p.view)) return '#stats/' + p.view;
       return '#' + clean(['stats', p.league, p.league ? p.cat : null]);
-    case 'news': return '#' + clean(['news', p.section]);
     case 'article': return '#' + clean(['article', p.league, p.id]);
     case 'watch': return '#watch';
-    case 'following': return '#following';
+    case 'following': return '#' + clean(['following', p.tab]);
     case 'search': return '#search';
     case 'game': return '#' + clean(['game', p.league, p.id, p.player ? 'p/' + p.player : p.section]);
     case 'team': case 'player': return '#' + clean([route.name, p.league, p.id, p.section]);
@@ -212,6 +218,8 @@ function apply(route, tab, dir) {
 
 async function go(route, dir, uaAnimated) {
   const my = ++st.seq;
+  /* an old News address: the address becomes the new home's, in place (no new history entry) */
+  if (route.moved) { try { history.replaceState(history.state, '', href(route)); } catch (e) { /* ignore */ } }
   if (layers.length) closeLayers();
   const prev = st.route;
   const prevKey = prev ? scrollKey(prev, st.curN) : null;
@@ -414,7 +422,7 @@ export async function start({ main, bar, screens }) {
   st.n = hs && typeof hs.n === 'number' ? hs.n : 0;
   if (hs && hs.ov) { const { ov, ...rest } = hs; try { history.replaceState(rest, ''); } catch (e) { /* ignore */ } }   // reloaded with an overlay open: it is gone
   const first = parse(location.hash);
-  if (!first.tab) st.tab = (hs && hs.tab && TABS.includes(hs.tab)) ? hs.tab : ownerTab(first); // a shared article link opens under News
+  if (!first.tab) st.tab = (hs && hs.tab && TABS.includes(hs.tab)) ? hs.tab : ownerTab(first); // a shared article link opens under Stats
   app.setState({ n: st.n, tab: first.tab ? undefined : st.tab });
   window.addEventListener('popstate', onPop);
   document.addEventListener('click', onLinkClick);
