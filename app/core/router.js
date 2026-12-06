@@ -24,9 +24,10 @@ import { render } from './html.js';
 import { swap } from './transition.js';
 import * as data from './data.js';
 
-export const TABS = ['today', 'stats', 'watch', 'search'];
-export const CHILDREN = ['game', 'team', 'player', 'recruit', 'unrivaled', 'settings'];
-const LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw'];
+export const TABS = ['today', 'news', 'stats', 'watch', 'search'];
+export const CHILDREN = ['game', 'team', 'player', 'recruit', 'unrivaled', 'article', 'settings'];
+const LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw', 'unrivaled'];
+const NEWS = ['foryou', 'latest', 'injuries', 'recruiting'];
 
 /* ---------- grammar ---------- */
 
@@ -42,6 +43,9 @@ export function parse(hash) {
   if ((m = h.match(/^stats\/([a-z]+)$/)) && LEAGUES.includes(m[1])) return R('stats', { league: m[1] });
   if (h === 'standings') return R('stats', { view: 'standings' });
   if ((m = h.match(/^record(?:\/([a-z]+))?$/))) return R('stats', { view: 'record', league: LEAGUES.includes(m[1]) ? m[1] : undefined });
+  if (h === 'news') return R('news');
+  if ((m = h.match(/^news\/([a-z]+)$/)) && NEWS.includes(m[1])) return R('news', { section: m[1] });
+  if ((m = h.match(/^article\/([a-z]+)\/([A-Za-z0-9-]+)$/))) return R('article', { league: m[1], id: m[2] });
   if (h === 'watch') return R('watch');
   if (h === 'search') return R('search');
   if ((m = h.match(/^game\/([a-z]+)\/([A-Za-z0-9]+)(?:\/p\/(\d+)|\/([a-z]+))?$/))) return R('game', { league: m[1], id: m[2], player: m[3], section: m[4] });
@@ -65,6 +69,8 @@ export function href(route, params) {
       if (p.view === 'standings') return '#standings';
       if (p.view === 'record') return '#' + clean(['record', p.league]);
       return '#' + clean(['stats', p.league]);
+    case 'news': return '#' + clean(['news', p.section]);
+    case 'article': return '#' + clean(['article', p.league, p.id]);
     case 'watch': return '#watch';
     case 'search': return '#search';
     case 'game': return '#' + clean(['game', p.league, p.id, p.player ? 'p/' + p.player : p.section]);
@@ -278,7 +284,7 @@ export async function start({ main, bar, screens }) {
   const hs = history.state;
   st.n = hs && typeof hs.n === 'number' ? hs.n : 0;
   const first = parse(location.hash);
-  if (!first.tab) st.tab = (hs && hs.tab) || 'today';
+  if (!first.tab) st.tab = (hs && hs.tab) || (first.name === 'article' ? 'news' : 'today'); // a shared article link opens under News
   app.setState({ n: st.n, tab: first.tab ? undefined : st.tab });
   window.addEventListener('popstate', onPop);
   document.addEventListener('click', onLinkClick);

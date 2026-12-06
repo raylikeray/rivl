@@ -9,6 +9,8 @@ prefs.watch();
 
 const screens = {
   today: () => import('./screens/today.js'),
+  news: () => import('./screens/news.js'),
+  article: () => import('./screens/article.js'),
   stats: () => import('./screens/stats.js'),
   watch: () => import('./screens/watch.js'),
   search: () => import('./screens/search.js'),
