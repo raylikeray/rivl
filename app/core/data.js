@@ -343,7 +343,8 @@ document.addEventListener('rivl:final', (ev) => {
   });
 });
 
-document.addEventListener('rivl:follow', () => invalidate((e) => e.fn === 'today' || e.fn === 'stories'));
+/* round 5: the follow button is redrawn first; Games and the stories are asked for again once that frame is on screen */
+document.addEventListener('rivl:follow', () => { afterPaint().then(() => invalidate((e) => e.fn === 'today' || e.fn === 'stories')); });
 
 schedule();
 

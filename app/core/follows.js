@@ -21,14 +21,33 @@ const store = {
 };
 const LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw'];
 
+/* Round 5: one optimistic path for every follow and unfollow. The pick is stored and `rivl:follow` goes out in the
+   tap's own task, so the button (and every list that shows the pick) is redrawn before anything else happens. The slow
+   parts wait until that frame is on screen: the iOS cookie carry here, and the Games and stories refresh in
+   core/data.js. Reads are kept in memory between writes (a list asks hasTeam for every row). */
+let memo = {};
+const forget = () => { memo = {}; };
+if (typeof window !== 'undefined') window.addEventListener('storage', forget);
+const afterPaint = (fn) => { let done = false; const go = () => { if (!done) { done = true; fn(); } };
+  if (typeof requestAnimationFrame === 'function' && document.visibilityState === 'visible') requestAnimationFrame(() => setTimeout(go, 0));
+  setTimeout(go, 80); };
 function changed(detail) {
-  try { if (window.HW && window.HW.carry) window.HW.carry.save(); } catch (e) { /* cookie carry is best effort */ }
+  forget();
   document.dispatchEvent(new CustomEvent('rivl:follow', { detail: detail || {} }));
+  afterPaint(() => { try { if (window.HW && window.HW.carry) window.HW.carry.save(); } catch (e) { /* cookie carry is best effort */ } });
 }
 
 /* ---------- teams ---------- */
 /** All followed team ids by league. With nothing saved yet the engine's defaults apply (HW.favs.all does the same). */
-export function teams() {
+/* the stored text is the memo's key, so a write from anywhere (the engine, the old app, a test) is seen at once */
+const rawOf = (k) => { try { return localStorage.getItem('hw:' + k); } catch (e) { return undefined; } };
+function memoed(name, k, read) {
+  const raw = rawOf(k); const m = memo[name];
+  if (m && raw !== undefined && m.raw === raw) return m.value;
+  const value = read(); memo[name] = { raw, value }; return value;
+}
+export function teams() { return memoed('teams', 'favs', readTeams); }
+function readTeams() {
   const H = window.HW;
   if (H && H.favs) return H.favs.all();
   const u = store.get('favs', null);
@@ -39,7 +58,7 @@ export function teams() {
 }
 export const hasTeam = (lk, id) => (teams()[lk] || []).includes(String(id));
 export function toggleTeam(lk, id) {
-  const a = teams();
+  const a = Object.assign({}, readTeams());
   id = String(id);
   const list = a[lk] || [];
   a[lk] = list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
@@ -49,7 +68,7 @@ export function toggleTeam(lk, id) {
   return on;
 }
 export function reorderTeams(lk, ids) {
-  const a = teams();
+  const a = Object.assign({}, readTeams());
   const cur = a[lk] || [];
   const want = ids.map(String).filter((id) => cur.includes(id));
   a[lk] = [...want, ...cur.filter((id) => !want.includes(id))];
@@ -58,7 +77,8 @@ export function reorderTeams(lk, ids) {
 }
 
 /* ---------- players ---------- */
-export const players = () => store.get('v5:players', []) || [];
+const readPlayers = () => store.get('v5:players', []) || [];
+export const players = () => memoed('players', 'v5:players', readPlayers);
 export const hasPlayer = (lk, id) => players().some((p) => p.lk === lk && p.id === String(id));
 
 /** A follow snapshot from an RV player model (and its team model, when known). */
@@ -76,7 +96,7 @@ export function snapshot(lk, player, team) {
   };
 }
 export function togglePlayer(p) {
-  const a = players();
+  const a = readPlayers().slice();
   const i = a.findIndex((x) => x.lk === p.lk && x.id === String(p.id));
   if (i >= 0) a.splice(i, 1); else a.push({ ...p, id: String(p.id) });
   store.set('v5:players', a);
@@ -84,7 +104,7 @@ export function togglePlayer(p) {
   return i < 0;
 }
 export function reorderPlayers(lk, ids) {
-  const a = players();
+  const a = readPlayers();
   const mine = a.filter((p) => p.lk === lk);
   const byId = Object.fromEntries(mine.map((p) => [p.id, p]));
   const want = ids.map(String).filter((id) => byId[id]).map((id) => byId[id]);
@@ -96,14 +116,14 @@ export function reorderPlayers(lk, ids) {
 }
 /** Bring a snapshot up to date (a trade, a new photo). Empty values never overwrite. */
 export function updatePlayer(lk, id, patch) {
-  const a = players();
+  const a = readPlayers().slice();
   const i = a.findIndex((x) => x.lk === lk && x.id === String(id));
   if (i < 0) return false;
   const cur = a[i];
   const next = { ...cur };
   let diff = false;
   Object.entries(patch).forEach(([k, v]) => { if (v != null && v !== '' && v !== cur[k]) { next[k] = v; diff = true; } });
-  if (diff) { a[i] = next; store.set('v5:players', a); }
+  if (diff) { a[i] = next; store.set('v5:players', a); forget(); }
   return diff;
 }
 
