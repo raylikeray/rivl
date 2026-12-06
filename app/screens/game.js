@@ -115,10 +115,12 @@ function shots(m, app) {
   const { sel, toggle } = sidePick(m, app, 'shots');
   const t = m.header[sel]; const pts = m.shots.points.filter((p) => p.side === sel);
   const zones = m.shots.zones[sel] || [];
+  const noPlace = zones.find((z) => z.zone === 'none');   // M4: two-pointers the play log never placed: one quiet line, not a zone row
   const tot = m.shots.totals[sel] || null; const un = m.shots.unplaced[sel] || { attempts: 0 };
   const players = m.shots.players.filter((p) => p.side === sel);
   return html`${ui.card({ flush: true, body: html`${toggle}${ui.shotChart({ shots: pts, team: t, label: `${t.short} shots`, made: tot ? tot.made : null, attempts: tot ? tot.attempts : null, unplaced: un.attempts })}` })}
-    ${zones.length ? ui.card({ title: 'By zone', body: html`<div class="zones">${zones.map((z) => html`<div class="zone"><span>${z.label}</span><span class="zone-n">${z.text}</span><span class="zone-p">${z.pctText || '-'}</span></div>`)}</div>` }) : nothing}
+    ${zones.length ? ui.card({ title: 'By zone', body: html`<div class="zones">${zones.filter((z) => z.zone !== 'none').map((z) => html`<div class="zone"><span>${z.label}</span><span class="zone-n">${z.text}</span><span class="zone-p">${z.pctText || '-'}</span></div>`)}</div>
+      ${noPlace ? html`<p class="zone-note">Two-pointers with no court location: <span class="zone-n">${noPlace.text}</span></p>` : nothing}` }) : nothing}
     ${players.length ? ui.card({ title: 'Shooting', body: html`${players.map((p) => key(p.player.id, ui.listRow({ lead: { player: p.player, team: t }, title: p.player.name, sub: p.threesText ? p.threesText + ' from three' : null, trail: p.text, href: p.player.href })))}` }) : nothing}`;
 }
 

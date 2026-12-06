@@ -1096,12 +1096,15 @@ def game_page(browser):
                 sh = page.evaluate("""(() => { const k = [...document.querySelectorAll('[data-child] .shc-key .w-semi')].map(e => +e.textContent);
                   const z = [...document.querySelectorAll('[data-child] .zone')].map(e => [e.firstElementChild.textContent.trim(), e.querySelector('.zone-n').textContent.trim()]);
                   const zn = document.querySelector('[data-child] .zone-n'); const body = getComputedStyle(document.body).fontFamily;
-                  return { made: k[0], missed: k[1], zones: z, font: getComputedStyle(zn).fontFamily === body, tnum: getComputedStyle(zn).fontVariantNumeric,
+                  const nt = document.querySelector('[data-child] .zone-note .zone-n'); if (nt) z.push(['No location', nt.textContent.trim()]);
+                  const wraps = [...document.querySelectorAll('[data-child] .zone-p')].filter(e => e.getClientRects().length > 1 || e.getBoundingClientRect().height > parseFloat(getComputedStyle(e).lineHeight) * 1.5).length;
+                  return { made: k[0], missed: k[1], zones: z, wraps, noRow: [...document.querySelectorAll('[data-child] .zone')].every(e => !/No location/.test(e.textContent)), font: getComputedStyle(zn).fontFamily === body, tnum: getComputedStyle(zn).fontVariantNumeric,
                     hoop: !!document.querySelector('[data-child] .shc-rim') && !!document.querySelector('[data-child] .shc-board') }; })()""")
                 m, a = [int(x) for x in bx['fg'].split('-')]
                 check(sh['made'] == m and sh['made'] + sh['missed'] == a, '%s Shots side %d: key %s-%s agrees with box FG %s' % (t, side, sh['made'], sh['made'] + sh['missed'], bx['fg']))
                 zs = [tuple(int(x) for x in z[1].split('-')) for z in sh['zones']]
                 check(sum(z[0] for z in zs) == m and sum(z[1] for z in zs) == a, '%s Shots side %d: zones add up to FG %s (%s)' % (t, side, bx['fg'], sh['zones']))
+                check(sh['wraps'] == 0 and sh['noRow'], '%s M4 Shots side %d: zone percents on one line, no-location as a note, not a row' % (t, side))
                 three = dict(sh['zones']).get('Three-pointers')
                 check(three == bx['tp'], '%s Shots side %d: Three-pointers %s is box 3PT %s' % (t, side, three, bx['tp']))
                 rim = dict(sh['zones']).get('At the rim', '0-0')
