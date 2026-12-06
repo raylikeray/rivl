@@ -261,10 +261,10 @@ function flowOf(g, h) {
   /* the drawn line: the margin read once a minute (the score at that minute), plus each side's biggest lead and the
      latest score, so the line is calm and still touches its real peaks. lead = away minus home (away is drawn above). */
   const knots = []; { let j = 0; const step = total > 60 ? 2 : 1;
-    for (let t = 0; t <= lastT + 1e-9; t += step) { while (j + 1 < pts.length && pts[j + 1].t <= t + 1e-9) j++; knots.push({ t, lead: -pts[j].margin }); } }
+    for (let t = 0; t <= lastT + 1e-9; t += step) { while (j + 1 < pts.length && pts[j + 1].t <= t + 1e-9) j++; knots.push({ t, lead: -pts[j].margin || 0 }); } }
   const drawn = { away: 0, home: 0 }; const peak = { away: null, home: null };
   pts.forEach((p) => { if (-p.margin > drawn.away) { drawn.away = -p.margin; peak.away = p; } if (p.margin > drawn.home) { drawn.home = p.margin; peak.home = p; } });
-  [peak.away, peak.home, pts[pts.length - 1]].forEach((p) => { if (p && p.t > 0) knots.push({ t: p.t, lead: -p.margin }); });
+  [peak.away, peak.home, pts[pts.length - 1]].forEach((p) => { if (p && p.t > 0) knots.push({ t: p.t, lead: -p.margin || 0 }); });
   knots.sort((a, b) => a.t - b.t);
   const kn = knots.filter((k, i) => i === knots.length - 1 || knots[i + 1].t - k.t > 0.34 || [peak.away, peak.home].some((p) => p && p.t === k.t)).filter((k, i, a) => i === 0 || k.t > a[i - 1].t);
   const ORD = ['1st', '2nd', '3rd', '4th'];
@@ -279,7 +279,7 @@ function flowOf(g, h) {
     winChance: wcs,
     knots: kn.map((k) => ({ t: Math.round(k.t * 100) / 100, lead: k.lead })), bands,
     peaks: { away: peak.away ? { t: peak.away.t, lead: drawn.away } : null, home: peak.home ? { t: peak.home.t, lead: -drawn.home } : null },
-    end: { t: last.t, lead: -last.margin, away: last.away, home: last.home },
+    end: { t: last.t, lead: -last.margin || 0, away: last.away, home: last.home },
     timeLed: endT > 0 && (ledA > 0 || ledH > 0) ? { away: ledPct(ledA), home: ledPct(ledH), leader, text: leader ? ledPct(leader === 'away' ? ledA : ledH) + '%' : null } : null,
     throughText: h.isLive ? 'through ' + (h.pillText && !/\u00b7/.test(h.pillText) ? h.pillText.toLowerCase() : (g.header.clock && g.header.clock.text) || 'now') : null,
   };
