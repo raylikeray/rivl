@@ -1,7 +1,7 @@
 /* Games tab root (#today, #today/<lk>): FotMob's Matches page for basketball (round 4).
    Top bar (RIVL wordmark, calendar, search, settings), then Sofascore's day row (round 5, stream G): the Live button and
-   one day pill with arrows (any day; the label opens the calendar; a swipe moves a day), the league pills in one
-   row, then one card per league: followed teams' games first, and in a college card My
+   one day pill with arrows (any day; the label opens the calendar; a swipe moves a day); the leagues sit in the top
+   band as Sofascore's sport strip (round 5, stream X), then one card per league: followed teams' games first, and in a college card My
    teams, Top 25 and the big conferences open with everything else behind one "More games" row. My teams and My players
    and the story circles live on the Following tab. Every string comes from app/models (today). */
 import { html, key, nothing } from '../core/html.js';
@@ -72,19 +72,20 @@ export function view(route, app) {
 
   return html`<div class=${'games' + (S.live ? ' is-liveonly' : '')} @touchstart=${onTouchStart} @touchend=${swipe(app, sel)}>
     <div class="games-top">
-      ${ui.topBand({ title: 'Games' })}
+      ${ui.topBand({ title: 'Games', strip: ui.leagueStrip({ selected: league, live: v.pills.filter((p) => p.hasLive).map((p) => p.key), mark: (k) => ui.leagueMark(k, 'strip'),
+        onPick: (k) => app.navigate(k === 'all' ? '#today' : '#today/' + k, { replace: true }) }) })}
       ${ui.dayRow({ live: { on: S.live, count: v.liveCount, onToggle: liveOn }, prev: dayOfPill(addDays(sel, -1)), day: dayOfPill(sel), next: dayOfPill(addDays(sel, 1)), onPick: (k) => pick(app, k), onCalendar: cal })}
     </div>
     <div class="stack">
-      ${v.pills.length ? ui.leaguePills(v.pills, league, (k) => app.navigate(k === 'all' ? '#today' : '#today/' + k, { replace: true })) : nothing}
       ${!m ? ui.card({ body: ui.skeleton('match', 4) }) : nothing}
       ${m && q.status === 'error' && !groups.length ? ui.card({ body: ui.failNote({ text: 'Could not load games', busy: !!q.promise, onRetry: retry }) }) : nothing}
       ${m && S.live && !groups.length && q.status !== 'error' ? noLive(v) : nothing}
       ${emptyDay && (next || !groups.length) ? html`<div class="card nxd"><p class="nxd-t">${emptyText}${next ? '.' : ''}</p>
         ${next ? html`<button type="button" class="nxd-b" data-day=${next} aria-label=${`Next games: ${nd.long}. Go to that day`} @click=${() => pick(app, next)}>Next games: ${nd.weekday}, ${nd.short}${ui.glyph('right', { cls: 'gly gly--s' })}</button>` : nothing}</div>` : nothing}
-      ${groups.filter((g) => !(emptyDay && next && g.note && !g.failed)).map((g) => key(g.key, ui.leagueCard({ one: true, compact: true, sofa: true, tone: g.key, title: LEAGUE_NAMES[g.key] || g.label, mark: ui.leagueMark(g.key, 'league'), games: g.games,
+      ${groups.filter((g) => !(emptyDay && next && g.note && !g.failed)).map((g) => key(g.key, ui.leagueCard({ one: true, compact: true, band: true, tone: g.key, title: LEAGUE_NAMES[g.key] || g.label, mark: ui.leagueMark(g.key, 'league'), games: g.games,
         scope: SCOPE[g.key] || null, href: g.key === 'following' ? null : g.key === 'unrivaled' ? '#unr' : '#league/' + g.key, star: g.key === 'following' ? null : { on: starred.includes(g.key), onToggle: () => follows.toggleLeague(g.key) },
-        open: anyGames ? isOpen(g.key) : true,   /* round 5 J: no collapse in the header (Sofascore); Hide all stays at the foot */   /* minor 3: with no games anywhere a card never sits collapsed behind Show all */
+        open: anyGames ? isOpen(g.key) : true,   /* round 5 X: the chevron in the head closes and opens one card */
+        onToggle: anyGames ? () => { if (S.allClosed) { S.allClosed = false; groups.forEach((x) => { if (x.key !== g.key) S.closed.add(x.key); }); S.closed.delete(g.key); } else if (S.closed.has(g.key)) S.closed.delete(g.key); else S.closed.add(g.key); S.closed = new Set(S.closed); app.update(); } : null,   /* round 5 J: no collapse in the header (Sofascore); Hide all stays at the foot */   /* minor 3: with no games anywhere a card never sits collapsed behind Show all */
         body: g.failed ? ui.failNote({ text: g.note, busy: !!q.promise, onRetry: retry }) : g.note && !g.games.length ? ui.empty(g.note) : null,
         gendered: g.key === 'ncaam' || g.key === 'ncaaw', sections: g.sections,
         more: g.more ? Object.assign({}, g.more, { onToggle: () => { if (S.more.has(g.key)) S.more.delete(g.key); else S.more.add(g.key); S.more = new Set(S.more); app.update(); } }) : null,

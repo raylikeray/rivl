@@ -2,7 +2,7 @@
    size down (15 to 13, class is-small). Run after each paint and on resize; only cells marked is-word are measured. */
 export function fitWords(root) {
   if (!root || !root.querySelectorAll) return;
-  const cells = root.querySelectorAll('.mr-n.is-word');
+  const cells = root.querySelectorAll('.mr-n.is-word, .sr--h .sr-n');   // round 5 X: the one-line game row's names step down before the ellipsis
   cells.forEach((e) => e.classList.remove('is-small', 'is-xsmall', 'is-tight'));
   const over = [...cells].filter((e) => e.scrollWidth > e.clientWidth);
   over.forEach((e) => e.classList.add('is-small'));

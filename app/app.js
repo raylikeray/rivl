@@ -6,10 +6,12 @@ import { whenReady } from './core/data.js';
 import { markSeen } from './core/design.js';
 import { installPlayerCards } from './ui/components/quickcard.js';
 import { installBarShrink } from './core/barshrink.js';
+import { installBarCap } from './core/barcap.js';   // round 5, stream X
 
 prefs.apply();
 prefs.watch();
 installBarShrink();     // round 5 K: the bottom bar shrinks to icons while the page scrolls down
+installBarCap();        // round 5 X: the selected capsule slides to a new tab
 installPlayerCards();   // a tap on a player in a list opens the quick card (Game, Team, Stats, Search)
 
 const screens = {

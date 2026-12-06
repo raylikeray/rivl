@@ -151,7 +151,7 @@ export function dayRow({ live = null, prev, day, next, onPick, onCalendar }) {
       Live${live.on && live.count ? html`<span class="livep-n">${live.count}</span>` : html`<span class="livep-o" aria-hidden="true"></span>`}</button>` : nothing}
     <div class="dsw" role="tablist" aria-label="Day" data-pager>
       <button type="button" role="tab" class="dsw-a" data-key=${prev.key} aria-selected="false" aria-label=${'Previous day, ' + prev.long} @click=${() => onPick(prev.key)}>${glyph('chevronRight', { cls: 'gly dsw-g dsw-g--prev' })}</button>
-      <button type="button" role="tab" class="dsw-l" data-key=${day.key} data-day=${day.key} aria-selected="true" aria-label=${day.long + '. Pick a date'} @click=${onCalendar}>${day.label}</button>
+      <button type="button" role="tab" class="dsw-l" data-key=${day.key} data-day=${day.key} aria-selected="true" aria-label=${day.long + '. Pick a date'} @click=${onCalendar}><span class="dsw-t">${day.label}</span></button>
       <button type="button" role="tab" class="dsw-a" data-key=${next.key} aria-selected="false" aria-label=${'Next day, ' + next.long} @click=${() => onPick(next.key)}>${glyph('chevronRight', { cls: 'gly dsw-g' })}</button>
     </div></div>`;
 }
@@ -160,10 +160,25 @@ export function dayRow({ live = null, prev, day, next, onPick, onCalendar }) {
 /** topBand({title}): the solid band at the top of every tab root (Games, Stats, Following, Watch): a rounded search
     field reading "Search RIVL" (a link to #search, which the app opens as the search sheet) and Settings to its right.
     The page title is for screen readers only. A tab row on the band follows it in the page (bandTabs). */
-export function topBand({ title }) {
-  return html`<header class="topb"><h1 class="vh">${title}</h1><div class="topb-row">
+export function topBand({ title, strip = nothing }) {
+  return html`<header class=${'topb' + (strip !== nothing ? ' topb--strip' : '')}><h1 class="vh">${title}</h1><div class="topb-row">
     <a class="topb-sf" href="#search" aria-label="Search RIVL">${glyph('search', { cls: 'gly topb-mag' })}<span class="topb-ph" aria-hidden="true">Search RIVL</span></a>
-    ${iconButton({ icon: 'gear', label: 'Settings', href: '#settings' })}</div></header>`;
+    ${iconButton({ icon: 'gear', label: 'Settings', href: '#settings' })}</div>${strip}</header>`;
+}
+
+/* ---------- round 5, stream X: Sofascore's sport strip, for leagues ---------- */
+const BALL = svg`<circle cx="12" cy="12" r="9"></circle><path d="M12 3v18M3 12h18M5.6 5.6c3.1 3.2 3.1 9.6 0 12.8M18.4 5.6c-3.1 3.2-3.1 9.6 0 12.8"></path>`;
+const STRIP = [['all', 'All'], ['nba', 'NBA'], ['wnba', 'WNBA'], ['ncaam', 'NCAAM'], ['ncaaw', 'NCAAW']];
+/** leagueStrip({selected, live, onPick, mark}): All, NBA, WNBA, NCAAM, NCAAW inside the top band (Unrivaled sits under
+    WNBA), each with its logo (All: a ball) and short name, no counts. The selected one sits on a darker tab with rounded
+    top corners, flush with the band's bottom. live: the keys with a live game (a small dot, no number).
+    mark(lk): the league logo (ui/components/games.js leagueMark, passed in to keep chrome free of games). */
+export function leagueStrip({ selected = 'all', live = [], onPick = null, mark = null }) {
+  return html`<div class="ls" role="tablist" aria-label="Leagues">${STRIP.map(([k, label]) => key(k, html`
+    <button type="button" role="tab" class="ls-i" data-lk=${k} aria-selected=${k === selected ? 'true' : 'false'}
+      aria-label=${(label === 'All' ? 'All leagues' : label) + (live.includes(k) ? ', live games' : '')} @click=${onPick ? () => onPick(k) : null}>
+      <span class="ls-m">${k === 'all' ? html`<svg class="gly gly--line ls-ball" viewBox="0 0 24 24" aria-hidden="true">${BALL}</svg>` : mark ? mark(k) : nothing}${live.includes(k) ? html`<span class="ls-live" aria-hidden="true"></span>` : nothing}</span>
+      <span class="ls-l">${label}</span></button>`))}</div>`;
 }
 
 /** bandTabs(tabs, selected, opts): a tab row on the band colour, white text and a white underline (Sofascore's

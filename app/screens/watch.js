@@ -121,8 +121,8 @@ export function view(route, app) {
     ${ui.watchTop({ feeds, feed: st.feed, onFeed: (k) => { st.feed = k; reset(); app.update(); }, pills, league: st.league,
       onLeague: (k) => { st.league = k; reset(); app.update(); }, muted: st.muted,
       onMute: () => { st.muted = !st.muted; if (W.vd) W.vd.muted = st.muted; app.update(); } })}
-    ${ui.topBand({ title: 'Watch' })}
-  </div>`;
+    <h1 class="vh">Watch</h1>
+  </div>`;   /* round 5 X (Ray): no search band on Watch; the clips run to the top */
 }
 
 /* ---------- story viewer ---------- */

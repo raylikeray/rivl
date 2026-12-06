@@ -802,6 +802,25 @@
   .tab { --t-tab: 1.03125rem; --lh-tab: 1.375rem; }   /* page tabs 16.5 (Details, Season) */
   .sb-r, .sb-pill { --t-lead: 0.875rem; --lh-lead: 1.1875rem; }  /* a standings row and its pills are 14 px */
 }
+/* Round 5, stream X: Sofascore's league strip in the top band, the smaller day row, the stacked game row with 24 px
+   logos and records, the bar that hides on child pages and its sliding capsule, the Following header that comes back
+   on a scroll up. Sofascore (e0fcd9e2, 1080 px at 2.8125 px per CSS px): the sport strip is 48 tall under a 48 px search
+   row, the selected sport on a darker tab with 8 px top corners, a 12.5 px bold label under a 14 to 20 px icon; the
+   Filter / Live / day row is 28 to 32 tall with 14 px text; the bar's capsule slides to a new tab in about 200 ms
+   (6 frames at 30 fps, b.mp4), stretching on the way. */
+@layer tokens {
+  :root, [data-theme="light"] {
+    --ls-h: 48px; --ls-r: 8px; --ls-mark: 22px; --ls-mark-pad: 2px; --ls-gap: 3px; --t-ls: 0.78125rem; --lh-ls: 1rem;
+    --ls-sel: rgb(0 0 0 / .24); --ls-disc: #FFFFFF; --ls-ink-off: rgb(255 255 255 / .88); --ls-dot: 7px; --ls-dot-c: #3DDC84; --ls-dot-ring: 2px;
+    --dsw-h: 32px; --dsw-arr: 40px; --t-dsw: 0.875rem; --live5-pad: 12px; --live5-ring: 8px;
+    /* Games cards and rows as the Unrivaled hub (ba61a0bb): a 48 px grey head band, 24 px league logo, 20 px chevron,
+       an 80 px centre column (76 under 375 px) so the names get the room */
+    --x-head: 48px; --x-lgap: 6px; --x-mark: 24px; --x-chev: 20px; --x-mid: 80px; --x-band: #F3F4F7;
+    --d-cap: 220ms; --cap-stretch: 1.35; --d-reveal: 220ms; --d-barhide: 240ms;
+  }
+  [data-theme="dark"] {
+    --ls-sel: rgb(255 255 255 / .12); --x-band: #262626; --ls-ink-off: rgb(255 255 255 / .82);
+
 
 /* Round 5, stream Y: the team and player header glow (profile.css .sh--tc). A deep dark base, the team colour glowing
    from the upper left behind the logo and a softer second glow at the upper right, as Sofascore's team page. Strengths
@@ -827,3 +846,4 @@
     --lh-row: 64px; --lh-mark: 40px; --lh-sub-pad: 56px; --lh-star: 44px;
   }
 }
+@layer tokens { @media (max-width: 374px) { :root { --x-mid: 76px; } } }

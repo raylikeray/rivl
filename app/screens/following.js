@@ -19,6 +19,9 @@ import { storyCircles } from '../models/watch.js';
 import { openStory } from './watch.js';
 import { newsSection } from './news.js';
 import { holdBar } from '../core/barshrink.js';
+import { installReveal, holdReveal } from '../core/reveal.js';
+
+installReveal();   // round 5 X: the header (band, tabs, pills) hides on the way down and comes back on any scroll up
 
 export const title = 'Following';
 
@@ -62,13 +65,14 @@ function circleRow(app, league = 'all') {
 
 /* ---------- Games: open at today, and the Today pill ---------- */
 function dayEl(m) { return m && m.games.anchor ? document.querySelector(V + `.fw-day[data-day="${m.games.anchor}"]`) : null; }
-/* the tab row's height: where it sits once it sticks at the top */
-function barBottom() { const b = document.querySelector(V + '.fw-bar'); return b ? b.offsetHeight : 0; }
+/* where the header ends on screen (round 5 X: the whole header sticks, and is out of view while hidden) */
+function barBottom() { const b = document.querySelector(V + '.fw-head'); return b ? Math.max(0, b.getBoundingClientRect().bottom) : 0; }
 const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return true; } };
 function toToday(m, smooth) {
   const el = dayEl(m); if (!el) return false;
   const y = el.getBoundingClientRect().top + scrollY - barBottom();
   holdBar();   // round 5 K: the page's own jump leaves the bottom bar as it is
+  holdReveal(smooth ? 1200 : 300);   // round 5 X: and the header
   window.scrollTo({ top: Math.max(0, y), behavior: smooth && !reduced() ? 'smooth' : 'instant' });
   return true;
 }
@@ -174,11 +178,11 @@ export function view(route, app) {
   m.teams.popular.forEach((it) => { if (!known[it.key]) known[it.key] = it.team; });
 
   const top = ui.topBand({ title: 'Following' });   // round 5 K: Sofascore's band
-  /* a new tab starts at its top (the tab row stays where it sticks); Games opens at today again */
+  /* a new tab starts at its top; Games opens at today again */
   const pick = (k) => {
     if (k === S.tab) return; S.tab = k; S.edit = null; S.hold = false; S.pill = { show: false, up: true };
     if (k === 'games') S.anchor = true;
-    else { const t = document.querySelector(V + '.topb'); const stick = t ? t.getBoundingClientRect().bottom + scrollY : 0; if (scrollY > stick) window.scrollTo({ top: stick, behavior: 'instant' }); }
+    else if (scrollY > 0) { holdReveal(300); window.scrollTo({ top: 0, behavior: 'instant' }); }
     app.update();
   };
   const pills = ui.leaguePills(m.pills, m.league, (k) => { S.league = k; S.anchor = true; app.update(); });
@@ -199,9 +203,9 @@ export function view(route, app) {
     body = gamesTab(app, m);
     afterPaint(m);
   }
-  return html`<div class="fw" data-fw-tab=${S.tab}>${top}
+  return html`<div class="fw" data-fw-tab=${S.tab}><div class="fw-head" data-reveal>${top}
     <div class="fw-bar">${ui.bandTabs(TABS, S.tab, { onPick: pick, label: 'Following sections' })}</div>
-    <div class="fw-pills">${pills}</div>
+    <div class="fw-pills">${pills}</div></div>
     <div class="fw-body">${body}</div>
   </div>`;
 }

@@ -25,3 +25,4 @@ export { leagueHead, liveClock } from './games.js';   // round 5, stream J
 export { standingsBoard, sbCard, sbPills, sbRules } from './standingsboard.js';   // round 5, stream M
 export { bandLogo, bandOf } from './util.js';   // round 5, stream V: real logos on dark team-colour headers
 export { heatCourt, zoneCourt, shotmapBody, filterShots } from './shotmap.js';   // round 5, stream W
+export { leagueStrip } from './chrome.js';   // round 5, stream X: the league strip in the top band
