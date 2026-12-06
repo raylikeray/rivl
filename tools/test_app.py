@@ -1378,6 +1378,33 @@ def contrast(browser):
         ctx.close()
 
 
+def safe_area(browser):
+    """Minor 21: in full-screen mode (a 59 px status bar) nothing tappable or titled sits under the status bar: the Games
+    top bar, the News, Stats, Search and Settings titles, the match header, bands, the article and Unrivaled."""
+    tag = '[safe area]'
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+    log = []
+    page = new_page(ctx, log)
+    cdp = ctx.new_cdp_session(page)
+    try:
+        cdp.send('Emulation.setSafeAreaInsetsOverride', {'insets': {'top': 59, 'bottom': 34, 'left': 0, 'right': 0}})
+    except Exception as e:   # an older Chrome cannot emulate the status bar
+        print('skip %s %s' % (tag, e))
+        ctx.close()
+        return
+    page.goto(BASE + '#today')
+    settle(page)
+    for h in ['#today', '#news', '#stats', '#search', '#settings', '#game/nba/401909952', '#team/nba/13', '#player/nba/3945274', '#article/nba/12345', '#unr']:
+        go(page, h)
+        top = page.evaluate("""(() => { const sec = [...document.querySelectorAll('#main > section')].find(s => !s.hidden); let top = 1e9, who = '';
+          for (const e of sec.querySelectorAll('a, button, h1, .gb-mark, .tab')) { const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
+            const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || +cs.opacity === 0) continue; if (r.top < top) { top = r.top; who = String(e.className || e.tagName); } }
+          return [Math.round(top), who.slice(0, 30)]; })()""")
+        check(top[0] >= 59, '%s %s: the top bar clears the status bar (%s)' % (tag, h, top))
+    errors_clear(log, tag)
+    ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -1404,6 +1431,7 @@ def main():
         back_keeps_place(b)
         busy_night(b)
         contrast(b)
+        safe_area(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

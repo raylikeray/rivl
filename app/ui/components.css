@@ -51,7 +51,9 @@
 .gb { display: flex; align-items: center; height: var(--nav-h); padding: var(--s0) var(--s1) var(--s0) var(--pad); background: var(--card); }
 .gb-mark { font-size: var(--t-band); font-weight: var(--w-heavy); letter-spacing: var(--track-0); font-style: italic; }
 
-.ph { background: var(--card); padding-bottom: var(--s1); }
+.ph { background: var(--card); padding-top: env(safe-area-inset-top); padding-bottom: var(--s1); }
+/* minor 21: every top bar clears the status bar in full-screen mode (bands and the match header pad themselves) */
+.mh > .nav:first-child, .art-miss > .nav:first-child { margin-top: env(safe-area-inset-top); }
 .ph-top { display: flex; height: var(--nav-h); padding: var(--s0) var(--s1); }
 .ph-title { padding: var(--s0) var(--pad); font-size: var(--t-large); line-height: var(--lh-large); font-weight: var(--w-bold); letter-spacing: var(--track-large); }
 
@@ -400,7 +402,7 @@ button.sty { background: none; border: 0; padding: 0; color: inherit; font: inhe
 .art { background: var(--ground-art); }
 .art-top { position: relative; height: var(--art-img); }
 .art-img { display: block; width: var(--full); height: var(--full); object-fit: cover; background: var(--skel); }
-.art-nav { position: absolute; inset: var(--s0) var(--s0) auto; display: flex; justify-content: space-between; padding: var(--s0) var(--s1); color: var(--white); background: var(--scrim); }
+.art-nav { position: absolute; inset: var(--s0) var(--s0) auto; display: flex; justify-content: space-between; padding: env(safe-area-inset-top) var(--s1) var(--s0); color: var(--white); background: var(--scrim); }
 .art-b { display: flex; flex-direction: column; gap: var(--s4); padding: var(--s5) var(--margin-news) var(--s6); }
 .art-hl { font-size: var(--t-art); line-height: var(--lh-art); font-weight: var(--w-heavy); }
 .art-src { display: flex; align-items: center; gap: var(--s2); font-size: var(--t-body); color: var(--ink2); }
@@ -467,7 +469,7 @@ button.sty { background: none; border: 0; padding: 0; color: inherit; font: inhe
 .gb-pick { position: absolute; inset: var(--s0); width: var(--full); height: var(--full); opacity: 0; border: 0; padding: var(--s0); cursor: pointer; }
 .gb-pick::-webkit-calendar-picker-indicator { position: absolute; inset: var(--s0); width: var(--full); height: var(--full); cursor: pointer; }
 .dr .tab { display: inline-flex; align-items: center; }
-.games-top { position: sticky; top: var(--s0); z-index: var(--z-sticky); background: var(--card); }
+.games-top { position: sticky; top: var(--s0); z-index: var(--z-sticky); background: var(--card); padding-top: env(safe-area-inset-top); }
 .pills--card { padding: var(--s3) var(--pad); }
 .st-h--sm .st-t { font-size: var(--t-body); line-height: var(--lh-body); font-weight: var(--w-bold); }
 .st-n { font-size: var(--t-sm); font-weight: var(--w-reg); color: var(--ink3); }
