@@ -73,6 +73,19 @@ def r1(v):
     return req(t[0]['go'] == {'to': 'team', 'league': 'ncaaw', 'id': '2579'}, 'tile go')
 case(S, 'R1 "South Carolina": Women (followed) then Men, own records and next games, each opens its team, no card below', 'South Carolina', r1)
 case(S, 'R3 "Duke": Men (followed) first, then Women', 'Duke', lambda v: pair_is(v, ['Men', 'Women']))
+def r3_next_line(v):
+    """r3 item 7: "Women: 10-0. Next: at Texas, tonight 7:00 PM": the school alone, a comma before the day, and a day word
+    that agrees with the game's own date (never "tonight" beside "Tue, Dec 8")"""
+    import datetime
+    line = A(v).get('line') or ''
+    req(re.search(r"Women: \d+-\d+\. Next: (at|vs) Texas, ", line), line); req('Texas Women' not in line and 'next at' not in line, line)
+    st = tiles(v)[0]['next']['start']; d0 = datetime.date(2026, 12, 4)   # search-run.mjs freezes the clock on this basketball day
+    word = re.search(r"Next: (?:at|vs) Texas, (\w+)", line).group(1)
+    day = {'today': d0, 'tonight': d0, 'tomorrow': d0 + datetime.timedelta(days=1), 'yesterday': d0 - datetime.timedelta(days=1)}.get(word)
+    req(day is None or day.isoformat() == st['ymd'], f"{word} but the game is on {st['ymd']}")
+    return req(day is not None or st['weekday'] in line, line)
+case(S, 'r3 "South Carolina": next games read "Next: at Texas, tonight 7:00 PM"', 'South Carolina', r3_next_line)
+case(S, 'r3 misspelled "south carolna": the same day word as the card', 'south carolna', lambda v: r3_next_line(v) if K(v) == 'pair' else True)
 case(S, 'R2 "USC": Women (followed) then Men; South Carolina under Also', 'USC', lambda v: pair_is(v, ['Women', 'Men']) and req('South Carolina' in also(v), also(v)))
 case(S, 'R4 "Texas" (neither followed): Women then Men', 'Texas', lambda v: pair_is(v, ['Women', 'Men']))
 case(S, 'R2 "UConn": Women (followed) then Men', 'UConn', lambda v: pair_is(v, ['Women', 'Men']))
