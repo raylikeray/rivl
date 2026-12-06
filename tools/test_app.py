@@ -14,7 +14,7 @@ Serves a temp folder holding a link named rivl to this repo on RV_PORT (default 
   - tapping the active tab scrolls to the top and fires rivl:retap; at a child page it goes to the tab root
   - the same flows with reduced motion (no view transitions)
 Exit code 1 on any failure."""
-import base64, functools, http.server, os, sys, tempfile, threading
+import base64, functools, http.server, os, re, sys, tempfile, threading
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -48,7 +48,17 @@ ROUTES = [
     ('#team/ncaaw/2579/roster', 'team', 'today', False),
     ('#player/nba/3945274', 'player', 'today', False),
     ('#player/ncaaw/5315599/gamelog', 'player', 'today', False),
+    ('#team/nba/13/games', 'team', 'today', False),
+    ('#team/nba/13/standings', 'team', 'today', False),
+    ('#team/nba/13/stats', 'team', 'today', False),
+    ('#team/ncaam/2385', 'team', 'today', False),
+    ('#player/nba/4278104', 'player', 'today', False),
+    ('#player/nba/3934672/career', 'player', 'today', False),
+    ('#player/nba/3945274/stats', 'player', 'today', False),
+    ('#player/nba/3945274/videos', 'player', 'today', False),
     ('#recruit/girls/2028/sydney-douglas', 'recruit', 'today', False),
+    ('#recruit/girls/2027/jezelle-gg-banks', 'recruit', 'today', False),
+    ('#unr/player/osz1lblmgodi', 'unrivaled', 'today', False),
     ('#unr', 'unrivaled', 'today', False),
     ('#unr/club/breeze', 'unrivaled', 'today', False),
     ('#settings', 'settings', 'today', False),
@@ -198,7 +208,7 @@ def flows(browser, motion):
         page.go_forward()
         settle(page)
         check(state(page)['hash'] == link, tag + ' Forward returns to the game')
-        page.click('[data-child] .back')
+        page.click('[data-child] .back:visible')
         settle(page)
         s = state(page)
         check(s['visible'] == ['today'] and abs(s['y'] - y0) <= 2, '%s in-app Back returns to Today at its place (%s)' % (tag, s))
@@ -231,7 +241,7 @@ def flows(browser, motion):
     page.goto('about:blank')
     page.goto(BASE + '#team/nba/13')
     settle(page)
-    page.click('[data-child] .back')
+    page.click('[data-child] .back:visible')
     settle(page)
     s = state(page)
     check(s['visible'] == ['today'] and s['hash'] == '#today', '%s Back on a deep link goes to the tab root (%s)' % (tag, s))
@@ -258,6 +268,123 @@ def flows(browser, motion):
     ctx.close()
 
 
+def profiles(browser, motion):
+    """Team, player, recruit and Unrivaled pages: header, tabs, Follow, faces without photos."""
+    tag = '[%s profiles]' % motion
+    ctx = browser.new_context(viewport={'width': 390, 'height': 760}, reduced_motion=motion)
+    log = []
+    page = new_page(ctx, log)
+
+    # team page: header with name and record line, five text tabs, the overview cards
+    page.goto(BASE + '#team/nba/13')
+    settle(page)
+    page.wait_for_selector('[data-child] .band-name')
+    tabs = page.evaluate("[...document.querySelectorAll('[data-child] .band .tab')].map(t => t.textContent.trim())")
+    check(tabs == ['Overview', 'Games', 'Standings', 'Roster', 'Stats'], '%s team tabs (%s)' % (tag, tabs))
+    check('17-5' in page.inner_text('[data-child] .band-sub'), tag + ' team line carries the record')
+    titles = page.evaluate("[...document.querySelectorAll('[data-child] .card-t')].map(t => t.textContent.trim())")
+    for want in ['Team form', 'Top players', 'Injuries']:
+        check(want in titles, '%s team overview has %s (%s)' % (tag, want, titles))
+    check(any(t.startswith('Live now') or t.startswith('Next game') for t in titles), tag + ' team overview has the next or live game')
+
+    # Follow: FotMob's pill, Follow then Following, kept in storage
+    fb = '[data-child] .band-ab .fb'
+    first = page.inner_text(fb).strip()
+    page.click(fb)
+    page.wait_for_timeout(150)
+    second = page.inner_text(fb).strip()
+    check({first, second} == {'Follow', 'Following'}, '%s Follow toggles (%s then %s)' % (tag, first, second))
+    check(page.get_attribute(fb, 'aria-pressed') == ('true' if second == 'Following' else 'false'), tag + ' Follow aria-pressed matches')
+    page.click(fb)
+    page.wait_for_timeout(150)
+    check(page.inner_text(fb).strip() == first, tag + ' Follow toggles back')
+
+    # a tab tap changes the section in place (same header node, address updated, no new history entry)
+    page.evaluate("document.querySelector('[data-child] .band-name').__mark = 7; window.__len = history.length")
+    page.click('[data-child] .band .tab:has-text(\"Roster\")')
+    settle(page)
+    check(page.evaluate("location.hash") == '#team/nba/13/roster', tag + ' Roster tab sets the address')
+    check(page.evaluate("document.querySelector('[data-child] .band-name').__mark === 7"), tag + ' tab change keeps the header')
+    check(page.evaluate("history.length === window.__len"), tag + ' tab change adds no history entry')
+    groups = page.evaluate("[...document.querySelectorAll('[data-child] .card-t')].map(t => t.textContent.trim())")
+    check('Guards' in groups and 'Centers' in groups, '%s roster grouped by position (%s)' % (tag, groups))
+    check(page.locator('[data-child] .sq').count() == 17, tag + ' long roster: every player listed')
+
+    # standings tab highlights the team; games tab lists results and upcoming games
+    page.click('[data-child] .band .tab:has-text(\"Standings\")')
+    settle(page)
+    page.wait_for_selector('[data-child] .st tr.is-hi')
+    check('Lakers' in page.inner_text('[data-child] .st tr.is-hi'), tag + ' standings highlight the team')
+    page.click('[data-child] .band .tab:has-text(\"Games\")')
+    settle(page)
+    t = page.evaluate("[...document.querySelectorAll('[data-child] .card-t')].map(t => t.textContent.trim())")
+    check('Results' in t and 'Upcoming games' in t, '%s team games cards (%s)' % (tag, t))
+
+    # a team with no logo, no colour and no photos: no broken image anywhere
+    page.goto(BASE + '#team/ncaam/2385/roster')
+    settle(page)
+    page.wait_for_timeout(300)
+    broken = page.evaluate("[...document.querySelectorAll('[data-child] img')].filter(i => !i.hidden && i.complete && i.naturalWidth === 0).length")
+    check(broken == 0, '%s no broken images on a team with no art (%d)' % (tag, broken))
+    ini = page.evaluate("[...document.querySelectorAll('[data-child] .face-ini')].map(e => e.textContent).slice(0, 3)")
+    check(len(ini) > 0 and all(2 <= len(x) <= 3 for x in ini), '%s faces without photos show initials (%s)' % (tag, ini))
+
+    # player page: tabs, facts grid with age and birth date, season card, last games
+    page.goto(BASE + '#player/nba/3945274')
+    settle(page)
+    page.wait_for_selector('[data-child] .facts')
+    tabs = page.evaluate("[...document.querySelectorAll('[data-child] .band .tab')].map(t => t.textContent.trim())")
+    check(tabs == ['Profile', 'Games', 'Stats', 'Career', 'Videos'], '%s player tabs with Videos (%s)' % (tag, tabs))
+    facts = page.inner_text('[data-child] .facts')
+    check('27 years' in facts and '1999' in facts, '%s age with birth date (%s)' % (tag, facts.replace(chr(10), ' ')))
+    check(page.locator('[data-child] .sc').count() >= 1, tag + ' season card')
+    check(page.locator('[data-child] .gl tbody tr').count() == 5, tag + ' last 5 games')
+
+    # a player with no clips has no Videos tab; an injured player shows the injury card
+    page.goto(BASE + '#player/nba/3934672')
+    settle(page)
+    tabs = page.evaluate("[...document.querySelectorAll('[data-child] .band .tab')].map(t => t.textContent.trim())")
+    check('Videos' not in tabs, '%s no Videos tab without clips (%s)' % (tag, tabs))
+    page.goto(BASE + '#player/nba/4278104')
+    settle(page)
+    t = page.evaluate("[...document.querySelectorAll('[data-child] .card-t')].map(t => t.textContent.trim())")
+    check('Injury' in t, '%s injured player shows the injury card (%s)' % (tag, t))
+
+    # women's college player with no photo: initials in the header, never an image
+    page.goto(BASE + '#player/ncaaw/5315599')
+    settle(page)
+    check(page.inner_text('[data-child] .band-av .face-ini').strip() == 'KP', tag + ' no photo: initials in the header')
+    check(page.locator('[data-child] .band-av img').count() == 0, tag + ' no photo: no image element')
+    check('Women' in page.inner_text('[data-child] .band-chip'), tag + " women's college team named with Women")
+
+    # recruit: commitment with the school, Rankings tab
+    page.goto(BASE + '#recruit/girls/2027/jezelle-gg-banks')
+    settle(page)
+    check('South Carolina' in page.inner_text('[data-child] .cm'), tag + ' recruit commitment card names the school')
+    check('Class of 2027' in page.inner_text('[data-child] .band-chip'), tag + ' recruit chip carries the class')
+    page.click('[data-child] .band .tab:has-text(\"Rankings\")')
+    settle(page)
+    check(page.locator('[data-child] .row-me').count() == 1, tag + ' recruit Rankings marks the recruit on the board')
+
+    # Unrivaled club reuses the team page
+    page.goto(BASE + '#unr/club/breeze')
+    settle(page)
+    check(page.inner_text('[data-child] .band-name').strip() == 'Breeze', tag + ' Unrivaled club uses the team header')
+    page.click('[data-child] .band .tab:has-text(\"Roster\")')
+    settle(page)
+    check(page.locator('[data-child] .sq').count() > 0, tag + ' Unrivaled roster tab (local state)')
+
+    # no betting words, no em dashes on any of these pages
+    for h in ['#team/nba/13', '#player/nba/3945274', '#recruit/girls/2028/sydney-douglas', '#unr/club/breeze']:
+        page.goto(BASE + h)
+        settle(page)
+        txt = page.inner_text('[data-child]')
+        check('\u2014' not in txt, '%s %s: no em dash' % (tag, h))
+        check(not re.search(r'\b(spread|odds|over/under|moneyline)\b', txt, re.I), '%s %s: no betting words' % (tag, h))
+    errors_clear(log, tag)
+    ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -265,6 +392,7 @@ def main():
         for motion in ['no-preference', 'reduce']:
             deep_links(b, motion)
             flows(b, motion)
+            profiles(b, motion)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

@@ -13,8 +13,8 @@ import { navBar, tabRow, followButton } from './chrome.js';
 import { avatar } from './avatar.js';
 import { glyph } from './glyphs.js';
 
-function bandShell({ team, title, ident, side = nothing, small, tabs, selected, onPick, following, onFollow, back }) {
-  const fb = followButton({ following, onToggle: onFollow, name: title, kind: 'band' });
+export function bandShell({ team, title, ident, side = nothing, small, tabs, selected, onPick, following, onFollow, back, noFollow = false }) {
+  const fb = noFollow ? nothing : followButton({ following, onToggle: onFollow, name: title, kind: 'band' });
   return html`<header class="band tc" style=${teamStyle(team)}>
     <div class="band-c">${navBar({ back, title: html`${small}<span>${title}</span>`, actions: [{ icon: 'bell', label: 'Notifications', onClick: () => {} }], trailing: fb })}</div>
     <div class="band-ab">${navBar({ back, actions: [{ icon: 'bell', label: 'Notifications', onClick: () => {} }], trailing: fb })}

@@ -11,10 +11,14 @@ export function iconButton({ icon: name, label, href = null, onClick = null, day
     : html`<button class="ib" type="button" aria-label=${label} @click=${onClick}>${g}</button>`;
 }
 
-/** navBar({back, title, actions, trailing}): the 44 px row on a band or on white. Title shows when given (collapsed). */
+/** navBar({back, title, actions, trailing}): the 44 px row on a band or on white. Title shows when given (collapsed).
+    back: an address, or a function (the app's back(), so Back returns through history). */
 export function navBar({ back = null, title = null, actions = [], trailing = nothing }) {
+  const b = typeof back === 'function'
+    ? html`<button type="button" class="ib nav-back back" aria-label="Back" @click=${back}>${glyph('back')}</button>`
+    : back ? html`<a class="ib nav-back back" href=${back} aria-label="Back">${glyph('back')}</a>` : html`<span class="nav-sp"></span>`;
   return html`<div class="nav">
-    ${back ? html`<a class="ib nav-back" href=${back} aria-label="Back">${glyph('back')}</a>` : html`<span class="nav-sp"></span>`}
+    ${b}
     ${title ? html`<span class="nav-title">${title}</span>` : html`<span class="nav-fill"></span>`}
     <span class="nav-act">${actions.map((a) => iconButton(a))}${trailing}</span></div>`;
 }
