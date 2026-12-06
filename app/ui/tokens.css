@@ -683,3 +683,21 @@
   :root, [data-theme="light"] { --cmp-best: #E3E8FF; --cmp-best-ink: #374EF6; }
   [data-theme="dark"] { --cmp-best: #27305F; --cmp-best-ink: #C9D1FF; --cmp-fld: #2A2D33; --cmp-fld-ink: #FFFFFF; --shm-floor: #D9BC86; --shm-line: #8C6A37; }
 }
+
+/* Round 5, stream W: the shared Season Shotmap (ui/components/shotmap.js). Sampled with PIL from Ray's Sofascore video
+   (v22/113636.mp4 at 0:13, 1080 x 2340, 2.77 device px to a CSS px): the floor #F7D395, its lines #242234; the heat from
+   the lone shot's yellow #FFD739 through orange #FF9005 to the hot spot's dark red; the zone court's six blues read off
+   the legend bar top to bottom (#3A4BF7, #2D3DC5, #25319A, #1B2469, #161739, #0F1221), its borders #080C10. Courts 252
+   wide (696 device px), the legend bar 12 by 144, the value icons 22 round in a 44 tap target. White zone labels: 6.2:1
+   on the brightest blue. The tip green is deepened to 5.1:1 on white (dark: 7.9:1 on the dark card). */
+@layer tokens {
+  :root {
+    --shm-w: 252px; --shz-ic: 22px; --shz-key-w: 12px; --shz-key-h: 144px; --shz-stroke: 1px;
+    --shm-floor: #F7D395; --shm-line: #242234; --shm-edge: #242234;
+    --shm-h1: #FFD739; --shm-h2: #FFB51E; --shm-h3: #FF9005; --shm-h4: #F25C0C; --shm-h5: #D9230B; --shm-h6: #8E0B05;
+    --shz-0: #2E3354; --shz-1: #0F1221; --shz-2: #161739; --shz-3: #1B2469; --shz-4: #25319A; --shz-5: #2D3DC5; --shz-6: #3A4BF7;
+    --shz-line: #080C10; --shz-ink: #FFFFFF; --shz-on: #1B1F24; --shz-on-ink: #FFFFFF; --shz-off-ink: #1B1F24;
+    --shm-tip: #0A7A2F;
+  }
+  [data-theme="dark"] { --shm-floor: #E9C98C; --shm-line: #2A2630; --shm-edge: #2A2630; --shz-on: #FFFFFF; --shz-on-ink: #111111; --shz-off-ink: #E6E8EC; --shm-tip: #4FD27E; }
+}

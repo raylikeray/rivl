@@ -93,16 +93,9 @@ function teamCard(a, b) {
   </section>`;
 }
 
-/* Season Shotmap: two half courts, the hoop at the top, the shots as soft heat (more shots, hotter) */
-const COURT = svg`<rect class="shm-floor" x="0" y="0" width="50" height="47"></rect>
-  <g class="shm-ln"><rect x="17" y="0" width="16" height="19"></rect><circle cx="25" cy="19" r="6"></circle><path d="M3 0v14M47 0v14M3 14A22 22 0 0 0 47 14"></path>
-  <path d="M22 4h6"></path><circle cx="25" cy="5.25" r=".75"></circle><path d="M19 47a6 6 0 0 1 12 0"></path></g>`;
-function court(shots, mode, label) {
-  const pts = (shots || []).filter((p) => (mode === 'made' ? p.made : mode === 'missed' ? !p.made : true));
-  return html`<figure class="shm-c" aria-label=${label + ': ' + pts.length + ' shots'}><svg class="shm-svg" viewBox="0 0 50 47" role="img" aria-hidden="true">
-    <defs><radialGradient id="shmHeat"><stop class="shm-s1" offset="0"></stop><stop class="shm-s2" offset=".45"></stop><stop class="shm-s3" offset="1"></stop></radialGradient></defs>
-    ${COURT}<g class="shm-heat">${pts.map((p) => svg`<circle cx=${p.x} cy=${Math.min(46.5, p.y)} r="4.6"></circle>`)}</g></svg></figure>`;
-}
+/* Season Shotmap: two half courts, the hoop at the top, the shots as Sofascore's heat (ui/components/shotmap.js, shared
+   with the player page and the game Shots tab) */
+const court = (shots, mode, label) => ui.heatCourt(shots, { mode, label, lk: S.key ? S.key.split('|')[0] : 'nba' });
 function shotCard(a, b, ctx) {
   const sa = ctx.shots[0], sb = ctx.shots[1];
   if (!sa && !sb) return nothing;
