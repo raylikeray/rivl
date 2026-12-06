@@ -5,6 +5,7 @@
    Every string comes from the game model (app/models/game.js). */
 import { html, key, nothing } from '../core/html.js';
 import { query } from '../core/data.js';
+import { openPlayerCard } from '../ui/components/quickcard.js';
 import * as ui from '../ui/components/index.js';
 import { hides } from '../core/spoiler.js';
 import { game as gameModel } from '../models/game.js';
@@ -96,7 +97,7 @@ function sidePick(m, app, which) {
 function box(m, app, focus) {
   const { sel, toggle } = sidePick(m, app, 'box');
   const T = m.box.teams.find((t) => t.side === sel); const cols = m.box.columns;
-  const rowOf = (r) => ({ name: r.player.short || r.player.name, sub: r.player.position, cells: Object.fromEntries(cols.map((c, i) => [c.key, r.cells[i]])), focus: focus && r.player.id === focus });
+  const rowOf = (r) => ({ name: r.player.short || r.player.name, sub: r.player.position, onTap: r.player.id ? () => openPlayerCard(m.league, r.player.id, { name: r.player.name, photo: r.player.photo, team: T.team, position: r.player.position, number: r.player.number }) : null, cells: Object.fromEntries(cols.map((c, i) => [c.key, r.cells[i]])), focus: focus && r.player.id === focus });
   const sections = [{ label: 'Starters', rows: T.starters.map(rowOf) }, { label: 'Bench', rows: [...T.bench.map(rowOf), ...T.dnp.map((d) => ({ name: d.player.short || d.player.name, reason: d.reasonText }))] }].filter((s) => s.rows.length);
   return ui.card({ flush: true, body: html`${toggle}${ui.statTable({ caption: `${T.team.name} box score`, columns: cols, sort: 'pts', sections,
     totals: { name: 'Totals', cells: Object.fromEntries(cols.map((c, i) => [c.key, T.totals[i]])) } })}${m.box.source ? html`<p class="wc-foot">${m.box.source}</p>` : nothing}` });

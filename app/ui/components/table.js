@@ -55,12 +55,12 @@ export function standings({ rows, view = 'short', highlight = null, caption = 'S
 /** legend(items:[{zone, label}]) */
 export const legend = (items) => html`<ul class="lgd">${items.map((i) => html`<li><span class=${'lgd-d z-' + i.zone}></span>${i.label}</li>`)}</ul>`;
 
-/** statTable({caption, columns:[{key,label}], sections:[{label, rows:[{name, sub, cells, reason}]}], totals, sort}) */
+/** statTable({caption, columns:[{key,label}], sections:[{label, rows:[{name, sub, cells, reason, onTap}]}], totals, sort}) */
 export function statTable({ caption, columns, sections, totals = null, sort = null }) {
   const head = (label) => html`<tr class="tb-h"><th scope="col" class="tb-name">${label}</th>${columns.map((c) => html`<th scope="col" class=${c.key === sort ? 'is-sort' : ''}>${c.label}</th>`)}</tr>`;
   const row = (r, total = false) => (r.reason
     ? html`<tr class="tb-r is-dnp"><th scope="row" class="tb-name">${r.name}</th><td class="tb-span" colspan=${columns.length}>${r.reason}</td></tr>`
-    : html`<tr class=${'tb-r' + (total ? ' is-total' : '')}><th scope="row" class="tb-name">${r.name}${r.sub ? html`<span class="tb-sub">${r.sub}</span>` : nothing}</th>
+    : html`<tr class=${'tb-r' + (total ? ' is-total' : '')}><th scope="row" class="tb-name">${r.onTap ? html`<button type="button" class="tb-pl" @click=${r.onTap}>${r.name}</button>` : r.name}${r.sub ? html`<span class="tb-sub">${r.sub}</span>` : nothing}</th>
       ${columns.map((c) => html`<td class=${c.key === sort ? 'is-sort' : ''}>${r.cells[c.key] == null ? '-' : r.cells[c.key]}</td>`)}</tr>`);
   return html`<div class="tbl tb"><div class="tbl-s" tabindex="0" role="region" aria-label=${caption}><table><caption class="vh">${caption}</caption>
     ${sections.map((s) => html`<tbody>${head(s.label)}${s.rows.map((r) => row(r))}</tbody>`)}

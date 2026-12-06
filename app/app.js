@@ -4,9 +4,11 @@ import * as prefs from './core/prefs.js';
 import { start } from './core/router.js';
 import { whenReady } from './core/data.js';
 import { markSeen } from './core/design.js';
+import { installPlayerCards } from './ui/components/quickcard.js';
 
 prefs.apply();
 prefs.watch();
+installPlayerCards();   // a tap on a player in a list opens the quick card (Game, Team, Stats, Search)
 
 const screens = {
   today: () => import('./screens/today.js'),
