@@ -29,8 +29,8 @@ GAME = ('nba', '401909453')   # the live game in the set (MEM at POR, NBA Cup qu
 ROUTES = ['#today', '#today/nba', f'#game/nba/{GAME[1]}', f'#game/nba/{GAME[1]}/box', f'#game/nba/{GAME[1]}/stats',
           '#team/nba/22', '#team/nba/29', '#watch', '#stats', '#news']
 if '--routes' in sys.argv: ROUTES = sys.argv[sys.argv.index('--routes') + 1].split(',')
-WIDTHS = [360, 390, 430]
-THEMES = ['light', 'dark']
+WIDTHS = [int(x) for x in os.environ.get('RV_WIDTHS', '360,390,430').split(',')]
+THEMES = os.environ.get('RV_THEMES', 'light,dark').split(',')
 FOLLOWS = {'favs': {'nba': ['13', '25', '22'], 'wnba': [], 'ncaam': ['150', '25', '30'], 'ncaaw': ['30', '41', '2579']},
            'v5:players': [{'lk': 'nba', 'id': '3945274', 'name': 'Luka Doncic'}, {'lk': 'nba', 'id': '4278073', 'name': 'Shai Gilgeous-Alexander'}]}
 BETTING = r'\b(odds|spread|moneyline|money line|over/under|o/u|sportsbook|draft ?kings|fanduel|betmgm|espn ?bet|parlay|wager|gambl\w*|\+\d{3}\b|-1[1-9]\d\b(?= ))'
@@ -90,7 +90,7 @@ DATA_JS = r'''async ([lk, id]) => {
   else {
     /* team stats: a percent beside its made-attempted pair */
     const ts = g.teamStats || []; const by = {}; ts.forEach(s => { by[s.key] = s; });
-    [['fgPct', 'fg'], ['tpPct', 'tp'], ['ftPct', 'ft']].forEach(([pk, mk]) => { const p = by[pk], q = by[mk]; if (!p || !q) { out.push(`data: game team stats have no ${!p ? pk : mk}`); return; }
+    [['fieldGoalPct', 'fieldGoals'], ['threePointFieldGoalPct', 'threePointFieldGoals'], ['freeThrowPct', 'freeThrows']].forEach(([pk, mk]) => { const p = by[pk], q = by[mk]; if (!p || !q) { out.push(`data: game team stats have no ${!p ? pk : mk}`); return; }
       ['home', 'away'].forEach(side => { const x = ma(q[side]); const pv = val(p[side]); if (!x) return; const want = pctWant(x[0], x[1]);
         if (want != null && Math.abs(+pv - want) > 0.051) out.push(`data: game team stat ${pk} ${side} is ${txt(p[side])} for ${x[0]}-${x[1]} (want ${want})`);
         if (want != null && txt(p[side]) && !/\.\d/.test(txt(p[side]))) out.push(`data: game team stat ${pk} ${side} text "${txt(p[side])}" has no decimal`); }); });
@@ -102,7 +102,7 @@ DATA_JS = r'''async ([lk, id]) => {
         if (Number.isFinite(t) && t !== s) out.push(`data: box ${side} ${k}: players add to ${s}, totals say ${t}`); });
       ['fg', 'tp', 'ft'].filter(k => cols.includes(k)).forEach(k => { const t = ma(tot[k]); const s = pl.reduce((a, p) => { const x = ma((p.stats || {})[k]); return x ? [a[0] + x[0], a[1] + x[1]] : a; }, [0, 0]);
         if (t && (t[0] !== s[0] || t[1] !== s[1])) out.push(`data: box ${side} ${k}: players add to ${s.join('-')}, totals say ${t.join('-')}`);
-        const tsx = by[k] && ma(by[k][side]); if (t && tsx && (t[0] !== tsx[0] || t[1] !== tsx[1])) out.push(`data: box ${side} ${k} totals ${t.join('-')} but team stats ${tsx.join('-')}`); });
+        const tk = { fg: 'fieldGoals', tp: 'threePointFieldGoals', ft: 'freeThrows' }[k]; const tsx = by[tk] && ma(by[tk][side]); if (t && tsx && (t[0] !== tsx[0] || t[1] !== tsx[1])) out.push(`data: box ${side} ${k} totals ${t.join('-')} but team stats ${tsx.join('-')}`); });
       ['fgPct', 'tpPct', 'ftPct'].filter(k => cols.includes(k)).forEach(k => { const mk = k.replace('Pct', ''); [...pl.map(p => [p.player && p.player.name && p.player.name.full, p.stats || {}]), ['totals', tot]].forEach(([who, st]) => {
         const x = ma(st[mk]); const pv = val(st[k]); if (!x || pv == null || !x[1]) return; const want = pctWant(x[0], x[1]);
         if (Math.abs(+pv - want) > 0.051) out.push(`data: box ${side} ${who} ${k} ${txt(st[k])} for ${x[0]}-${x[1]} (want ${want})`); }); });

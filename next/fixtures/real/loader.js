@@ -5,8 +5,8 @@
    Loaded by boot.js when the address has ?fx=real, or by a test with a script tag of its own. */
 (function (root) {
   'use strict';
-  var base = (document.currentScript && document.currentScript.src) || '';
-  base = base ? base.replace(/loader\.js(\?.*)?$/, '') : (root.RVREAL_BASE || '');
+  var cs = (document.currentScript && document.currentScript.src) || '';
+  var base = root.RVREAL_BASE || (/loader\.js(\?.*)?$/.test(cs) ? cs.replace(/loader\.js(\?.*)?$/, '') : '');
   var x = new XMLHttpRequest(); x.open('GET', base + 'manifest.json', false); x.send();
   var M = JSON.parse(x.responseText);
   var R = root.RVREAL = { base: base, manifest: M, hits: [], misses: [], now: M.now };
