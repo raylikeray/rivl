@@ -453,3 +453,12 @@
     :root { --sr-when: 56px; --sr-gap: 8px; --cl-gap: 2px; --cl-h: 64px; --cl-logo: 24px; --cl-pill-x: 3px; --cl-edge: 4px; --pg-v: 28px; }
   }
 }
+/* Round 5, stream G: Sofascore's Games day row and league card header */
+@layer tokens {
+  :root, [data-theme="light"] {
+    --dsw-h: 44px; --dsw-arr: 44px; --t-dsw: 1rem; --live5-ring: 9px; --live5-ring-w: 2px; --live5-pad: 16px;
+    --live5-bg: #FDECEC; --live5-line: #D9312B; --dsw-bg: #FFFFFF; --dsw-line: #E1E3EA; --dsw-arr-bg: #F3F5FB;
+    --lc-star: 40px; --t-lc-sc: 0.8125rem; --t-sr-rank: 0.75rem;
+  }
+  [data-theme="dark"] { --live5-bg: #3A1716; --live5-line: #FF5A52; --dsw-bg: #1D1D1D; --dsw-line: #333333; --dsw-arr-bg: #262626; }
+}

@@ -4,7 +4,7 @@ export { glyph, calendarGlyph } from './glyphs.js';
 export { avatar, playerCircle, initialsOf } from './avatar.js';
 export { iconButton, navBar, gamesBar, pageHeader, tabRow, dateRow, leaguePills, segmented, hideAll, followButton, bottomBar, searchField } from './chrome.js';
 export { teamHeader, playerHeader } from './headers.js';
-export { matchRow, showScore, describe, liveMark, leagueCard, leagueMark, clockParts, formChips, whoWillWin } from './games.js';
+export { matchRow, showScore, describe, liveMark, leagueCard, leagueMark, clockParts, formChips, whoWillWin, compactRow, rowView } from './games.js';
 export { card, secTitle, strip, listRow, followRow, factsGrid, statCard, topPlayers, storyCircle, empty, failNote, skeleton } from './blocks.js';
 export { standings, legend, statTable, formFromStreak } from './table.js';
 export { sourceLine, trending, heroArticle, listArticle, gameEmbed, clipEmbed, categoryRow, articlePage, filterSheet, injuryRow as newsInjuryRow, recruitCard } from './news.js';
@@ -17,6 +17,6 @@ export { teamTile, h2h, statRows, leaderRows, lineScore, infoRows, playRow, inju
 export { matchHeader } from './matchhead.js';
 export { lineupTab, court, bench, outList, lineupKey, ratingBadge, tapPlayer } from './lineup.js';
 export { lineIcon, followingTitle, followingSection, followRail, followTeamTile, followPlayerCard, followStory, followInjury, followEmpty, editSheet, setGroup, setRow, setToggle, setSegment, choiceSheet } from './following.js';
-export { dayTabs } from './chrome.js';   // round 4, stream A
+export { dayTabs, dayRow } from './chrome.js';   // round 4, stream A; dayRow round 5, stream G
 export { comingUp as followComingUp } from './following.js';
 export { schedSwitch, schedFilter, schedRow, schedHead, seasonList, seasonCalendar, todayPill, playerGames, syncSchedule, forgetSchedule, schedTop } from './schedule.js';   // round 5, stream G

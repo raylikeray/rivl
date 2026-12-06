@@ -7,7 +7,7 @@ import { html, nothing, key } from '../../core/html.js';
 import { hides } from '../../core/spoiler.js';
 import { glyph } from './glyphs.js';
 import { logo } from './util.js';
-import { leagueMark, showScore } from './games.js';
+import { leagueMark, showScore, rowView, rowWhen } from './games.js';
 
 /** schedSwitch({view, onPick}): Sofascore's two-part switch, List first. */
 export function schedSwitch({ view = 'list', onPick }) {
@@ -24,31 +24,8 @@ export function schedFilter({ competitions = [], filter = 'all', onPick }) {
     </select>${glyph('chevronDown', { cls: 'gly gly--s sch-f-g' })}</label>`;
 }
 
-const liveDot = (live) => (live ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing);
-const when = (top, bottom, live) => (bottom == null
-  ? html`<span class="sr-when"><span class=${'sr-s sr-s--one' + (live ? ' is-live' : '')}>${liveDot(live)}${top}</span></span>`
-  : html`<span class="sr-when"><span class="sr-d">${top}</span><span class=${'sr-s' + (live ? ' is-live' : '')}>${liveDot(live)}${bottom}</span></span>`);
-
-function describe(r, hid) {
-  const [a, h] = r.sides;
-  const vs = a.name + (h.at ? ' at ' : ' and ') + h.name;
-  if (r.isPre) return vs + ', ' + [r.top, r.bottom].filter(Boolean).join(', ');
-  if (hid) return vs + ', ' + (r.isLive ? 'live' : 'final') + ', score hidden';
-  const sc = a.score != null && h.score != null ? ', ' + a.score + ' to ' + h.score : '';
-  return vs + ', ' + (r.isLive ? 'live, ' + (r.bottom || r.top) : 'final') + sc + (r.result ? ', ' + (r.result === 'W' ? 'won' : 'lost') : '');
-}
-
-/** schedRow(row, {anchor}): one compact row; row from models/team.js schedRow(). */
-export function schedRow(r, { anchor = false } = {}) {
-  const hid = hides(r);
-  const showSc = !hid && (r.isLive || r.isFinal);
-  const teams = html`<span class="sr-ts">${r.sides.map((s) => html`<span class=${'sr-t' + (!hid && s.lost ? ' is-lost' : '')}>${logo(s.team, 'xs')}<span class="sr-n">${s.at ? '@ ' : ''}${s.name}</span></span>`)}</span>`;
-  const scores = showSc ? html`<span class=${'sr-sc' + (r.isLive ? ' is-live' : '')}>${r.sides.map((s) => html`<span class=${'sr-v' + (s.won ? ' is-win' : '') + (s.lost ? ' is-lost' : '')}>${s.score == null ? '-' : s.score}</span>`)}</span>` : nothing;
-  const end = hid ? html`<span class="sr-end">${showScore(r.id, { short: true })}</span>`
-    : r.result ? html`<span class="sr-end"><span class=${'sr-wl sr-wl--' + r.result} aria-hidden="true">${r.result}</span></span>` : html`<span class="sr-end"></span>`;
-  return html`<a class=${'sr sr--' + r.status + (anchor ? ' is-anchor' : '')} href=${r.href || null} data-game=${r.id} ?data-anchor=${anchor} aria-label=${describe(r, hid)}>
-    ${when(r.top, r.bottom, r.isLive && !hid)}${teams}${scores}${end}</a>`;
-}
+/** schedRow(row, {anchor}): one compact row from models/team.js schedRow(); drawn by the shared row (games.js rowView). */
+export const schedRow = (r, { anchor = false } = {}) => rowView(Object.assign({}, r, { anchor }));
 
 /** schedHead(league, label): Sofascore's competition header, only where the competition changes. */
 export const schedHead = (lk, label) => html`<div class="sr-h">${leagueMark(lk, 'flag')}<span>${label}</span></div>`;
@@ -124,7 +101,7 @@ export function playerGames({ rows, columns, stats = [['pts', 'PTS'], ['reb', 'R
       const vals = idx.map((i) => (i >= 0 && r.cells[i] != null ? r.cells[i] : '-'));
       const label = [r.opponentText, r.dayText, hid ? 'score hidden' : r.resultText, stats.map(([, l], j) => vals[j] + ' ' + l).join(', ')].filter(Boolean).join(', ');
       return key(r.gameId || r.dayText, html`<a class="sr pg-r" href=${r.href || null} data-game=${r.gameId} aria-label=${label}>
-        ${when(dateOf(r) || '', 'FT', false)}
+        ${rowWhen(dateOf(r) || '', 'FT', false)}
         <span class="pg-m"><span class="pg-o">${logo(r.opponent, 'xs')}<span class="sr-n">${r.opponentLong || r.opponentText || ''}</span></span>
         <span class="pg-res">${res}</span></span>
         ${vals.map((v, j) => html`<span class=${'pg-v' + (j === 0 ? ' is-pts' : '')}>${v}</span>`)}</a>`);

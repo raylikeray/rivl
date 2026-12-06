@@ -1,20 +1,26 @@
 /* Games tab root (#today, #today/<lk>): FotMob's Matches page for basketball (round 4).
-   Top bar (RIVL wordmark, Live pill, calendar, search, settings), three day tabs (Yesterday, Today, Tomorrow, the date
-   under each; a day picked in the calendar is a fourth label until another tab is tapped), the six league pills in one
+   Top bar (RIVL wordmark, calendar, search, settings), then Sofascore's day row (round 5, stream G): the Live button and
+   one day pill with arrows (any day; the label opens the calendar; a swipe moves a day), the league pills in one
    row, then one card per league: followed teams' games first, and in a college card My
    teams, Top 25 and the big conferences open with everything else behind one "More games" row. My teams and My players
    and the story circles live on the Following tab. Every string comes from app/models (today). */
 import { html, key, nothing } from '../core/html.js';
 import { query, refresh } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
-import { today as todayModel, dateItem, gamesView, dayTabs, nextGameDay } from '../models/today.js';
+import { today as todayModel, dateItem, gamesView, nextGameDay } from '../models/today.js';
 import { openCalendar } from './calendar.js';
+import * as follows from '../core/follows.js';
 import { addDays, basketballDay, pillOf } from '../models/util.js';
 
 export const title = 'Games';
 
 /* screen state, kept across tab switches: the day shown, the Live pill, which league cards are closed, which "More games" rows are open */
 const S = { ymd: null, live: false, closed: new Set(), allClosed: false, touch: null, flipped: new Set(), more: new Set() };   // flipped: sections closed by hand ('<league>:<section key>')
+/* round 5, stream G: the line under a league's name (Sofascore's country line) */
+const SCOPE = { nba: 'USA', wnba: 'USA', unrivaled: 'USA', ncaam: 'NCAA', ncaaw: 'NCAA' };
+/* the day pill's label: Yesterday, Today, Tomorrow, else "Tue Dec 8" */
+const dayLabel = (ymd) => { const d = dateItem(ymd); return /^(Today|Tomorrow|Yesterday)$/.test(d.day) ? d.day : d.weekday + ' ' + d.short; };
+const dayOfPill = (ymd) => ({ key: ymd, label: dayLabel(ymd), long: dateItem(ymd).long });
 const LEAGUE_NAMES = { following: 'Following', nba: 'NBA', wnba: 'WNBA', ncaam: "Men's college", ncaaw: "Women's college", unrivaled: 'Unrivaled' };
 
 /* another day is never "live only": picking a day turns the Live pill off */
@@ -46,7 +52,10 @@ export function view(route, app) {
   const m = q.data ? todayModel(q.data, { league }) : null;
   const v = gamesView(m, { live: S.live, more: S.more });
   const d = dateItem(sel);
-  const groups = v.groups;
+  /* followed leagues (the star) come first, after the Following card */
+  const starred = follows.followedLeagues();
+  const rank = (g) => (g.key === 'following' ? -1 : starred.includes(g.key) ? starred.indexOf(g.key) : 100);
+  const groups = v.groups.map((g, i) => [g, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0]);
   const anyGames = groups.some((g) => g.games.length);
   const isOpen = (k) => !S.allClosed && !S.closed.has(k);
   const toggle = (k) => () => { if (S.allClosed) { S.allClosed = false; S.closed = new Set(groups.map((g) => g.key).filter((x) => x !== k)); } else if (S.closed.has(k)) S.closed.delete(k); else S.closed.add(k); app.update(); };
@@ -59,12 +68,13 @@ export function view(route, app) {
   const nd = next ? dateItem(next) : null;
   const emptyText = `No ${league !== 'all' && LEAGUE_NAMES[league] ? LEAGUE_NAMES[league] + ' ' : ''}games ${sel === ref ? 'today' : 'on ' + d.long}`;
   const retry = () => { refresh((e) => e.fn === 'today'); app.update(); };
+  const cal = () => openCalendar({ selected: sel, onPick: (ymd) => pick(app, ymd) });
   const liveOn = () => { S.live = !S.live; if (S.live) S.ymd = null; app.update(); };
 
   return html`<div class=${'games' + (S.live ? ' is-liveonly' : '')} @touchstart=${onTouchStart} @touchend=${swipe(app, sel)}>
     <div class="games-top">
-      ${ui.gamesBar({ title: 'Games', live: { on: S.live, count: v.liveCount, onToggle: liveOn }, onCalendar: () => openCalendar({ selected: sel, onPick: (ymd) => pick(app, ymd) }) })}
-      ${ui.dayTabs({ items: dayTabs(sel), onPick: (k) => pick(app, k) })}
+      ${ui.gamesBar({ title: 'Games', live: null, onCalendar: cal })}
+      ${ui.dayRow({ live: { on: S.live, count: v.liveCount, onToggle: liveOn }, prev: dayOfPill(addDays(sel, -1)), day: dayOfPill(sel), next: dayOfPill(addDays(sel, 1)), onPick: (k) => pick(app, k), onCalendar: cal })}
     </div>
     <div class="stack">
       ${v.pills.length ? ui.leaguePills(v.pills, league, (k) => app.navigate(k === 'all' ? '#today' : '#today/' + k, { replace: true })) : nothing}
@@ -73,7 +83,8 @@ export function view(route, app) {
       ${m && S.live && !groups.length && q.status !== 'error' ? noLive(v) : nothing}
       ${emptyDay && (next || !groups.length) ? html`<div class="card nxd"><p class="nxd-t">${emptyText}${next ? '.' : ''}</p>
         ${next ? html`<button type="button" class="nxd-b" data-day=${next} aria-label=${`Next games: ${nd.long}. Go to that day`} @click=${() => pick(app, next)}>Next games: ${nd.weekday}, ${nd.short}${ui.glyph('right', { cls: 'gly gly--s' })}</button>` : nothing}</div>` : nothing}
-      ${groups.filter((g) => !(emptyDay && next && g.note && !g.failed)).map((g) => key(g.key, ui.leagueCard({ one: true, tone: g.key, title: LEAGUE_NAMES[g.key] || g.label, mark: ui.leagueMark(g.key, 'league'), games: g.games, kicker: g.games.length ? g.headText : null,
+      ${groups.filter((g) => !(emptyDay && next && g.note && !g.failed)).map((g) => key(g.key, ui.leagueCard({ one: true, compact: true, tone: g.key, title: LEAGUE_NAMES[g.key] || g.label, mark: ui.leagueMark(g.key, 'league'), games: g.games, kicker: g.games.length ? g.headText : null,
+        scope: SCOPE[g.key] || null, star: g.key === 'following' ? null : { on: starred.includes(g.key), onToggle: () => follows.toggleLeague(g.key) },
         open: anyGames ? isOpen(g.key) : true, onToggle: anyGames ? toggle(g.key) : null,   /* minor 3: with no games anywhere a card never sits collapsed behind Show all */
         body: g.failed ? ui.failNote({ text: g.note, busy: !!q.promise, onRetry: retry }) : g.note && !g.games.length ? ui.empty(g.note) : null,
         gendered: g.key === 'ncaam' || g.key === 'ncaaw', sections: g.sections,

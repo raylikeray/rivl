@@ -151,3 +151,23 @@ export function toggleRecruit(id) {
 
 /** True when the browser refused the last write (private browsing on iOS): the UI should say so. */
 export const broken = () => !!(window.HW && window.HW.store && window.HW.store.broken());
+
+/* ---------- leagues (round 5, stream G): the star on a Games league card. localStorage 'rivl:follow:leagues', a JSON
+   array of league keys ('nba', 'wnba', 'ncaam', 'ncaaw'). Followed leagues sort first on Games. ---------- */
+const LEAGUE_KEY = 'rivl:follow:leagues';
+let leagueMem = null;
+/** followedLeagues() -> ['nba', ...] in the order they were followed */
+export function followedLeagues() {
+  try { const v = JSON.parse(localStorage.getItem(LEAGUE_KEY) || '[]'); return Array.isArray(v) ? v.map(String) : []; } catch (e) { return leagueMem ? leagueMem.slice() : []; }
+}
+/** isLeagueFollowed(league) -> boolean */
+export const isLeagueFollowed = (lk) => followedLeagues().includes(String(lk));
+/** toggleLeague(league) -> on: flips it at once (optimistic), then tells every screen through rivl:follow as team follows do */
+export function toggleLeague(lk) {
+  lk = String(lk); const f = followedLeagues(); const on = !f.includes(lk);
+  const next = on ? [...f, lk] : f.filter((x) => x !== lk);
+  leagueMem = next;
+  try { localStorage.setItem(LEAGUE_KEY, JSON.stringify(next)); } catch (e) { /* private mode: this page only */ }
+  changed({ kind: 'league', lk, on });
+  return on;
+}
