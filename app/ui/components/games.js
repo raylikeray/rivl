@@ -107,7 +107,7 @@ export function rowView(v) {
   const hid = hides(v);
   const showSc = !hid && (v.isLive || v.isFinal);
   const live = v.isLive && !hid;
-  const side = (s, i) => html`<span class=${'sr-t sr-t--' + (i ? 'home' : 'away') + (!hid && s.lost ? ' is-lost' : '')}>${logo(s.team, 'xs')}<span class="sr-n">${s.rank ? html`<span class="sr-rank">${s.rank}</span>` : nothing}${s.name}</span></span>`;
+  const side = (s, i) => html`<span class=${'sr-t sr-t--' + (i ? 'home' : 'away') + (!hid && s.lost ? ' is-lost' : '')}>${logo(s.team, 'xs')}<span class="sr-n">${s.at ? '@ ' : ''}${s.rank ? html`<span class="sr-rank">${s.rank}</span>` : nothing}${s.name}</span></span>`;
   const teams = html`<span class="sr-ts">${v.sides.map(side)}</span>`;
   const recs = v.sides.some((s) => s.rec) && !hid ? html`<span class="sr-recs">${v.sides.map((s, i) => html`<span class=${'sr-rec sr-rec--' + (i ? 'home' : 'away')}>${s.rec || ''}</span>`)}</span>` : nothing;
   const scores = showSc ? html`<span class=${'sr-sc' + (v.isLive ? ' is-live' : '')}>${v.sides.map((s) => html`<span class=${'sr-v' + (s.won ? ' is-win' : '') + (s.lost ? ' is-lost' : '')}>${s.score == null ? '-' : s.score}</span>`)}</span>` : nothing;

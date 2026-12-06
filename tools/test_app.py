@@ -1734,9 +1734,12 @@ def contrast(browser):
               const bar = document.getElementById('tabbar'); const pill = getComputedStyle(bar, '::before').backgroundColor; const out = [];
               for (const a of bar.querySelectorAll('a')) { const on = a.getAttribute('aria-current') === 'page'; const bg = on ? getComputedStyle(a, '::before').backgroundColor : pill;
                 out.push(['bar ' + a.dataset.tab, R(getComputedStyle(a.querySelector('.tab-label')).color, bg)]); }
-              const sec = document.querySelector('#main > section:not([hidden])'); const tb = sec.querySelector('.topb'); const band = getComputedStyle(tb).backgroundColor;
+              const sec = document.querySelector('#main > section:not([hidden])'); const tb = sec.querySelector('.topb'); if (!tb) return out;   /* round 5 X: Watch has no band */
+              const band = getComputedStyle(tb).backgroundColor;
               out.push(['Search RIVL', R(getComputedStyle(tb.querySelector('.topb-ph')).color, getComputedStyle(tb.querySelector('.topb-sf')).backgroundColor)]);
               for (const t of sec.querySelectorAll('.topb-tabs .tab')) out.push(['band tab ' + t.textContent.trim(), R(getComputedStyle(t).color, band)]);
+              /* round 5 X: the league strip on the band, the selected one on its darker tab */
+              for (const t of sec.querySelectorAll('.topb .ls-i')) out.push(['strip ' + t.textContent.trim(), R(getComputedStyle(t.querySelector('.ls-l')).color, t.getAttribute('aria-selected') === 'true' ? over(getComputedStyle(t).backgroundColor, band) : band)]);
               return out; })()""")
             low = [p for p in pairs if p[1] < 4.5]
             check(not low, '%s %s: the bar and the band read at 4.5:1 or more %s' % (tag, h, low or pairs[:3]))
@@ -3882,8 +3885,8 @@ def r5_following_tabs(browser):
             page.wait_for_selector(V + '.fw-day.is-today')
             page.wait_for_timeout(700)
             tag = '%s %d %s' % (t, w, theme)
-            at = page.evaluate("(() => { const d = document.querySelector('main > section:not([hidden]) .fw-day.is-today').getBoundingClientRect(); const b = document.querySelector('main > section:not([hidden]) .fw-bar').getBoundingClientRect(); return { top: Math.round(d.top), bar: Math.round(b.bottom), y: scrollY, past: document.querySelectorAll('main > section:not([hidden]) .fw-day').length }; })()")
-            check(at['y'] > 0 and abs(at['top'] - at['bar']) <= 2, '%s Games opens at today, right under the tab row, past days above (%s)' % (tag, at))
+            at = page.evaluate("(() => { const d = document.querySelector('main > section:not([hidden]) .fw-day.is-today').getBoundingClientRect(); const b = document.querySelector('main > section:not([hidden]) .fw-head').getBoundingClientRect(); return { top: Math.round(d.top), bar: Math.round(b.bottom), y: scrollY, past: document.querySelectorAll('main > section:not([hidden]) .fw-day').length }; })()")
+            check(at['y'] > 0 and abs(at['top'] - at['bar']) <= 2, '%s Games opens at today, right under the header (round 5 X: band, tabs and pills stick together), past days above (%s)' % (tag, at))
             check(not page.locator(V + '.fw-today').is_visible(), tag + ' no Today pill while today is in view')
             page.screenshot(path=shots + 'games-%d-%s.png' % (w, theme))
             page.evaluate("window.scrollBy(0, -1400)"); page.wait_for_timeout(400)
@@ -3891,8 +3894,8 @@ def r5_following_tabs(browser):
             check(pill and pill['h'] >= 44 and pill['above'] and pill['text'] == 'Today', '%s the Today pill shows once today is out of view, above the bottom bar (%s)' % (tag, pill))
             page.screenshot(path=shots + 'games-pill-%d-%s.png' % (w, theme))
             page.click(V + '.fw-today'); page.wait_for_timeout(600)
-            at = page.evaluate("(() => { const d = document.querySelector('main > section:not([hidden]) .fw-day.is-today').getBoundingClientRect(); return Math.round(d.top); })()")
-            check(abs(at - 44) <= 3 and not page.locator(V + '.fw-today').is_visible(), '%s the Today pill scrolls back to today and goes (%s)' % (tag, at))
+            at, hb = page.evaluate("(() => { const d = document.querySelector('main > section:not([hidden]) .fw-day.is-today').getBoundingClientRect(); const h = document.querySelector('main > section:not([hidden]) .fw-head').getBoundingClientRect(); return [Math.round(d.top), Math.max(0, Math.round(h.bottom))]; })()")
+            check(abs(at - hb) <= 3 and not page.locator(V + '.fw-today').is_visible(), '%s the Today pill scrolls back to today, right under the header, and goes (%s, header %s)' % (tag, at, hb))
             # pills filter the tab in view
             page.click(V + '.fw-pills .pill >> text=NCAAM'); page.wait_for_timeout(400)
             lgs = page.evaluate("[...new Set([...document.querySelectorAll('main > section:not([hidden]) .fw-lg .lc-t')].map(e => e.textContent.trim()))]")   # round 5 J: the Games card header
