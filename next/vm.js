@@ -39,7 +39,7 @@
                  note, series, tv, venue, winChance, followed, featured, hasHighlights}
                 status: pre, live, final, postponed, cancelled, suspended, delayed.
                 clock: null unless live, then {period, periodLabel, display, text}.
-                home and away: team plus {score, record, rank, winner, tbd}.
+                home and away: team plus {score, record, rank, winner, tbd, conferenceId (ESPN's, college; null for pro teams)}.
                 tv: {label, national[], local[]}.  venue: {name, city} or null.
                 winChance: always null on a row (Ray, Dec 5: the win chance shows on the game page only).
      - clip     {id, kind, videoKind, playKind, title, duration, mp4, hls, vertical, poster, at, league, gameId,
@@ -447,7 +447,7 @@ function sideModel(L, s, other, final, ctx, shown) {
   const open = !!s.tbd || s.id == null || s.id === '' || s.id === 'undefined' || s.id === 'null' || +s.id < 0;
   const t = (!open && teamModel(L, s, ctx)) || teamDone({ id: null, league: L.key, leagueLabel: LEAGUE_LABEL[L.key], gender: null, name: s.name || 'TBD', short: s.short || s.name || 'TBD', abbr: (!open && s.abbr) || null, location: null, color: null, altColor: null, logo: null, logoGuessed: false, followed: false });
   const has = v => shown !== false && v != null && v !== '';
-  return Object.assign(t, { score: has(s.score) ? +s.score : null, record: str(s.rec), rank: s.rank || null, winner: !!(final && (s.winner || (has(s.score) && has(other.score) && +s.score > +other.score))), tbd: open });
+  return Object.assign(t, { conferenceId: s.conf != null && s.conf !== '' ? String(s.conf) : null, score: has(s.score) ? +s.score : null, record: str(s.rec), rank: s.rank || null, winner: !!(final && (s.winner || (has(s.score) && has(other.score) && +s.score > +other.score))), tbd: open });
 }
 function chanceFrom(f) {
   if (!f || !isFinite(f.pHome)) return null; const h = Math.min(99, Math.max(1, Math.round(f.pHome * 100)));

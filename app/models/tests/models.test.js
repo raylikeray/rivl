@@ -1,6 +1,6 @@
 /* Screen model tests: app/models/*.js against RV's fixtures (RV.useFixtures(true)). Run by tools/test_models.py. */
 import { test, eq, ok, run } from '../../tests/harness.js';
-import { today, dateSwitch, dateItem } from '../today.js';
+import { today, dateSwitch, dateItem, CONFERENCES, BUSY } from '../today.js';
 import { game } from '../game.js';
 import { player, playerShots } from '../player.js';
 import { team } from '../team.js';
@@ -92,8 +92,38 @@ test('today: followed players who play on the day, with their line', () => {
   ok(fp.length >= 1, 'some');
   const luka = fp.find((x) => x.player.name === 'Luka Doncic');
   eq(luka.state, 'live'); ok(/PTS/.test(luka.lineText || '') || luka.lineText === null); eq(luka.opponentText, '@ Hawks'); eq(luka.gameHref, '#game/nba/401910201');
-  const order = { live: 0, upcoming: 1, final: 2 }; for (let i = 1; i < fp.length; i++) ok(order[fp[i - 1].state] <= order[fp[i].state], 'sorted');
-  eq(fp.length + M.today.followedPlayersElsewhere, A.today.myPlayers.length);
+  const order = { live: 0, upcoming: 1, final: 2, last: 3, idle: 4 }; for (let i = 1; i < fp.length; i++) ok(order[fp[i - 1].state] <= order[fp[i].state], 'sorted');
+  eq(fp.length, A.today.myPlayers.length, 'every followed player shows (M12)');
+});
+
+test('today M12: a followed player who does not play on the day shows the last game, dated; none, "No games yet"', () => {
+  const t = JSON.parse(JSON.stringify(A.today)); const mp = t.myPlayers[0];
+  const base = { player: mp.player, league: mp.league, team: mp.team, state: 'idle', live: null, next: null };
+  t.myPlayers = [Object.assign({}, base, { last: { gameId: '1', when: { iso: '2026-12-03T01:00:00Z', ymd: '2026-12-02' }, opponent: mp.team, isHome: true, result: { won: true, text: 'W 120-99' }, line: { pts: 28, reb: 15, ast: 5 }, text: '28 PTS, 15 REB, 5 AST' } }),
+    Object.assign({}, base, { player: Object.assign({}, mp.player, { id: 'h1', name: { full: 'Chet Holmgren', last: 'Holmgren' } }), last: null })];
+  const fp = today(t, Object.assign({}, O, { now: Date.parse('2026-12-05T18:00:00Z') })).followedPlayers;
+  eq(fp.length, 2, 'both shown, even with no game today');
+  eq(fp[0].state, 'last'); ok(/^Dec \d+: 28 PTS, 15 REB, 5 AST$/.test(fp[0].lastText), fp[0].lastText); eq(fp[0].gameHref, '#game/' + mp.league + '/1');
+  eq(fp[1].state, 'idle'); eq(fp[1].lastText, 'No games yet');
+});
+
+test('today M3: a busy college night groups like FotMob (Top 25, then conferences, followed first) with counts', () => {
+  const t = JSON.parse(JSON.stringify(A.today)); const L = t.leagues.find((l) => l.league === 'ncaaw') || t.leagues.find((l) => /^ncaa/.test(l.league)); const lk = L.league;
+  const g0 = L.games[0]; const confs = ['2', '23', '4', '45', '1', '7', null];
+  L.games = Array.from({ length: 40 }, (_, i) => { const g = JSON.parse(JSON.stringify(g0)); g.id = 'b' + i; g.followed = false; g.status = 'pre'; g.home.score = g.away.score = null;
+    [g.home, g.away].forEach((x, k) => { x.id = 'b' + i + '-' + k; x.followed = false; x.rank = i < 3 ? (k ? 5 + i : null) : null; x.conferenceId = confs[i % confs.length]; }); return g; });
+  L.games[39].home.followed = true; L.games[39].home.conferenceId = '45'; L.games[38].home.conferenceId = '45';
+  const m = today(t, O); const grp = m.groups.find((x) => x.key === lk); ok(grp.count >= BUSY);
+  const sec = grp.sections; ok(sec, 'sections on a busy night');
+  eq(sec[0].key, 'top25'); eq(sec[0].label, 'Top 25'); eq(sec[0].count, 3); eq(sec[0].countText, '3 games');
+  eq(sec[1].label, 'Horizon League', 'a followed team\'s conference first'); eq(sec[2].label, 'SEC');
+  eq(sec[sec.length - 1].label, 'Other games', 'no conference last');
+  eq(sec.reduce((n, x) => n + x.count, 0), grp.count, 'every game once');
+  ok(sec.find((x) => x.label === 'America East').open === false, 'small conferences start closed on a busy night');
+  ok(sec.find((x) => x.label === 'SEC').open && sec[0].open, 'Top 25 and big conferences start open');
+  ok(m.groups.find((x) => x.key === 'following').games.some((g) => g.id === 'b39'), 'the followed game leads under Following');
+  eq(CONFERENCES[7], 'Big Ten'); eq(CONFERENCES[62], 'American');
+  ok(!M.today.groups.some((x) => x.sections), 'a quiet night keeps one plain list');
 });
 
 test('today: league pill selection, injuries on followed teams, my teams', () => {

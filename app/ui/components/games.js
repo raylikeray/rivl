@@ -15,12 +15,12 @@ export const liveMark = (text) => html`<span class="live" data-live><span class=
 /* One line per name, never wrapping: a pro team's nickname, a college's short name (ESPN's shortDisplayName, "FGCU",
    "Texas A&M-CC"); Men or Women goes in the grey line under it with the record, so the two teams of a school can never be
    mistaken and the row keeps its height. */
-function team(t, role, g) {
+function team(t, role, g, gender = true) {
   const tbd = !t || t.tbd;
   const lost = g.status === 'final' && t && (t.loser || (t.winner === false && (g.home && g.home.winner || g.away && g.away.winner)));
   const college = t && !tbd && t.gender;
   const name = tbd ? 'To be decided' : college ? t.short || rowName(t) : rowName(t);
-  const sub = [college ? t.gender : null, t && t.record].filter(Boolean).join(', ');
+  const sub = [college && gender ? t.gender : null, t && t.record].filter(Boolean).join(', ');
   return html`<span class=${'mr-t mr-t--' + role + (lost ? ' is-lost' : '')}>
     <span class="mr-n">${t && t.rank ? html`<span class="mr-rank">${t.rank}</span>` : nothing}${name}</span>
     ${sub ? html`<span class="mr-rec">${sub}</span>` : nothing}</span>`;
@@ -55,12 +55,13 @@ function middle(g, result) {
   return html`${t ? html`<span class="mr-time">${t.digits} ${t.unit}</span>` : html`<span class="mr-time">TBD</span>`}${tvOf(g) ? html`<span class="mr-tv">${tvOf(g)}</span>` : nothing}`;
 }
 
-/** matchRow(game, {href, result}) result: 'W' | 'L' colours the score pill from one team's side (team schedule). */
-export function matchRow(g, { href = null, result = null, note = true } = {}) {
+/** matchRow(game, {href, result, gender}) result: 'W' | 'L' colours the score pill from one team's side (team schedule).
+    gender false leaves Men or Women out of the grey line (inside a men's or women's league card, where it says nothing). */
+export function matchRow(g, { href = null, result = null, note = true, gender = true } = {}) {
   const mid = middle(g, result && g.status === 'final' ? result : null);
-  const body = html`${team(g.away, 'away', g)}${logo(g.away && !g.away.tbd ? g.away : null, 'row')}
+  const body = html`${team(g.away, 'away', g, gender)}${logo(g.away && !g.away.tbd ? g.away : null, 'row')}
     <span class="mr-mid">${mid}</span>
-    ${logo(g.home && !g.home.tbd ? g.home : null, 'row')}${team(g.home, 'home', g)}
+    ${logo(g.home && !g.home.tbd ? g.home : null, 'row')}${team(g.home, 'home', g, gender)}
     ${note && g.note ? html`<span class="mr-note">${g.note}</span>` : nothing}`;
   const label = describe(g);
   return href ? html`<a class=${'mr mr--' + g.status} href=${href} data-game=${g.id} aria-label=${label}>${body}</a>`
@@ -76,13 +77,21 @@ export function describe(g) {
   return `${a} at ${h}, ${g.start && g.start.text ? g.start.text : g.statusText || 'time to be decided'}`;
 }
 
-/** leagueCard({league:{label, logo}, games, open, onToggle, href, rowHref}): FotMob's league card. */
-export function leagueCard({ title, mark = null, games, open = true, onToggle = null, rowHref = null, kicker = null, live = false, body = null }) {
+/** leagueCard({title, mark, games, open, onToggle, rowHref, gendered, sections, isOpen, onSection}): FotMob's league card.
+    gendered: the card is one gender's (Men's or Women's college), so its rows leave Men or Women out.
+    sections: [{key, label, countText, liveCount, games}] FotMob's competitions inside the card (Top 25, then
+    conferences), each a header with its count that opens and closes (isOpen(key), onSection(key)). */
+export function leagueCard({ title, mark = null, games, open = true, onToggle = null, rowHref = null, kicker = null, live = false, body = null, gendered = false, sections = null, isOpen = null, onSection = null }) {
+  const row = (g) => key(g.league + ':' + g.id, matchRow(g, { href: rowHref ? rowHref(g) : g.href || null, gender: !gendered }));
+  const sec = (x) => { const on = isOpen ? isOpen(x.key) : true;
+    return key(x.key, html`<div class="lc-sec"><button type="button" class="lc-sh" aria-expanded=${on ? 'true' : 'false'} @click=${onSection ? () => onSection(x.key) : null}>
+      <span class="lc-st">${x.label}</span>${x.liveCount ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing}<span class="lc-sn">${x.countText}</span>
+      ${glyph(on ? 'chevronUp' : 'chevronDown', { cls: 'gly gly--s lc-chev' })}</button>${on ? x.games.map(row) : nothing}</div>`); };
   return html`<section class="card lc" aria-label=${title}>
     <button type="button" class="lc-h" aria-expanded=${open ? 'true' : 'false'} @click=${onToggle}>
       <span class="lc-mark">${mark}</span><span class="lc-t">${title}</span>${live ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing}${kicker ? html`<span class="lc-k">${kicker}</span>` : nothing}
       ${glyph(open ? 'chevronUp' : 'chevronDown', { cls: 'gly gly--s lc-chev' })}</button>
-    ${open ? html`<div class="lc-b">${games.map((g) => key(g.league + ':' + g.id, matchRow(g, { href: rowHref ? rowHref(g) : g.href || null })))}${body || nothing}</div>` : nothing}
+    ${open ? html`<div class="lc-b">${sections && sections.length ? sections.map(sec) : games.map(row)}${body || nothing}</div>` : nothing}
   </section>`;
 }
 

@@ -448,6 +448,23 @@ async function nextGameAns(C, e, g0, tm0) {
   const line = `${tname(tm)} ${home ? 'host' : 'play at'} ${tname(opp)} ${whenText(row)}${tvs && tvs.length ? ` on ${listWords(tvs)}` : ''}.${mine != null ? ` RIVL gives ${tshort(tm)} a ${mine}% chance to win.` : ''}`;
   return A('nextGame', `${tshort(tm)}: next game`, { team: tm, game: row, isHome: home, opponent: opp, tv: row.tv, line, source: mine != null ? 'RIVL forecast' : 'ESPN schedule', go: goGame(row) });
 }
+/* a win chance question: the words that ask one (never a betting answer: "odds" is read as "chance") */
+const CHANCE = /\b(chance|chances|odds|probability|predict|prediction|predictions|forecast|favou?red|favorite|favourite|who wins|who will win|who s gonna win|who s going to win|will (the )?\S+( \S+)? win|can (the )?\S+( \S+)? win|going to win|gonna win|win tonight|win today)\b/;
+async function chanceAns(C, e, f) {
+  /* a school with two teams and no gender word: the one playing now or soonest (the followed one on a tie) */
+  let pick = e;
+  if (isCol(e) && e.twin && !f.g) {
+    const both = [e, e.twin]; const tvs = await Promise.all(both.map(x => C.src.team(x.lk, x.id)));
+    const when = tv => (!tv ? Infinity : tv.live ? -Infinity : tv.next && tv.next.start && tv.next.start.iso ? Date.parse(tv.next.start.iso) : Infinity);
+    const a = when(tvs[0]), b = when(tvs[1]); if (b < a || (b === a && followed(e.twin) && !followed(e))) pick = e.twin;
+  }
+  const L = LEAGUES[pick.lk]; const tv = await C.src.team(pick.lk, pick.id); const tm = tv ? tv.header.team : teamModel(L, pick.t, C.ctx);
+  const g = tv ? tv.live || tv.next : null;
+  if (!g || g.status !== 'live') return nextGameAns(C, pick, g, g ? tm : undefined);
+  const a = await scoreAns(C, pick, '', { last: true }); const gv = await C.src.game(g.league, g.id); const wc = pageChance(gv);
+  if (wc && a && a.game) { const home = String(gv.header.home.id) === String(pick.id); a.line += ` RIVL gives ${tshort(tm)} a ${home ? wc.homePct : wc.awayPct}% chance to win.`; a.source = 'ESPN, RIVL forecast'; a.game = gv.header; }
+  return a;
+}
 async function scheduleAns(C, e) {
   const L = LEAGUES[e.lk]; const tv = await C.src.team(e.lk, e.id); const tm = tv ? tv.header.team : teamModel(L, e.t, C.ctx);
   if (!tv) return A('schedule', `${tshort(tm)}: schedule`, { team: tm, games: [], last: null, line: unavailable('The team page'), go: goTeam(tm) });
@@ -597,8 +614,14 @@ async function playerCard(C, e) {
   const status = { available: !x, injury: x || (pv && pv.header.injury ? Object.assign({ statusKey: statusKey(pv.header.injury.status || '') }, pv.header.injury) : null), reported: !!(inj || (pv && pv.header.injury)) || !L.hasInjuries };
   if (!x && pv && pv.header.injury) status.available = false;
   const hub = await C.src.file('leaders.json'); const lg = hub && hub.leagues && hub.leagues[e.lk];
-  const line = s.gp ? `${pl.name.full} averages ${one(s.pts)} points, ${one(s.reb)} rebounds and ${one(s.ast)} assists over ${plural(s.gp, 'game')}${lg && lg.final ? ` in the ${lg.label} season` : ''}.` : `${pl.name.full} has not played this season.`;
-  return A('player', pl.name.full, { player: pl, team: tm, league: e.lk, leagueLabel: LABEL(e.lk), season: pv && pv.seasonAverages ? pv.seasonAverages.season : lg ? str(lg.label) : null, stats, gamesPlayed: s.gp || null, rookie: !!e.p.rookie, status, next: tv ? tv.live || tv.next : null,
+  /* the player page's averages when it answered (ESPN's newest), else the nightly file's (minor 13: a game behind) */
+  const pa = {}; ((pv && pv.seasonAverages && pv.seasonAverages.stats) || []).forEach(d => { if (d && d.key && isFinite(d.value)) pa[d.key] = +d.value; });
+  const sl = pa.gp && pa.pts != null ? pa : s;
+  const line = sl.gp ? `${pl.name.full} averages ${one(sl.pts)} points, ${one(sl.reb)} rebounds and ${one(sl.ast)} assists over ${plural(sl.gp, 'game')}${lg && lg.final ? ` in the ${lg.label} season` : ''}.` : `${pl.name.full} has not played this season.`;
+  /* the next game from the schedule carries no records: the team's own record goes on its side */
+  let next = tv ? tv.live || tv.next : null;
+  if (next && tv && tv.record && tv.record.text && tm) { next = JSON.parse(JSON.stringify(next)); ['home', 'away'].forEach(k => { if (next[k] && String(next[k].id) === String(tm.id) && !next[k].record) next[k].record = tv.record.text; }); }
+  return A('player', pl.name.full, { player: pl, team: tm, league: e.lk, leagueLabel: LABEL(e.lk), season: pv && pv.seasonAverages ? pv.seasonAverages.season : lg ? str(lg.label) : null, stats, gamesPlayed: sl.gp || null, rookie: !!e.p.rookie, status, next,
     rating: pv ? pv.rating : null, facts: pv ? pv.bio : [], news: newsOf(nw, t => norm(t).includes(last)), line, note: L.hasInjuries ? null : 'College teams do not publish injury reports, so availability is not shown.', source: 'ESPN', go: goPlayer(e.lk, e.id) });
 }
 async function playerStatsAns(C, e, nq) {
@@ -828,7 +851,8 @@ async function route(C, q) {
   if (T1 && out.answer && !champQ) {
     const a = out.answer; const shown = a.team || (a.tile && a.tile.team);
     if (T1.e.twin && a.kind !== 'pair' && shown && shown.league === T1.e.lk && shown.id === T1.e.id) out.alternatives.push({ label: `${gOf(T1.e.twin)}'s instead`, query: requery(f, T1, T1.e.twin) });
-    if (alts) out.also = await Promise.all(alts.slice(0, 6).map(x => unitOf(C, x, f.g, false, f.bare ? null : f, T1)));
+    /* a question about one team's game lists no other teams that share a word of the name (the Lakers, not Mercyhurst) */
+    if (alts && !(CHANCE.test(nq) && ['score', 'nextGame'].includes(a.kind))) out.also = await Promise.all(alts.slice(0, 6).map(x => unitOf(C, x, f.g, false, f.bare ? null : f, T1)));
   }
   return out;
 }
@@ -839,6 +863,9 @@ async function route0(C, q, f, nq, has, when, injQ, champQ) {
   if ((has(/\bunrivaled\b/) || (f.us.length && f.bare)) && !P.length && !T.length) return unrivaledAns(C, f);
   const whatIf = (/\bwhat if\b/.test(nq) || /\bif\b.*\b(hurt|injured|out|healthy|plays?|played|playing|wasn t|weren t|isn t|was|were|without|sits|misses)\b/.test(nq) || /\bwithout\b/.test(nq)) && P.length === 1 && /\b(predict|prediction|chance|chances|odds|win|forecast|tonight|game|line|spread)\b/.test(nq);
   if (whatIf) { const r = await whatIfAns(C, P[0], nq); if (r) return r; }
+  /* "Lakers chances tonight", "who wins the Duke game", "will UConn win": the team's game now or next, with the game
+     page's own win chance (M7, Dec 5 audit: the words found Mercyhurst and no chance) */
+  if (CHANCE.test(nq) && T.length === 1 && !P.length && !champQ && !injQ) return chanceAns(C, T[0], f);
   if (champQ && !P.length && !injQ) return championsAns(C, nq, f);
   if (injQ && !(one1 && !/\b(team|teams|report|list|all|most|every)\b/.test(nq))) {
     if (one1) return injuryOne(C, P[0]);

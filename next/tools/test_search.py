@@ -235,6 +235,19 @@ case(B, '"Giannis Antetokumpo" (misspelt): Giannis, and says so', 'Giannis Antet
 case(B, '"Paige Bueckers": her WNBA card', 'Paige Bueckers', lambda v: req(K(v) == 'player' and A(v)['league'] == 'wnba', K(v)))
 case(B, '"Lakers without Luka tonight": the chance with and without', 'Lakers without Luka tonight', lambda v: req(K(v) in ('whatIf', 'score', 'nextGame'), K(v)))
 case(B, '"Duke without Cameron Boozer tonight": with and without, from the game page\'s number', 'Duke without Cameron Boozer tonight', lambda v: req(K(v) == 'whatIf' and A(v)['go']['to'] == 'game' and page_pct(A(v)['team']['id']) is not None and (A(v)['withoutPct'] if A(v)['listedOut'] else A(v)['withPct']) == page_pct(A(v)['team']['id']), str({k: A(v).get(k) for k in ('withPct', 'withoutPct', 'listedOut')}) + ' | page ' + str(PAGE) + ' | ' + K(v)))
+# M7 (Dec 5 audit): win chance questions in plain words answer with the team's game and the game page's own number
+def chance_ok(v, tid=None):
+    a = A(v); t = a.get('team') or {}; g = a.get('game') or {}
+    req(K(v) in ('score', 'nextGame') and g and a['go']['to'] == 'game', 'kind %s' % K(v))
+    req(chance_is_page(v, t['id']), line(v) + ' | page ' + str(PAGE))
+    req(not v.get('teams'), 'no other teams listed: ' + also(v))
+    return True
+for q in ['lakers chances tonight', 'Lakers chance tonight', 'what are the Lakers chances', 'can the Lakers win tonight', 'will the Lakers win', 'lakers win probability', 'Lakers odds tonight', 'who wins the lakers game', 'who will win the Lakers game', 'Lakers prediction']:
+    case(B, '"%s": the live Lakers game with the game page\'s win chance, no Mercyhurst' % q, q, lambda v: chance_ok(v) and req(A(v)['team']['id'] == '13' and A(v)['game']['status'] == 'live', A(v)['team']['name']))
+for q in ['who wins duke game', 'Duke chances tonight', 'will Duke win', 'is Duke favored tonight', 'duke win probability']:
+    case(B, '"%s": tonight\'s Duke men\'s game (the one playing) with the win chance' % q, q, lambda v: chance_ok(v) and req(A(v)['team']['id'] == '150' and A(v)['team']['gender'] == 'Men', A(v)['team']['name']))
+for q in ['will uconn win', 'UConn chances', 'who wins the UConn game']:
+    case(B, '"%s": UConn\'s game now or next (the programme playing soonest), with the win chance' % q, q, lambda v: req(K(v) in ('score', 'nextGame') and A(v)['team']['short'] == 'UConn' and A(v)['game'] and A(v)['go']['to'] == 'game' and (chance_is_page(v, A(v)['team']['id']) or not PAGE), line(v) + ' | page ' + str(PAGE)))
 case(B, '"women": never a dead end, the women\'s places to go', 'women', lambda v: req(K(v) == 'none' and 'WNBA standings' in [s['label'] for s in A(v)['suggestions']], K(v)))
 
 # ===================== run =====================

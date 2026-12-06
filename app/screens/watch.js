@@ -49,7 +49,7 @@ function load(v, it) {
   const l = sourcesOf(it.clip);
   if (v.dataset.id === it.id) return;
   v.dataset.id = it.id; v.dataset.list = JSON.stringify(l); v.dataset.k = '0';
-  v.poster = it.poster || '';
+  v.removeAttribute('poster');   // the slide's own <img> shows the poster letterboxed; a video poster would take the video's cover crop (M5)
   v.classList.toggle('is-wide', !it.upright);
   if (l[0]) { v.src = l[0]; try { v.load(); } catch (e) { /* the browser loads on play */ } } else v.removeAttribute('src');
 }
@@ -100,7 +100,7 @@ function tap() {
 
 export function view(route, app) {
   W.app = app;
-  const q = query('watch', { feed: st.feed, limit: 60 });
+  const q = query('watch', { feed: st.feed, limit: st.feed === 'forYou' ? 200 : 60 });   // For you orders the newest 200 (models/watch.js forYouOrder)
   const m = q.data ? watchModel(q.data, { seen: seenAll() }) : null;
   const items = m ? m.items.filter((i) => st.league === 'all' || i.league === st.league) : [];
   if (W.items.length && items[0] && W.items[0] !== items[0] && W.items.map((i) => i.id).join() !== items.map((i) => i.id).join()) { st.active = 0; const el = pager(); if (el) el.scrollTop = 0; }

@@ -131,3 +131,13 @@ export function rememberSearch(list, query) {
   if (q.length < 2) return cur.slice(0, 8);
   return [q, ...cur.filter((x) => String(x).toLowerCase() !== q.toLowerCase())].slice(0, 8);
 }
+
+/** suggestions(follows, teams): what the empty Search offers to ask (minor 11): the first followed teams' games and win
+    chance by name, then the night's questions. follows: RV.follows.all(); teams: {'<league>:<id>': team} for names. */
+const ASK = [['Who plays tonight', 'who plays tonight'], ['Who won last night', 'who won last night'], ['Injuries', 'injuries'], ['NBA standings', 'nba standings'],
+  ["Women's college poll", 'womens college rankings'], ["Men's college poll", 'mens college rankings'], ['Top recruits', 'top recruits 2027'], ['Unrivaled', 'unrivaled']];
+export function suggestions(follows, teams) {
+  const out = [];
+  ((follows && follows.teams) || []).slice(0, 2).forEach((f) => { const t = teams && teams[f.league + ':' + f.id]; const n = t && (t.displayName || t.short || t.name); if (n) out.push({ label: n + ' chances tonight', query: n + ' chances tonight' }); });
+  return out.concat(ASK.map(([label, query]) => ({ label, query })));
+}

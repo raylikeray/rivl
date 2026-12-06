@@ -6,7 +6,7 @@
 import { html, nothing, key } from '../core/html.js';
 import { query, define } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
-import { news } from '../models/news.js';
+import { news, forYouFeed } from '../models/news.js';
 import { newsFeed, newsArticle } from '../models/newsfeed.js';
 import { leaguePills } from '../models/util.js';
 import { openSheet } from '../ui/overlay.js';
@@ -39,16 +39,16 @@ const byLeague = (list) => (st.league === 'all' ? list : list.filter((a) => a.le
 function articleList(list, { trend = false } = {}) {
   if (!list.length) return ui.empty(st.league === 'unrivaled' ? 'No Unrivaled news yet' : 'No news here yet');
   const [first, ...rest] = list;
+  /* the big card only for a story with a picture (a short wire post as the hero was an empty grey block) */
   return html`${trend ? html`<div class="nw-st">${ui.trending()}</div>` : nothing}
-    <div class="na-list">${key(first.id, ui.heroArticle(row(first)))}${rest.slice(0, 40).map((a) => key(a.id, ui.listArticle(row(a))))}</div>`;
+    <div class="na-list">${first.image ? key(first.id, ui.heroArticle(row(first))) : key(first.id, ui.listArticle(row(first)))}${rest.slice(0, 40).map((a) => key(a.id, ui.listArticle(row(a))))}</div>`;
 }
 
+/* For you (M4): followed teams and players first, newest first, each story once; then the followed leagues' own stories.
+   The Trending title only over a story from the last 12 hours (models/news.js forYouFeed). */
 function forYou(m) {
-  const off = new Set(offList());
-  const mine = m.forYou.filter((a) => a.tags.some((t) => t.followed && !off.has(t.kind + ':' + t.league + ':' + t.id)));
-  const ids = new Set(mine.map((a) => a.id));
-  const rest = m.latest.filter((a) => !ids.has(a.id) && !a.wire);
-  return articleList(byLeague(mine.concat(rest)), { trend: true });
+  const f = forYouFeed(m, { off: offList(), league: st.league });
+  return articleList(f.items, { trend: !!f.trending });
 }
 
 function injuries(m) {

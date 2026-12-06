@@ -3,7 +3,7 @@
    alerts, clip quality, hide scores, and the profile header option A / B / C (temporary, for Ray's review).
    Model: models/settings.js. Writes go through core/prefs.js and core/follows.js, which repaint the app. */
 import { html, nothing, key } from '../core/html.js';
-import { query } from '../core/data.js';
+import { query, peek } from '../core/data.js';
 import * as prefs from '../core/prefs.js';
 import * as follows from '../core/follows.js';
 import * as ui from '../ui/components/index.js';
@@ -22,6 +22,8 @@ function knownTeams() {
     const q = query('standings', lk);
     if (q.data && q.data.groups) q.data.groups.forEach((g) => (g.rows || []).forEach((r) => { if (r.team) out.push(r.team); }));
   });
+  /* and every team on the Games answer already cached (colleges outside the standings tables) */
+  const t = peek('today', {}); ((t && t.leagues) || []).forEach((l) => (l.games || []).forEach((g) => { [g.home, g.away].forEach((x) => { if (x && x.id && x.abbr) out.push(x); }); }));
   return out;
 }
 

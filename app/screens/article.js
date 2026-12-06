@@ -7,17 +7,17 @@ import { html, nothing } from '../core/html.js';
 import { query } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
 import * as follows from '../core/follows.js';
-import { news } from '../models/news.js';
+import { news, gameForArticle } from '../models/news.js';
 import { newsModel } from './news.js';
 import { openStory } from './watch.js';
 import { clipItem } from '../models/watch.js';
-import { basketballDay } from '../models/util.js';
+import { basketballDay, addDays, teamOf } from '../models/util.js';
 
 export const title = (route) => 'Article';
 
 const LEAGUE_LOGO = {
   nba: 'https://a.espncdn.com/i/teamlogos/leagues/500/nba.png', wnba: 'https://a.espncdn.com/i/teamlogos/leagues/500/wnba.png',
-  ncaam: 'https://a.espncdn.com/i/teamlogos/ncaa/500/ncaa.png', ncaaw: 'https://a.espncdn.com/i/teamlogos/ncaa/500/ncaa.png',
+  ncaam: 'https://a.espncdn.com/i/espn/misc_logos/500/ncaa.png', ncaaw: 'https://a.espncdn.com/i/espn/misc_logos/500/ncaa.png',   // the NCAA mark Games uses (leagueMark)
 };
 const DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const TIME = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
@@ -55,19 +55,34 @@ export function view(route, app) {
   const failed = full.data && full.data.failed;
   const body = a.story.available ? a.story.paragraphs : [a.description].filter(Boolean);
 
+  /* the related game: the one the feed tags, else the one the story is about (a tagged team's game on the day the story
+     came out or the day before, whose opponent the story names: models/news.js gameForArticle) */
+  let gameRef = a.game; let opponent = null;
+  if (!gameRef && a.published && a.tags.some((t) => t.kind === 'team')) {
+    const day = basketballDay(Date.parse(a.published));
+    const rows = [day, addDays(day, -1)].flatMap((d) => { const t = query('today', { date: d, league }).data; return ((t && t.leagues) || []).flatMap((l) => l.games || []); });
+    const hit = gameForArticle(a, rows); if (hit) { gameRef = hit; opponent = hit.opponent; }
+  }
   /* the related game card and its highlight */
   let game = null; let clip = null;
-  if (a.game) {
-    const g = query('game', league, a.game.id).data;
+  if (gameRef) {
+    const g = query('game', league, gameRef.id).data;
+    if (!opponent && g && g.header) { const ids = new Set(a.tags.filter((t) => t.kind === 'team').map((t) => String(t.id))); const h = g.header; opponent = ids.has(String(h.home.id)) && !ids.has(String(h.away.id)) ? h.away : ids.has(String(h.away.id)) && !ids.has(String(h.home.id)) ? h.home : null; }
     const h = g && g.header;
-    if (h && h.home) game = { game: h, day: (h.start && (h.start.relative || h.start.day)) || null, label: a.leagueLabel, href: app.href('game', { league, id: a.game.id }) };
+    if (h && h.home) game = { game: h, day: (h.start && (h.start.relative || h.start.day)) || null, label: a.leagueLabel, href: app.href('game', { league, id: gameRef.id }) };
     const hl = g && (g.highlights || [])[0];
     if (hl) {
       const it = clipItem(hl, basketballDay());
       clip = { image: it.poster, title: it.title, duration: it.durationText, onClick: () => openStory([{ key: 'article:' + a.id, kind: 'game', label: it.title, items: (g.highlights || []).map((c) => clipItem(c, basketballDay())) }], 0, { app }) };
     }
   }
-  const cats = a.tags.map((t) => {
+  /* Categories: every team the story is about (the game's other team too: M6, the Maryland row), then players, then the league */
+  const tags = a.tags.slice();
+  if (opponent && opponent.id && !tags.some((t) => t.kind === 'team' && String(t.id) === String(opponent.id))) {
+    const o = teamOf(opponent, league); const at = tags.findIndex((t) => t.kind !== 'team');
+    tags.splice(at < 0 ? tags.length : at, 0, { kind: 'team', id: String(o.id), league, label: o.name, logo: o.logo, href: o.href, followed: follows.hasTeam(league, o.id) });
+  }
+  const cats = tags.map((t) => {
     const f = followOf(t);
     const team = t.kind === 'team' ? { logo: t.logo } : t.kind === 'league' ? { logo: LEAGUE_LOGO[t.league] || null } : null;
     return { team, player: t.kind === 'player' ? { photo: t.photo, name: { full: t.label } } : null, label: t.label, href: t.href,

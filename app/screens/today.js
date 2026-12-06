@@ -14,7 +14,7 @@ import { addDays, basketballDay } from '../models/util.js';
 export const title = 'Games';
 
 /* screen state, kept across tab switches: the day shown, which league cards are closed */
-const S = { ymd: null, closed: new Set(), allClosed: false, touch: null };
+const S = { ymd: null, closed: new Set(), allClosed: false, touch: null, flipped: new Set() };   // flipped: conference sections opened or closed by hand ('<league>:<section key>')
 const LEAGUE_NAMES = { nba: 'NBA', wnba: 'WNBA', ncaam: "Men's college", ncaaw: "Women's college", unrivaled: 'Unrivaled' };
 
 function readSeen() { try { return JSON.parse(localStorage.getItem('hw:v5:storyseen') || '{}') || {}; } catch (e) { return {}; } }
@@ -28,6 +28,14 @@ function days(sel, ref) {
 }
 
 function pick(app, ymd) { S.ymd = ymd; app.update(); requestAnimationFrame(centreDay); }
+/* the selected league pill always in full view (M3: "Women's college" was cut at the right edge) */
+function showPill() {
+  const row = document.querySelector('[data-tab=today] .pills'); const on = row && row.querySelector('[aria-selected=true]');
+  if (!row || !on) { S.pill = null; return; }   // not drawn yet (the answer is loading): try on the next paint
+  const l = on.offsetLeft - row.offsetLeft, r = l + on.offsetWidth, pad = 16;
+  if (l - pad < row.scrollLeft) row.scrollTo({ left: Math.max(0, l - pad), behavior: 'instant' });
+  else if (r + pad > row.scrollLeft + row.clientWidth) row.scrollTo({ left: r + pad - row.clientWidth, behavior: 'instant' });
+}
 function centreDay() {
   const row = document.querySelector('[data-tab=today] .dr'); const on = row && row.querySelector('[aria-selected=true]');
   if (row && on) row.scrollTo({ left: on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2, behavior: 'instant' });
@@ -41,7 +49,9 @@ function tile(m) {
   }
   if (g) {
     const home = g.home && g.home.id === t.id; const opp = home ? g.away : g.home;
-    const when = g.start && g.start.relative === 'Today' ? 'Today, ' + g.timeText : [g.dayText, g.timeTbd ? null : g.timeText].filter(Boolean).join(', ');
+    /* one short line that fits the tile: "7:30 PM" today, "Sun 7:30 PM" another day (minor 7: "Today, 12:00 ..." was cut) */
+    const when = g.timeTbd ? (g.start && g.start.relative === 'Today' ? 'Today' : g.start ? g.start.weekday + ' ' + g.start.short : null)
+      : g.start && g.start.relative === 'Today' ? g.timeText : g.start ? g.start.weekday + ' ' + g.timeText : g.dayText;
     return ui.teamTile({ team: t, href: g.href, game: g.id, line: (home ? 'vs ' : '@ ') + (opp ? opp.short : 'TBD'), sub: when, label: `${t.name}, next game ${ui.describe(g)}` });
   }
   return ui.teamTile({ team: t, href: m.lastHref || t.href, line: m.lastText || m.record, sub: m.lastText ? m.record : null, label: t.name });
@@ -50,6 +60,7 @@ function tile(m) {
 function playerLine(p) {
   if (p.state === 'live') return p.lineText || p.statusText;
   if (p.state === 'final') return p.lineText || p.resultText;
+  if (p.state === 'last' || p.state === 'idle') return p.lastText;
   return [p.timeText, p.opponentText].filter(Boolean).join(' ');
 }
 
@@ -72,6 +83,7 @@ export function view(route, app) {
   const circles = st || w ? storyCircles(st || {}, { watch: w, seen: readSeen() }).circles : [];
   const d = dateItem(sel);
   if (S.centred !== sel) { S.centred = sel; requestAnimationFrame(centreDay); }
+  if (S.pill !== league) { S.pill = league; requestAnimationFrame(showPill); }
   const groups = m ? m.groups : [];
   const isOpen = (k) => !S.allClosed && !S.closed.has(k);
   const toggle = (k) => () => { if (S.allClosed) { S.allClosed = false; S.closed = new Set(groups.map((g) => g.key).filter((x) => x !== k)); } else if (S.closed.has(k)) S.closed.delete(k); else S.closed.add(k); app.update(); };
@@ -97,9 +109,12 @@ export function view(route, app) {
       ${!m ? ui.card({ body: ui.skeleton('match', 4) }) : nothing}
       ${m && q.status === 'error' && !groups.length ? ui.card({ body: ui.empty('Scores did not load. Try again in a moment.') }) : nothing}
       ${m && !groups.length && q.status !== 'error' ? ui.card({ body: ui.empty(`No games ${sel === ref ? 'today' : 'on ' + d.long}`) }) : nothing}
-      ${groups.map((g) => key(g.key, ui.leagueCard({ title: g.key === 'following' ? 'Following' : g.label, mark: ui.leagueMark(g.key), games: g.games, live: g.liveCount > 0,
-        open: isOpen(g.key), onToggle: toggle(g.key), body: g.note && !g.games.length ? ui.empty(g.note) : null })))}
-      ${groups.length ? ui.hideAll({ open: !S.allClosed, onToggle: () => { S.allClosed = !S.allClosed; S.closed.clear(); app.update(); }, note }) : nothing}
+      ${groups.map((g) => key(g.key, ui.leagueCard({ title: g.key === 'following' ? 'Following' : LEAGUE_NAMES[g.key] || g.label, mark: ui.leagueMark(g.key), games: g.games, live: g.liveCount > 0,
+        open: isOpen(g.key), onToggle: toggle(g.key), body: g.note && !g.games.length ? ui.empty(g.note) : null,
+        gendered: g.key === 'ncaam' || g.key === 'ncaaw', sections: g.sections,
+        isOpen: (k) => (g.sections.find((x) => x.key === k) || {}).open !== S.flipped.has(g.key + ':' + k),
+        onSection: (k) => { const f = g.key + ':' + k; if (S.flipped.has(f)) S.flipped.delete(f); else S.flipped.add(f); app.update(); } })))}
+      ${groups.length ? ui.hideAll({ open: !S.allClosed, onToggle: () => { S.allClosed = !S.allClosed; S.closed.clear(); S.flipped.clear(); app.update(); }, note }) : nothing}
     </div>
   </div>`;
 }
