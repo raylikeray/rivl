@@ -820,8 +820,8 @@
   }
   [data-theme="dark"] {
     --ls-sel: rgb(255 255 255 / .12); --x-band: #262626; --ls-ink-off: rgb(255 255 255 / .82);
-
-
+  }
+}
 /* Round 5, stream Y: the team and player header glow (profile.css .sh--tc). A deep dark base, the team colour glowing
    from the upper left behind the logo and a softer second glow at the upper right, as Sofascore's team page. Strengths
    are how much colour goes into the base before the glow fades out; a light identity colour (yellow, gold) goes in less
