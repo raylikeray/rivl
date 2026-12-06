@@ -1485,6 +1485,43 @@ def game_minors(browser):
     ctx.close()
 
 
+HIT = r"""(() => { const out = []; const sel = '.pill, .seg-i, .seg-menu, .fb, .sheet-done, .wt-pill, .wt-tab, .lc-sh, a.lr, .ib, .tab, .hide-p, a.mr, .mh-team';
+  for (const el of document.querySelectorAll(sel)) { const r = el.getBoundingClientRect(); if (!r.width || !r.height || r.top < 60 || r.bottom > innerHeight - 60 || r.left < 0 || r.right > innerWidth) continue;
+    if (el.closest('[hidden]')) continue; const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const hit = (y) => { const e = document.elementFromPoint(cx, y); return !!e && (e === el || el.contains(e)); };
+    let up = 0, dn = 0; while (up < 30 && hit(cy - up - 1)) up++; while (dn < 30 && hit(cy + dn + 1)) dn++;
+    const h = up + dn + 1; if (h < 43.5) out.push((typeof el.className === 'string' ? el.className : el.tagName).slice(0, 30) + ' ' + Math.round(h) + ' "' + (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 16) + '"'); }
+  return [...new Set(out)].slice(0, 12); })()"""
+
+
+def tap_targets(browser):
+    """M9: every pill, segment, Follow button, conference header, list row, icon button, tab and match row takes a tap
+    over at least 44 px of height (measured by what the finger lands on, so an invisible extension counts), at 360 and
+    390, the filter sheet's Done included."""
+    for w, hgt in [(360, 780), (390, 844)]:
+        tag = '[tap targets %d]' % w
+        ctx = browser.new_context(viewport={'width': w, 'height': hgt}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE + '#today')
+        settle(page)
+        for h in ['#today', '#news', '#stats', '#standings', '#search', '#game/nba/401909952', '#game/nba/401909952/plays', '#team/nba/13', '#player/nba/3945274', '#watch']:
+            go(page, h)
+            small = page.evaluate(HIT)
+            check(not small, '%s %s: hit areas 44 px or more %s' % (tag, h, small))
+        go(page, '#news')
+        page.click('[data-tab=news] [aria-label="Filter For you"]')
+        page.wait_for_selector('.ov .sheet')
+        page.wait_for_timeout(300)
+        d = page.evaluate("""(() => { const el = document.querySelector('.ov .sheet-done'); const r = el.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+          const hit = (y) => { const e = document.elementFromPoint(cx, y); return !!e && (e === el || el.contains(e)); }; let up = 0, dn = 0;
+          while (up < 30 && hit(cy - up - 1)) up++; while (dn < 30 && hit(cy + dn + 1)) dn++; return up + dn + 1; })()""")
+        check(d >= 43.5, '%s the filter sheet Done takes a tap over %d px' % (tag, d))
+        page.keyboard.press('Escape')
+        errors_clear(log, tag)
+        ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -1515,6 +1552,7 @@ def main():
         small_text(b)
         unrivaled_header(b)
         game_minors(b)
+        tap_targets(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

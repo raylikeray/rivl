@@ -185,7 +185,7 @@
 .lc--split > .lc-c + .lc-c > .lc-sec > .lc-sh { min-height: var(--row-head); background: var(--card-head); }
 .card.lc.is-long { box-shadow: none; }
 .mr { content-visibility: auto; contain-intrinsic-size: auto var(--row-match); }
-.lc-sh { display: flex; align-items: center; gap: var(--s2); width: var(--full); min-height: var(--row-mini); padding: var(--s1) var(--pad); text-align: left; }
+.lc-sh { display: flex; align-items: center; gap: var(--s2); width: var(--full); min-height: var(--tap); padding: var(--s1) var(--pad); text-align: left; }
 .lc-st { flex: 1; min-width: 0; font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-semi); color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lc-sn { flex: none; font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink3); }
 .lc-sh + .mr { box-shadow: inset 0 var(--hair) var(--line); }
@@ -295,7 +295,7 @@ a.mr:active { background: var(--row-hi); }
 .tb td:last-child, .tb th:last-child { padding-right: var(--pad); }
 
 /* ---------- list rows ---------- */
-.lr { display: flex; align-items: center; gap: var(--s3); min-height: var(--row-mini); padding: var(--s2) var(--pad); }
+.lr { display: flex; align-items: center; gap: var(--s3); min-height: var(--tap); padding: var(--s2) var(--pad); }
 .lr + .lr { box-shadow: inset var(--pad) var(--hair) var(--card), inset 0 var(--hair) var(--line); }
 .lr-rank { width: var(--s4); text-align: center; font-size: var(--t-sm); color: var(--ink2); }
 .lr-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -619,3 +619,12 @@ button.sty { background: none; border: 0; padding: 0; color: inherit; font: inhe
 .card--flush > .pills--card + .tbl { margin-top: calc(-1 * var(--s1)); }
 .games .st-t { font-size: var(--t-sec); line-height: var(--lh-sec); }
 }
+
+/* ---------- M9: every control's hit area is at least 44 px tall ----------
+   Pills, segments, Follow buttons, the sheet's Done and Watch's chips keep their FotMob size; an invisible extension above
+   and below takes the tap. A row of pills that scrolls sideways gets the same room inside it (padding) and gives it back
+   outside (negative margin), so nothing moves. */
+.pill, .seg-i, .seg-menu, .fb, .sheet-done, .wt-pill, .wt-tab { position: relative; }
+.pill::before, .seg-i::before, .seg-menu::before, .fb::before, .sheet-done::before, .wt-pill::before, .wt-tab::before {
+  content: ""; position: absolute; left: var(--s0); right: var(--s0); top: 50%; height: max(var(--full), var(--tap)); transform: translateY(-50%); }
+.pills, .wt-pills, .wt-tabs { padding-block: var(--hit-pad); margin-block: calc(-1 * var(--hit-pad)); }

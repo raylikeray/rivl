@@ -73,7 +73,7 @@ a.sr:active { background: var(--row-hi); }
 .set-grp { padding: var(--s3) var(--pad) var(--s1) var(--s0); font-size: var(--t-xs); line-height: var(--lh-xs); font-weight: var(--w-semi); color: var(--ink3); box-shadow: inset 0 var(--hair) var(--line); }
 
 /* ---------- Search ---------- */
-.chips { flex-wrap: wrap; overflow: visible; row-gap: var(--s2); }
+.chips { flex-wrap: wrap; overflow: visible; row-gap: var(--s3); }   /* M9: wrapped pills keep a 44 px hit area each */
 .sp { padding: var(--s3) var(--pad) var(--s4); }
 .sp + .sp { box-shadow: inset 0 var(--hair) var(--line); }
 .sp-h { font-size: var(--t-body); font-weight: var(--w-semi); padding-bottom: var(--s3); }

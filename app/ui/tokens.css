@@ -63,7 +63,7 @@
     --follow-w: 63px; --follow-h: 26px; --pill-h: 32px; --pill-list-w: 67px; --pill-list-h: 29px;
     --seg-h: 36px; --seg-in: 3px; --hide-h: 44px;
     --ico: 24px; --ico-s: 16px; --ico-xs: 12px; --ico-m: 20px; --ico-nav: 24px; --ico-bar: 26px;
-    --tap: 44px;
+    --tap: 44px; --hit-pad: 6px;
     --row-match: 60px; --row-head: 44px; --row-table: 45px; --row-list: 60px; --row-mini: 40px; --row-sheet: 50px;
     --row-fact: 64px;
     --logo-plate-pad: 14%;
