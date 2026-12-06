@@ -39,7 +39,8 @@ function side(tile) {
   if (!tile || !tile.team) return null;
   const t = teamOf(tile.team);
   const g = tile.live || tile.next; const row = g ? gameRow(g) : null;
-  return { label: t.gender, team: t, recordText: tile.record ? recordText(tile.record.text || tile.record) : null, rankText: rankText(tile.rank),
+  const rec = tile.record ? recordText(tile.record.text || tile.record) : null;
+  return { label: t.gender, team: t, recordText: rec, rankText: rankText(tile.rank), emptyText: !rec && !row ? 'No record yet' : null,   // minor 17: never a bare card
     href: goHref(tile.go) || t.href, stateText: row ? (row.isLive ? row.statusText : row.dayText + (row.timeText && row.start && row.start.time ? ', ' + row.timeText : '')) : null };
 }
 /** a school's two programmes side by side, always Men then Women, so the layout never swaps */

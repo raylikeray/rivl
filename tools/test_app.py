@@ -1146,6 +1146,133 @@ def game_page(browser):
             ctx.close()
 
 
+# ---------- audit round 2 at phone widths: Games, News, Search, Settings (fix-r2 feeds) ----------
+R2_NAMES = r"""(() => { const cut = (e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1;
+  const q = (s) => [...document.querySelectorAll(s)].filter(e => !e.closest('[hidden]'));
+  return { cut: q('.mr-n, .sty-name, .pc-name, .tt-name').filter(cut).map(e => e.textContent.trim()),
+    two: q('.mr-n').filter(e => e.getBoundingClientRect().height > parseFloat(getComputedStyle(e).lineHeight) * 1.5).map(e => e.textContent.trim()),
+    mids: [...new Set(q('[data-tab=today] .lc .mr .mr-mid').map(e => { const r = e.getBoundingClientRect(); return Math.round(r.left + r.width / 2); }))],
+    stories: q('.sty-name').map(e => e.textContent.trim()) }; })()"""
+
+
+def r2_feeds(browser):
+    """Fix round 2 (Games, News, Search, Settings): B2 the Hide scores switch inside its card and tappable at every width;
+    M1 names wrap to two lines before a cut, the centre column lines up; M3 a failed feed is never "no games" (?fx=real);
+    minors 1 to 4, 9, 13, 17; M9 44 px touch on pills and Settings segments."""
+    for w, theme in [(360, 'light'), (390, 'dark'), (430, 'light')]:
+        t = '[r2 feeds %d %s]' % (w, theme)
+        ctx = browser.new_context(viewport={'width': w, 'height': {360: 780, 390: 844, 430: 932}[w]}, device_scale_factor=3, is_mobile=True, has_touch=True)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        # B2: every Settings row inside its card; the switch hit-tests and toggles
+        page.goto(BASE + '#settings')
+        settle(page)
+        out = page.evaluate("""(() => { const bad = []; document.querySelectorAll('[data-child] .set').forEach(c => { const cr = c.getBoundingClientRect();
+          c.querySelectorAll('button, label, a, .tg-s, .ck-c, .seg').forEach(e => { const r = e.getBoundingClientRect(); if (r.width && (r.right > cr.right + 0.5 || r.left < cr.left - 0.5)) bad.push(c.id + ' ' + e.className); }); }); return bad; })()""")
+        check(not out, t + ' every Settings row sits inside its card (%s)' % out[:4])
+        page.evaluate("document.getElementById('set-scores').scrollIntoView({ block: 'center' })")
+        page.wait_for_timeout(150)
+        sw = page.evaluate("""(() => { const s = document.querySelector('#set-scores .tg-s').getBoundingClientRect(); const e = document.elementFromPoint(s.left + s.width / 2, s.top + s.height / 2);
+          return { x: s.left + s.width / 2, y: s.top + s.height / 2, inView: s.right <= innerWidth && s.width > 30, hit: !!(e && e.closest('#set-scores .tg')), on: document.querySelector('#set-scores .tg-in').checked }; })()""")
+        check(sw['inView'] and sw['hit'], t + ' the Hide scores switch is visible and takes the tap (%s)' % sw)
+        page.mouse.click(sw['x'], sw['y'])
+        page.wait_for_timeout(200)
+        check(page.evaluate("document.querySelector('#set-scores .tg-in').checked") != sw['on'], t + ' a tap on the switch changes Hide scores')
+        page.mouse.click(sw['x'], sw['y'])
+        page.wait_for_timeout(200)
+        seg = page.evaluate("""(() => { const b = document.querySelector('#set-header .seg-i').getBoundingClientRect(); const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2 - 20); const f = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2 + 20);
+          return !!(e && e.closest('.seg-i')) && !!(f && f.closest('.seg-i')); })()""")
+        check(seg, t + ' each header option answers a 44 px tall touch (M9)')
+        errors_clear(log, t + ' settings')
+        # M1 on Games: long names on two lines, nothing cut, every centre column on one line
+        go(page, '#today')
+        page.wait_for_selector('[data-tab=today] .lc .mr')
+        nm = page.evaluate(R2_NAMES)
+        check(not nm['cut'], t + ' no name cut on Games (%s)' % nm['cut'])
+        check(any('South Carolina' in x for x in nm['two']) or w == 430, t + ' South Carolina wraps to two lines, never "South C..." (%s)' % nm['two'])
+        check(len(nm['mids']) == 1, t + ' every match row centres its score column on one line (%s)' % nm['mids'])
+        check(all('college' not in x for x in nm['stories']) and "Men's" in nm['stories'], t + ' league story labels are short: Men\'s, Women\'s (%s)' % nm['stories'])
+        hit = page.evaluate("""(() => { const p = document.querySelector('[data-tab=today] .pills .pill').getBoundingClientRect(); const a = document.elementFromPoint(p.left + 8, p.top - 5), b = document.elementFromPoint(p.left + 8, p.bottom + 5);
+          return !!(a && a.closest('.pill')) && !!(b && b.closest('.pill')); })()""")
+        check(hit, t + ' a league pill answers a 44 px tall touch (M9)')
+        # minor 3: Hide all, then a league with no games: its card is open with its note, no Show all on an empty card
+        page.click('[data-tab=today] .ha, [data-tab=today] button:has-text("Hide all")')
+        page.wait_for_timeout(150)
+        go(page, '#today/wnba')
+        page.wait_for_timeout(300)
+        wn = page.evaluate("(() => { const c = document.querySelector('[data-tab=today] section.lc'); return c ? { open: c.querySelector('.lc-h').getAttribute('aria-expanded'), body: !!c.querySelector('.lc-b'), all: document.querySelector('[data-tab=today] .stack').innerText } : null; })()")
+        check(wn is None or (wn['open'] == 'true' and wn['body'] and 'Show all' not in wn['all']), t + ' an empty league card is never collapsed behind Show all (%s)' % (wn and wn['open']))
+        go(page, '#today')
+        page.click('[data-tab=today] button:has-text("Show all")') if page.locator('[data-tab=today] button:has-text("Show all")').count() else None
+        # minor 4: the pill count matches what is shown (a league all in Following keeps its card)
+        cnt = page.evaluate("""(() => { const pills = Object.fromEntries([...document.querySelectorAll('[data-tab=today] .pills .pill')].map(p => [p.querySelector('span:not(.lp-n):not(.live-dot)').textContent, +(p.querySelector('.lp-n') || {}).textContent || 0]));
+          const cards = [...document.querySelectorAll('[data-tab=today] section.lc')].map(c => c.getAttribute('aria-label')); return { pills, cards }; })()""")
+        lost = [k for k, n in cnt['pills'].items() if k != 'All' and n and k not in cnt['cards']]
+        check(not lost, t + ' every league with games on its pill has a card (%s)' % lost)
+        # minor 1: yesterday shows no live state on My teams or My players
+        page.click('[data-tab=today] .dr .tab:has-text("Yesterday")')
+        settle(page)
+        page.wait_for_timeout(300)
+        lv = page.evaluate("[...document.querySelectorAll('[data-tab=today] .tt .live-dot, [data-tab=today] .pc-line.is-live, [data-tab=today] .tt-line.is-live')].length")
+        check(lv == 0, t + ' Yesterday: no live score on My teams or My players (%d)' % lv)
+        page.click('[data-tab=today] .dr .tab:has-text("Today")')
+        settle(page)
+        errors_clear(log, t + ' games')
+        # minor 13: no grey box for a story with no picture
+        go(page, '#news/latest')
+        page.wait_for_selector('[data-tab=news] .na-row')
+        nw = page.evaluate("({ none: document.querySelectorAll('[data-tab=news] .is-none').length, tint: document.querySelectorAll('[data-tab=news] .na-tint .logo').length })")
+        check(nw['none'] == 0 and nw['tint'] > 0, t + ' news rows with no picture show the team logo on a tint, never a grey box (%s)' % nw)
+        # M1 and minor 17 in Search: names wrap; Duke shows record and next game for Men and Women
+        go(page, '#search')
+        page.fill('[data-tab=search] input', 'Duke')
+        page.wait_for_selector('[data-tab=search] .sp-c', timeout=8000)
+        page.wait_for_timeout(800)
+        bare = page.evaluate("[...document.querySelectorAll('[data-tab=search] .sp-c')].map(c => (c.querySelector('.sp-st') || {}).textContent || '')")
+        check(len(bare) == 2 and all(bare), t + ' Search "Duke": neither card is bare when ESPN has no women\'s record yet (%s)' % bare)
+        # the women's team with a record and a next game (the sample has none yet): both cards show them
+        page.fill('[data-tab=search] input', '')
+        page.evaluate("""(() => { const d = RVFIX.vm.search.duke; let men = null; const walk = (o, f) => { if (!o || typeof o !== 'object') return; f(o); Object.values(o).forEach((v) => walk(v, f)); };
+          walk(d, (o) => { if (o.team && o.team.gender === 'Men' && o.next && 'record' in o) men = men || o; });
+          walk(d, (o) => { if (o.team && o.team.gender === 'Women' && 'record' in o && !o.record && men) { o.record = { text: '7-2', wins: 7, losses: 2 }; o.next = JSON.parse(JSON.stringify(men.next)); o.state = 'upcoming'; } }); })()""")
+        page.fill('[data-tab=search] input', 'duke')   # another spelling: a fresh answer, not the cached one
+        page.wait_for_selector('[data-tab=search] .sp-c', timeout=8000)
+        page.wait_for_timeout(1500)
+        sp = page.evaluate("[...document.querySelectorAll('[data-tab=search] .sp-c')].map(c => ({ l: c.querySelector('.sp-l').textContent, rec: (c.querySelector('.sp-rec') || {}).textContent || '', st: (c.querySelector('.sp-st') || {}).textContent || '' }))")
+        check(len(sp) == 2 and all(re.search(r'\d+-\d+', x['rec']) and x['st'] for x in sp), t + ' Search "Duke": Men and Women both show a record and the next game (%s)' % sp)
+        page.fill('[data-tab=search] input', 'South Carolina')
+        page.wait_for_timeout(1800)
+        cut = page.evaluate("[...document.querySelectorAll('[data-tab=search] .mr-n, [data-tab=search] .sr-name, [data-tab=search] .lr-title')].filter(e => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)")
+        check(not cut, t + ' no name cut in Search results (%s)' % cut)
+        check(state(page)['overflow'] <= 0, t + ' no sideways scroll')
+        errors_clear(log, t + ' news and search')
+        ctx.close()
+    # M3: real ESPN answers where the WNBA and college scoreboards 404
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=3, is_mobile=True, has_touch=True)
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE.replace('fx=1', 'fx=real') + '#today')
+    page.wait_for_function('window.RVREAL && window.RV', timeout=15000)
+    page.wait_for_selector('[data-tab=today] .fail', timeout=15000)
+    page.wait_for_timeout(500)
+    m3 = page.evaluate("""(() => { const s = document.querySelector('[data-tab=today] .stack'); const cards = [...s.querySelectorAll('section.lc')].map(c => [c.getAttribute('aria-label'), (c.querySelector('.fail-t') || {}).textContent || null, !!c.querySelector('.fail-b')]);
+      return { cards, text: s.innerText, misses: RVREAL.misses.filter(u => /scoreboard/.test(u)).length,
+        pills: [...document.querySelectorAll('[data-tab=today] .pills .pill')].map(p => [p.textContent.trim(), p.classList.contains('is-dim')]) }; })()""")
+    failed = [c for c in m3['cards'] if c[1]]
+    check(m3['misses'] > 0 and len(failed) >= 1, '[r2 M3] the scoreboards that 404 show their cards (%s)' % m3['cards'])
+    check(all(re.match(r"^Could not load .+ games$", c[1]) and c[2] for c in failed), '[r2 M3] each says Could not load ... games with Try again (%s)' % failed)
+    quiet = [ln for ln in m3['text'].split('\n') if 'no games' in ln]
+    check(not any(re.search(r"WNBA|college", ln) for ln in quiet), '[r2 M3] a failed feed is never called no games (%s)' % quiet)
+    check(not any(d for name, d in m3['pills'] if name.startswith(('WNBA', "Men's", "Women's"))), '[r2 M3] a failed league pill is not dimmed as empty (%s)' % m3['pills'])
+    n0 = len(failed)
+    page.click('[data-tab=today] .fail-b >> nth=0')
+    page.wait_for_timeout(1500)
+    check(page.locator('[data-tab=today] .fail').count() == n0, '[r2 M3] Try again asks again and keeps the card while the feed still fails')
+    errors_clear([x for x in log if 'external request' not in x], '[r2 M3]')
+    ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -1168,6 +1295,7 @@ def main():
         bottom_bar(b)
         bar_ownership(b)
         game_page(b)
+        r2_feeds(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')
