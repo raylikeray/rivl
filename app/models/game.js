@@ -28,7 +28,14 @@
               winnerShort, current, isFinal}] (played and this one, newest first), upcoming:[same] (soonest first)}
      injuries: {away:[...], home:[...], impact:{away, home}}   most serious first, then scoring
      flow: {available, points:[{t, x, margin, away, home}], totalMinutes, periodMarks:[{x, label}], maxLead:{away, home},
-            maxLeadText:{away, home}, leadChanges, ties, winChance: null or [home pct numbers]}
+            maxLeadText:{away, home}, leadChanges, ties, winChance: null or [home pct numbers],
+            knots:[{t, lead}] (the drawn line: lead = away minus home, read once a minute plus the real peaks),
+            bands:[{from, to, label ("1st", "1st half", "OT")}], peaks:{away, home: {t, lead} or null}, end:{t, lead},
+            timeLed: null or {away, home (whole percents), leader, text}, throughText (live only)}
+     lineup: {available, hasCourt, live, rated, foulWarnAt, coaches (null: the feed has none), emptyText, key:{...},
+              away, home: {team, source (box|announced|null), startersLabel, rating:{value, text, band} or null,
+                starters:[person + spot:{row (c|f|g), at ("1of2")}], bench:[person], out:[{player, reason, returnText}]}}
+              person: {player, minutes, rating, fouls, foulWarn, foulNote, onCourt, satAt, star, line ("24 MIN · 19 PTS")}
      matchup, lineups, onFloor, officialsText, highlights, sections, updatedText, empty, error, missing
    }
 
@@ -60,6 +67,10 @@ function header(g, ref, venue, tv) {
     venueText: v ? [v.name, v.city].filter(Boolean).join(', ') || null : null,
     attendanceText: v && isNum(v.attendance) ? thousands(v.attendance) : null,
     broadcastText: national ? national.join(', ') : tv && tv.local && tv.local.length ? tv.local.join(', ') : row.tvText,
+    /* the header's pill: "Q4 · 9:08" while the clock runs, the status words otherwise ("Halftime", "End of Q1") */
+    pillText: row.isLive ? (g.clock && g.clock.periodLabel && g.clock.display && !row.halftime && !/end|half/i.test(g.statusText || '') ? g.clock.periodLabel + ' \u00b7 ' + g.clock.display : row.statusText || row.clockText || 'Live') : null,
+    livePeriod: row.isLive && g.clock && isNum(g.clock.period) ? g.clock.period : null,
+    placeText: [row.leagueLabel, v ? v.name : null].filter(Boolean).join(' \u00b7 ') || null,
   });
 }
 
@@ -240,12 +251,129 @@ function flowOf(g, h) {
   const ll = (g.teamStats || []).find((x) => x && x.key === 'largestLead');
   const llv = (x) => (x && isNum(+x.value) ? +x.value : null);
   if (ll) { if (llv(ll.away) != null) maxA = Math.max(maxA, llv(ll.away)); if (llv(ll.home) != null) maxH = Math.max(maxH, llv(ll.home)); }
+  /* time led: game time each side was ahead, from one score to the next (a live game: up to the latest score) */
+  let ledA = 0, ledH = 0;
+  for (let i = 1; i < pts.length; i++) { const dt = pts[i].t - pts[i - 1].t; if (dt <= 0) continue; if (pts[i - 1].margin > 0) ledH += dt; else if (pts[i - 1].margin < 0) ledA += dt; }
+  const lastT = pts[pts.length - 1].t; const endT = h.isFinal ? Math.max(total, lastT) : lastT;
+  if (h.isFinal && endT > lastT) { const m = pts[pts.length - 1].margin; if (m > 0) ledH += endT - lastT; else if (m < 0) ledA += endT - lastT; }
+  const ledPct = (v) => (endT > 0 ? Math.round((v / endT) * 100) : 0);
+  const leader = ledA === ledH ? null : ledA > ledH ? 'away' : 'home';
+  /* the drawn line: the margin read once a minute (the score at that minute), plus each side's biggest lead and the
+     latest score, so the line is calm and still touches its real peaks. lead = away minus home (away is drawn above). */
+  const knots = []; { let j = 0; const step = total > 60 ? 2 : 1;
+    for (let t = 0; t <= lastT + 1e-9; t += step) { while (j + 1 < pts.length && pts[j + 1].t <= t + 1e-9) j++; knots.push({ t, lead: -pts[j].margin }); } }
+  const drawn = { away: 0, home: 0 }; const peak = { away: null, home: null };
+  pts.forEach((p) => { if (-p.margin > drawn.away) { drawn.away = -p.margin; peak.away = p; } if (p.margin > drawn.home) { drawn.home = p.margin; peak.home = p; } });
+  [peak.away, peak.home, pts[pts.length - 1]].forEach((p) => { if (p && p.t > 0) knots.push({ t: p.t, lead: -p.margin }); });
+  knots.sort((a, b) => a.t - b.t);
+  const kn = knots.filter((k, i) => i === knots.length - 1 || knots[i + 1].t - k.t > 0.34 || [peak.away, peak.home].some((p) => p && p.t === k.t)).filter((k, i, a) => i === 0 || k.t > a[i - 1].t);
+  const ORD = ['1st', '2nd', '3rd', '4th'];
+  const bands = []; for (let p = 1; p <= maxPeriod; p++) { const from = p <= reg ? (p - 1) * len : reg * len + (p - reg - 1) * 5; const to = p <= reg ? p * len : from + 5;
+    bands.push({ from, to, label: p <= reg ? (reg === 2 ? ORD[p - 1] + ' half' : ORD[p - 1]) : (p - reg === 1 ? 'OT' : p - reg + 'OT') }); }
+  const last = pts[pts.length - 1];
   const wcs = g.winChance && Array.isArray(g.winChance.series) && g.winChance.series.length > 1 ? g.winChance.series.filter(isNum) : null;
   return {
     available: pts.length > 1, points: pts, totalMinutes: total, periodMarks: marks,
     maxLead: { away: maxA, home: maxH }, maxLeadText: { away: maxA ? 'Led by ' + maxA : null, home: maxH ? 'Led by ' + maxH : null },
     leadChanges: changes, ties, leadChangesText: plural(changes, 'lead change'), tiesText: plural(ties, 'tie'),
     winChance: wcs,
+    knots: kn.map((k) => ({ t: Math.round(k.t * 100) / 100, lead: k.lead })), bands,
+    peaks: { away: peak.away ? { t: peak.away.t, lead: drawn.away } : null, home: peak.home ? { t: peak.home.t, lead: -drawn.home } : null },
+    end: { t: last.t, lead: -last.margin, away: last.away, home: last.home },
+    timeLed: endT > 0 && (ledA > 0 || ledH > 0) ? { away: ledPct(ledA), home: ledPct(ledH), leader, text: leader ? ledPct(leader === 'away' ? ledA : ledH) + '%' : null } : null,
+    throughText: h.isLive ? 'through ' + (h.pillText && !/\u00b7/.test(h.pillText) ? h.pillText.toLowerCase() : (g.header.clock && g.header.clock.text) || 'now') : null,
+  };
+}
+
+/* ---------------------------------------------------------------- lineup
+   GAME RATING (one game, 0 to 10, one decimal). RIVL's season rating (js/rating.js) cannot rate a single game: it ranks a
+   player against every qualified player at his position over a season, with shrinkage toward the position average, so one
+   box score has nothing to be ranked against. The game rating is therefore its own, simple and fixed score:
+
+     game score = PTS + 0.4 x FGM - 0.7 x FGA - 0.4 x (FTA - FTM) + 0.7 x OREB + 0.3 x DREB + STL + 0.7 x AST + 0.7 x BLK
+                  - 0.4 x PF - TO                                   (John Hollinger's Game Score, box score only)
+     rating     = 6.0 + 0.17 x game score, held between 3.0 and 10.0
+
+   So a player who has done nothing yet is a 6.0, a 20 point game with good shooting lands near 8, and a 10 takes a game
+   score of about 24. When a league's box score has no offensive and defensive rebound split, every rebound counts 0.4.
+   A player with no minutes has no rating. The team rating is its players' ratings weighted by minutes.
+   Colour scale: 9.0 and up blue, 7.0 to 8.9 green, 5.5 to 6.9 orange, under 5.5 red. */
+const FOUL_WARN = { nba: 5, wnba: 5, unrivaled: 5, ncaam: 4, ncaaw: 4 };
+export function gameRating(st) {
+  if (!st || !isNum(st.min) || st.min <= 0) return null;
+  const n = (v) => (isNum(v) ? v : 0);
+  const fg = madeAtt(st.fg) || [0, 0], ft = madeAtt(st.ft) || [0, 0];
+  const boards = isNum(st.oreb) || isNum(st.dreb) ? 0.7 * n(st.oreb) + 0.3 * n(st.dreb) : 0.4 * n(st.reb);
+  const gs = n(st.pts) + 0.4 * fg[0] - 0.7 * fg[1] - 0.4 * (ft[1] - ft[0]) + boards + n(st.stl) + 0.7 * n(st.ast) + 0.7 * n(st.blk) - 0.4 * n(st.pf) - n(st.to);
+  return Math.round(Math.max(3, Math.min(10, 6 + gs * 0.17)) * 10) / 10;
+}
+export const ratingBand = (v) => (v == null ? null : v >= 9 ? 'top' : v >= 7 ? 'good' : v >= 5.5 ? 'mid' : 'low');
+const ratingOut = (v) => (v == null ? null : { value: v, text: v.toFixed(1), band: ratingBand(v) });
+
+/* where the five stand on their half (hoop at the top): centers under the rim, forwards on the wings, guards out top.
+   Each player gets a row (c, f, g) and a place in it ("1of2"). Positions come from the feed (G, F, C, PG, G-F ...); with
+   none the five stand 1, 2, 2 in the feed's order. */
+function placeFive(players) {
+  const kind = (p) => { const x = String(p.position || '').toUpperCase(); return /^C$|^C-F$|^F-C$/.test(x) ? 'c' : /G/.test(x) && !/^F-G$/.test(x) ? 'g' : x ? 'f' : null; };
+  let rows = { c: [], f: [], g: [] };
+  if (players.every((p) => !kind(p))) { players.forEach((p, i) => rows[i < 1 ? 'c' : i < 3 ? 'f' : 'g'].push(p)); }
+  else {
+    players.forEach((p) => rows[kind(p) || 'f'].push(p));
+    while (rows.c.length > 2) rows.f.push(rows.c.pop());
+    while (rows.g.length > 3) rows.f.unshift(rows.g.shift());
+    while (rows.f.length > 3) { if (rows.c.length < 2) rows.c.push(rows.f.shift()); else rows.g.unshift(rows.f.pop()); }
+  }
+  const out = new Map();
+  Object.entries(rows).forEach(([r, list]) => list.forEach((p, i) => out.set(p, { row: r, at: (i + 1) + 'of' + list.length })));
+  return out;
+}
+
+function lineupOf(g, h, ref) {
+  const lk = g.league; const warn = FOUL_WARN[lk] || 5;
+  const live = h.isLive, started = h.isLive || h.isFinal;
+  const plays = g.plays || []; const curPeriod = Math.max(0, ...plays.map((p) => p.period || 0));
+  const onIds = (side) => (live && g.onFloor && g.onFloor[side] ? new Set(g.onFloor[side].map((p) => String(p.id))) : null);
+  /* when a starter who is not on the floor sat down: the latest substitution that names him going out (ESPN names the
+     player coming in first) */
+  const satAt = (id) => { for (let i = plays.length - 1; i >= 0; i--) { const p = plays[i]; if (p.kind !== 'substitution' || !p.playerIds || p.playerIds.length < 2) continue; if (String(p.playerIds[1]) === id) return p.period === curPeriod ? p.clock || null : p.periodLabel || null; if (String(p.playerIds[0]) === id) return null; } return null; };
+  const sides = {}; let best = null;
+  ['away', 'home'].forEach((side) => {
+    const T = (g.box && g.box.available && g.box[side]) || null; const on = onIds(side);
+    const rows = T ? (T.players || []).filter((p) => p.player && p.played !== false) : [];
+    const person = (r) => {
+      const st = r.stats || {}; const rt = started ? gameRating(st) : null; const pf = isNum(st.pf) ? st.pf : 0; const id = String(r.player.id);
+      const o = { player: playerOf(r.player, lk), starter: !!r.starter, minutes: isNum(st.min) ? st.min : 0, rating: ratingOut(rt),
+        fouls: pf, foulWarn: pf >= warn, foulNote: pf >= warn - 2 && pf > 0 ? pf + ' PF' : null, onCourt: on ? on.has(id) : false, satAt: null, star: false,
+        line: isNum(st.min) ? st.min + ' MIN \u00b7 ' + (isNum(st.pts) ? st.pts : 0) + ' PTS' : null };
+      if (on && r.starter && !o.onCourt) o.satAt = satAt(id);
+      if (rt != null && (!best || rt > best.rating.value || (rt === best.rating.value && o.minutes > best.minutes))) best = o;
+      return o;
+    };
+    let starters = rows.filter((r) => r.starter).map(person);
+    const bench = rows.filter((r) => !r.starter).map(person).sort((a, b) => b.minutes - a.minutes || (b.rating ? b.rating.value : 0) - (a.rating ? a.rating.value : 0));
+    let source = starters.length ? 'box' : null;
+    if (!starters.length) { const x = g.lineups && g.lineups[side]; if (x && x.source === 'announced' && (x.starters || []).length === 5) { source = 'announced';
+      starters = x.starters.map((p) => ({ player: playerOf(p, lk), starter: true, minutes: 0, rating: null, fouls: 0, foulWarn: false, foulNote: null, onCourt: false, satAt: null, star: false, line: null })); } }
+    const spots = placeFive(starters.map((s) => s.player)); starters.forEach((s) => { s.spot = spots.get(s.player); });
+    const played = [...starters, ...bench].filter((p) => p.rating && p.minutes > 0); const mins = played.reduce((a, p) => a + p.minutes, 0);
+    const teamRt = mins > 0 ? Math.round((played.reduce((a, p) => a + p.rating.value * p.minutes, 0) / mins) * 10) / 10 : null;
+    /* out: the injury report's players who are ruled out (or doubtful, or suspended) and are not in tonight's box score */
+    const inBox = new Set([...rows.map((r) => String(r.player.id)), ...starters.map((p) => String(p.player.id))]);
+    const out = ((g.injuries && g.injuries[side]) || []).filter((r) => r.player && /out|doubt|suspen/i.test(r.status || '') && !inBox.has(String(r.player.id)))
+      .map((r) => ({ player: playerOf(r.player, lk), reason: sentenceCase(clean(r.detail)) || injuryWord(r.status), statusText: injuryWord(r.status), returnText: r.returnDate ? 'Back ' + String(dateOnly(r.returnDate, ref) || '').replace(/^[A-Z][a-z]{2}, /, '') : null, ppg: isNum(r.pointsPerGame) ? r.pointsPerGame : 0 }))
+      .sort((a, b) => b.ppg - a.ppg);
+    sides[side] = { side, team: h[side], source, starters, bench, out, rating: ratingOut(teamRt), startersLabel: source === 'announced' ? 'Announced starters' : 'Starters' };
+  });
+  if (best && started) best.star = true;
+  const any = (k) => sides.away[k].length > 0 || sides.home[k].length > 0;
+  const all = [...sides.away.starters, ...sides.away.bench, ...sides.home.starters, ...sides.home.bench];
+  return {
+    available: any('starters') || any('out') || h.isPre, hasCourt: sides.away.starters.length > 0 && sides.home.starters.length > 0,
+    away: sides.away, home: sides.home, live, rated: started && all.some((p) => p.rating), foulWarnAt: warn,
+    /* the feed carries no coaches (ESPN's game summary has none): the Coach block stays hidden until one does */
+    coaches: null,
+    emptyText: !any('starters') ? (h.isPre ? 'Lineups appear at tip' : 'No lineups for this game') : null,
+    key: { fouls: all.some((p) => p.starter && p.fouls > 0), warn: all.some((p) => p.starter && p.foulWarn), sat: all.some((p) => p.satAt), onCourt: all.some((p) => p.onCourt), star: all.some((p) => p.star), out: any('out') },
   };
 }
 
@@ -432,6 +560,7 @@ function gameModel(g, opts) {
     matchup: g.matchup && g.matchup.rows ? g.matchup.rows.map((r) => ({ key: r.key, label: r.label, away: clean(r.away && r.away.text), home: clean(r.home && r.home.text), better: r.better || null })) : null,
     seriesChance: g.seriesChance ? { homeText: wholePct(g.seriesChance.homePct), awayText: wholePct(g.seriesChance.awayPct) } : null,
     lineups: g.lineups ? { away: lu('away'), home: lu('home') } : null,
+    lineup: lineupOf(g, h, ref),
     onFloor: g.onFloor ? { away: (g.onFloor.away || []).map((p) => playerOf(p, g.league)), home: (g.onFloor.home || []).map((p) => playerOf(p, g.league)) } : null,
     officials: (g.officialsDetail || []).map((o) => ({ name: o.name, position: o.position || null })),
     officialsText: (g.officialsDetail && g.officialsDetail.length ? g.officialsDetail.map((o) => o.name) : g.officials || []).join(', ') || null,

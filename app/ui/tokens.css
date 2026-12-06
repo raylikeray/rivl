@@ -221,3 +221,36 @@
     --d-sheet: 220ms;
   }
 }
+
+/* Round 4, game page (stream D): the two-colour game header, the lineup court and its marks, game flow */
+@layer tokens {
+  :root {
+    --gh-base: #121212;                       /* the band under both team colours, both themes */
+    --gh-seam: rgb(10 10 12 / .75);           /* the dark seam between the two colours */
+    --gh-shade-a: rgb(0 0 0 / .26);           /* top of the band */
+    --gh-shade-b: rgb(0 0 0 / .42);           /* tab row end of the band */
+    --gh-shade-0: rgb(0 0 0 / 0);
+    --gh-panel: rgb(0 0 0 / .32);             /* scoring by period panel */
+    --gh-pill: rgb(255 255 255 / .16);        /* Final and before tip */
+    --gh-live: #D12D27;                       /* live pill: white on it at 5.0:1 */
+    --gh-cur: #FFD166;                        /* the period being played */
+    --gh-ink2: rgb(255 255 255 / .82);
+    --gh-ink3: rgb(255 255 255 / .66);
+    --gh-mix: 88%; --gh-mix-deep: 80%; --gh-mix-bright: 42%; --gh-calm: .5;
+    --gh-logo: 58px; --gh-pill-h: 26px; --gh-dot: 7px; --gh-ls-w: 300px; --gh-ls-col: 34px; --gh-ls-tot: 40px; --gh-ls-row: 22px;
+    --t-gscore: 2.625rem; --lh-gscore: 3.25rem; --t-gdash: 1.375rem;   /* 42 / 52 score, 22 dash */
+    --gh-lo: .62;
+
+    --rt-top: #1976D2; --rt-good: #17803D; --rt-mid: #B95E04; --rt-low: #D03A30;   /* white on each at 4.5:1 or more */
+    --rat-w: 30px; --rat-h: 20px; --rat-r: 6px; --rat-w-l: 36px; --rat-h-l: 24px;
+    --mk: 18px; --mk-ring: rgb(0 0 0 / .25); --mk-pf: #FFD23F; --mk-pf-ink: #222222; --mk-warn: #D12D27; --mk-out-ink: #C62B26;
+    --mk-star-ico: 11px; --oncourt: 12px; --oncourt-c: #1FC466;
+    --ct-line: rgb(255 255 255 / .55); --ct-lane: rgb(0 0 0 / .18); --ct-jump: rgb(0 0 0 / .28); --ct-line-w: 1.6px; --ct-board-w: 2.4px;
+    --ct-mix: 78%; --ct-shadow: 0 2px 8px rgb(0 0 0 / .35); --ct-text: 0 1px 3px rgb(0 0 0 / .6);
+    --pn-w: 108px; --tb-h: 46px; --ot-x: 16px;
+    --pn-off-rat-x: -13px; --pn-off-rat-y: -5px; --pn-off-pf-x: -10px; --pn-off-pf-y: -2px; --pn-off-out-x: -16px; --pn-off-star-y: -3px; --pn-off-on: 1px;
+
+    --gf-line-w: 2.4px; --gf-dash: 3 4; --gf-dash-g: 2 5; --gf-fill-1: .6; --gf-fill-2: .12; --gf-dot: 8px;
+    --t-gfbig: 1.1875rem;                     /* 19  game flow figures */
+  }
+}

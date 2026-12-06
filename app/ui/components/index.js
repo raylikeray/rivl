@@ -3,7 +3,7 @@ export { icon, logo, tc, timeParts, perGame, pct, ordinal, teamName, rowName, sh
 export { glyph, calendarGlyph } from './glyphs.js';
 export { avatar, playerCircle, initialsOf } from './avatar.js';
 export { iconButton, navBar, gamesBar, pageHeader, tabRow, dateRow, leaguePills, segmented, hideAll, followButton, bottomBar, searchField } from './chrome.js';
-export { teamHeader, playerHeader, matchHeader } from './headers.js';
+export { teamHeader, playerHeader } from './headers.js';
 export { matchRow, showScore, describe, liveMark, leagueCard, leagueMark, clockParts, formChips, whoWillWin } from './games.js';
 export { card, secTitle, strip, listRow, followRow, factsGrid, statCard, topPlayers, storyCircle, empty, failNote, skeleton } from './blocks.js';
 export { standings, legend, statTable, formFromStreak } from './table.js';
@@ -14,3 +14,5 @@ export { dayHead, nextCard, teamForm, logTable, seasonTable, squadRow, injuryRow
 export { bandShell } from './headers.js';
 export { wglyph, watchSlide, watchTop, storyView } from './watch.js';
 export { teamTile, h2h, statRows, leaderRows, lineScore, infoRows, playRow, injuryRow as matchInjuryRow, sideToggle } from './match.js';
+export { matchHeader } from './matchhead.js';
+export { lineupTab, court, bench, outList, lineupKey, ratingBadge, tapPlayer } from './lineup.js';

@@ -1,5 +1,6 @@
 /* Game page (#game/<lk>/<id>[/p/<pid>|/<section>]): FotMob's match page for basketball.
-   Calm header (away left, home right, big score or tip time, status, current records), text tabs: Summary, Box score,
+   Header in both teams' colours (away left, home right, clock pill over the big score or tip time, records, scoring by
+   period), text tabs: Summary, Lineup, Box score,
    Plays, Shots, Team stats, Head to head once the game is on; Preview and Head to head before tip (and for a game that
    is postponed or canceled). Win chance in FotMob's "Who will win" card with its reasons in plain words, never a line.
    Every string comes from the game model (app/models/game.js). */
@@ -13,12 +14,12 @@ export const title = 'Game';
 
 const S = { side: {}, period: 'all', scoring: false };
 
-const LIVE_TABS = [['summary', 'Summary'], ['box', 'Box score'], ['plays', 'Plays'], ['shots', 'Shots'], ['stats', 'Team stats'], ['meetings', 'Head to head']];
-const PRE_TABS = [['preview', 'Preview'], ['meetings', 'Head to head']];
+const LIVE_TABS = [['summary', 'Summary'], ['lineup', 'Lineup'], ['box', 'Box score'], ['plays', 'Plays'], ['shots', 'Shots'], ['stats', 'Team stats'], ['meetings', 'Head to head']];
+const PRE_TABS = [['preview', 'Preview'], ['lineup', 'Lineup'], ['meetings', 'Head to head']];
 
 function tabsFor(m) {
-  if (!m.isLive && !m.isFinal) return PRE_TABS.map(([k, label]) => ({ key: k, label }));
-  const has = { box: m.box.available, plays: m.plays.count > 0, shots: !!m.shots, stats: m.teamStats.length > 0 };
+  if (!m.isLive && !m.isFinal) return PRE_TABS.filter(([k]) => k !== 'lineup' || (!m.isOff && m.lineup.available)).map(([k, label]) => ({ key: k, label }));
+  const has = { lineup: m.lineup.available, box: m.box.available, plays: m.plays.count > 0, shots: !!m.shots, stats: m.teamStats.length > 0 };
   return LIVE_TABS.filter(([k]) => has[k] !== false).map(([k, label]) => ({ key: k, label }));
 }
 
@@ -70,12 +71,14 @@ function matchupCard(m) {
 
 function flowCard(m) {
   if (!m.flow.available) return nothing;
-  return ui.card({ title: 'Game flow', body: ui.gameFlow({ flow: m.flow, away: m.header.away, home: m.header.home }) });
+  return ui.card({ title: 'Game flow', aside: 'Score margin' + (m.flow.throughText ? ', ' + m.flow.throughText : ''), flush: true,
+    body: ui.gameFlow({ flow: m.flow, away: m.header.away, home: m.header.home, id: m.id }) });
 }
 
 /* ---------- sections ---------- */
 function summary(m) {
-  const scoring = m.periods ? ui.card({ title: 'Scoring', flush: true, body: ui.lineScore(m.periods) }) : nothing;
+  /* scoring by period sits in the header now (round 4), so Summary has no Scoring card */
+  const scoring = nothing;
   /* live: the chance leads, as FotMob's live match facts; final: the highlights and the box first, the old chance later */
   return m.isFinal
     ? html`${highlightsCard(m)}${scoring}${leadersCard(m)}${flowCard(m)}${chanceCard(m)}${injuriesCard(m)}${infoCard(m)}`
@@ -209,12 +212,12 @@ export function view(route, app) {
      section (leaders, game flow, box score, plays, shots, team stats, meetings) would give the result away */
   const hg = Object.assign({ id }, h); const hid = hides(hg);
   const body = hid ? ui.card({ title: 'Score hidden', body: html`<p class="sc-hid">${ui.showScore(id)}</p>` })
-    : sel === 'summary' ? summary(m) : sel === 'preview' ? preview(m) : sel === 'box' ? box(m, app, route.params.player)
+    : sel === 'summary' ? summary(m) : sel === 'lineup' ? ui.lineupTab({ lineup: m.lineup }) : sel === 'preview' ? preview(m) : sel === 'box' ? box(m, app, route.params.player)
     : sel === 'plays' ? plays(m, app) : sel === 'shots' ? shots(m, app) : sel === 'stats' ? teamStats(m) : headToHead(m);
   /* the header names the competition ("NBA Cup - Quarterfinals") and only a real playoff series; ESPN's regular season
      head to head ("MEM leads series 1-0") is said once, in Head to head */
   return html`<div class="gp">
-    ${ui.matchHeader({ game: hg, sections: tabs, selected: sel, back: () => app.back(), note: h.note || null, line: h.seriesText || null,
+    ${ui.matchHeader({ game: hg, sections: tabs, selected: sel, back: () => app.back(), note: h.note || null, line: h.seriesText || null, periods: m.periods, place: h.placeText,
       onPick: (k) => pickSection(app, league, id, k, sel) })}
     <h1 class="vh">${h.away.name} at ${h.home.name}</h1>
     <div class="stack">${body}</div>
