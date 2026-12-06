@@ -10,28 +10,28 @@
   .sch-f-g, .cl-m-g { position: absolute; right: var(--s3); pointer-events: none; color: var(--ink2); }
   .sch-empty { margin: var(--s0); padding: var(--s5) var(--pad); color: var(--ink2); text-align: center; font-size: var(--t-body); }
 
-  /* the compact row */
+  /* the compact row (.sr--c: Stats, Search and Settings rows share the .sr name in lists.css, so every rule here is scoped) */
   .sch-l { padding: var(--s1) var(--s0); }
-  .sr { display: grid; grid-template-columns: var(--sr-when) minmax(0, 1fr) auto var(--sr-wl); grid-template-rows: auto auto; align-content: center; align-items: center; column-gap: var(--sr-gap); row-gap: var(--s1); min-height: var(--sr-h); padding: var(--s2) var(--s3) var(--s2) var(--s1); color: var(--ink); text-decoration: none; }
-  .sr + .sr { box-shadow: inset 0 var(--hair) var(--line); }
+  .sr--c { display: grid; grid-template-columns: var(--sr-when) minmax(0, 1fr) auto var(--sr-wl); grid-template-rows: auto auto; align-content: center; align-items: center; column-gap: var(--sr-gap); row-gap: var(--s1); min-height: var(--sr-h); padding: var(--s2) var(--s3) var(--s2) var(--s1); color: var(--ink); text-decoration: none; }
+  .sr--c + .sr--c { box-shadow: inset 0 var(--hair) var(--line); }
   /* a busy night: rows off screen skip layout and paint and keep their place by size, as the old match row did */
-  .lc .sr { content-visibility: auto; contain-intrinsic-size: auto var(--sr-h); }
+  .lc .sr--c { content-visibility: auto; contain-intrinsic-size: auto var(--sr-h); }
   .sr-when { grid-column: 1; grid-row: 1 / 3; display: flex; flex-direction: column; align-items: center; gap: var(--s1); color: var(--ink2); font-size: var(--t-sr-d); line-height: var(--lh-sr-d); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .sr-s { display: inline-flex; align-items: center; gap: var(--s1); }
   .sr-s.is-live { color: var(--live); font-weight: var(--w-bold); }
   /* the two team lines and the two scores share the row's grid (display: contents), so a long name that wraps keeps its score beside it */
   .sr-ts, .sr-sc { display: contents; }
-  .sr-t:first-child, .sr-v:first-child { grid-row: 1; }
-  .sr-t:last-child, .sr-v:last-child { grid-row: 2; }
+  .sr-t:first-child, .sr--c .sr-v:first-child { grid-row: 1; }
+  .sr-t:last-child, .sr--c .sr-v:last-child { grid-row: 2; }
   .sr-t { grid-column: 2; }
-  .sr-v { grid-column: 3; justify-self: end; min-width: var(--sr-sc-w); text-align: right; }
+  .sr--c .sr-v { grid-column: 3; justify-self: end; min-width: var(--sr-sc-w); text-align: right; }
   .sr-t { display: flex; align-items: center; gap: var(--s2); min-width: 0; min-height: var(--sr-line); }
   .sr-t .logo { width: var(--sr-logo); height: var(--sr-logo); flex: none; }
   .sr-n { min-width: 0; overflow-wrap: anywhere; font-size: var(--t-sr); line-height: var(--lh-sr); font-weight: var(--w-med); }
   .sr-t.is-lost .sr-n { color: var(--sr-lost); }
-    .sr-v { font-size: var(--t-sr); line-height: var(--lh-sr); font-variant-numeric: tabular-nums; font-weight: var(--w-med); }
-  .sr-v.is-win { font-weight: var(--w-heavy); }
-  .sr-v.is-lost { color: var(--sr-lost); }
+  .sr--c .sr-v { font-size: var(--t-sr); line-height: var(--lh-sr); font-variant-numeric: tabular-nums; font-weight: var(--w-med); }
+  .sr--c .sr-v.is-win { font-weight: var(--w-heavy); }
+  .sr--c .sr-v.is-lost { color: var(--sr-lost); }
   .sr-sc.is-live .sr-v { color: var(--live); }
   .sr-end { grid-column: 4; grid-row: 1 / 3; display: flex; justify-content: center; }
   .sr-wl { display: inline-grid; place-items: center; width: var(--sr-wl); height: var(--sr-wl); border-radius: var(--r-round); color: var(--on-chip); font-size: var(--t-sm); font-weight: var(--w-heavy); }
@@ -52,7 +52,7 @@
   .pg-h-g { grid-column: 1 / 3; padding-left: var(--s3); }
   .pg-h-v { text-align: center; }
   .pg-o { display: flex; align-items: center; gap: var(--s2); min-width: 0; max-width: 100%; min-height: var(--sr-line); }
-  .sr.pg-r { grid-template-rows: auto; }
+  .sr--c.pg-r { grid-template-rows: auto; }
   .pg-r .sr-when { grid-row: 1; }
   .pg-o .logo { width: var(--sr-logo); height: var(--sr-logo); flex: none; }
   .pg-res { display: flex; padding-left: calc(var(--sr-logo) + var(--s2)); }
@@ -119,4 +119,4 @@
 .lc-star .gly { width: var(--lc-star); height: var(--lc-star); padding: var(--s2); border-radius: var(--r-round); box-shadow: inset 0 0 0 var(--hair) var(--line); fill: none; stroke: currentColor; stroke-width: var(--live5-ring-w); }
 .lc-star.is-on { color: var(--accent); }
 .lc-star.is-on .gly { fill: currentColor; stroke: none; }
-.sr-rank { margin-right: var(--s1); color: var(--ink2); font-size: var(--t-sr-rank); font-weight: var(--w-semi); }
+.sr-n .sr-rank { margin-right: var(--s1); color: var(--ink2); font-size: var(--t-sr-rank); font-weight: var(--w-semi); }

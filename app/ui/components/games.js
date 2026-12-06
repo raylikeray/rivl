@@ -106,7 +106,7 @@ export function rowView(v) {
   const scores = showSc ? html`<span class=${'sr-sc' + (v.isLive ? ' is-live' : '')}>${v.sides.map((s) => html`<span class=${'sr-v' + (s.won ? ' is-win' : '') + (s.lost ? ' is-lost' : '')}>${s.score == null ? '-' : s.score}</span>`)}</span>` : nothing;
   const end = hid ? html`<span class="sr-end">${showScore(v.id, { short: true })}</span>`
     : v.result ? html`<span class="sr-end"><span class=${'sr-wl sr-wl--' + v.result} aria-hidden="true">${v.result}</span></span>` : html`<span class="sr-end"></span>`;
-  return html`<a class=${'sr sr--' + v.status + (v.anchor ? ' is-anchor' : '')} href=${v.href || null} data-game=${v.id} ?data-anchor=${!!v.anchor} aria-label=${rowLabel(v, hid)}>
+  return html`<a class=${'sr sr--c sr--' + v.status + (v.anchor ? ' is-anchor' : '')} href=${v.href || null} data-game=${v.id} ?data-anchor=${!!v.anchor} aria-label=${rowLabel(v, hid)}>
     ${rowWhen(v.top, v.bottom, v.isLive && !hid)}${teams}${scores}${end}</a>`;
 }
 /** compactRow(game, opts): the shared row from a game row (RV's shape or models/util.gameRow's).
