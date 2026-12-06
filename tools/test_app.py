@@ -3114,10 +3114,11 @@ def r5_news(browser):
             check(cade and cade[0]['st'] == 'Out' and 'is-out' in cade[0]['cls'], tag + ' Cade Cunningham under Detroit Pistons, Out (%s)' % cade)
             check(all(r['face'] for g in o for r in g['rows']), tag + ' every injury row has a face or initials, no empty grey circle')
             check(all(r['st'] not in ('Lineup', '') for g in o for r in g['rows']), tag + ' no Lineup or empty status chip')
-            # News: the Tatum story is a card on the NBA page's News tab
+            # News: ESPN's NBA stories as Sofascore's cards (image, bold title, summary, source and date)
             page.goto(BASE + '#league/nba/news'); settle(page)
             page.wait_for_selector('[data-child] .nwc')
-            check(page.locator('[data-child] .nwc[href="#article/nba/990105"]').count() == 1, tag + ' the NBA News tab shows the Tatum story as a card')
+            nw = page.evaluate("(() => { const a = document.querySelector('[data-child] .nwc[href=\"#article/nba/990101\"]'); return a ? [a.querySelector('b').textContent, !!a.querySelector('.nwc-d'), a.querySelector('.nwc-s').textContent] : null; })()")
+            check(nw and nw[0].startswith('Doncic scores 41') and nw[1] and nw[2].startswith('ESPN'), tag + ' the NBA News tab: story cards with title, summary, source (%s)' % nw)
             # the matchup header of a game story with no photo
             page.goto(BASE + '#article/ncaam/990303')
             settle(page)
