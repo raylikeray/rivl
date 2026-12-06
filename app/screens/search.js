@@ -3,6 +3,7 @@
    the field, the chips All, Teams, Players, Games, Leagues, then Recent and Suggestions while the field is empty, or the
    direct answer card on top and the results grouped under it. A school shows its Men's and Women's programmes side by
    side, labelled. Data: query('search', text) (core/data.js loads next/search.js). */
+import { dragToClose } from '../ui/overlay.js';
 import { html, render, nothing, key } from '../core/html.js';
 import { query, peek, subscribe } from '../core/data.js';
 import { app as shell, openLayer } from '../core/router.js';
@@ -166,6 +167,7 @@ export function openSearch() {
   update();
   off = subscribe(update);
   document.addEventListener('keydown', onKey);
+  dragToClose(host, { sheet: '.ss-sheet', dim: '.ss-dim', close });   // round 5: swipe down on the field row (or the list at its top) closes Search
   requestAnimationFrame(() => { if (gone) return; host.classList.add('is-in'); const i = host.querySelector('.ss-in'); if (i) i.focus({ preventScroll: true }); });
   return S.sheet;
 }

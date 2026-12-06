@@ -179,3 +179,9 @@ main > section { touch-action: pan-y pinch-zoom; }
 .swink { position: fixed; left: var(--s0); top: var(--s0); z-index: var(--z-sticky); width: var(--ink-w); transform-origin: 0 50%; pointer-events: none; will-change: transform; }
 [data-drag] [role="tab"][aria-selected="true"]::after { opacity: 0; }
 html[data-pager] main > section:not([hidden]) { overflow-x: clip; }
+
+/* sheets (ui/overlay.js dragToClose): a sheet that is being dragged down follows the finger; nothing under it scrolls or
+   pulls to refresh meanwhile. The search sheet gets the same grab handle as the others. */
+.ov-sheet, .ss > .ss-sheet { overscroll-behavior: contain; will-change: transform; }
+.ov-dim, .ss-dim { touch-action: none; }
+.ss > .ss-sheet::before { content: ""; position: absolute; z-index: var(--z-sticky); left: 50%; top: var(--s-6); width: var(--grabber-w); height: var(--grabber-h); margin-left: calc(var(--grabber-w) / -2); border-radius: var(--r-round); background: var(--pill-line); pointer-events: none; }

@@ -255,7 +255,9 @@ function onStart(e) {
   touch = null;
   if (e.touches.length !== 1) return;
   const t = e.touches[0]; const el = e.target && e.target.nodeType === 1 ? e.target : e.target && e.target.parentElement;
-  if (!el || !el.closest('main > section:not([hidden])') || el.closest(LEAVE)) return;
+  /* the empty ground under a short page counts as the page */
+  const onPage = el && (el.closest('main > section:not([hidden])') || el === document.body || el === document.documentElement || el.id === 'main');
+  if (!onPage || el.closest(LEAVE)) return;
   if (t.clientX < EDGE || t.clientX > innerWidth - EDGE) return;
   touch = { x: t.clientX, y: t.clientY, at: e.timeStamp, sy: scrollY, scrollers: sidewaysScrollers(el, el.closest('main > section')), drag: null, plain: reduced() };
   /* the rest of this touch is heard on the element it started on: picking the neighbour tab redraws the page, and a
