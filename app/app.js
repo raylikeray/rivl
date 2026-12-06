@@ -28,6 +28,7 @@ const screens = {
   unrivaled: () => import('./screens/unrivaled.js'),
   settings: () => import('./screens/settings.js'),
   compare: () => import('./screens/compare.js'),   // round 5, stream Q
+  compareTeams: () => import('./screens/compareteams.js'),   // round 6, stream AC
   league: () => import('./screens/league.js'),
   bracket: () => import('./screens/bracket.js'),
 };

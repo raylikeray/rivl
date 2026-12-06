@@ -668,6 +668,9 @@ shape.game = function (L, id, d, x) {
     if (pp && pc && pp >= (g.period || 0) && !/^0{1,2}(?::00)?(?:\.0)?$/.test(pc)) { const ord = n => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`), reg = L.periods === 2 ? 2 : 4; g.detail = HW.prettyDetail(pp > reg ? `${pc} - ${pp - reg > 1 ? pp - reg : ''}OT` : `${pc} - ${ord(pp)}`, L, g.status); g.period = pp; g.clock = pc; }
   }
   const header = shape.gameRow(L, g, ctx, null);
+  /* round 6, stream AC: timeouts left per team (ESPN's summary header, live games), for the game page header */
+  if (hc.timeoutsAvailable !== false && header.status === 'live') { const tq = s => { const c = (hc.competitors || []).find(x => x.homeAway === s); return c && c.timeoutsRemaining != null && isFinite(+c.timeoutsRemaining) ? { left: +c.timeoutsRemaining, used: +c.timeoutsUsed || 0 } : null; };
+    const ta = tq('away'), th = tq('home'); if (ta && th) { const total = Math.max(ta.left + ta.used, th.left + th.used); header.timeouts = { away: { left: ta.left, total }, home: { left: th.left, total } }; } }
   const lines = s => (s.lines || []).map(num); const hl = lines(g.home), al = lines(g.away);
   const lineScore = hl.length && hl.length === al.length ? { periods: hl.map((_, i) => perLabel(L, i + 1)), home: hl, away: al, homeTotal: header.home.score, awayTotal: header.away.score } : null;
   const leadOf = s => { const t = (d.leaders || []).find(q => q.team && String(q.team.id) === s.id); return ((t && t.leaders) || []).filter(c => LEAD_KEY[c.name] && c.leaders && c.leaders[0]).map(c => { const k = LEAD_KEY[c.name], top = c.leaders[0], v = num(top.value != null ? top.value : top.displayValue); return { key: k, label: STATS[k][1], player: playerMini(L, top.athlete, ctx), value: v, text: fmtStat(v, 'num') }; }); };

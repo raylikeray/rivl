@@ -68,7 +68,7 @@ export function icsOf(ics) {
     'DTSTART:' + icsTime(start), 'DTEND:' + icsTime(start + ics.minutes * 60000), 'SUMMARY:' + icsText(ics.title),
     ics.location ? 'LOCATION:' + icsText(ics.location) : null, ics.description ? 'DESCRIPTION:' + icsText(ics.description) : null, 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).join('\r\n') + '\r\n';
 }
-function download(ics) {
+export function download(ics) {
   const url = URL.createObjectURL(new Blob([icsOf(ics)], { type: 'text/calendar;charset=utf-8' }));
   const a = document.createElement('a'); a.href = url; a.download = ics.title.replace(/[^\w ]+/g, '').replace(/\s+/g, '-') + '.ics';
   document.body.append(a); a.click(); a.remove();

@@ -5136,6 +5136,132 @@ def r5_x(browser):
     errors_clear(log, '[r5 x motion]')
     ctx.close()
 
+
+# ---------- round 6, stream AC: Sofascore's game page ----------
+R6_TABS = "[...document.querySelectorAll('[data-child]:not([hidden]) .mh-tabs [role=tab]')].map(e => e.textContent.trim())"
+def r6_game(browser):
+    """Round 6, stream AC: the game page copies Sofascore's (a.mp4 0:40 to 2:00): tabs Details, Lineup, Box score,
+    Statistics, Play-by-play, Standings, Games (old addresses still open their section); Details: the Time left chart,
+    the court card with dots, the quarter table, scoring plays by quarter, Compare teams, Event info, Where to watch, Team
+    form and the extras; Box score: team switch, Detailed view, Legend, Starter badges, the ratings note, Injuries and
+    suspensions; Statistics: pills, rings, bars, Team Event Shotmap; Games: away | H2H | home with filters and streaks;
+    timeouts under the header logos when ESPN sends them; Compare teams. No odds or votes. Screenshots 390 light and dark."""
+    out = '/home/claude/audit/r6-shots/ac/'
+    os.makedirs(out, exist_ok=True)
+    V = '[data-child]:not([hidden]) '
+    for theme in ['light', 'dark']:
+        t = '[r6 game 390 %s]' % theme
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, reduced_motion='reduce')
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        # the live game with ESPN's timeouts (the capture of a live summary carries them; the fixture gets them here)
+        ctx.add_init_script("""(() => { const add = () => { const G = window.RVFIX && RVFIX.vm && RVFIX.vm.game; const g = G && G['nba/401910201'];
+          if (g && g.header && !g.header.timeouts) g.header.timeouts = { away: { left: 3, total: 7 }, home: { left: 5, total: 7 } }; else if (!g) setTimeout(add, 5); }; add(); })()""")
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE + '#game/nba/401909952'); settle(page); page.wait_for_timeout(300)
+        tabs = page.evaluate(R6_TABS)
+        check(tabs == ['Details', 'Lineup', 'Box score', 'Statistics', 'Play-by-play', 'Standings', 'Games'], t + ' final: Sofascore\'s tabs in order (%s)' % tabs)
+        D = page.evaluate("""(() => { const r = document.querySelector('[data-child]:not([hidden]) .stack'); const kids = [...r.children].map(e => e.getAttribute('aria-label') || e.className.split(' ').slice(-1)[0]);
+          return { kids, wp: !!r.querySelector('.gwp .gwp-a'), slides: [...r.querySelectorAll('.ct-s')].map(e => e.dataset.slide), dots: r.querySelectorAll('.ct-dot').length,
+            sq: [...r.querySelectorAll('.gsq-h')].map(e => [e.textContent.trim(), e.getAttribute('aria-expanded')]), sqRows: r.querySelectorAll('.gsq-r').length,
+            cmp: (r.querySelector('.cmpb-a') || {}).hash || null, ev: [...r.querySelectorAll('.evi .evi-t')].map(e => e.textContent.trim()), evHref: (r.querySelector('.evi-lk') || {}).hash || null,
+            tv: [...r.querySelectorAll('.wtw .evi-t')].map(e => e.textContent.trim()), text: r.innerText }; })()""")
+        check(D['wp'], t + ' Details opens with the Time left chart')
+        check(D['slides'][:4] == ['summary', 'form', 'standings', 'offdef'] or D['slides'][:2] == ['summary', 'standings'] or D['slides'][0] == 'summary', t + ' the court card starts with Game summary (%s)' % D['slides'])
+        check({'scoring', 'general', 'leaders', 'lead'} <= set(D['slides']) and D['dots'] == len(D['slides']), t + ' court card: scoring, general, leaders, time in lead, one dot each (%s, %d dots)' % (D['slides'], D['dots']))
+        check(len(D['sq']) == 4 and D['sq'][0][0].startswith('Q4 124 - 114') and D['sq'][0][1] == 'true' and all(x[1] == 'false' for x in D['sq'][1:]) and D['sqRows'] > 5, t + ' scoring plays by quarter, the latest open (%s)' % D['sq'])
+        check(D['cmp'] == '#compare-teams/nba/13/1', t + ' Compare teams links the two teams (%s)' % D['cmp'])
+        check(D['ev'][0] == 'Basketball, USA, NBA' and D['evHref'] == '#league/nba' and 'State Farm Arena' in D['ev'] and 'Atlanta, GA' in D['ev'], t + ' Event info: league with its link, arena, city (%s)' % D['ev'])
+        check(D['tv'] == ['Spectrum Sports Net', 'Spectrum Sports Net +'], t + ' Where to watch: the broadcasters (%s)' % D['tv'])
+        check(not re.search(r'(?i)\b(odds|spread|moneyline|bet|gambl|vote|who will win)', D['text']), t + ' no odds, no votes')
+        order = [k for k in D['kids'] if k in ('Win probability', 'Game card', 'Scoring by quarter', 'Scoring plays', 'cmpb', 'Event info', 'Where to watch', 'Team form', 'Head to head', 'Missing players')]
+        check(order[:6] == ['Win probability', 'Game card', 'Scoring by quarter', 'Scoring plays', 'cmpb', 'Event info'], t + ' Details in Sofascore\'s order (%s)' % order)
+        page.screenshot(path=out + 'details-final-%s.png' % theme, full_page=True)
+        # the carousel: a dot tap moves to its slide
+        page.click(V + '.ct-dot >> nth=2'); page.wait_for_timeout(300)
+        cur = page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .ct-dot')].findIndex(d => d.getAttribute('aria-current') === 'true')")
+        check(cur == 2, t + ' a dot tap shows its slide (%s)' % cur)
+        page.screenshot(path=out + 'court-slide3-%s.png' % theme)
+        # old addresses still open their sections
+        for old, want in [('summary', 'Details'), ('plays', 'Play-by-play'), ('shots', 'Statistics'), ('stats', 'Statistics'), ('meetings', 'Games'), ('h2h', 'Games'), ('play-by-play', 'Play-by-play')]:
+            go(page, '#game/nba/401909952/' + old)
+            sel = page.evaluate("(document.querySelector('[data-child]:not([hidden]) .mh-tabs [aria-selected=true]') || {}).textContent")
+            check((sel or '').strip() == want, t + ' #.../%s opens %s (%s)' % (old, want, sel))
+        # Box score
+        go(page, '#game/nba/401909952/box')
+        B = page.evaluate("""(() => { const r = document.querySelector('[data-child]:not([hidden]) .bx'); const q = (s) => [...r.querySelectorAll(s)];
+          return { sw: q('.bx-swi').map(e => e.getAttribute('aria-checked')), heads: q('thead th').map(e => e.textContent.trim()), rows: q('tbody tr').length, starters: q('.bx-st').length,
+            sub: (r.querySelector('.bx-s') || {}).textContent, note: (r.querySelector('.bx-note') || {}).textContent, scroll: getComputedStyle(r.querySelector('.bx-nm')).position,
+            inj: !!document.querySelector('[data-child]:not([hidden]) section[aria-label="Injuries and suspensions"]') }; })()""")
+        check(B['sw'] == ['false', 'true', 'false'], t + ' box score: away | both | home, both picked (%s)' % B['sw'])
+        check(B['heads'][1:] == ['SR', 'PTS', 'REB', 'AST'] and B['heads'][0].startswith('Legend'), t + ' box score: Legend, SR, PTS, REB, AST (%s)' % B['heads'])
+        check(B['starters'] == 10 and B['rows'] >= 20 and re.match(r'^\d+ (Guard|Forward|Center)', (B['sub'] or '').strip()), t + ' box score: ten Starter badges, number and position (%s, %s)' % (B['starters'], B['sub']))
+        check('Ratings reflect a player' in (B['note'] or '') and B['scroll'] == 'sticky' and B['inj'], t + ' box score: the ratings note, the name column pinned, Injuries and suspensions')
+        page.screenshot(path=out + 'box-%s.png' % theme, full_page=True)
+        page.click(V + '.bx-tg'); page.wait_for_timeout(200)
+        wide = page.evaluate("(() => { const s = document.querySelector('[data-child]:not([hidden]) .bx-sc'); return { heads: s.querySelectorAll('thead th').length, over: s.scrollWidth > s.clientWidth, page: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()")
+        check(wide['heads'] >= 15 and wide['over'] and wide['page'] <= 0, t + ' Detailed view: every column, scrolled inside the card (%s)' % wide)
+        page.evaluate("document.querySelector('[data-child]:not([hidden]) .bx-sc').scrollLeft = 200"); page.wait_for_timeout(100)
+        page.screenshot(path=out + 'box-detailed-%s.png' % theme)
+        page.click(V + '.bx-swi >> nth=0'); page.wait_for_timeout(200)
+        n1 = page.evaluate("document.querySelectorAll('[data-child]:not([hidden]) .bx tbody tr').length")
+        check(0 < n1 < B['rows'], t + ' the away logo shows one team (%d of %d rows)' % (n1, B['rows']))
+        page.click(V + '.bx-tg'); page.click(V + '.bx-swi >> nth=1'); page.wait_for_timeout(100)
+        # Statistics
+        go(page, '#game/nba/401909952/statistics')
+        St = page.evaluate("""(() => { const r = document.querySelector('[data-child]:not([hidden]) .stack'); const q = (s) => [...r.querySelectorAll(s)];
+          return { pills: q('.sts-bar .seg-i').map(e => e.textContent.trim()), rings: q('.rgp').map(e => e.innerText.replace(/\\s+/g, ' ').trim()), bars: q('.cb-r').map(e => e.dataset.stat),
+            best: q('.cb-v.is-best').length, courts: q('.tes .shz').length, cap: (r.querySelector('.tes .shm-cap') || {}).textContent }; })()""")
+        check(St['pills'] == ['ALL', 'Q1', 'Q2', 'Q3', 'Q4'], t + ' Statistics: ALL and the quarters (%s)' % St['pills'])
+        check(len(St['rings']) == 4 and St['rings'][0].startswith('19/23 83% Free throws 74% 17/23'), t + ' Statistics: four ring pairs, made/attempts outside (%s)' % St['rings'][:1])
+        check(St['bars'][:8] == ['rebounds', 'defensiveRebounds', 'offensiveRebounds', 'assists', 'turnovers', 'steals', 'blocks', 'fouls'] and 'timeLed' in St['bars'] and 'biggestLead' in St['bars'] and St['best'] >= 6, t + ' Statistics: comparison bars, the leader highlighted (%s)' % St['bars'])
+        check(St['courts'] == 2 and 'teams shooting' in (St['cap'] or ''), t + ' Team Event Shotmap: a zone court per team and the caption')
+        page.screenshot(path=out + 'statistics-%s.png' % theme, full_page=True)
+        page.click(V + '.sts-bar .seg-i >> nth=1'); page.wait_for_timeout(200)
+        q1 = page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .rgp')].map(e => e.innerText.replace(/\\s+/g, ' ').trim())")
+        check(q1 != St['rings'] and len(q1) == 4, t + ' Q1: the rings read the first quarter (%s)' % q1[:1])
+        page.click(V + '.sts-bar .seg-i >> nth=0')
+        # Games
+        go(page, '#game/nba/401909952/games')
+        G = page.evaluate("""(() => { const r = document.querySelector('[data-child]:not([hidden]) .stack'); const q = (s) => [...r.querySelectorAll(s)];
+          return { sw: q('.gm-sw .bx-swi').map(e => e.textContent.trim() || e.getAttribute('aria-label')), on: q('.gm-sw [aria-checked=true]').map(e => e.textContent.trim()), cks: q('.gm-ck').map(e => e.textContent.trim()),
+            cards: q('.card-t').map(e => e.textContent.trim()), rows: q('.gxh-l > *').length, rec: (r.querySelector('.h2r') || {}).innerText }; })()""")
+        check(G['on'] == ['H2H'] and G['cks'] == ['At Hawks', 'This competition'], t + ' Games: H2H picked, the two filters (%s, %s)' % (G['on'], G['cks']))
+        check('Head-to-head' in G['cards'] and 'Meetings' in G['cards'] and G['rows'] >= 2, t + ' Games: the record and the meetings (%s, %d rows)' % (G['cards'], G['rows']))
+        page.screenshot(path=out + 'games-h2h-%s.png' % theme, full_page=True)
+        page.click(V + '.gm-ck input >> nth=0'); page.wait_for_timeout(200)
+        n2 = page.evaluate("document.querySelectorAll('[data-child]:not([hidden]) .gxh-l > *').length")
+        check(n2 < G['rows'], t + ' "At Hawks" keeps only the games in Atlanta (%d of %d)' % (n2, G['rows']))
+        page.click(V + '.gm-ck input >> nth=0')
+        page.click(V + '.gm-sw .bx-swi >> nth=0'); page.wait_for_timeout(400)
+        side = page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .card-t')].map(e => e.textContent.trim())")
+        check('Recent games' in side or 'Los Angeles Lakers' in side, t + ' the Lakers logo shows their recent games (%s)' % side)
+        page.screenshot(path=out + 'games-team-%s.png' % theme, full_page=True)
+        # live: timeouts under the logos, tabs, the chart up to now
+        go(page, '#game/nba/401910201')
+        L = page.evaluate("""(() => { const r = document.querySelector('[data-child]:not([hidden])'); return { to: [...r.querySelectorAll('.mh .to')].map(e => [e.querySelectorAll('.to-b').length, e.querySelectorAll('.to-b.is-on').length, e.getAttribute('aria-label')]),
+          now: !!r.querySelector('.gwp-now') }; })()""")
+        check(L['to'] == [[7, 3, '3 timeouts left'], [7, 5, '5 timeouts left']], t + ' live: timeouts left under each logo (%s)' % L['to'])
+        check(L['now'], t + ' live: the chart marks now')
+        page.screenshot(path=out + 'details-live-%s.png' % theme)
+        go(page, '#game/nba/401909952')
+        check(page.evaluate("document.querySelectorAll('[data-child]:not([hidden]) .mh .to').length") == 0, t + ' a final has no timeout bars')
+        # before tip
+        go(page, '#game/nba/401910203')
+        tabs = page.evaluate(R6_TABS)
+        check(tabs[0] == 'Details' and tabs[-1] == 'Games' and 'Box score' not in tabs and 'Play-by-play' not in tabs, t + ' before tip: Details ... Games (%s)' % tabs)
+        pre = page.evaluate("(() => { const r = document.querySelector('[data-child]:not([hidden]) .stack'); return { cal: !!r.querySelector('.evi-cal'), wp: !!r.querySelector('.gwp'), text: r.innerText }; })()")
+        check(pre['cal'] and not pre['wp'] and not re.search(r'(?i)\b(odds|vote|who will win)', pre['text']), t + ' before tip: Add to calendar, no chart, no vote')
+        page.screenshot(path=out + 'details-pre-%s.png' % theme, full_page=True)
+        # Compare teams
+        go(page, '#compare-teams/nba/13/1')
+        C = page.evaluate("""(() => { const r = document.querySelector('[data-child]:not([hidden]) .ctx'); if (!r) return null; return { cards: [...r.querySelectorAll('.pcx-card')].map(e => e.dataset.card),
+          rows: r.querySelectorAll('.pcx-r').length, best: r.querySelectorAll('.pcx-v.is-best').length, names: [...r.querySelectorAll('.pcx-name')].map(e => e.textContent.trim()), rs: r.querySelectorAll('.pcx-rs').length }; })()""")
+        check(C and C['cards'] == ['summary', 'offense', 'rebounds', 'defense', 'other'] and C['rows'] >= 10 and C['rs'] == 2 and C['names'][0] == 'Los Angeles Lakers', t + ' Compare teams: logos, names, Regular season, the five cards (%s)' % C)
+        page.screenshot(path=out + 'compare-teams-%s.png' % theme, full_page=True)
+        errors_clear(log, t)
+        ctx.close()
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -5205,6 +5331,7 @@ def main():
         r5_shotmap(b)
         r5_hub(b)
         r5_x(b)
+        r6_game(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

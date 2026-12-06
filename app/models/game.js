@@ -326,7 +326,7 @@ function flowOf(g, h) {
     knots: kn.map((k) => ({ t: Math.round(k.t * 100) / 100, lead: k.lead })), bands,
     peaks: { away: peak.away ? { t: peak.away.t, lead: drawn.away } : null, home: peak.home ? { t: peak.home.t, lead: -drawn.home } : null },
     end: { t: last.t, lead: -last.margin || 0, away: last.away, home: last.home },
-    timeLed: endT > 0 && (ledA > 0 || ledH > 0) ? { away: ledPct(ledA), home: ledPct(ledH), leader, text: leader ? ledPct(leader === 'away' ? ledA : ledH) + '%' : null } : null,
+    final: !!h.isFinal, timeLed: endT > 0 && (ledA > 0 || ledH > 0) ? { away: ledPct(ledA), home: ledPct(ledH), leader, text: leader ? ledPct(leader === 'away' ? ledA : ledH) + '%' : null } : null,
     throughText: h.isLive ? 'through ' + (h.pillText && !/\u00b7/.test(h.pillText) ? h.pillText.toLowerCase() : (g.header.clock && g.header.clock.text) || 'now') : null,
   };
 }
@@ -627,13 +627,13 @@ function h2hOf(ss, h, ref) {
   const side = (t, score, won) => (t ? Object.assign({}, teamOf(t), { score: isNum(score) ? score : null, winner: !!won }) : null);
   const games = ss.games.filter((m) => !m.current && m.home && m.away).map((m) => {
     const fin = m.status === 'final'; const start = whenOf(m.when, ref);
-    return { id: m.id, league: m.home.league || h.home.league, href: href.game(m.home.league || h.home.league, m.id), status: fin ? 'final' : 'pre', statusText: fin ? 'Final' : null, start,
+    return { id: m.id, league: m.home.league || h.home.league, href: href.game(m.home.league || h.home.league, m.id), status: fin ? 'final' : 'pre', statusText: fin ? 'Final' : null, start, tag: kindOf(m.note, ss.title, false),
       dayText: start ? String(start.short || start.day).replace(/, \d{4}$/, '') : null, sortMs: start && start.ms != null ? start.ms : 0, neutral: false,
       away: side(m.away, m.awayScore, fin && m.winner === 'away'), home: side(m.home, m.homeScore, fin && m.winner === 'home') };
   }).sort((a, b) => a.sortMs - b.sortMs);
   if (!games.length) return null;
   const wins = (s) => games.filter((x) => x.status === 'final' && ((x.away.winner && x.away.id === h[s].id) || (x.home.winner && x.home.id === h[s].id))).length;
-  return { games, awayWins: wins('away'), homeWins: wins('home'), played: games.filter((x) => x.status === 'final').length };
+  return { games, awayWins: wins('away'), homeWins: wins('home'), played: games.filter((x) => x.status === 'final').length, tag: kindOf(h.note, ss.title, false) };
 }
 /* Player of the game (a final only): the top game rating, the same player the lineup stars */
 function potgOf(L, h) {
@@ -666,6 +666,110 @@ export function recentForm(tm, gm, side) {
   const list = tm.schedule.filter((g) => g.isFinal && g.won != null && g.id !== gm.id && (!isFinite(before) || g.sortMs < before)).slice(-5)
     .map((g) => ({ id: g.id, href: g.href, opponent: g.opponent, won: g.won, home: g.isHome, scoreText: g.resultText ? String(g.resultText).replace(/^[WLT]\s+/, '') : null }));
   return list.length ? list : null;
+}
+
+/* ---------------------------------------------------------------- round 6, stream AC: Sofascore's game page
+   winProb: the "Time left" chart over the game. From RIVL's win chance series when there is one (each point the away
+     side's chance, drawn above the middle line, the home side's below), else the score margin from the play log.
+     {kind ('chance' | 'margin'), points:[{x 0..1 of the game, v -1..1, away above}], end (x of the latest point),
+      top, bottom (axis texts), startText, endText}
+   scoringPlays: [{period, label, scoreText (the period's closing score "51 - 72"), plays:[{id, side, clockText, points,
+     scoreText ("51 - 69"), name}]}] newest period first, newest play first.
+   periodStats: {tabs:[{key ('all' | '1' ...), label}], by:{key: {rings:[{key, label, away:{made, att, pct, text}, home}],
+     bars:[{key, label, away:{text, value}, home, better}]}}}: ALL from the box score and ESPN's team stats, a period from
+     the play log.
+   timeInLead: {away, home: {minutes, text ("12:00")}, biggest:{away, home}, run:{away, home}} or null. */
+const mmss = (min) => { const s = Math.round(min * 60); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+function winProbOf(g, h, flow) {
+  if (!flow || !flow.available || h.isPre) return null;
+  const total = flow.totalMinutes || 48; const endX = h.isFinal ? 1 : Math.min(1, (flow.end.t || 0) / total);
+  const st = h.start && h.start.time ? h.start.time : null;
+  const ws = flow.winChance;
+  if (ws && ws.length > 1) {
+    const pts = ws.map((home, i) => ({ x: Math.round(((i / (ws.length - 1)) * endX) * 1000) / 1000, v: Math.round(((100 - home) - 50) / 50 * 1000) / 1000 }));
+    return { kind: 'chance', points: pts, end: endX, top: '100%', mid: '50%', bottom: '100%', startText: st, endText: h.isFinal ? 'FT' : null, label: 'Win probability' };
+  }
+  const max = Math.max(1, ...flow.knots.map((k) => Math.abs(k.lead)));
+  const pts = flow.knots.map((k) => ({ x: Math.min(1, Math.round((k.t / total) * 1000) / 1000), v: Math.round((k.lead / max) * 1000) / 1000 }));
+  return { kind: 'margin', points: pts, end: endX, top: String(max), mid: '0', bottom: String(max), startText: st, endText: h.isFinal ? 'FT' : null, label: 'Score margin' };
+}
+function scoringPlaysOf(plays, h) {
+  return plays.periods.map((q) => {
+    const sc = q.plays.filter((p) => p.scoring && p.scoreText && (p.side === 'away' || p.side === 'home'));
+    if (!sc.length) return null;
+    const last = sc[0];
+    return { period: q.period, label: q.label, scoreText: last.awayScore + ' - ' + last.homeScore,
+      plays: sc.map((p) => ({ id: p.id, side: p.side, clockText: p.clockText, points: p.points, scoreText: p.awayScore + ' - ' + p.homeScore, name: p.player ? p.player.short || p.player.name : h[p.side] ? h[p.side].short : null, player: p.player })) };
+  }).filter(Boolean);
+}
+const ring = (key, label, a, b) => { const one = (x) => (x ? { made: x[0], att: x[1], pct: x[1] ? Math.round((x[0] / x[1]) * 100) : null, text: x[0] + '/' + x[1] } : null); return a || b ? { key, label, away: one(a), home: one(b) } : null; };
+const twoOf = (fg, tp) => (fg && tp ? [fg[0] - tp[0], fg[1] - tp[1]] : null);
+function barRow(key, label, a, b, lower, text) {
+  if (!isNum(a) && !isNum(b)) return null;
+  const better = isNum(a) && isNum(b) && a !== b ? ((lower ? a < b : a > b) ? 'away' : 'home') : null;
+  return { key, label, away: { value: isNum(a) ? a : 0, text: text ? text(a) : isNum(a) ? String(a) : '-' }, home: { value: isNum(b) ? b : 0, text: text ? text(b) : isNum(b) ? String(b) : '-' }, better };
+}
+/* time each side led, biggest lead and longest run (points in a row) from the scores in the play log, between two game minutes */
+function leadStats(flow, plays, from, to) {
+  if (!flow || !flow.available) return null;
+  const pts = flow.points; let la = 0, lh = 0, ba = 0, bh = 0;
+  to = Math.min(to, flow.timeLed && flow.end ? Math.max(flow.end.t, flow.final ? flow.totalMinutes : flow.end.t) : to);
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], nxt = pts[i + 1]; const t0 = Math.max(from, a.t), t1 = Math.min(to, nxt ? nxt.t : to);
+    if (a.t <= to && (!nxt || nxt.t >= from)) { if (a.t >= from) { if (-a.margin > ba) ba = -a.margin; if (a.margin > bh) bh = a.margin; } if (t1 > t0) { if (a.margin > 0) lh += t1 - t0; else if (a.margin < 0) la += t1 - t0; } }
+  }
+  let run = { away: 0, home: 0 }, cur = null, n = 0;
+  plays.forEach((p) => { if (!p.scoring || !isNum(p.points) || !p.side || p.t == null || p.t < from || p.t > to) return; if (p.side === cur) n += p.points; else { cur = p.side; n = p.points; } if (n > run[cur]) run[cur] = n; });
+  return { away: { minutes: la, text: mmss(la) }, home: { minutes: lh, text: mmss(lh) }, biggest: { away: ba, home: bh }, run };
+}
+function periodStatsOf(g, h, flow, ts) {
+  if (h.isPre) return null;
+  const lk = g.league; const [len, reg] = CLOCK[lk] || CLOCK.nba;
+  const raw = (g.plays || []).filter((p) => p && p.id).map((p) => Object.assign({}, p, { t: elapsedMin(lk, p.period, p.clock) }));
+  const T = (k) => ts.find((x) => x.key === k);
+  const tv = (k, s) => { const x = T(k); return x ? x[s].value : null; };
+  const bx = g.box && g.box.available ? g.box : null;
+  const tot = (s, k) => madeAtt(bx && bx[s] && bx[s].totals ? bx[s].totals[k] : null) || madeAtt(T(k === 'fg' ? 'fieldGoals' : k === 'tp' ? 'threePointFieldGoals' : 'freeThrows') ? T(k === 'fg' ? 'fieldGoals' : k === 'tp' ? 'threePointFieldGoals' : 'freeThrows')[s].text : null);
+  const L0 = leadStats(flow, raw, 0, 1e9);
+  const leadRows = (L) => (L ? [barRow('timeLed', 'Time spent in lead', L.away.minutes, L.home.minutes, false, (v) => mmss(v || 0)), barRow('biggestLead', 'Biggest lead', L.biggest.away, L.biggest.home)] : []);
+  const all = {
+    rings: [ring('ft', 'Free throws', tot('away', 'ft'), tot('home', 'ft')), ring('two', '2 pointers', twoOf(tot('away', 'fg'), tot('away', 'tp')), twoOf(tot('home', 'fg'), tot('home', 'tp'))),
+      ring('three', '3 pointers', tot('away', 'tp'), tot('home', 'tp')), ring('fg', 'Field goals', tot('away', 'fg'), tot('home', 'fg'))].filter(Boolean),
+    bars: [barRow('rebounds', 'Rebounds', tv('rebounds', 'away'), tv('rebounds', 'home')), barRow('defensiveRebounds', 'Defensive rebounds', tv('defensiveRebounds', 'away'), tv('defensiveRebounds', 'home')),
+      barRow('offensiveRebounds', 'Offensive rebounds', tv('offensiveRebounds', 'away'), tv('offensiveRebounds', 'home')), barRow('assists', 'Assists', tv('assists', 'away'), tv('assists', 'home')),
+      barRow('turnovers', 'Turnovers', tv('turnovers', 'away'), tv('turnovers', 'home'), true), barRow('steals', 'Steals', tv('steals', 'away'), tv('steals', 'home')),
+      barRow('blocks', 'Blocks', tv('blocks', 'away'), tv('blocks', 'home')), barRow('fouls', 'Fouls', tv('fouls', 'away'), tv('fouls', 'home'), true),
+      ...leadRows(L0 && Object.assign({}, L0, { biggest: { away: Math.max(L0.biggest.away, tv('largestLead', 'away') || 0), home: Math.max(L0.biggest.home, tv('largestLead', 'home') || 0) } }))].filter(Boolean),
+  };
+  const tabs = [{ key: 'all', label: 'ALL' }]; const by = { all };
+  const pers = [...new Set(raw.map((p) => p.period).filter(isNum))].sort((a, b) => a - b);
+  pers.forEach((n) => {
+    const ps = raw.filter((p) => p.period === n); const lab = (ps[0] && ps[0].periodLabel) || (n <= reg ? 'Q' + n : 'OT');
+    const side = (p) => p.side; const cnt = (s, f) => ps.filter((p) => side(p) === s && f(p)).length;
+    const shot = (s, three) => { const l = ps.filter((p) => side(p) === s && p.kind === 'shot' && p.made != null && !!p.three === three); return [l.filter((p) => p.made).length, l.length]; };
+    const ft = (s) => { const l = ps.filter((p) => side(p) === s && p.kind === 'freeThrow' && p.made != null); return [l.filter((p) => p.made).length, l.length]; };
+    const sum = (a, b) => [a[0] + b[0], a[1] + b[1]];
+    const reb = (s, re) => cnt(s, (p) => p.kind === 'rebound' && re.test(p.text || ''));
+    const other = (s) => (s === 'away' ? 'home' : 'away');
+    const blocks = (s) => ps.filter((p) => /\bblocks\b/i.test(p.text || '') && p.side === other(s)).length;
+    const steals = (s) => ps.filter((p) => p.kind === 'turnover' && /steals\)/i.test(p.text || '') && p.side === other(s)).length;
+    const from = n <= reg ? (n - 1) * len : reg * len + (n - reg - 1) * 5, to = n <= reg ? n * len : from + 5;
+    const L = leadStats(flow, raw, from, to);
+    const bars = [barRow('rebounds', 'Rebounds', reb('away', /rebound/i), reb('home', /rebound/i)), barRow('defensiveRebounds', 'Defensive rebounds', reb('away', /defensive/i), reb('home', /defensive/i)),
+      barRow('offensiveRebounds', 'Offensive rebounds', reb('away', /offensive/i), reb('home', /offensive/i)), barRow('assists', 'Assists', cnt('away', (p) => p.scoring && /assists\)/i.test(p.text || '')), cnt('home', (p) => p.scoring && /assists\)/i.test(p.text || ''))),
+      barRow('turnovers', 'Turnovers', cnt('away', (p) => p.kind === 'turnover'), cnt('home', (p) => p.kind === 'turnover'), true), barRow('steals', 'Steals', steals('away'), steals('home')),
+      barRow('blocks', 'Blocks', blocks('away'), blocks('home')), barRow('fouls', 'Fouls', cnt('away', (p) => p.kind === 'foul'), cnt('home', (p) => p.kind === 'foul'), true), ...leadRows(L)].filter(Boolean);
+    const a2 = shot('away', false), h2 = shot('home', false), a3 = shot('away', true), h3 = shot('home', true);
+    by[String(n)] = { rings: [ring('ft', 'Free throws', ft('away'), ft('home')), ring('two', '2 pointers', a2, h2), ring('three', '3 pointers', a3, h3), ring('fg', 'Field goals', sum(a2, a3), sum(h2, h3))], bars };
+    tabs.push({ key: String(n), label: lab });
+  });
+  return { tabs, by, lead: L0 };
+}
+/* the header's timeouts (live only, when ESPN sends them): {away, home: {left, total}} */
+function timeoutsOf(g, h) {
+  const t = g.header && g.header.timeouts; if (!h.isLive || !t) return null;
+  const one = (x) => (x && isNum(x.left) && isNum(x.total) && x.total > 0 ? { left: Math.max(0, Math.min(x.left, x.total)), total: x.total } : null);
+  const a = one(t.away), b = one(t.home); return a && b ? { away: a, home: b } : null;
 }
 
 function gameModel(g, opts) {
@@ -711,6 +815,11 @@ function gameModel(g, opts) {
     updatedText: g.updatedAt ? g.updatedAt.text : null, empty: !!g.empty, error: g.error || null, missing,
   };
   out.potg = potgOf(out.lineup, h);
+  /* round 6, stream AC */
+  out.winProb = winProbOf(g, h, flow);
+  out.scoringPlays = scoringPlaysOf(out.plays, h);
+  out.periodStats = periodStatsOf(g, h, flow, out.teamStats);
+  out.timeouts = timeoutsOf(g, h);
   return out;
 }
 

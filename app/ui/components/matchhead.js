@@ -12,6 +12,7 @@
 // (screens/game.js drives it from the scroll position) the logos and the score shrink and rise into the bar, everything
 // else fades, and the small copy in the bar takes over where they land; the tab row pins under the bar.
 import { html, nothing } from '../../core/html.js';
+import { timeoutBars } from './gamepage.js';   // round 6, stream AC
 import { gameColors, teamColors, sideStyle } from '../../ui/color.js';
 import { logo, bandLogo, shortName, timeParts } from './util.js';
 import { navBar, tabRow } from './chrome.js';
@@ -52,7 +53,7 @@ function gameStar(g, A, H) {
     @click=${() => ts.forEach((t) => { if (hasTeam(g.league, t.id) === on) toggleTeam(g.league, t.id); })}>${on ? glyph('star', { cls: 'gly' }) : lineIcon('star', 'gly')}</button>`;
 }
 
-function side(t, role, g, teamHref, hid) {
+function side(t, role, g, teamHref, hid, tos = null) {
   const real = t && !t.tbd;
   const rec = real && !hid ? t.record : null;
   const sub = real ? [t.gender, rec].filter(Boolean).join(', ') : '';
@@ -60,7 +61,7 @@ function side(t, role, g, teamHref, hid) {
   return html`<a class=${'mh-team mh-team--' + role} href=${real && t.id ? (teamHref ? teamHref(t) : `#team/${g.league}/${t.id}`) : null}>
     <span class="gh-lg mh-morph">${real ? bandLogo(t, 'head') : logo(null, 'head')}</span>
     <span class="mh-name mh-fade">${at}${shortName(t)}</span>
-    ${sub ? html`<span class="mh-sub mh-fade"><span class="mh-rec">${sub}</span></span>` : nothing}</a>`;
+    ${sub ? html`<span class="mh-sub mh-fade"><span class="mh-rec">${sub}</span></span>` : nothing}${tos && tos[role] ? html`<span class="mh-to mh-fade">${timeoutBars(tos[role])}</span>` : nothing}</a>`;
 }
 
 /* "12/04/2026 • 6:00 PM" from the game's start (its own calendar day, the time as the app shows it) */
@@ -79,7 +80,7 @@ const finished = (g) => { const ot = /\b(\d?OT)\b/i.exec(g.statusText || ''); re
 /** matchHeader({game, sections, selected, onPick, back, note, line, actions, teamHref}).
     game: an RV game header or the game model's header. note: a small line under the date ("NBA Cup - Quarterfinals");
     line: a line under the teams (a playoff series). Scoring by period lives in the Summary tab (round 5 stream L). */
-export function matchHeader({ game: g, sections = [], selected = null, onPick = null, back = '#today', note = null, line = null, actions = null, teamHref = null }) {
+export function matchHeader({ game: g, sections = [], selected = null, onPick = null, back = '#today', note = null, line = null, actions = null, teamHref = null, timeouts = null }) {
   const live = g.status === 'live', final = g.status === 'final';
   const hid = hides(g);
   const state = live ? 'live' : final ? 'final' : 'pre';
@@ -119,7 +120,7 @@ export function matchHeader({ game: g, sections = [], selected = null, onPick = 
     <header class=${'mh gh-p gh--' + state}>${bg()}
     ${date ? html`<p class="mh-date mh-fade"><span>${date}</span></p>` : nothing}
     ${note ? html`<p class="mh-note mh-fade"><span>${note}</span></p>` : nothing}
-    <div class="mh-row">${teamStar(g, g.away)}${side(g.away, 'away', g, teamHref, hid)}<div class="mh-mid mh-morph">${big}${st ? stEl(st, live && !hid) : nothing}</div>${side(g.home, 'home', g, teamHref, hid)}${teamStar(g, g.home)}</div>
+    <div class="mh-row">${teamStar(g, g.away)}${side(g.away, 'away', g, teamHref, hid, timeouts)}<div class="mh-mid mh-morph">${big}${st ? stEl(st, live && !hid) : nothing}</div>${side(g.home, 'home', g, teamHref, hid, timeouts)}${teamStar(g, g.home)}</div>
     ${line ? html`<p class="mh-line mh-fade">${line}</p>` : nothing}
   </header>
   <span class="mh-anchor" aria-hidden="true"></span>
