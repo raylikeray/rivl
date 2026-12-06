@@ -156,9 +156,11 @@ export function liveClock(g) {
 
 /** leagueHead({mark, title, scope, star}): Sofascore's league card header: the league logo in the row's time column,
     the name bold with the scope line under it ("USA", "NCAA Men"), the star in a light ring at the right. */
-export function leagueHead({ mark, title, scope = null, star = null }) {
-  return html`<div class="lc-h lc-h--s"><span class="lc-mark">${mark}</span>
-    <span class="lc-tt"><span class="lc-t">${title}</span>${scope ? html`<span class="lc-sc">${scope}</span>` : nothing}</span>
+export function leagueHead({ mark, title, scope = null, star = null, href = null }) {
+  /* round 5 U: href makes the logo and name one link to the league page */
+  const id = html`<span class="lc-mark">${mark}</span>
+    <span class="lc-tt"><span class="lc-t">${title}</span>${scope ? html`<span class="lc-sc">${scope}</span>` : nothing}</span>`;
+  return html`<div class="lc-h lc-h--s">${href ? html`<a class="lc-hl" href=${href}>${id}</a>` : id}
     ${star ? html`<button type="button" class=${'lc-star' + (star.on ? ' is-on' : '')} aria-pressed=${star.on ? 'true' : 'false'}
       aria-label=${(star.on ? 'Following ' : 'Follow ') + title} @click=${star.onToggle}>${glyph('star', { cls: 'gly' })}</button>` : nothing}</div>`;
 }
@@ -177,7 +179,7 @@ export function describe(g) {
     gendered: the card is one gender's (Men's or Women's college), so its rows leave Men or Women out.
     sections: [{key, label, countText, liveCount, games}] FotMob's competitions inside the card (Top 25, then
     conferences), each a header with its count that opens and closes (isOpen(key), onSection(key)). */
-export function leagueCard({ title, mark = null, games, open = true, onToggle = null, rowHref = null, kicker = null, live = false, body = null, gendered = false, sections = null, isOpen = null, onSection = null, more = null, one = false, tone = null, compact = false, scope = null, star = null, sofa = false }) {
+export function leagueCard({ title, mark = null, games, open = true, onToggle = null, rowHref = null, kicker = null, live = false, body = null, gendered = false, sections = null, isOpen = null, onSection = null, more = null, one = false, tone = null, compact = false, scope = null, star = null, sofa = false, href = null }) {
   /* round 5, stream G: compact (Games) draws the shared compact row; scope is the line under the title ("USA", "NCAA");
      star {on, onToggle} is the follow-the-league button at the right of the header */
   const row = (g) => key(g.league + ':' + g.id, compact ? compactRow(g, { href: rowHref ? rowHref(g) : g.href || null }) : matchRow(g, { href: rowHref ? rowHref(g) : g.href || null, gender: !gendered }));
@@ -192,7 +194,7 @@ export function leagueCard({ title, mark = null, games, open = true, onToggle = 
   const head0 = html`<button type="button" class="lc-h" aria-expanded=${open ? 'true' : 'false'} @click=${onToggle}>
       <span class="lc-mark">${mark}</span>${titleEl}${live ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing}${kicker ? html`<span class="lc-k">${kicker}</span>` : nothing}
       ${glyph(open ? 'chevronUp' : 'chevronDown', { cls: 'gly gly--s lc-chev' })}</button>`;
-  const head = sofa ? leagueHead({ mark, title, scope, star }) : star ? html`<div class="lc-hw">${head0}<button type="button" class=${'lc-star' + (star.on ? ' is-on' : '')} aria-pressed=${star.on ? 'true' : 'false'}
+  const head = sofa ? leagueHead({ mark, title, scope, star, href }) : star ? html`<div class="lc-hw">${head0}<button type="button" class=${'lc-star' + (star.on ? ' is-on' : '')} aria-pressed=${star.on ? 'true' : 'false'}
       aria-label=${(star.on ? 'Following ' : 'Follow ') + title} @click=${star.onToggle}>${glyph('star', { cls: 'gly' })}</button></div>` : head0;
   /* round 4 (Games): one card per league. Its open sections (My teams, Top 25, the big conferences), then ONE "More
      games (N)" row that opens the rest in place. more: {label, open, sections, onToggle}. tone: the league key, for the

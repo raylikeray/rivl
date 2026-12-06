@@ -5,16 +5,18 @@
    is postponed or canceled). Win chance in FotMob's "Who will win" card with its reasons in plain words, never a line.
    Every string comes from the game model (app/models/game.js). */
 import { html, key, nothing } from '../core/html.js';
-import { query } from '../core/data.js';
+import { query, later } from '../core/data.js';
+import { formCard, h2hCard, missingCard, potgCard, eventCard } from '../ui/components/gamecards.js';
+import { team as teamModel } from '../models/team.js';
 import { openPlayerCard } from '../ui/components/quickcard.js';
 import * as ui from '../ui/components/index.js';
 import { hides } from '../core/spoiler.js';
-import { game as gameModel } from '../models/game.js';
+import { game as gameModel, recentForm } from '../models/game.js';
 import { standingsBoard, groupsWith } from '../models/standings.js';
 
 export const title = 'Game';
 
-const S = { side: {}, period: {}, sbMode: {} };
+const S = { side: {}, period: {}, sbMode: {}, boxSort: {} };
 
 const LIVE_TABS = [['summary', 'Summary'], ['lineup', 'Lineup'], ['box', 'Box score'], ['plays', 'Plays'], ['shots', 'Shots'], ['stats', 'Team stats'], ['meetings', 'Head to head']];
 const PRE_TABS = [['preview', 'Preview'], ['lineup', 'Lineup'], ['meetings', 'Head to head']];
@@ -62,25 +64,6 @@ function leadersCard(m) {
   return ui.card({ title: m.leaders.label, body: ui.leaderRows({ rows: m.leaders.rows, away: m.header.away, home: m.header.home }) });
 }
 
-function injuriesCard(m) {
-  const h = m.header; const inj = m.injuries;
-  if (!inj.away.length && !inj.home.length) return nothing;
-  const part = (side) => {
-    const list = inj[side]; const imp = inj.impact[side]; const t = h[side];
-    return html`<div class="inj-h">${ui.logo(t, 'xs')}<span>${t.short}</span>${imp && imp.text ? html`<span class="lr-sub">${imp.text}</span>` : nothing}</div>
-      ${list.length ? list.map((i) => key(i.player.id, ui.matchInjuryRow(i, t))) : ui.listRow({ title: 'No one listed' })}`;
-  };
-  return ui.card({ title: 'Injuries', body: html`${part('away')}${part('home')}` });
-}
-
-function infoCard(m) {
-  const h = m.header;
-  return ui.card({ title: 'Game info', body: ui.infoRows([
-    { label: 'Tip', value: h.startText }, { label: 'Arena', value: h.venueText }, { label: 'Attendance', value: h.attendanceText },
-    { label: 'TV', value: h.broadcastText }, { label: 'Officials', value: m.officialsText },
-  ]) });
-}
-
 function highlightsCard(m) {
   if (!m.highlights.length) return nothing;
   return ui.card({ title: 'Highlights', href: '#watch', body: html`<div class="hls">${m.highlights.map((c) => key(c.id, html`<a class="hl" href="#watch">
@@ -100,20 +83,33 @@ function flowCard(m) {
     body: ui.gameFlow({ flow: m.flow, away: m.header.away, home: m.header.home, id: m.id }) });
 }
 
+/* ---------- round 5, stream T: Sofascore's Details cards ---------- */
+/* Team form reads each team's schedule (the team answer, loaded when the browser is idle); a team whose schedule has not
+   come, or has no finals before this game, is left out of the card */
+function formOf(m) {
+  const f = {};
+  ['away', 'home'].forEach((s) => { const t = m.header[s]; if (!t || t.id == null) return; const q = later('team', m.league, String(t.id)); f[s] = q.data && !q.data.empty ? recentForm(teamModel(q.data), m, s) : null; });
+  return f;
+}
+const teamFormCard = (m) => formCard({ away: m.header.away, home: m.header.home, form: formOf(m) });
+const h2hCompact = (m) => h2hCard({ h2h: m.h2hRows, away: m.header.away, home: m.header.home });
+const missingPlayersCard = (m) => missingCard({ missing: m.missingPlayers, away: m.header.away, home: m.header.home });
+
 /* ---------- sections ---------- */
 function summary(m) {
   /* scoring by period: a card here (round 5 stream L took it out of the header, Sofascore's clean header) */
   const scoring = m.periods ? ui.card({ title: 'Scoring', flush: true, body: ui.lineScore(m.periods) }) : nothing;
-  /* live: the chance leads, as FotMob's live match facts; final: the highlights and the box first, the old chance later */
+  /* live: the chance leads, as FotMob's live match facts; final: the highlights, the player of the game and the box
+     first, the old chance later. Round 5 T: Missing players replaces Injuries, Event info replaces Game info. */
   return m.isFinal
-    ? html`${highlightsCard(m)}${scoring}${leadersCard(m)}${flowCard(m)}${chanceCard(m)}${injuriesCard(m)}${infoCard(m)}`
-    : html`${chanceCard(m)}${scoring}${flowCard(m)}${leadersCard(m)}${highlightsCard(m)}${injuriesCard(m)}${infoCard(m)}`;
+    ? html`${highlightsCard(m)}${potgCard({ potg: m.potg })}${scoring}${leadersCard(m)}${flowCard(m)}${chanceCard(m)}${h2hCompact(m)}${teamFormCard(m)}${missingPlayersCard(m)}${eventCard({ info: m.eventInfo })}`
+    : html`${chanceCard(m)}${scoring}${flowCard(m)}${leadersCard(m)}${highlightsCard(m)}${missingPlayersCard(m)}${h2hCompact(m)}${teamFormCard(m)}${eventCard({ info: m.eventInfo })}`;
 }
 
 function preview(m) {
   const off = m.isOff;
   return html`${off ? ui.card({ body: ui.empty(m.header.statusText + (m.header.note ? '. ' + m.header.note : '')) }) : nothing}
-    ${off ? nothing : chanceCard(m)}${matchupCard(m)}${leadersCard(m)}${injuriesCard(m)}${infoCard(m)}`;
+    ${off ? nothing : chanceCard(m)}${teamFormCard(m)}${h2hCompact(m)}${matchupCard(m)}${leadersCard(m)}${missingPlayersCard(m)}${eventCard({ info: m.eventInfo })}`;
 }
 
 function sidePick(m, app, which) {
@@ -121,13 +117,24 @@ function sidePick(m, app, which) {
   return { sel, toggle: ui.sideToggle({ away: m.header.away, home: m.header.home, selected: sel, onPick: (k) => { S.side[which] = k; app.update(); } }) };
 }
 
+/* round 5, stream T: Sofascore's rating box as the first column (RIVL's game rating, app/models/game.js), and every column
+   sorts: a tap sorts high to low (minutes, rating, points ...), the same column again flips it; starters and bench sort
+   apart, players who did not play stay last. ESPN's order until the person picks a column. */
+const sortVal = (r, k, cols) => { if (k === 'rt') return r.rating ? r.rating.value : -1; const i = cols.findIndex((c) => c.key === k); const t = i < 0 ? null : r.cells[i];
+  if (t == null) return -Infinity; const n = parseFloat(String(t).replace(/^\+/, '')); return isFinite(n) ? n : -Infinity; };
 function box(m, app, focus) {
   const { sel, toggle } = sidePick(m, app, 'box');
-  const T = m.box.teams.find((t) => t.side === sel); const cols = m.box.columns;
-  const rowOf = (r) => ({ name: r.player.short || r.player.name, sub: r.player.position, onTap: r.player.id ? () => openPlayerCard(m.league, r.player.id, { name: r.player.name, photo: r.player.photo, team: T.team, position: r.player.position, number: r.player.number }) : null, cells: Object.fromEntries(cols.map((c, i) => [c.key, r.cells[i]])), focus: focus && r.player.id === focus });
-  const sections = [{ label: 'Starters', rows: T.starters.map(rowOf) }, { label: 'Bench', rows: [...T.bench.map(rowOf), ...T.dnp.map((d) => ({ name: d.player.short || d.player.name, reason: d.reasonText }))] }].filter((s) => s.rows.length);
-  return ui.card({ flush: true, body: html`${toggle}${ui.statTable({ caption: `${T.team.name} box score`, columns: cols, sort: 'pts', sections,
-    totals: { name: 'Totals', cells: Object.fromEntries(cols.map((c, i) => [c.key, T.totals[i]])) } })}${m.box.source ? html`<p class="wc-foot">${m.box.source}</p>` : nothing}` });
+  const T = m.box.teams.find((t) => t.side === sel); const base = m.box.columns;
+  const rated = m.box.teams.some((t) => [...t.starters, ...t.bench].some((r) => r.rating));
+  const cols = rated ? [{ key: 'rt', label: 'RT', long: 'Game rating' }, ...base] : base;
+  const srt = S.boxSort[m.id] || null;
+  const order = (rows) => (srt ? rows.slice().sort((a, b) => (sortVal(b, srt.key, base) - sortVal(a, srt.key, base)) * (srt.dir === 'asc' ? -1 : 1)) : rows);
+  const rowOf = (r) => ({ name: r.player.short || r.player.name, sub: r.player.position, onTap: r.player.id ? () => openPlayerCard(m.league, r.player.id, { name: r.player.name, photo: r.player.photo, team: T.team, position: r.player.position, number: r.player.number }) : null,
+    cells: Object.assign(Object.fromEntries(base.map((c, i) => [c.key, r.cells[i]])), rated ? { rt: r.rating ? ui.ratingBadge(r.rating) : null } : {}), focus: focus && r.player.id === focus });
+  const sections = [{ label: 'Starters', rows: order(T.starters).map(rowOf) }, { label: 'Bench', rows: [...order(T.bench).map(rowOf), ...T.dnp.map((d) => ({ name: d.player.short || d.player.name, reason: d.reasonText }))] }].filter((s) => s.rows.length);
+  const onSort = (k) => { const cur = S.boxSort[m.id]; S.boxSort[m.id] = { key: k, dir: cur && cur.key === k && cur.dir === 'desc' ? 'asc' : 'desc' }; app.update(); };
+  return ui.card({ flush: true, body: html`${toggle}${ui.statTable({ caption: `${T.team.name} box score`, columns: cols, sort: srt ? srt.key : 'pts', sortDir: srt ? srt.dir : 'desc', onSort, sections,
+    totals: { name: 'Totals', cells: Object.fromEntries(base.map((c, i) => [c.key, T.totals[i]])) } })}${m.box.source ? html`<p class="wc-foot">${m.box.source}</p>` : nothing}` });
 }
 
 /* Plays: Sofascore's play-by-play. A white strip under the tabs holds the period control (Q1 to Q4, OT when played;

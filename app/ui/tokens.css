@@ -683,6 +683,22 @@
   :root, [data-theme="light"] { --cmp-best: #E3E8FF; --cmp-best-ink: #374EF6; }
   [data-theme="dark"] { --cmp-best: #27305F; --cmp-best-ink: #C9D1FF; --cmp-fld: #2A2D33; --cmp-fld-ink: #FFFFFF; --shm-floor: #D9BC86; --shm-line: #8C6A37; }
 }
+/* Round 5, stream U: league pages and brackets (Sofascore's knockout view: small cards, thin connector lines) */
+@layer tokens {
+  :root {
+    --bk-w: 172px; --bk-gap: 28px; --bk-row: 26px; --bk-pad-x: 8px; --bk-pad-y: 4px; --bk-seed: 20px; --bk-slot-y: 6px;
+    --bk-line: var(--line); --bk-line-w: 1.5px; --bk-head-h: 32px; --bk-st-h: 18px; --lgp-mk: 40px; --lgp-mk-s: 24px; --lgp-rank: 24px;
+  }
+}
+/* Round 5, stream T: the game page's Details cards (Team form, Head to head, Missing players, Player of the game, Event info) */
+@layer tokens {
+  :root {
+    --tf-team: 28px; --tf-opp: 24px; --tf-chip-h: 18px; --tf-gap: 6px;
+    --hh-logo: 24px; --mp-x: 16px; --mp-x-off: -3px; --pg-badge: 18px; --pg-badge-off: -2px; --ev-label: 96px;
+  }
+  :root, [data-theme="light"] { --mp-out: #D0302F; --mp-doubt: #E08A00; --mp-x-ink: #FFFFFF; }
+  [data-theme="dark"] { --mp-out: #E5483F; --mp-doubt: #F0A020; --mp-x-ink: #FFFFFF; }
+}
 /* Round 5, stream V: the game row's centre column (state over the score, "11/30/26 · Final" fits) */
 @layer tokens {
   :root { --sr-mid-w: 112px; }

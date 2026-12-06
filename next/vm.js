@@ -693,7 +693,7 @@ shape.game = function (L, id, d, x) {
   return { league: L.key, id: String(id), header, lineScore, leaders: { basis: g.state === 'pre' ? 'season' : 'game', home: leadOf(g.home), away: leadOf(g.away) }, box, plays,
     shots: g.state === 'pre' ? null : shotsFrom(d.plays, g, L), teamStats: teamStatRows(d, g), injuries: { home: injOf(g.home), away: injOf(g.away) },
     highlights: [...(reel.reel ? [reel.reel] : []), ...reel.clips], winChance,
-    venue: header.venue ? { name: header.venue.name, city: header.venue.city, attendance: num(gi.attendance) } : null, tv: header.tv,
+    venue: header.venue ? { name: header.venue.name, city: header.venue.city, attendance: num(gi.attendance), capacity: num(gi.venue && gi.venue.capacity) } : null, tv: header.tv,
     officials: (gi.officials || []).map(o => str(o.displayName || o.fullName)).filter(Boolean),
     empty: false, error: null, updatedAt: stamp(x.fetchedAt, 'ESPN game summary') };
 };
@@ -1266,7 +1266,7 @@ PX.game = function (vm, L, d, x) {
   else if (x.pregame) vm.winChance = { homePct: x.pregame.homePct, awayPct: x.pregame.awayPct, unit: 'pct', live: false, source: 'rivl', basis: 'pregame', series: null, reasons: vm.winChanceReasons, pregame: x.pregame, projected: f && f.proj ? { home: f.proj.home, away: f.proj.away, margin: round1(f.margin) } : null };
   vm.seriesChance = null;   // who wins a playoff series, from tonight's forecast (the app's own model, HW.seriesForecast)
   if (x.g && playoffSeries(x.g) && f && x.fctx && HW.seriesForecast) { try { const sf = HW.seriesForecast(L, x.g, f, x.fctx); if (sf && isFinite(sf.pHome)) { const h = Math.min(99, Math.max(1, Math.round(sf.pHome * 100))); vm.seriesChance = { homePct: h, awayPct: 100 - h, game: sf.game, need: sf.need, total: sf.total }; } } catch (e) { vm.seriesChance = null; } }
-  vm.venue = vm.venue || (d.gameInfo && d.gameInfo.venue ? { name: str(d.gameInfo.venue.fullName), city: str(d.gameInfo.venue.address && [d.gameInfo.venue.address.city, d.gameInfo.venue.address.state].filter(Boolean).join(', ')), attendance: num(d.gameInfo.attendance) } : null);
+  vm.venue = vm.venue || (d.gameInfo && d.gameInfo.venue ? { name: str(d.gameInfo.venue.fullName), city: str(d.gameInfo.venue.address && [d.gameInfo.venue.address.city, d.gameInfo.venue.address.state].filter(Boolean).join(', ')), attendance: num(d.gameInfo.attendance), capacity: num(d.gameInfo.venue.capacity) } : null);
   vm.officialsDetail = ((d.gameInfo && d.gameInfo.officials) || []).map(o => ({ name: str(o.displayName || o.fullName), position: str(o.position && (o.position.displayName || o.position.name)) })).filter(o => o.name);
   vm.sections = [['summary', 'Summary', true], ['box', 'Box score', vm.box.available], ['plays', 'Plays', vm.plays.length > 0], ['shots', 'Shots', !!vm.shots], ['stats', 'Team stats', vm.teamStats.length > 0], ['highlights', 'Highlights', vm.highlights.length > 0]].map(([key, label, available]) => ({ key, label, available: !!available }));
   return vm;

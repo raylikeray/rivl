@@ -286,3 +286,75 @@
 /* The team pills in a card (Box score, Shots): room above and below, never against the card's edge. Outside the layer
    above on purpose: the shared pill rule (components.css, a later layer) sets the row's block padding for its tap area. */
 .gp .card > .pills--card { padding: var(--s4) var(--pad) var(--s3); margin-block: var(--s0); }
+
+/* ---------- round 5, stream T: Sofascore's Details cards ---------- */
+/* Team form: one row a team, its logo then five results, the opponent's logo over a green or red score chip */
+.gxf { display: flex; flex-direction: column; padding: var(--s0) var(--pad) var(--s3); }
+.gxf-r { display: flex; align-items: center; gap: var(--s3); min-height: var(--row-list); }
+.gxf-r + .gxf-r { box-shadow: inset 0 var(--hair) var(--line); }
+.gxf-t { flex: none; display: flex; }
+.gxf-t .logo { width: var(--tf-team); height: var(--tf-team); }
+.gxf-g { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--tf-gap); }
+.gxf-c { display: flex; flex-direction: column; align-items: center; gap: var(--s1); min-height: var(--tap); justify-content: center; }
+.gxf-c:active { opacity: var(--press); }
+.gxf-c .logo { width: var(--tf-opp); height: var(--tf-opp); }
+.gxf-s { display: inline-grid; place-items: center; width: var(--full); height: var(--tf-chip-h); border-radius: var(--r-chip); color: var(--on-chip);
+  font-size: var(--t-xxs); line-height: 1; font-weight: var(--w-bold); font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+.gxf-s.is-w { background: var(--win); } .gxf-s.is-l { background: var(--loss); }
+
+/* Head to head: wins each side over the compact rows */
+.gxh-top { display: flex; align-items: center; justify-content: space-between; padding: var(--s1) var(--pad) var(--s2); }
+.gxh-s { display: inline-flex; align-items: center; gap: var(--s2); font-size: var(--t-lead); line-height: var(--lh-lead); font-variant-numeric: tabular-nums lining-nums; }
+.gxh-s .logo { width: var(--hh-logo); height: var(--hh-logo); }
+.gxh-m { font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink3); }
+.gxh-l > .sr { box-shadow: inset 0 var(--hair) var(--line); }
+
+/* Missing players: two columns, a red (out) or orange (day-to-day) cross on the face */
+.gxm-grid { display: grid; grid-template-columns: 1fr 1fr; }
+.gxm-col { min-width: 0; }
+.gxm-col + .gxm-col { box-shadow: inset var(--hair) 0 var(--line); }
+.gxm-h { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-bold); box-shadow: inset 0 var(--hair) var(--line); }
+.gxm { display: flex; align-items: center; gap: var(--s-10); min-height: var(--row-list); padding: var(--s2) var(--s3); box-shadow: inset 0 var(--hair) var(--line); }
+.gxm:active { background: var(--row-hi); }
+.gxm-av { position: relative; flex: none; display: block; width: var(--av-m); height: var(--av-m); }
+.gxm-av .av { display: block; width: var(--av-m); height: var(--av-m); }
+.gxm-x { position: absolute; right: var(--mp-x-off); bottom: var(--mp-x-off); display: grid; place-items: center; width: var(--mp-x); height: var(--mp-x); border-radius: var(--r-round);
+  color: var(--mp-x-ink); box-shadow: 0 0 0 var(--out) var(--card); }
+.gxm-x svg { width: var(--full); height: var(--full); fill: currentColor; padding: var(--s-half); }
+.gxm-x--out { background: var(--mp-out); } .gxm-x--doubt { background: var(--mp-doubt); }
+.gxm-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s-half); }
+.gxm-n { font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-semi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gxm-l { font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink2); overflow-wrap: anywhere; }
+.gxm-none { padding: var(--s3); font-size: var(--t-sm); color: var(--ink3); box-shadow: inset 0 var(--hair) var(--line); }
+
+/* Player of the game */
+.gxp { display: flex; align-items: center; gap: var(--s3); min-height: var(--row-list); padding: var(--s1) var(--pad) var(--s3); }
+.gxp:active { opacity: var(--press); }
+.gxp-av { position: relative; flex: none; display: block; width: var(--av-l); height: var(--av-l); }
+.gxp-av .av { display: block; width: var(--av-l); height: var(--av-l); }
+.gxp-b { position: absolute; right: var(--pg-badge-off); bottom: var(--pg-badge-off); display: grid; place-items: center; width: var(--pg-badge); height: var(--pg-badge);
+  border-radius: var(--r-round); background: var(--card); box-shadow: 0 0 0 var(--out) var(--card); }
+.gxp-b .logo { width: var(--pg-badge); height: var(--pg-badge); }
+.gxp-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s-half); }
+.gxp-n { font-size: var(--t-body); line-height: var(--lh-body); font-weight: var(--w-semi); overflow-wrap: anywhere; }
+.gxp-s { font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink3); }
+.gxp-l { font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink2); font-variant-numeric: tabular-nums lining-nums; }
+
+/* Event info: label at left, value at right; Add to calendar */
+.gxe { display: flex; flex-direction: column; padding: var(--s0) var(--pad); }
+.gxe-r { display: flex; align-items: baseline; gap: var(--s3); padding: var(--s2) var(--s0); font-size: var(--t-sm); line-height: var(--lh-sm); }
+.gxe-r + .gxe-r { box-shadow: inset 0 var(--hair) var(--line); }
+.gxe dt { flex: none; width: var(--ev-label); color: var(--ink3); }
+.gxe dd { flex: 1; min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.gxe-cal { display: flex; align-items: center; justify-content: center; gap: var(--s2); width: calc(var(--full) - 2 * var(--pad)); min-height: var(--tap); margin: var(--s1) var(--pad) var(--s3);
+  border-radius: var(--r-round); box-shadow: inset 0 0 0 var(--hair) var(--line); color: var(--accent); font: inherit; font-size: var(--t-sm); font-weight: var(--w-semi); }
+.gxe-cal:active { background: var(--row-hi); }
+.gxe-cal .gly { width: var(--s5); height: var(--s5); }
+
+/* Box score: the rating column and the sortable heads */
+.tb .tb-sort { font: inherit; color: inherit; min-height: var(--tap); min-width: var(--tap); margin-inline: calc(-1 * var(--s2)); padding-inline: var(--s2); }
+.tb th.is-sort .tb-sort { font-weight: var(--w-bold); color: var(--ink); }
+.tb td .rat { vertical-align: middle; }
+/* the bench row's rating box: only as wide as the box; on a narrow phone the stat line wraps rather than run under it */
+.bn .bn-r { width: auto; }
+.bn:has(.bn-r) .bn-l, .bn:has(.bn-r) .bn-ls { white-space: normal; }
