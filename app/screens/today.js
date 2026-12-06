@@ -17,7 +17,7 @@ export const title = 'Games';
 /* screen state, kept across tab switches: the day shown, the Live pill, which league cards are closed, which "More games" rows are open */
 const S = { ymd: null, live: false, closed: new Set(), allClosed: false, touch: null, flipped: new Set(), more: new Set() };   // flipped: sections closed by hand ('<league>:<section key>')
 /* round 5, stream G: the line under a league's name (Sofascore's country line) */
-const SCOPE = { nba: 'USA', wnba: 'USA', unrivaled: 'USA', ncaam: 'NCAA', ncaaw: 'NCAA' };
+const SCOPE = { nba: 'USA', wnba: 'USA', unrivaled: 'USA', ncaam: 'NCAA Men', ncaaw: 'NCAA Women' };
 /* the day pill's label: Yesterday, Today, Tomorrow, else "Tue Dec 8" */
 const dayLabel = (ymd) => { const d = dateItem(ymd); return /^(Today|Tomorrow|Yesterday)$/.test(d.day) ? d.day : d.weekday + ' ' + d.short; };
 const dayOfPill = (ymd) => ({ key: ymd, label: dayLabel(ymd), long: dateItem(ymd).long });
@@ -58,7 +58,6 @@ export function view(route, app) {
   const groups = v.groups.map((g, i) => [g, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0]);
   const anyGames = groups.some((g) => g.games.length);
   const isOpen = (k) => !S.allClosed && !S.closed.has(k);
-  const toggle = (k) => () => { if (S.allClosed) { S.allClosed = false; S.closed = new Set(groups.map((g) => g.key).filter((x) => x !== k)); } else if (S.closed.has(k)) S.closed.delete(k); else S.closed.add(k); app.update(); };
   const quiet = m && league === 'all' && !S.live ? m.pills.filter((p) => p.key !== 'all' && p.count === 0).map((p) => LEAGUE_NAMES[p.key]) : [];
   const note = quiet.length ? `${quiet.length > 1 ? quiet.slice(0, -1).join(', ') + ' and ' + quiet[quiet.length - 1] : quiet[0]} ${quiet.length > 1 ? 'have' : 'has'} no games ${sel === ref ? 'today' : 'on ' + d.weekday + ', ' + d.short}` : null;
   /* round 5, an empty day: the next day with games under this pill (from the calendar's days), as a button that goes there */
@@ -83,9 +82,9 @@ export function view(route, app) {
       ${m && S.live && !groups.length && q.status !== 'error' ? noLive(v) : nothing}
       ${emptyDay && (next || !groups.length) ? html`<div class="card nxd"><p class="nxd-t">${emptyText}${next ? '.' : ''}</p>
         ${next ? html`<button type="button" class="nxd-b" data-day=${next} aria-label=${`Next games: ${nd.long}. Go to that day`} @click=${() => pick(app, next)}>Next games: ${nd.weekday}, ${nd.short}${ui.glyph('right', { cls: 'gly gly--s' })}</button>` : nothing}</div>` : nothing}
-      ${groups.filter((g) => !(emptyDay && next && g.note && !g.failed)).map((g) => key(g.key, ui.leagueCard({ one: true, compact: true, tone: g.key, title: LEAGUE_NAMES[g.key] || g.label, mark: ui.leagueMark(g.key, 'league'), games: g.games, kicker: g.games.length ? g.headText : null,
+      ${groups.filter((g) => !(emptyDay && next && g.note && !g.failed)).map((g) => key(g.key, ui.leagueCard({ one: true, compact: true, sofa: true, tone: g.key, title: LEAGUE_NAMES[g.key] || g.label, mark: ui.leagueMark(g.key, 'league'), games: g.games,
         scope: SCOPE[g.key] || null, star: g.key === 'following' ? null : { on: starred.includes(g.key), onToggle: () => follows.toggleLeague(g.key) },
-        open: anyGames ? isOpen(g.key) : true, onToggle: anyGames ? toggle(g.key) : null,   /* minor 3: with no games anywhere a card never sits collapsed behind Show all */
+        open: anyGames ? isOpen(g.key) : true,   /* round 5 J: no collapse in the header (Sofascore); Hide all stays at the foot */   /* minor 3: with no games anywhere a card never sits collapsed behind Show all */
         body: g.failed ? ui.failNote({ text: g.note, busy: !!q.promise, onRetry: retry }) : g.note && !g.games.length ? ui.empty(g.note) : null,
         gendered: g.key === 'ncaam' || g.key === 'ncaaw', sections: g.sections,
         more: g.more ? Object.assign({}, g.more, { onToggle: () => { if (S.more.has(g.key)) S.more.delete(g.key); else S.more.add(g.key); S.more = new Set(S.more); app.update(); } }) : null,

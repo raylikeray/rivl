@@ -120,3 +120,56 @@
 .lc-star.is-on { color: var(--accent); }
 .lc-star.is-on .gly { fill: currentColor; stroke: none; }
 .sr-n .sr-rank { margin-right: var(--s1); color: var(--ink2); font-size: var(--t-sr-rank); font-weight: var(--w-semi); }
+
+/* ---------- Round 5, stream J: Games as Sofascore (light grey page, white cards, no league colours, no dividers) ----------
+   Unlayered, each under :root so they win over shell.css (loaded last). The same row and card on the team schedule and Following's Games. */
+:root section[data-tab="today"], :root .games, :root .games-top { background: var(--g5-ground); }
+:root .games { min-height: calc(100dvh - var(--nav-h)); }
+:root .games .stack { gap: var(--g5-gap); }
+:root .lc--one, :root .fw-lg { border-radius: var(--g5-r); background: var(--g5-card); box-shadow: none; }
+:root .lc--one .lc-h, :root .lc--one .lc-hw, :root .lc-h--s { background: var(--g5-card); box-shadow: none; }
+:root .lc-h.lc-h--s { display: flex; align-items: center; gap: var(--g5-colgap); width: var(--full); min-height: var(--g5-head); padding: var(--s2) var(--s1) var(--s0) var(--g5-in); text-align: left; }
+:root .lc-h--s .lc-mark { flex: none; display: flex; justify-content: center; width: var(--g5-when); }
+:root .lc-h--s .logo--league { width: var(--g5-mark); height: var(--g5-mark); }
+:root .lc-h--s .lc-tt { flex: 1; display: flex; flex-direction: column; min-width: var(--s0); }
+:root .lc-h--s .lc-t { font-size: var(--t-g5-t); line-height: var(--lh-body); font-weight: var(--w-bold); color: var(--ink); }
+:root .lc-h--s .lc-sc { font-size: var(--t-g5-sc); line-height: var(--lh-sm); color: var(--ink2); }
+:root .lc-h--s .lc-star { margin: var(--s0); }
+:root .lc-h--s .lc-star .gly { box-shadow: inset 0 0 0 var(--hair) var(--g5-star-ring); color: var(--ink3); }
+:root .lc-h--s .lc-star.is-on .gly { color: var(--accent); }
+:root .lc--following .lm--star { color: var(--accent); }
+:root .lc--following .lc-h--s .logo--league { width: var(--lc-mark); height: var(--lc-mark); }
+
+/* sections inside a college card: a plain grey label, no band, no count */
+:root .lc--one .lc-sec, :root .lc--one .lc-sh.lc-sh--s { box-shadow: none; background: none; border: 0; }
+:root .lc-sh.lc-sh--s { display: flex; align-items: center; gap: var(--s2); min-height: var(--s0); margin: var(--s0); padding: var(--g5-sub-pad) var(--pad) var(--s1) calc(var(--g5-in) + var(--g5-when) + var(--g5-colgap)); }
+:root .lc-sh--s .lc-st, :root .lc--one .lc-sh--s .lc-st { flex: none; font-size: var(--t-g5-sub); line-height: var(--lh-sm); font-weight: var(--w-semi); color: var(--ink2); text-transform: none; letter-spacing: var(--track-0); }
+:root .lc--one .lc-more { justify-content: flex-start; height: var(--tap); padding: var(--s0) var(--pad) var(--s0) calc(var(--g5-in) + var(--g5-when) + var(--g5-colgap)); box-shadow: none; color: var(--accent); font-size: var(--t-g5-sub); }
+
+/* the row: time over state, logos and names stacked (away first, "@ " before home), scores right, no dividers */
+:root .sr--c { grid-template-columns: var(--g5-when) minmax(0, 1fr) auto auto; column-gap: var(--g5-colgap); row-gap: var(--s0); min-height: var(--g5-row); padding: var(--s1) var(--g5-right) var(--s1) var(--g5-in); }
+:root .sr--c + .sr--c, :root .lc--one .sr--c { box-shadow: none; }
+:root .lc .sr--c { contain-intrinsic-size: auto var(--g5-row); }
+:root .sr--c .sr-when { gap: var(--s0); font-size: var(--t-g5-when); line-height: var(--lh-g5-when); color: var(--g5-when-ink); }
+:root .sr--c .sr-s { font-weight: var(--w-reg); }
+:root .sr--c .sr-s.is-live { color: var(--live); font-weight: var(--w-semi); }
+:root .sr--c .sr-s .live-dot { display: none; }
+:root .sr--c .sr-t { min-height: var(--g5-line); }
+:root .sr--c .sr-t .logo { width: var(--g5-logo); height: var(--g5-logo); }
+:root .sr--c .sr-n { line-height: var(--g5-line); font-weight: var(--w-reg); }
+:root .sr--c .sr-v { line-height: var(--g5-line); font-weight: var(--w-reg); color: var(--ink); }
+:root .sr--c .sr-v.is-win { font-weight: var(--w-bold); color: var(--ink); }
+:root .sr--c .sr-v.is-lost { font-weight: var(--w-reg); color: var(--sr-lost); }
+:root .sr--c.sr--live .sr-v { padding: var(--s0) var(--g5-sc-pad); color: var(--live); font-weight: var(--w-semi);
+  background: linear-gradient(var(--g5-live-bg), var(--g5-live-bg)) center / var(--full) calc(var(--full) - var(--g5-sc-in)) no-repeat; border-radius: var(--g5-sc-r); }
+:root .sr--c .sr-end:empty { display: none; }
+:root .sr--c .sr-end { width: auto; min-width: var(--s0); }
+
+/* the day row: Live, then a white pill with its arrows in boxes */
+:root .dsw { background: var(--g5-pill-mid); box-shadow: var(--g5-pill-shadow); }
+:root .dsw-a { background: var(--g5-pill-bg); }
+:root .dsw-a:first-child { box-shadow: var(--hair) 0 var(--g5-arr-blur) var(--g5-arr-shadow); }
+:root .dsw-a:last-child { box-shadow: calc(-1 * var(--hair)) 0 var(--g5-arr-blur) var(--g5-arr-shadow); }
+
+/* Following's Games: the same card and header */
+:root .fw-lg + .fw-lg { margin-top: var(--g5-gap); }
