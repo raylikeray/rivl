@@ -594,6 +594,18 @@ def games_screens(browser, motion):
         settle(page)
         page.wait_for_selector('[data-tab=today] .mr[data-game]')
         t = '%s [%s]' % (tag, theme)
+        if page.locator('[data-tab=today] button.sty').count():
+            page.click('[data-tab=today] button.sty >> nth=0')
+            page.wait_for_timeout(400)
+            check(page.evaluate("!!document.querySelector('[aria-modal=true]')"), t + ' a story circle opens the story viewer')
+            page.keyboard.press('Escape')
+            page.wait_for_timeout(300)
+            if page.evaluate("!!document.querySelector('[aria-modal=true]')"):
+                page.click('[aria-modal=true] [aria-label=Close]')
+                page.wait_for_timeout(300)
+            check(not page.evaluate("!!document.querySelector('[aria-modal=true]')"), t + ' the story viewer closes')
+        else:
+            check(False, t + ' Games shows story circles in the fixtures')
         row = page.evaluate("""(() => { const r = document.querySelector('[data-tab=today] .lc .mr[data-game="401910201"]');
           return r && { first: r.querySelector('.mr-t .mr-n').textContent.trim(), recs: [...r.querySelectorAll('.mr-rec')].map(e => e.textContent.trim()),
             midFirst: r.querySelector('.mr-mid').firstElementChild.className, left: !!r.querySelector('.mr-l') }; })()""")

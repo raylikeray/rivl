@@ -8,6 +8,7 @@ import { query } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
 import { today as todayModel, dateItem } from '../models/today.js';
 import { storyCircles } from '../models/watch.js';
+import { openStory } from './watch.js';
 import { addDays, basketballDay } from '../models/util.js';
 
 export const title = 'Games';
@@ -86,7 +87,8 @@ export function view(route, app) {
     </div>
     <div class="stack">
       ${pills.length ? ui.leaguePills(pills, league, (k) => app.navigate(k === 'all' ? '#today' : '#today/' + k, { replace: true })) : nothing}
-      ${circles.length ? ui.strip(circles.map((c) => key(c.key, ui.storyCircle({ name: c.kind === 'player' ? c.short.split(' ').slice(-1)[0] : c.short, unseen: c.unseen, href: '#watch',
+      ${circles.length ? ui.strip(circles.map((c, i) => key(c.key, ui.storyCircle({ name: c.kind === 'player' ? c.short.split(' ').slice(-1)[0] : c.short, unseen: c.unseen,
+          onOpen: () => openStory(circles, i, { app }),
           player: c.kind === 'player' ? { name: { full: c.label, short: c.short }, photo: c.image } : null,
           team: { logo: c.image, color: c.color }, mark: c.kind === 'league' ? ui.leagueMark(c.league, 'band') : null }))), 'Stories') : nothing}
       ${m && m.myTeams.length ? html`<section aria-label="My teams">${ui.secTitle('My teams')}<div class="tts">${m.myTeams.map((t) => key(t.team.league + ':' + t.team.id, tile(t)))}</div></section>` : nothing}

@@ -73,10 +73,12 @@ function topCard({ label, first, rest = [], href = null }) {
 }
 
 /** storyCircle({name, player, team, unseen, href}): video only; accent ring when unwatched, hairline when watched. */
-export function storyCircle({ name, player = null, team, unseen = true, href = null, mark = null }) {
+export function storyCircle({ name, player = null, team, unseen = true, href = null, mark = null, onOpen = null }) {
   const inner = player ? avatar(player, team, 'xl') : html`<span class="sty-logo">${mark || logo(team, 'band')}</span>`;
   const body = html`<span class=${'sty-ring' + (unseen ? ' is-new' : '')}>${inner}</span><span class="sty-name">${name}</span>`;
-  return href ? html`<a class="sty" href=${href} aria-label=${name + (unseen ? ', new video' : ', video')}>${body}</a>` : html`<div class="sty">${body}</div>`;
+  const label = name + (unseen ? ', new video' : ', video');
+  if (onOpen) return html`<button type="button" class="sty" aria-label=${label} @click=${onOpen}>${body}</button>`;
+  return href ? html`<a class="sty" href=${href} aria-label=${label}>${body}</a>` : html`<div class="sty">${body}</div>`;
 }
 
 /** empty(text): FotMob's quiet card text. */

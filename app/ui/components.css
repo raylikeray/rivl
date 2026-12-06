@@ -309,6 +309,7 @@ a.mr:active { background: var(--row-hi); }
 .strip { display: flex; gap: var(--s4); padding: var(--s1) var(--pad) var(--s2); overflow-x: auto; scrollbar-width: none; }
 .strip::-webkit-scrollbar { display: none; }
 .strip-i { flex: none; }
+button.sty { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
 .pc, .sty { display: flex; flex-direction: column; align-items: center; gap: var(--s1); width: calc(var(--story) + var(--s4)); text-align: center; }
 .pc-name, .sty-name { font-size: var(--t-xs); line-height: var(--lh-xs); font-weight: var(--w-med); max-width: var(--full); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-line { font-size: var(--t-xxs); line-height: var(--lh-xxs); color: var(--ink3); }
