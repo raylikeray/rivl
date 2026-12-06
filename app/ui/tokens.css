@@ -852,7 +852,7 @@
    score's Starter badge and pinned name column, the header's timeout bars. */
 @layer tokens {
   :root {
-    --ct-wood: #C77A44; --ct-wood-2: #B86A37; --ct-line: rgb(255 255 255 / .55); --ct-panel: rgb(40 28 20 / .78); --ct-ink: #FFFFFF; --ct-ink2: rgb(255 255 255 / .72);
+    --ct-wood: #C77A44; --ct-wood-2: #B86A37; --ct-line: rgb(255 255 255 / .55); --ct-panel: #4A3424; --ct-ink: #FFFFFF; --ct-ink2: rgb(255 255 255 / .72);
     --ct-best: rgb(255 255 255 / .22); --ct-h: 236px; --ct-pw: 82%; --ct-dot: 6px; --ct-dot-on: 18px; --ct-bar-h: 4px; --ct-wl: 16px;
     --wp-h: 96px; --wp-bg: #F4F6F9; --wp-grid: #E1E5EB; --wp-fill: .85; --wp-y-w: 34px;
     --rg: 44px; --rg-w: 3.4; --rg-bg: #E3E6EB;
