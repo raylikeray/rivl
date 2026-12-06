@@ -223,6 +223,28 @@
 .gp .lr-title { font-size: var(--t-body); line-height: var(--lh-body); }
 .gp .lr-sub { font-size: var(--t-sm); line-height: var(--lh-sm); }
 
+/* ---------- round 5: lineup by position, stat lines in place of ratings ---------- */
+/* the court block sits flush under the tab row; its first line is part of the block (dark, like the header) */
+.gp > .stack > .lu:first-child { margin-top: calc(-1 * var(--gap)); }
+.lu-how { padding: var(--s2) var(--pad); background: var(--gh-base); color: var(--gh-ink2); font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-med); text-align: center; }
+.crt-half { aspect-ratio: 390 / 404; }
+.pn { translate: -50% -50%; gap: var(--s-half); width: var(--pn-w5); }
+.crt-half--home .pn { left: calc(100% - var(--x)); translate: -50% -50%; }
+.pn--ll, .pn--lr { --y: 17%; } .pn--wl, .pn--wr { --y: 50%; } .pn--pg { --y: 83%; --x: 50%; }
+.pn--ll { --x: 31%; } .pn--lr { --x: 69%; } .pn--wl { --x: 14%; } .pn--wr { --x: 86%; }
+.pn-nm { display: flex; align-items: center; justify-content: center; gap: var(--s1); max-width: var(--full); margin-top: var(--s-half); }
+.pn-ln { min-width: 0; }
+.pn-nm .pn-pos { flex: none; padding: var(--s0) var(--s1); border-radius: var(--r-chip); background: var(--pn-pos); color: var(--white); font-size: var(--t-xxs); line-height: var(--lh-xxs); font-weight: var(--w-heavy); letter-spacing: var(--track-caps); text-shadow: none; }
+.pn-st { display: flex; justify-content: center; gap: var(--s2); text-shadow: var(--ct-text); }
+.pn-sv { display: flex; flex-direction: column; align-items: center; min-width: var(--pn-sv); font-variant-numeric: tabular-nums lining-nums; }
+.pn-sv b { font-size: var(--t-tab); line-height: var(--lh-tab); font-weight: var(--w-heavy); }
+.pn-sv small { font-size: var(--t-xxs); line-height: var(--lh-xxs); font-weight: var(--w-semi); color: var(--gh-ink2); letter-spacing: var(--track-caps); }
+.pn-ph .mk--out { left: auto; right: var(--pn-off-out-x); }
+
 @media (prefers-reduced-motion: reduce) { .gh-dot { animation: none; } .mh-place { transition: none; } }
 
 }
+
+/* The team pills in a card (Box score, Shots): room above and below, never against the card's edge. Outside the layer
+   above on purpose: the shared pill rule (components.css, a later layer) sets the row's block padding for its tap area. */
+.gp .card > .pills--card { padding: var(--s4) var(--pad) var(--s3); margin-block: var(--s0); }

@@ -29,16 +29,18 @@ const starMark = () => html`<span class="mk mk--star">${STAR}</span>`;
 const foulMark = (n, warn) => html`<span class=${'mk mk--pf' + (warn ? ' is-warn' : '')}>${warn ? '! ' : ''}${n}</span>`;
 
 function say(p) {
-  return [p.player.name, p.player.position, p.rating ? 'rating ' + p.rating.text : null, p.fouls ? p.fouls + (p.fouls === 1 ? ' foul' : ' fouls') : null,
+  return [p.player.name, p.posTag || p.player.position, p.stats ? p.stats.map((x) => x.text + ' ' + x.label).join(', ') : null, p.fouls ? p.fouls + (p.fouls === 1 ? ' foul' : ' fouls') : null,
     p.onCourt ? 'on court' : null, p.satAt ? 'sat down at ' + p.satAt : null, p.star ? 'top performer' : null].filter(Boolean).join(', ');
 }
 
+/* round 5: no rating badge. Under the photo: the position tag and the last name, then points, rebounds, assists. */
 function node(p, team) {
   const pl = p.player; const last = String(pl.last || pl.short || pl.name || '');
-  return html`<a class=${'pn pn--' + p.spot.row + ' pn--' + p.spot.row + p.spot.at} href=${pl.href} aria-label=${say(p)} @click=${tapPlayer(pl, team)}>
-    <span class="pn-ph">${avatar(pl, team, 'l')}${ratingBadge(p.rating)}${p.fouls > 0 ? foulMark(p.fouls, p.foulWarn) : nothing}${p.satAt ? html`<span class="mk mk--out">${p.satAt}</span>` : nothing}${p.star
+  return html`<a class=${'pn pn--' + p.spot.slot} href=${pl.href} aria-label=${say(p)} @click=${tapPlayer(pl, team)}>
+    <span class="pn-ph">${avatar(pl, team, 'l')}${p.fouls > 0 ? foulMark(p.fouls, p.foulWarn) : nothing}${p.satAt ? html`<span class="mk mk--out">${p.satAt}</span>` : nothing}${p.star
       ? starMark() : nothing}${p.onCourt ? html`<span class="oncourt"></span>` : nothing}</span>
-    <span class=${'pn-nm' + (last.length > 16 ? ' is-xlong' : last.length > 11 ? ' is-long' : '')}>${pl.number ? html`<small>${String(pl.number).replace(/^#/, '')}</small> ` : nothing}${last}</span></a>`;
+    <span class=${'pn-nm' + (last.length > 13 ? ' is-xlong' : last.length > 9 ? ' is-long' : '')}>${p.posTag ? html`<small class="pn-pos">${p.posTag}</small>` : nothing}<span class="pn-ln">${last}</span></span>
+    ${p.stats ? html`<span class="pn-st" aria-hidden="true">${p.stats.map((x) => html`<span class="pn-sv"><b>${x.text}</b><small>${x.label}</small></span>`)}</span>` : nothing}</a>`;
 }
 
 /* one half court in feet-like units (390 by 340): lane, free throw circle, rim, three-point arc, half of the centre circle */
@@ -50,7 +52,7 @@ const half = () => html`<svg class="crt-fl" viewBox="0 0 390 340" preserveAspect
 const isBright = (t) => { const c = teamColors(t); return !!(c && c.light.inkName === 'black'); };
 
 function teamBar(S, where) {
-  return html`<div class=${'ltb tc ltb--' + where + (isBright(S.team) ? ' is-bright' : '')} style=${teamStyle(S.team)}>${ratingBadge(S.rating)}${logo(S.team, 's', { onTeam: true, darkBand: true })}
+  return html`<div class=${'ltb tc ltb--' + where + (isBright(S.team) ? ' is-bright' : '')} style=${teamStyle(S.team)}>${logo(S.team, 's', { onTeam: true, darkBand: true })}
     <span class="ltb-n">${teamName(S.team)}</span><span class="ltb-s">${S.startersLabel}</span></div>`;
 }
 
@@ -58,7 +60,7 @@ function teamBar(S, where) {
 export function court({ lineup: L }) {
   const c = gameColors(L.home.team, L.away.team);
   const side = (S, k) => html`<div class=${'crt-half tc crt-half--' + k + (isBright(S.team) ? ' is-bright' : '')} style=${sideStyle(c, k)}>${half()}${S.starters.map((p) => key(p.player.id, node(p, S.team)))}</div>`;
-  return html`<section class="lu" aria-label="Starters">${teamBar(L.away, 'top')}<div class="crt">${side(L.away, 'away')}${side(L.home, 'home')}</div>${teamBar(L.home, 'bot')}</section>`;
+  return html`<section class="lu" aria-label="Starters"><p class="lu-how">Starters, placed by position</p>${teamBar(L.away, 'top')}<div class="crt">${side(L.away, 'away')}${side(L.home, 'home')}</div>${teamBar(L.home, 'bot')}</section>`;
 }
 
 const teamHead = (t, aside = null) => html`<div class="lu-th">${logo(t, 'xs')}<span>${shortName(t)}</span>${aside ? html`<span class="lu-th-a">${aside}</span>` : nothing}</div>`;
@@ -67,15 +69,14 @@ function benchRow(p, team) {
   const pl = p.player;
   return html`<a class="bn" href=${pl.href} aria-label=${say(p)} @click=${tapPlayer(pl, team)}>
     <span class="bn-av">${avatar(pl, team, 'm')}${p.onCourt ? html`<span class="oncourt"></span>` : nothing}${p.star ? starMark() : nothing}</span>
-    <span class="bn-tx"><span class="bn-n">${pl.name}</span><span class="bn-l">${p.line}${p.foulNote ? html` · <span class=${'bn-pf' + (p.foulWarn ? ' is-warn' : '')}>${p.foulNote}</span>` : nothing}</span></span>
-    <span class="bn-r">${ratingBadge(p.rating, true)}</span></a>`;
+    <span class="bn-tx"><span class="bn-n">${pl.name}</span><span class="bn-l">${p.line}${p.foulNote ? html` · <span class=${'bn-pf' + (p.foulWarn ? ' is-warn' : '')}>${p.foulNote}</span>` : nothing}</span></span></a>`;
 }
 
-/** bench({lineup}): one player per line, full name, "24 MIN · 19 PTS", the rating in its own right column. */
+/** bench({lineup}): one player per line, full name, "24 MIN · 4 PTS · 3 REB · 1 AST" (round 5: no rating column). */
 export function bench({ lineup: L }) {
   if (!L.away.bench.length && !L.home.bench.length) return nothing;
-  const part = (S) => (S.bench.length ? html`${teamHead(S.team, L.rated ? 'Rating' : null)}${S.bench.map((p) => key(p.player.id, benchRow(p, S.team)))}` : nothing);
-  return card({ title: 'Bench', aside: L.rated ? 'Minutes · points · rating' : 'Minutes · points', flush: true, body: html`${part(L.away)}${part(L.home)}` });
+  const part = (S) => (S.bench.length ? html`${teamHead(S.team)}${S.bench.map((p) => key(p.player.id, benchRow(p, S.team)))}` : nothing);
+  return card({ title: 'Bench', flush: true, body: html`${part(L.away)}${part(L.home)}` });
 }
 
 function outRow(o, team) {
@@ -95,17 +96,15 @@ export function outList({ lineup: L }) {
 export function lineupKey({ lineup: L }) {
   const k = L.key; const n = L.foulWarnAt;
   const item = (mark, text) => html`<div class="lk-i">${mark}<span>${text}</span></div>`;
-  const rt = (band, text) => html`<span class=${'rat rat--' + band}>${text}</span>`;
   return html`<div class="lk" aria-label="Key">
-    ${L.rated ? html`${item(rt('top', '9.0'), '9.0 and up')}${item(rt('good', '7.0'), '7.0 to 8.9')}${item(rt('mid', '5.5'), '5.5 to 6.9')}${item(rt('low', '4.0'), 'Under 5.5')}` : nothing}
     ${k.fouls ? item(foulMark(2, false), 'Fouls') : nothing}${k.fouls || k.warn ? item(foulMark(n, true), n + ' or more fouls') : nothing}
     ${k.sat ? item(html`<span class="mk mk--out">9:40</span>`, 'Sat down at') : nothing}${k.onCourt ? item(html`<span class="oncourt"></span>`, 'On court now') : nothing}
     ${k.star ? item(starMark(), 'Top performer') : nothing}${k.out ? item(html`<span class="ot-x" aria-hidden="true">+</span>`, 'Injured') : nothing}
-  </div>${L.rated ? html`<p class="lk-note">Rating: a 0 to 10 score from this game's box score. 6.0 is the starting point.</p>` : nothing}`;
+  </div>`;
 }
 
 /** lineupTab({lineup}): the whole tab. Before tip with no announced fives: a short note and the Out list. */
 export function lineupTab({ lineup: L }) {
   return html`${L.hasCourt ? court({ lineup: L }) : card({ body: empty(L.emptyText || 'Lineups appear at tip') })}
-    ${bench({ lineup: L })}${outList({ lineup: L })}${L.hasCourt || L.key.out ? lineupKey({ lineup: L }) : nothing}`;
+    ${bench({ lineup: L })}${outList({ lineup: L })}${L.key.fouls || L.key.warn || L.key.sat || L.key.onCourt || L.key.star || L.key.out ? lineupKey({ lineup: L }) : nothing}`;
 }

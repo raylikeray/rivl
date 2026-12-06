@@ -35,7 +35,9 @@
      lineup: {available, hasCourt, live, rated, foulWarnAt, coaches (null: the feed has none), emptyText, key:{...},
               away, home: {team, source (box|announced|null), startersLabel, rating:{value, text, band} or null,
                 starters:[person + spot:{row (c|f|g), at ("1of2")}], bench:[person], out:[{player, reason, returnText}]}}
-              person: {player, minutes, rating, fouls, foulWarn, foulNote, onCourt, satAt, star, line ("24 MIN · 19 PTS")}
+              person: {player, minutes, rating (kept for the top performer star; not shown since round 5), fouls, foulWarn,
+                foulNote, onCourt, satAt, star, posTag ("PG"), stats ([{label, text}] PTS REB AST or null before tip),
+                line ("24 MIN · 19 PTS · 4 REB · 2 AST")}; spot: {slot (pg | wl | wr | ll | lr)}
      matchup, lineups, onFloor, officialsText, highlights, sections, updatedText, empty, error, missing
    }
 
@@ -310,21 +312,24 @@ export function gameRating(st) {
 export const ratingBand = (v) => (v == null ? null : v >= 9 ? 'top' : v >= 7 ? 'good' : v >= 5.5 ? 'mid' : 'low');
 const ratingOut = (v) => (v == null ? null : { value: v, text: v.toFixed(1), band: ratingBand(v) });
 
-/* where the five stand on their half (hoop at the top): centers under the rim, forwards on the wings, guards out top.
-   Each player gets a row (c, f, g) and a place in it ("1of2"). Positions come from the feed (G, F, C, PG, G-F ...); with
-   none the five stand 1, 2, 2 in the feed's order. */
+/* Where the five stand on their half (round 5, Ray's layout): the point guard at the top of the key (slot pg), the
+   shooting guard and the small forward on the wings (wl, wr), the power forward and the center by the basket (ll, lr).
+   Exact positions (PG, SG, SF, PF, C) take their own slot first. The rest go in the feed's starter order, each to the
+   first free slot of its kind: a guard (G) to pg, wl, wr; a forward (F) to wr, ll, wl; a center (C) to lr, ll; a
+   guard-forward (G-F, F-G) to wl, wr, pg; a forward-center (F-C, C-F) to ll, lr, wr. So of two G the first listed is the
+   point guard and the second the shooting guard; of two F the first is the small forward and the second the power
+   forward. Anyone left (no position in the feed) takes the free slots in the order pg, wl, wr, ll, lr.
+   posTag is the small label on the player: the feed's own position (PG, SG, SF, PF, C, or G, F, C, G-F ...). */
+const SLOT_EXACT = { PG: 'pg', SG: 'wl', SF: 'wr', PF: 'll', C: 'lr' };
+const SLOT_KIND = { G: ['pg', 'wl', 'wr'], F: ['wr', 'll', 'wl'], C: ['lr', 'll'], 'G-F': ['wl', 'wr', 'pg'], 'F-G': ['wl', 'wr', 'pg'], 'F-C': ['ll', 'lr', 'wr'], 'C-F': ['ll', 'lr', 'wr'] };
+const SLOTS = ['pg', 'wl', 'wr', 'll', 'lr'];
 function placeFive(players) {
-  const kind = (p) => { const x = String(p.position || '').toUpperCase(); return /^C$|^C-F$|^F-C$/.test(x) ? 'c' : /G/.test(x) && !/^F-G$/.test(x) ? 'g' : x ? 'f' : null; };
-  let rows = { c: [], f: [], g: [] };
-  if (players.every((p) => !kind(p))) { players.forEach((p, i) => rows[i < 1 ? 'c' : i < 3 ? 'f' : 'g'].push(p)); }
-  else {
-    players.forEach((p) => rows[kind(p) || 'f'].push(p));
-    while (rows.c.length > 2) rows.f.push(rows.c.pop());
-    while (rows.g.length > 3) rows.f.unshift(rows.g.shift());
-    while (rows.f.length > 3) { if (rows.c.length < 2) rows.c.push(rows.f.shift()); else rows.g.unshift(rows.f.pop()); }
-  }
-  const out = new Map();
-  Object.entries(rows).forEach(([r, list]) => list.forEach((p, i) => out.set(p, { row: r, at: (i + 1) + 'of' + list.length })));
+  const pos = (p) => String(p.position || '').toUpperCase().replace(/\s+/g, '');
+  const out = new Map(); const taken = new Set();
+  const put = (p, slot) => { out.set(p, { slot, row: slot, at: '' }); taken.add(slot); };
+  players.forEach((p) => { const sl = SLOT_EXACT[pos(p)]; if (sl && pos(p) !== 'C' && !taken.has(sl)) put(p, sl); });
+  players.forEach((p) => { if (out.has(p)) return; const sl = (SLOT_KIND[pos(p)] || []).find((x) => !taken.has(x)); if (sl) put(p, sl); });
+  players.forEach((p) => { if (out.has(p)) return; const sl = SLOTS.find((x) => !taken.has(x)); if (sl) put(p, sl); });
   return out;
 }
 
@@ -344,7 +349,10 @@ function lineupOf(g, h, ref) {
       const st = r.stats || {}; const rt = started ? gameRating(st) : null; const pf = isNum(st.pf) ? st.pf : 0; const id = String(r.player.id);
       const o = { player: playerOf(r.player, lk), starter: !!r.starter, minutes: isNum(st.min) ? st.min : 0, rating: ratingOut(rt),
         fouls: pf, foulWarn: pf >= warn, foulNote: pf >= warn - 2 && pf > 0 ? pf + ' PF' : null, onCourt: on ? on.has(id) : false, satAt: null, star: false,
-        line: isNum(st.min) ? st.min + ' MIN \u00b7 ' + (isNum(st.pts) ? st.pts : 0) + ' PTS' : null };
+        posTag: r.player.position ? String(r.player.position).toUpperCase() : null,
+        /* round 5: the plain stat line replaces the rating badge. stats: the three numbers under a court player */
+        stats: started && isNum(st.min) ? [['PTS', st.pts], ['REB', st.reb], ['AST', st.ast]].map(([label, v]) => ({ label, text: String(isNum(v) ? v : 0) })) : null,
+        line: isNum(st.min) ? [st.min + ' MIN', (isNum(st.pts) ? st.pts : 0) + ' PTS', (isNum(st.reb) ? st.reb : 0) + ' REB', (isNum(st.ast) ? st.ast : 0) + ' AST'].join(' \u00b7 ') : null };
       if (on && r.starter && !o.onCourt) o.satAt = satAt(id);
       if (rt != null && (!best || rt > best.rating.value || (rt === best.rating.value && o.minutes > best.minutes))) best = o;
       return o;
@@ -353,7 +361,7 @@ function lineupOf(g, h, ref) {
     const bench = rows.filter((r) => !r.starter).map(person).sort((a, b) => b.minutes - a.minutes || (b.rating ? b.rating.value : 0) - (a.rating ? a.rating.value : 0));
     let source = starters.length ? 'box' : null;
     if (!starters.length) { const x = g.lineups && g.lineups[side]; if (x && x.source === 'announced' && (x.starters || []).length === 5) { source = 'announced';
-      starters = x.starters.map((p) => ({ player: playerOf(p, lk), starter: true, minutes: 0, rating: null, fouls: 0, foulWarn: false, foulNote: null, onCourt: false, satAt: null, star: false, line: null })); } }
+      starters = x.starters.map((p) => ({ player: playerOf(p, lk), posTag: p.position ? String(p.position).toUpperCase() : null, stats: null, starter: true, minutes: 0, rating: null, fouls: 0, foulWarn: false, foulNote: null, onCourt: false, satAt: null, star: false, line: null })); } }
     const spots = placeFive(starters.map((s) => s.player)); starters.forEach((s) => { s.spot = spots.get(s.player); });
     const played = [...starters, ...bench].filter((p) => p.rating && p.minutes > 0); const mins = played.reduce((a, p) => a + p.minutes, 0);
     const teamRt = mins > 0 ? Math.round((played.reduce((a, p) => a + p.rating.value * p.minutes, 0) / mins) * 10) / 10 : null;

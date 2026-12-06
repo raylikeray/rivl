@@ -344,11 +344,12 @@
     --gh-pool-w: 58%; --gh-pool-h: 46%; --gh-pool-y: 44%;   /* the colour pool behind each logo */
     --gh-vig: rgb(0 0 0 / .34); --gh-vig-w: 30%; --gh-vig-h: 46%;   /* darker behind the score */
     --gh-calm-veil: rgb(18 18 18 / .22);      /* before tip: the colours a little quieter */
-    --gh-logo: clamp(56px, 17vw, 72px); --gh-logo-sh: 0 3px 10px rgb(0 0 0 / .35);
+    --gh-logo: clamp(52px, 16vw, 72px); --gh-logo-sh: 0 3px 10px rgb(0 0 0 / .35);
     --gh-mid-h: 92px; --gh-pill-h: 28px; --gh-ls-row: 24px;
-    --t-gscore: clamp(2.75rem, 12vw, 3.25rem); --lh-gscore: 3.5rem; --t-gdash: 1.25rem;   /* 44 to 52 score */
+    --t-gscore: clamp(2.5rem, 11.4vw, 3.25rem); --lh-gscore: 3.5rem; --t-gdash: 1.125rem;   /* 41 (360 wide) to 52 score: a 148 - 146 still clears both logos */
     --t-gname: 1.0625rem; --lh-gname: 1.375rem;   /* 17 / 22 team name */
     --t-gtab: 0.9375rem;                      /* 15 game tabs */
+    --pn-w5: 98px; --pn-sv: 24px; --pn-pos: rgb(0 0 0 / .42);   /* court player: width, one stat column, the position tag */
     --av-court: clamp(52px, 15.4vw, 62px); --av-bench: 48px; --av-out: 44px;   /* lineup photos: court, bench, out */
   }
 }
