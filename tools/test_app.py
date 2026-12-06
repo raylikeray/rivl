@@ -1246,9 +1246,9 @@ def bottom_bar(browser):
                     moved = page.evaluate('scrollY') - y_was
                     b = page.evaluate(BAR)
                     t = '[bar %d %s] %s (%s)' % (w, theme, h, where)
-                    # round 5 K: Sofascore's floating pill, 12 px in from each side and 8 px above the bottom, rounded, with a shadow
-                    check(b['pos'] == 'fixed' and abs(b['bottom'] - (b['vh'] - 8)) <= 1 and b['left'] == 12 and abs(b['width'] - (b['vw'] - 24)) <= 1 and b['height'] == 64,
-                          t + ': floating bar 12 px in from the sides, 8 px above the bottom, 64 px tall (%s)' % b)
+                    # round 5 K: Sofascore's floating pill at its measured size: 9 px in from each side, 8 px above the bottom, 60 px tall, rounded, with a shadow
+                    check(b['pos'] == 'fixed' and abs(b['bottom'] - (b['vh'] - 8)) <= 1 and b['left'] == 9 and abs(b['width'] - (b['vw'] - 18)) <= 1 and b['height'] == 60,
+                          t + ': floating bar 9 px in from the sides, 8 px above the bottom, 60 px tall (%s)' % b)
                     check(b['radius'] >= 28 and b['shadow'] and b['bg'] not in ('rgba(0, 0, 0, 0)', 'transparent'), t + ': a rounded pill with a soft shadow (%s, %s, %s)' % (b['radius'], b['shadow'], b['bg']))
                     check(all(b['icons']) and len(b['icons']) == 4, t + ': four drawn icons, no News tab (%s)' % b['icons'])
                     check(len(b['capsule']) == 1 and b['capsule'][0].startswith('1|') and 'rgba(0, 0, 0, 0)' not in b['capsule'][0], t + ': the lit tab sits in a capsule (%s)' % b['capsule'])
@@ -3591,11 +3591,11 @@ def r5_games(browser):
         check(len(m['ncaa']) >= 1 and all(a >= 28 and _lum_css(b) > 0.9 for a, b in m['ncaa']), tag + ' the NCAA mark is 28 px on a white disc %s' % m['ncaa'])
         check([p[0] for p in m['pills']] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'] and all(p[1] >= 14 and p[2] >= 36 for p in m['pills']) and m['fit'] == '', tag + ' pills: 14 px text, 36 px tall, no Unrivaled, never shrunk %s' % m['pills'])
         b = m['bar']
-        # round 5 K: Sofascore's floating pill: 64 px, 26 px icons, 12 px labels, 8 px above the bottom; the page leaves room for the pill and the gap under it
-        check(b['a'] >= 64 and b['ico'] >= 26 and b['label'] >= 12 and b['pad'] >= 8 and b['bodyPad'] >= b['total'] + b['pad'] - 1, tag + ' bottom bar: 64 px pill, 26 px icons, 12 px labels, 8 px under it, the page leaves room for all of it %s' % b)
+        # round 5 K: Sofascore's floating pill at its measured size: 60 px, 20 px icons, 11 px labels, 8 px above the bottom; the page leaves room for the pill and the gap under it
+        check(b['a'] >= 60 and b['ico'] >= 20 and b['label'] >= 11 and b['pad'] >= 8 and b['bodyPad'] >= b['total'] + b['pad'] - 1, tag + ' bottom bar: 60 px pill, 20 px icons, 11 px labels, 8 px under it, the page leaves room for all of it %s' % b)
         check(b['on'] != b['off'] and b['onFill'] == b['on'] and b['offFill'] == 'none', tag + ' the selected tab is strong ink with a filled icon, the others grey outlines')
         t = m['top']
-        check(t['gb'] >= 56 and t['field'][0] >= 40 and t['field'][1] >= 16 and t['live'][0] >= 36 and t['live'][1] >= 15 and t['ico'] >= 28 and t['day'][0] >= 44 and t['day'][1] >= 16 and t['right'] <= w, tag + ' top band (round 5 K): 56 px or taller, a 40 px search field with 16 px text, a 28 px Settings gear; the day row: a 36 px or taller Live button, a 44 px day pill with a 16 px label (round 5 G) %s' % t)
+        check(t['gb'] >= 48 and t['field'][0] >= 32 and t['field'][1] >= 16 and t['live'][0] >= 36 and t['live'][1] >= 15 and t['ico'] >= 22 and t['day'][0] >= 44 and t['day'][1] >= 16 and t['right'] <= w, tag + ' top band (round 5 K, Sofascore's measured sizes): a 48 px row, a 32 px search field with 16 px text, a 22 px Settings gear; the day row: a 36 px or taller Live button, a 44 px day pill with a 16 px label (round 5 G) %s' % t)
         check(state(page)['overflow'] <= 0, tag + ' Games does not overflow sideways')
         # Unrivaled under WNBA; the old address lights the WNBA pill
         go(page, '#today/unrivaled'); page.wait_for_timeout(300)
