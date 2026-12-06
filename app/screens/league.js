@@ -21,7 +21,7 @@ import * as follows from '../core/follows.js';
 import * as ui from '../ui/components/index.js';
 import * as so from '../ui/components/sofa.js';
 import { standingsBoard } from '../models/standings.js';
-import { leaderBoard, recruits as recruitsModel } from '../models/stats.js';
+import { leaderBoard, recruits as recruitsModel, standings as standingsModel } from '../models/stats.js';
 import { today as todayModel, gamesView, dayTabs } from '../models/today.js';
 import { addDays, basketballDay, teamOf } from '../models/util.js';
 import { watch as watchModel } from '../models/watch.js';
@@ -175,7 +175,32 @@ function standingsTop(lk, app) {
   const cut = Object.assign({}, g, { sections: g.sections.map((x) => Object.assign({}, x, { rows: x.rows.filter((r) => keep.has(r)) })).filter((x) => x.rows.length) });
   return html`<div class="sb sb-ex"><div class="sb-grp">${ui.sbCard({ board: b, group: cut, followedHi: true })}${ui.seeAll({ href: app.href('league', { league: lk, section: 'standings' }) })}</div></div>`;
 }
+/* round 6 AA: college standings open on the polls (Ray): AP Top 25, Coaches, Conferences pills; a poll row is rank, logo,
+   team, record, points and the move since last week */
+function pollCard(p) {
+  return html`<section class="card lz pol" aria-label=${p.label}><div class="lz-h"><h2 class="lz-t">${p.label}</h2>${p.weekText ? html`<span class="lz-a">${p.weekText}</span>` : nothing}</div>
+    <div class="pol-hd" aria-hidden="true"><span class="pol-n">#</span><span class="pol-tm">Team</span><span class="pol-rec">W-L</span><span class="pol-pts">Pts</span><span class="pol-mv"></span></div>
+    ${p.rows.map((r) => key((r.team && r.team.id) || r.rank, html`<a class="pol-r" href=${r.href || null}><span class="pol-n">${r.rankText}</span>${ui.logo(r.team, 'list')}
+      <span class="pol-tm"><span class="pol-nm">${r.team ? r.team.name : ''}</span>${r.firstVotesText ? html`<span class="pol-fv">${r.firstVotesText}</span>` : nothing}</span>
+      <span class="pol-rec">${r.recordText || ''}</span><span class="pol-pts">${r.pointsText ? r.pointsText.replace(/ pts$/, '') : ''}</span>
+      <span class=${'pol-mv' + (r.trend ? ' is-' + r.trend : '')} aria-label=${r.trend ? (r.trend === 'up' ? 'Up ' : 'Down ') + r.trendText.slice(1) : 'No change'}>${r.trend ? html`${ui.glyph(r.trend === 'up' ? 'chevronUp' : 'chevronDown', { cls: 'gly gly--s' })}${r.trendText.slice(1)}` : html`<span class="pol-eq" aria-hidden="true"></span>`}</span></a>`))}</section>`;
+}
 function standingsTab(lk, app) {
+  if (isCollege(lk)) {
+    const q = query('standings', lk);
+    const m = q.data ? standingsModel(q.data) : null;
+    const polls = m ? m.rankings.polls : [];
+    if (polls.length) {
+      const s = st(lk);
+      const items = polls.map((p) => ({ key: p.key, label: p.key === 'ap' ? 'AP Top 25' : 'Coaches' })).concat([{ key: 'conf', label: 'Conferences' }]);
+      const sel = items.some((x) => x.key === s.board) ? s.board : items[0].key;
+      const p = polls.find((x) => x.key === sel);
+      return html`${so.pills(items, sel, (k) => { s.board = k; app.update(); }, 'Standings')}${p ? pollCard(p) : conferenceTab(lk, app)}`;
+    }
+  }
+  return conferenceTab(lk, app);
+}
+function conferenceTab(lk, app) {
   const mode = app.getState('lgMode') || undefined;
   const { q, b } = boardOf(lk, mode);
   const fail = () => ui.card({ title: 'Standings', body: ui.failNote({ text: 'Standings did not load', busy: !!q.promise, onRetry: () => { refresh((e) => e.fn === 'standings'); app.update(); } }) });
@@ -372,7 +397,6 @@ export function view(route, app) {
   const want = ALIAS[route.params.section] || route.params.section;
   const sel = secs.some((x) => x.key === want && x.available !== false) ? want : 'overview';
   const cat = sel === 'stats' ? route.params.cat : null;
-  try { localStorage.setItem('rivl:leagues:last', lk); } catch (e) { /* private mode */ }
   const on = follows.isLeagueFollowed(lk);
   const body = cat ? fullList(lk, cat, app) : sel === 'games' ? games(lk, app) : sel === 'standings' ? standingsTab(lk, app) : sel === 'bracket' ? bracketTab(lk)
     : sel === 'stats' ? stats(lk, app) : sel === 'injuries' ? injuriesTab(lk) : sel === 'news' ? newsTab(lk) : sel === 'recruits' ? recruitsTab(lk, app) : overview(lk, app);
@@ -383,3 +407,57 @@ export function view(route, app) {
     ${sel === 'overview' || sel === 'stats' ? seasonChip(lk, app) : nothing}
     <div class="stack">${body}</div></div>`;
 }
+
+/* ---------------------------------------------------------------- round 6 AA: the Games tab's LEAGUES side
+   Ray (Dec 6): no Leagues tab; the Games tab's GAMES / LEAGUES switch shows the league picked in the band's strip
+   directly. Its sections are this page's without Overview and Games (the GAMES side has them): Standings, Leaders,
+   Injuries (pro leagues), News, Bracket (where the league has one), Recruits (college), as a secondary pill row that
+   reopens on the last one used. */
+const SIDE_KEY = 'rivl:leagues:section';
+export function sideSections(lk) {
+  return [{ key: 'standings', label: 'Standings' }, { key: 'stats', label: 'Leaders' }, { key: 'injuries', label: 'Injuries', available: !isCollege(lk) },
+    { key: 'news', label: 'News' }, { key: 'bracket', label: 'Bracket', available: eventsOf(lk).length > 0 }, { key: 'recruits', label: 'Recruits', available: isCollege(lk) }]
+    .filter((x) => x.available !== false);
+}
+const lastSection = () => { try { return localStorage.getItem(SIDE_KEY); } catch (e) { return null; } };
+const keepSection = (k) => { try { localStorage.setItem(SIDE_KEY, k); } catch (e) { /* private mode */ } };
+/** leagueSide(lk, section, app, onSection): the section pills and the chosen section for one league. section: the
+    address's (else the last one used, else Standings); onSection(key) moves the address. */
+export function leagueSide(lk, section, app, onSection) {
+  const secs = sideSections(lk);
+  const ok = (k) => secs.some((x) => x.key === k);
+  if (section && ok(section) && section !== lastSection()) keepSection(section);
+  const want = section && ok(section) ? section : lastSection();
+  const sel = ok(want) ? want : 'standings';
+  const body = sel === 'standings' ? standingsTab(lk, app) : sel === 'stats' ? stats(lk, app) : sel === 'injuries' ? injuriesTab(lk)
+    : sel === 'news' ? newsTab(lk) : sel === 'bracket' ? bracketTab(lk) : recruitsTab(lk, app);
+  return html`<div class="lgs" data-league=${lk} data-section=${sel}>
+    ${so.pills(secs, sel, (k) => { keepSection(k); onSection(k); }, NAME[lk] + ' sections')}
+    ${sel === 'stats' ? seasonChip(lk, app) : nothing}
+    <div class="lgs-b">${body}</div></div>`;
+}
+
+/* With All in the strip: a compact list of the leagues; a tap picks that league in the strip (its address is the
+   LEAGUES side for that league, and the strip's choice follows the address) */
+const SIDE_LIST = [
+  { key: 'nba', name: 'NBA', scope: 'USA, men' },
+  { key: 'wnba', name: 'WNBA', scope: 'USA, women' },
+  { key: 'unrivaled', name: 'Unrivaled', scope: 'USA, women, 3-on-3 winter league', href: '#unr', sub: true },
+  { key: 'ncaam', name: 'NCAAM', scope: "NCAA Division I men's" },
+  { key: 'ncaaw', name: 'NCAAW', scope: "NCAA Division I women's" },
+  { key: 'hs', name: 'High school recruits', scope: 'Boys and girls, class rankings and commitments', href: '#leagues/recruits' },
+];
+export function leagueList(app, section) {
+  const keep = section && section !== 'recruits' ? section : undefined;
+  const pro = section === 'injuries';
+  return html`<section class="card lgl" aria-label="Leagues">${SIDE_LIST.filter((l) => !pro || l.key === 'nba' || l.key === 'wnba').map((l) => key(l.key, html`
+    <a class=${'lgl-r' + (l.sub ? ' is-sub' : '')} href=${l.href || app.href('today', { view: 'leagues', league: l.key, section: keep })} data-league=${l.key}>
+      <span class="lgl-mk">${l.key === 'hs' ? html`<span class="lgl-hs">${ui.icon('graduation-cap')}</span>` : ui.leagueMark(l.key, 'league')}</span>
+      <span class="lgl-tx"><span class="lgl-nm">${l.name}</span><span class="lgl-sc">${l.scope}</span></span>
+      ${ui.glyph('chevronRight', { cls: 'gly gly--s lgl-chev' })}</a>`))}</section>`;
+}
+
+/* High school recruits (the list's last row, #leagues/recruits, the old #stats/recruits): commitments, stories and the
+   class rankings for boys and girls */
+const HS = { gender: null, cls: {} };
+export const hsRecruits = (app) => html`<div class="lgs" data-section="recruits">${newsSection('recruiting', 'all', app)}${recruitsBlock('boys', app, { choose: true, state: HS })}</div>`;

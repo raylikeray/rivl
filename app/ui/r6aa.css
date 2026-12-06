@@ -1,0 +1,61 @@
+/* Round 6, stream AA: the bottom bar's For you tab, the Games tab's GAMES / LEAGUES switch and the LEAGUES side. */
+
+/* ---------- 1. the bottom bar: the For you spark fills when selected, like the star and the ball ---------- */
+.tabbar a[data-tab="foryou"][aria-current="page"] path { fill: currentColor; }
+
+/* ---------- 2. the GAMES / LEAGUES switch under the blue band (Sofascore's home) ---------- */
+.gsw { display: flex; gap: var(--s0); margin: var(--s2) var(--margin) var(--s0); padding: var(--gsw-pad); border-radius: var(--r-round); background: var(--gsw-track); }
+.gsw-i { flex: 1; min-height: var(--gsw-h); border-radius: var(--r-round); font-size: var(--t-body); line-height: var(--lh-body); font-weight: var(--w-bold);
+  letter-spacing: var(--track-caps, normal); text-transform: uppercase; color: var(--ink2); background: transparent; position: relative; }
+.gsw-i::after { content: ""; position: absolute; inset: calc(-1 * var(--gsw-pad)) var(--s0); }
+.gsw-i[aria-selected="true"] { background: var(--spl-on); color: var(--spl-on-ink); }
+.gsw-i:active { opacity: var(--press); }
+.games--leagues .games-top { padding-bottom: var(--s2); }
+
+/* ---------- 3. Games' league card head: the logo and name open LEAGUES, the chevron alone closes the card ---------- */
+:root .lc--one .lc-h.lc-h--link { padding-right: var(--s0); }
+:root .lc--one:has(> .lc-h--link[data-open="0"]) .lc-h--link { border-radius: var(--g5-r); }
+.lc-hl { display: flex; align-items: center; gap: var(--s3); flex: 1; min-width: var(--s0); min-height: var(--tap); color: var(--ink); }
+:root .lc-h--link .lc-hl .lc-t { flex: 0 1 auto; }
+.lc-hl .lc-go { flex: none; width: var(--lc-go); height: var(--lc-go); color: var(--ink2); }
+.lc-hl:active, .lc-tog:active { opacity: var(--press); }
+.lc-tog { flex: none; display: grid; place-items: center; width: var(--tap); height: var(--tap); color: var(--ink2); }
+
+/* ---------- 4. the LEAGUES side: section pills, the league list (All), the college polls ---------- */
+.lgs { display: flex; flex-direction: column; gap: var(--g5-gap); }
+.lgs > .spl { padding: calc((var(--tap) - var(--spl-h)) / 2) var(--margin); }
+.lgs .spl-i { position: relative; min-height: var(--spl-h); padding: var(--s0) var(--s3); font-size: var(--t-body); line-height: var(--lh-body); }
+.lgs .spl-i::after { content: ""; position: absolute; inset: calc((var(--spl-h) - var(--tap)) / 2) var(--s0); }
+.lgs-b { display: flex; flex-direction: column; gap: var(--gap); }
+.lgl { overflow: hidden; padding: var(--s1) var(--s0); }
+.lgl-r { display: flex; align-items: center; gap: var(--s3); min-height: var(--lgl-row); padding: var(--s0) var(--pad); color: var(--ink); }
+.lgl-r + .lgl-r { border-top: var(--hair) solid var(--line); }
+.lgl-r.is-sub { min-height: var(--lgl-sub); padding-left: calc(var(--pad) + var(--lgl-mark) + var(--s3)); }
+.lgl-r:active { background: var(--card-so); }
+.lgl-mk { flex: none; display: grid; place-items: center; width: var(--lgl-mark); height: var(--lgl-mark); }
+.lgl-mk .logo, .lgl-mk .lm { width: var(--lgl-mark); height: var(--lgl-mark); }
+.lgl-r.is-sub .lgl-mk, .lgl-r.is-sub .lgl-mk .lm { width: var(--x-mark); height: var(--x-mark); }
+.lgl-hs { display: grid; place-items: center; width: var(--lgl-mark); height: var(--lgl-mark); border-radius: var(--r-round); background: var(--card-so); color: var(--ink2); }
+.lgl-hs .gly, .lgl-hs svg { width: var(--x-chev); height: var(--x-chev); }
+.lgl-tx { flex: 1; min-width: var(--s0); display: flex; flex-direction: column; }
+.lgl-nm { font-size: var(--t-lead); line-height: var(--lh-lead); font-weight: var(--w-semi); }
+.lgl-sc { font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lgl-chev { flex: none; color: var(--ink2); }
+
+.pol { overflow: hidden; }
+.pol-hd, .pol-r { display: grid; grid-template-columns: var(--pol-n) var(--logo-table) minmax(0, 1fr) var(--pol-rec) var(--pol-pts) var(--pol-mv); align-items: center; column-gap: var(--s2); padding: var(--s0) var(--pad); }
+.pol-hd { min-height: var(--sb-head); font-size: var(--t-body); line-height: var(--lh-body); color: var(--ink2); }
+.pol-hd .pol-tm { grid-column: 2 / 4; }
+.pol-r { min-height: var(--pol-row); font-size: var(--t-body); line-height: var(--lh-body); color: var(--ink); }
+.pol-r .logo { width: var(--logo-table); height: var(--logo-table); }
+.pol-r:active { background: var(--card-so); }
+.pol-n { text-align: center; font-variant-numeric: tabular-nums; }
+.pol-tm { display: flex; align-items: baseline; gap: var(--s1); min-width: var(--s0); }
+.pol-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pol-fv { flex: none; color: var(--ink2); font-size: var(--t-xs); }
+.pol-rec, .pol-pts { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink2); }
+.pol-mv { display: flex; align-items: center; justify-content: flex-end; gap: var(--s0); font-size: var(--t-xs); font-variant-numeric: tabular-nums; color: var(--ink2); }
+.pol-mv .gly { width: var(--x-chev); height: var(--x-chev); }
+.pol-mv.is-up { color: var(--pol-up); }
+.pol-mv.is-down { color: var(--pol-down); }
+.pol-eq { display: block; width: var(--s2); height: var(--hair); background: var(--ink3); }

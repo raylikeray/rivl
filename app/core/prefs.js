@@ -3,7 +3,7 @@
      hdr          'a' | 'b' | 'c'   team and player header option (class hdr-a / hdr-b / hdr-c on <html>); ?hdr=b in the address overrides
      hideScores   boolean
      clipSharp    'auto' | 'data' | 'sharp'
-     league       today's league pill: 'all' | 'nba' | 'wnba' | 'ncaam' | 'ncaaw'
+     league       the Games strip's league (GAMES and LEAGUES, Settings' Open Games on): 'all' | 'nba' | 'wnba' | 'ncaam' | 'ncaaw'
    apply() puts the theme and header option on <html>: class hdr-a, hdr-b or hdr-c, data-theme="light" or "dark" (resolved from the
    phone when the choice is 'system'), and keeps following the phone. Changes dispatch `rivl:prefs` on document. */
 
@@ -24,6 +24,13 @@ export function set(k, v) {
   else { const cur = read(KEY, {}) || {}; cur[k] = v; write(KEY, cur); }
   apply();
   document.dispatchEvent(new CustomEvent('rivl:prefs', { detail: { key: k, value: v } }));
+}
+
+/** remember(k, v): store a choice without the rivl:prefs event (round 6 AA: the Games strip's league, which the address
+    already carries, so nothing needs a repaint) */
+export function remember(k, v) {
+  if (all()[k] === v) return;
+  const cur = read(KEY, {}) || {}; cur[k] = v; write(KEY, cur);
 }
 
 function override() {

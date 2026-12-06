@@ -11,8 +11,21 @@ import { today as todayModel, dateItem, gamesView, nextGameDay } from '../models
 import { openCalendar } from './calendar.js';
 import * as follows from '../core/follows.js';
 import { addDays, basketballDay, pillOf } from '../models/util.js';
+import * as prefs from '../core/prefs.js';
+import { leagueSide, leagueList, hsRecruits } from './league.js';
 
-export const title = 'Games';
+/* Round 6, stream AA (Ray, Dec 6): no Leagues tab. Under the blue band a GAMES / LEAGUES switch (Sofascore's home: two
+   halves, the selected one a near-black capsule). GAMES is this screen's day of games; LEAGUES (#league/<lk>[/<section>],
+   #leagues) shows the league picked in the band's strip directly: Standings, Leaders, Injuries, News, Bracket, Recruits
+   (screens/league.js leagueSide); with All picked, a short list of the leagues. The strip's choice is one shared
+   preference (prefs.league, also Settings' "Open Games on"): the address's league wins and is remembered. */
+const SIDES = [{ key: 'games', label: 'Games' }, { key: 'leagues', label: 'Leagues' }];
+function sideSwitch(sel, onPick) {
+  return html`<div class="gsw" role="tablist" aria-label="Games or leagues">${SIDES.map((x) => key(x.key, html`<button type="button" role="tab" class="gsw-i" data-side=${x.key}
+    aria-selected=${x.key === sel ? 'true' : 'false'} @click=${() => { if (x.key !== sel) onPick(x.key); }}>${x.label}</button>`))}</div>`;
+}
+
+export const title = (route) => (route && route.params.view === 'leagues' ? 'Leagues' : 'Games');
 
 /* screen state, kept across tab switches: the day shown, the Live pill, which league cards are closed, which "More games" rows are open */
 const S = { ymd: null, live: false, closed: new Set(), allClosed: false, touch: null, flipped: new Set(), more: new Set() };   // flipped: sections closed by hand ('<league>:<section key>')
@@ -47,7 +60,26 @@ function noLive(v) {
 export function view(route, app) {
   const ref = basketballDay();
   const sel = S.ymd || ref;
-  const league = pillOf(route.params.league || 'all');   // round 5: Unrivaled sits under the WNBA pill
+  const side = route.params.view === 'leagues' ? 'leagues' : 'games';
+  /* round 6 AA: the address's league, else the shared choice; an address's league becomes the shared choice */
+  if (route.params.league && pillOf(route.params.league) !== pillOf(prefs.get('league'))) prefs.remember('league', pillOf(route.params.league));
+  const league = pillOf(route.params.league || prefs.get('league') || 'all');   // round 5: Unrivaled sits under the WNBA pill
+  const sideHref = (to, lk) => (to === 'leagues' ? app.href('today', { view: 'leagues', league: lk }) : lk === 'all' ? '#today' : '#today/' + lk);
+  const pickLeague = (k) => { prefs.remember('league', k); app.navigate(side === 'leagues' ? app.href('today', { view: 'leagues', league: k }) : sideHref('games', k), { replace: true }); };
+  const strip = (live) => ui.leagueStrip({ selected: league, live, mark: (k) => ui.leagueMark(k, 'strip'), onPick: pickLeague });
+  const switcher = sideSwitch(side, (to) => app.navigate(sideHref(to, league), { replace: true }));
+  if (side === 'leagues') {
+    const tq = query('today', league === 'all' ? {} : { league });   // the strip's live dots (today's answer, shared with GAMES)
+    const tm = tq.data ? todayModel(tq.data, { league }) : null;
+    const lv = tm ? gamesView(tm, {}).pills.filter((p) => p.hasLive).map((p) => p.key) : [];
+    const sec = route.params.section;
+    const hs = sec === 'recruits' && !/^ncaa/.test(league);
+    const body = hs ? hsRecruits(app) : league === 'all' ? leagueList(app, sec)
+      : leagueSide(league, sec, app, (k) => app.navigate(app.href('today', { view: 'leagues', league, section: k }), { replace: true }));
+    return html`<div class="games games--leagues">
+      <div class="games-top">${ui.topBand({ title: 'Leagues', strip: strip(lv) })}${switcher}</div>
+      <div class="stack">${body}</div></div>`;
+  }
   const q = query('today', sel === ref ? (league === 'all' ? {} : { league }) : Object.assign({ date: sel }, league === 'all' ? {} : { league }));
   const m = q.data ? todayModel(q.data, { league }) : null;
   const v = gamesView(m, { live: S.live, more: S.more });
@@ -72,8 +104,8 @@ export function view(route, app) {
 
   return html`<div class=${'games' + (S.live ? ' is-liveonly' : '')} @touchstart=${onTouchStart} @touchend=${swipe(app, sel)}>
     <div class="games-top">
-      ${ui.topBand({ title: 'Games', strip: ui.leagueStrip({ selected: league, live: v.pills.filter((p) => p.hasLive).map((p) => p.key), mark: (k) => ui.leagueMark(k, 'strip'),
-        onPick: (k) => app.navigate(k === 'all' ? '#today' : '#today/' + k, { replace: true }) }) })}
+      ${ui.topBand({ title: 'Games', strip: strip(v.pills.filter((p) => p.hasLive).map((p) => p.key)) })}
+      ${switcher}
       ${ui.dayRow({ live: { on: S.live, count: v.liveCount, onToggle: liveOn }, prev: dayOfPill(addDays(sel, -1)), day: dayOfPill(sel), next: dayOfPill(addDays(sel, 1)), onPick: (k) => pick(app, k), onCalendar: cal })}
     </div>
     <div class="stack">
