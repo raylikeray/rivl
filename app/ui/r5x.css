@@ -1,0 +1,38 @@
+/* Round 5, stream X (Ray's Sofascore feedback). Loaded last. No raw values here (tools/lint.mjs): tokens in tokens.css.
+   1. The league strip inside the top band (Games): Sofascore's sport strip.
+   2. The day row: Live and the day pill at Sofascore's 32 px, 44 px touch kept by invisible hit areas.
+   3. The stacked game row (.sr--c.sr--x): time over status, two team lines with 24 px logos, rank, one-line names,
+      the record in its own column left of the scores, a hairline between rows.
+   4. The bottom bar only on the four tab roots; it slides away on child pages.
+   5. The bar's capsule slides to a new tab (core/barcap.js draws the moving copy).
+   7. Following's header hides on a scroll down and comes back on any scroll up (core/reveal.js). */
+
+/* ---------- 1. league strip ---------- */
+.topb--strip { padding-bottom: var(--s0); }
+.ls { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: var(--ls-h); padding: var(--s0) var(--s1); }
+.ls-i { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ls-gap); min-width: var(--s0);
+  border: 0; border-radius: var(--ls-r) var(--ls-r) var(--s0) var(--s0); background: none; color: var(--ls-ink-off); cursor: pointer; }
+.ls-i[aria-selected="true"] { background: var(--ls-sel); color: var(--tb-ink); }
+.ls-i:active { opacity: var(--press); }
+.ls-m { position: relative; display: grid; place-items: center; width: var(--ls-mark); height: var(--ls-mark); flex: none; }
+.ls-m .lm { width: var(--ls-mark); height: var(--ls-mark); padding: var(--ls-mark-pad); border-radius: var(--r-round); background: var(--ls-disc); }
+.ls-m .lm img { width: var(--full); height: var(--full); object-fit: contain; }
+.ls-m .lm-tx { display: none; }   /* the name sits under the logo already; a logo that fails leaves its white disc */
+.ls-ball { width: var(--ls-mark); height: var(--ls-mark); color: currentColor; }
+.ls-live { position: absolute; top: calc(-1 * var(--ls-dot-ring)); right: calc(-1 * var(--ls-dot-ring)); width: var(--ls-dot); height: var(--ls-dot); border-radius: var(--r-round);
+  background: var(--ls-dot-c); box-shadow: 0 0 0 var(--ls-dot-ring) var(--tb-bg); }
+.ls-l { max-width: var(--full); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-ls); line-height: var(--lh-ls); font-weight: var(--w-semi); }
+.ls-i[aria-selected="true"] .ls-l { font-weight: var(--w-bold); }
+/* the band (with the strip) stays at the top with the day row under it; the band carries its own blue to the bottom */
+:root .games-top { background: var(--g5-ground); }
+
+/* ---------- 2. day row: Sofascore's 32 px pills, 44 px touch ---------- */
+:root .dr5 { padding: var(--s2) var(--margin) var(--s0); }
+:root .livep.livep--r5 { position: relative; height: var(--dsw-h); font-size: var(--t-dsw); padding: var(--s0) var(--live5-pad); }
+:root .livep.livep--r5::after { content: ""; display: block; position: absolute; inset: calc((var(--dsw-h) - var(--tap)) / 2) var(--s0); }
+:root .dsw { height: var(--dsw-h); overflow: visible; }
+:root .dsw > button { position: relative; }
+:root .dsw > button::after { content: ""; position: absolute; inset: calc((var(--dsw-h) - var(--tap)) / 2) var(--s0); }
+:root .dsw-a:first-child { border-radius: var(--r-round) var(--s0) var(--s0) var(--r-round); }
+:root .dsw-a:last-child { border-radius: var(--s0) var(--r-round) var(--r-round) var(--s0); }
+:root .dsw-l { font-size: var(--t-dsw); }

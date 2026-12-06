@@ -1,7 +1,7 @@
 /* Games tab root (#today, #today/<lk>): FotMob's Matches page for basketball (round 4).
    Top bar (RIVL wordmark, calendar, search, settings), then Sofascore's day row (round 5, stream G): the Live button and
-   one day pill with arrows (any day; the label opens the calendar; a swipe moves a day), the league pills in one
-   row, then one card per league: followed teams' games first, and in a college card My
+   one day pill with arrows (any day; the label opens the calendar; a swipe moves a day); the leagues sit in the top
+   band as Sofascore's sport strip (round 5, stream X), then one card per league: followed teams' games first, and in a college card My
    teams, Top 25 and the big conferences open with everything else behind one "More games" row. My teams and My players
    and the story circles live on the Following tab. Every string comes from app/models (today). */
 import { html, key, nothing } from '../core/html.js';
@@ -72,11 +72,11 @@ export function view(route, app) {
 
   return html`<div class=${'games' + (S.live ? ' is-liveonly' : '')} @touchstart=${onTouchStart} @touchend=${swipe(app, sel)}>
     <div class="games-top">
-      ${ui.topBand({ title: 'Games' })}
+      ${ui.topBand({ title: 'Games', strip: ui.leagueStrip({ selected: league, live: v.pills.filter((p) => p.hasLive).map((p) => p.key), mark: (k) => ui.leagueMark(k, 'strip'),
+        onPick: (k) => app.navigate(k === 'all' ? '#today' : '#today/' + k, { replace: true }) }) })}
       ${ui.dayRow({ live: { on: S.live, count: v.liveCount, onToggle: liveOn }, prev: dayOfPill(addDays(sel, -1)), day: dayOfPill(sel), next: dayOfPill(addDays(sel, 1)), onPick: (k) => pick(app, k), onCalendar: cal })}
     </div>
     <div class="stack">
-      ${v.pills.length ? ui.leaguePills(v.pills, league, (k) => app.navigate(k === 'all' ? '#today' : '#today/' + k, { replace: true })) : nothing}
       ${!m ? ui.card({ body: ui.skeleton('match', 4) }) : nothing}
       ${m && q.status === 'error' && !groups.length ? ui.card({ body: ui.failNote({ text: 'Could not load games', busy: !!q.promise, onRetry: retry }) }) : nothing}
       ${m && S.live && !groups.length && q.status !== 'error' ? noLive(v) : nothing}
