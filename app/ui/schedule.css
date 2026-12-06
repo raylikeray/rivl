@@ -207,3 +207,5 @@
 :root .tip5-t { margin: var(--s0); font-size: var(--t-body); line-height: var(--lh-body); }
 :root .tip5-b { align-self: flex-end; min-height: var(--tap); padding: var(--s0) var(--s3); color: var(--accent); font-size: var(--t-body); font-weight: var(--w-bold); }
 @media (prefers-reduced-motion: reduce) { :root .ov--tip .ov-sheet { transition: none; } }
+/* the team schedule: room after the last row so today can still reach the top with the shorter 60 px rows */
+:root .card.sch-l { border-radius: var(--g5-r); box-shadow: none; margin-bottom: var(--g5-row); }
