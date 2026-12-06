@@ -80,6 +80,7 @@ export function parse(hash) {
   if ((m = h.match(/^following\/([a-z]+)$/)) && FOLLOW_TABS.includes(m[1])) return R('following', { tab: m[1] });
   if ((m = h.match(/^article\/([a-z]+)\/([A-Za-z0-9-]+)$/))) return R('article', { league: m[1], id: m[2] });
   if (h === 'watch') return R('watch');
+  if (h === 'foryou') return R('foryou');
   if (h === 'following') return R('following');
   if (h === 'foryou') return R('foryou');
   if (h === 'search') return R('search');
@@ -130,6 +131,7 @@ export function href(route, params) {
     case 'foryou': return '#foryou';
     case 'article': return '#' + clean(['article', p.league, p.id]);
     case 'watch': return '#watch';
+    case 'foryou': return '#foryou';
     case 'following': return '#' + clean(['following', p.tab]);
     case 'search': return '#search';
     case 'game': return '#' + clean(['game', p.league, p.id, p.player ? 'p/' + p.player : p.section]);

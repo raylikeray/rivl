@@ -101,12 +101,24 @@ function tap() {
   sync();
 }
 
+/* round 6 AB: a clip tapped on For you opens here, on that clip (not at the top of the feed). cueClip(item) takes a
+   models/watch item; the next paint shows the feed with that clip on screen (put first when the feed does not hold it). */
+let CUE = null;
+export function cueClip(item) { CUE = item || null; st.league = 'all'; st.paused = false; W.items = []; }
+function cueAt(items) {
+  const c = CUE; CUE = null;
+  let i = items.findIndex((x) => x.id === c.id);
+  if (i < 0) { items.unshift(c); i = 0; }
+  return i;
+}
+
 export function view(route, app) {
   W.app = app;
   st.league = pillOf(prefs.get('league') || 'all');   // round 6 AA: one league choice for Games and Watch
   const q = query('watch', { feed: st.feed, limit: st.feed === 'forYou' ? 200 : 60 });   // For you orders the newest 200 (models/watch.js forYouOrder)
   const m = q.data ? watchModel(q.data, { seen: seenAll() }) : null;
   const items = m ? m.items.filter((i) => underPill(i.league, st.league)) : [];
+  if (CUE && m) { const at = cueAt(items); if (at >= 0) { st.active = at; requestAnimationFrame(() => { const el = pager(); if (el) el.scrollTop = at * (el.clientHeight || 1); }); } }
   if (W.items.length && items[0] && W.items[0] !== items[0] && W.items.map((i) => i.id).join() !== items.map((i) => i.id).join()) { st.active = 0; const el = pager(); if (el) el.scrollTop = 0; }
   W.items = items;
   requestAnimationFrame(sync);

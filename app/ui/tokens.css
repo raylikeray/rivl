@@ -876,3 +876,18 @@
     --lc-go: 16px;
   }
 }
+/* Round 6, stream AB: the For you tab (screens/foryou.js, ui/foryou.css), Sofascore's Never Miss grid (b.mp4 near the
+   end): tiles 92 tall in two columns 8 apart, logos 32, a 16 league mark on a soft disc, the score or tip 16.5 bold
+   over a 12 status line; a clip tile is two tiles tall; a story card spans both columns. */
+@layer tokens {
+  :root, [data-theme="light"] {
+    --fy-tile-h: 92px; --fy-gap: 8px; --fy-logo: 32px; --fy-mk: 16px; --fy-mk-disc: 22px; --fy-mid: 88px;
+    --fy-mk-bg: #F3F4F8; --fy-ab-bg: #F3F4F8;
+    --fy-c-shade: linear-gradient(180deg, rgb(0 0 0 / 0) 35%, rgb(0 0 0 / .78) 100%); --fy-c-ink: #FFFFFF; --fy-c-ink2: rgb(255 255 255 / .86);
+    --fy-c-play: 36px; --fy-c-play-bg: rgb(0 0 0 / .5); --fy-c-bg: #23252A;
+    --fy-s-w: 112px; --fy-s-h: 76px;
+  }
+  [data-theme="dark"] {
+    --fy-mk-bg: #FFFFFF; --fy-ab-bg: #26292E;
+  }
+}
