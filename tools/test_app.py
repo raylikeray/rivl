@@ -3127,14 +3127,15 @@ def r5_d(browser):
               const pills = q('.pills .pill'); const title = document.querySelector('.fw h1, .fw .fw-title, .fw [class*=title]'); const circ = document.querySelector('.fw .fw-circles');
               return { pills: pills.map(e => e.textContent.trim()), sel: pills.filter(e => e.getAttribute('aria-selected') === 'true').map(e => e.textContent.trim()), pillH: pills.length ? rc(pills[0]).height : 0,
                 above: pills.length && circ ? rc(pills[0]).bottom <= rc(circ).top + 1 : true, heads: q('.fw-sec-t, .fw-sh, h2').map(e => e.textContent.trim()),
-                teams: q('.fw-rail')[0] ? q('.fw-rail')[0].children.length : 0, days: q('.fw-cu-h').map(e => e.textContent.trim()), leagues: q('.fw-cu-day').map(d => [...d.querySelectorAll('.fw-cu-l')].map(e => e.textContent.trim())),
+                teams: q('.fw-rail')[0] ? q('.fw-rail')[0].children.length : 0, days: q('.fw-cu-h').map(e => e.textContent.trim()), leagues: q('.fw-cu-day').map(d => [...d.querySelectorAll('.fw-cu-l')].map(e => (e.querySelector('.fw-cu-ln') || e).textContent.trim())),
+                markSaid: q('.fw-cu-l .lm').filter(e => e.getAttribute('aria-hidden') !== 'true').length,
                 rows: q('.fw-cu .mr').length, dayGap: q('.fw-cu-day').length > 1 ? rc(q('.fw-cu-day')[1]).top - rc(q('.fw-cu-day')[0]).bottom : 99, headPx: q('.fw-cu-h').length ? parseFloat(getComputedStyle(q('.fw-cu-h')[0]).fontSize) : 0,
                 marks: q('.fw-cu-l .logo').length, note: q('.fw-note').map(e => e.textContent.trim()), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()"""
             F = page.evaluate(FW)
             check(F['pills'] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'] and F['sel'] == ['All'] and F['above'] and F['pillH'] >= 28, '%s Following: league pills under the title, above the circles, no Unrivaled pill (%s)' % (t, F['pills']))
             check(len(F['days']) >= 2 and F['days'][0].startswith('Today · ') and F['dayGap'] >= 8 and F['headPx'] >= 16, '%s Coming up: each day its own card under a strong day line (%s)' % (t, F['days']))
             order = ['NBA', 'WNBA', "Men's college", "Women's college", 'Unrivaled']
-            check(all(ls and ls == sorted(ls, key=order.index) for ls in F['leagues']) and F['marks'] == sum(len(x) for x in F['leagues']) and F['rows'] >= 3, '%s Coming up: games under a league row with its logo, in the Games order (%s)' % (t, F['leagues']))
+            check(all(ls and ls == sorted(ls, key=order.index) for ls in F['leagues']) and F['marks'] == sum(len(x) for x in F['leagues']) and F['rows'] >= 3 and F['markSaid'] == 0, '%s Coming up: games under a league row with its logo (hidden from screen readers), in the Games order (%s)' % (t, F['leagues']))
             all_teams = F['teams']
             page.click('.fw .pills .pill >> text=WNBA')
             page.wait_for_timeout(150)
