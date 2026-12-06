@@ -15,8 +15,9 @@
 
 @layer tokens {
   :root {
-    /* Type: the phone's system font (SF Pro on iPhone, Roboto on Samsung), as FotMob. */
-    --font-text: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    /* Type: Barlow (Ray's pick, round 5), loaded from Google Fonts in index.html; the phone's system font is the fallback.
+       Barlow's cap height is about 0.70 of its size (Roboto 0.711), so the measured Sofascore px sizes stay as they are. */
+    --font-text: "Barlow", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --font-num: var(--font-text);
 
     --t-large: 2.125rem;  --lh-large: 2.5625rem;  /* 34 / 41  large page title (News, Search) */
