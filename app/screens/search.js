@@ -219,10 +219,11 @@ function panel(onBack) {
 }
 
 /** openSearch(): Search as a sheet over the page it was opened from. Back, Escape, the arrow and a tap outside close it;
-    a result opens its page (the router closes the sheet on the way). Opens with an empty field. */
-export function openSearch() {
+    a result opens its page (the router closes the sheet on the way). Opens with an empty field. Round 5 (stream H):
+    {chip} opens it on that chip (Following's Add cells: 'teams', 'players', 'leagues'). */
+export function openSearch({ chip = 'all' } = {}) {
   if (S.sheet) return S.sheet;
-  clearTimeout(S.timer); S.typed = ''; S.asked = ''; S.chip = 'all';
+  clearTimeout(S.timer); S.typed = ''; S.asked = ''; S.chip = CHIPS.some((c) => c.key === chip) ? chip : 'all';
   const host = document.createElement('div');
   host.className = 'ss';
   document.body.append(host);

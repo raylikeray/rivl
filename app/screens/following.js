@@ -1,84 +1,55 @@
-/* Following tab (#following), round 4 mockup section 6. Everything personal in one place, in this order: the story
-   circles (video only, nothing when there are none), My teams
-   (each with its live or next game), My players (large photos, the last game line), Coming up (the next games of my
-   teams, by date), Stories (about my teams and players), Injuries (my teams), with Edit at the top (reorder, remove)
-   and an empty state that helps add teams and players.
-   Model: models/following.js. Data: RV.today() (all leagues), the news feed (screens/news.js defines it), RV.injuries().
-   Writes go through core/follows.js. Works as a tab root and as a child page (no Back control: the bottom bar is there). */
+/* Following tab (#following), round 5 stream H: Sofascore's Favorites. The title with Search and Settings, then the tab
+   row Games, Teams, Players, Leagues (swipe between them: core/swipe.js, as every in-page tab row), then the league
+   pills (All, NBA, WNBA, NCAAM, NCAAW; Unrivaled under WNBA) that filter the tab in view.
+     Games:   the story circles, then one list of the followed teams' games by day, this season, past above and coming
+              below; it opens at today (else the next day with a game) and a floating Today pill brings it back.
+     Teams:   the followed teams in a two-column grid (filled star unfollows), the Add cell (Search on Teams), then
+              Popular teams with outlined stars. Edit (on the section title) moves a team earlier or later.
+     Players: the same with photos; Popular players are the points leaders.
+     Leagues: the followed leagues, Add, then All leagues with stars (core/follows.js followedLeagues).
+   Stories and injuries about follows live on News now (For you, screens/news.js).
+   Model: models/following.js. Data: RV.today(), RV.team() per followed team (its season schedule), RV.standings() and
+   RV.leaders() for the Popular lists, the story circles. Writes go through core/follows.js. */
 import { html, key, nothing } from '../core/html.js';
-import { query, refresh } from '../core/data.js';
+import { query } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
 import * as follows from '../core/follows.js';
-import { hidden } from '../core/spoiler.js';
 import { following as followingModel, moved } from '../models/following.js';
-import { newsModel } from './news.js';
-import { openSheet } from '../ui/overlay.js';
 import { storyCircles } from '../models/watch.js';
 import { openStory } from './watch.js';
 
 export const title = 'Following';
 
-const S = { allStories: false, allInjuries: false, league: 'all' };   // league: the pill picked, kept while the app is open
-const STORIES = 3, INJURIES = 5;
-const plural = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
+const TABS = [{ key: 'games', label: 'Games' }, { key: 'teams', label: 'Teams' }, { key: 'players', label: 'Players' }, { key: 'leagues', label: 'Leagues' }];
+const MAX_TEAMS = 16;   // schedules asked for at most (each is one cached team answer)
+/* kept while the app is open: the tab, the pill, the grid in Edit, whether the Games list still has to open at today,
+   and the Today pill (shown, and which way today lies) */
+const S = { tab: 'games', league: 'all', edit: null, anchor: true, hold: false, at: 0, pill: { show: false, up: true } };
 const allFollows = () => (window.RV && window.RV.follows ? window.RV.follows.all() : { teams: [], players: [], clubs: [] });
+const V = 'main > section:not([hidden]) ';
+let APP = null;
 
 /* one model per set of answers (the screen repaints often; the model is pure) */
-let memo = { key: null, model: null };
+let memo = { sig: null, model: null };
+const known = {};   // teams seen in a Popular list: one followed from there is named in the grid before its answer loads
 function modelOf(input) {
-  const f = JSON.stringify(input.follows);
-  if (memo.today !== input.today || memo.news !== input.news || memo.injuries !== input.injuries || memo.clubs !== input.clubs || memo.f !== f || memo.league !== S.league) {
-    memo = { today: input.today, news: input.news, injuries: input.injuries, clubs: input.clubs, f, league: S.league, model: followingModel(input, { league: S.league }) };
-  }
+  input.known = known;
+  const sig = [input.today, input.clubs, Object.keys(known).length, JSON.stringify(input.follows), input.leagues.join(), S.league,
+    ...Object.values(input.schedules), ...Object.values(input.standings), ...Object.values(input.leaders)];
+  if (!memo.sig || memo.sig.length !== sig.length || sig.some((x, i) => x !== memo.sig[i])) memo = { sig, model: followingModel(input, { league: S.league }) };
   return memo.model;
 }
 
-/* ---------- Edit: reorder and remove ---------- */
-/* Teams are kept per league and players in one list (core/follows.js); a row moves past its neighbours of the same
-   league, the order RV lists follows in. */
-function neighbours(list, r) { return list.filter((x) => x.league === r.league && (x.kind || 'p') === (r.kind || 'p')); }
-function canMove(m, r, kind, by) {
-  if (r.kind === 'club') return false;
-  const same = neighbours(kind === 'team' ? m.edit.teams : m.edit.players, r); const i = same.findIndex((x) => x.key === r.key);
-  return i + by >= 0 && i + by < same.length;
-}
-function move(m, r, kind, by) {
-  if (!canMove(m, r, kind, by)) return;
-  const same = neighbours(kind === 'team' ? m.edit.teams : m.edit.players, r);
-  const ids = moved(same.map((x) => x.id), r.id, by);
-  if (kind === 'team') follows.reorderTeams(r.league, ids); else follows.reorderPlayers(r.league, ids);
-}
-function remove(r) {
-  const x = r.remove;
-  if (x.kind === 'team') follows.toggleTeam(x.league, x.id);
-  else if (x.kind === 'player') follows.togglePlayer({ lk: x.league, id: x.id });
-  else if (x.kind === 'club') follows.toggleClub(x.id);
-}
-let sheet = null;
-function edit(app, current) {
-  if (sheet && !sheet.closed) return;
-  const paint = () => {
-    const m = current();
-    return ui.editSheet({ teams: m.edit.teams, players: m.edit.players, canMove: (r, kind, by) => canMove(m, r, kind, by),
-      onMove: (r, kind, by) => { move(m, r, kind, by); sheet.update(); }, onRemove: (r) => { remove(r); sheet.update(); }, onDone: () => sheet.close() });
-  };
-  sheet = openSheet(paint, { label: 'Edit following' });
-}
-
-/* ---------- story circles (video only), under the title; moved here from Games ---------- */
+/* ---------- story circles (video only), at the top of Games ---------- */
 function readSeen() { try { return JSON.parse(localStorage.getItem('hw:v5:storyseen') || '{}') || {}; } catch (e) { return {}; } }
-/* team names kept in follows storage (each followed player's snapshot names his team), for a story circle whose team
-   name has not loaded yet: 'lk:id' -> short name */
 function teamNames() {
   const o = {};
   follows.players().forEach((p) => { if (p && p.lk && p.teamId && p.team) o[p.lk + ':' + p.teamId] = p.team; });
   return o;
 }
-/* nothing at all when there are no circles (no title, no gap) */
 function circleRow(app, league = 'all') {
   const st = query('stories').data; const w = query('watch').data;
   const every = st || w ? storyCircles(st || {}, { watch: w, seen: readSeen(), teamNames: teamNames() }).circles : [];
-  /* a league pill keeps that league's circles (Unrivaled counts under WNBA) */
   const circles = league === 'all' ? every : every.filter((c) => (c.league === 'unrivaled' ? 'wnba' : c.league) === league);
   if (!circles.length) return nothing;
   return html`<div class="fw-circles">${ui.strip(circles.map((c, i) => key(c.key, ui.storyCircle({ name: c.kind === 'player' ? c.short.split(' ').slice(-1)[0] : c.short, unseen: c.unseen,
@@ -87,67 +58,144 @@ function circleRow(app, league = 'all') {
     team: { logo: c.image, color: c.color }, mark: c.kind === 'league' ? ui.leagueMark(c.league, 'band') : null }))), 'Story circles')}</div>`;
 }
 
-/* ---------- sections ---------- */
-function teamTile(t) {
-  const hid = (t.state === 'live' || t.state === 'last') && t.gameId && hidden(t.gameId);
-  return ui.followTeamTile({ team: t.team, record: t.recordText, live: t.state === 'live', href: t.href, game: t.gameId, label: t.label,
-    left: hid && t.state === 'last' ? 'Last game' : t.lineLeft, right: hid ? ui.showScore(t.gameId, { short: true }) : t.lineRight });
+/* ---------- Games: open at today, and the Today pill ---------- */
+function dayEl(m) { return m && m.games.anchor ? document.querySelector(V + `.fw-day[data-day="${m.games.anchor}"]`) : null; }
+/* the tab row's height: where it sits once it sticks at the top */
+function barBottom() { const b = document.querySelector(V + '.fw-bar'); return b ? b.offsetHeight : 0; }
+const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return true; } };
+function toToday(m, smooth) {
+  const el = dayEl(m); if (!el) return false;
+  const y = el.getBoundingClientRect().top + scrollY - barBottom();
+  window.scrollTo({ top: Math.max(0, y), behavior: smooth && !reduced() ? 'smooth' : 'instant' });
+  return true;
 }
-function playerCard(p) {
-  const hid = (p.state === 'live' || p.state === 'last') && p.gameId && hidden(p.gameId);
-  return ui.followPlayerCard({ player: p.player, team: p.team, number: p.numberText, sub: p.sub, live: p.live, href: p.href, game: p.gameId,
-    line: hid ? (p.live ? 'Live' : 'Last game') : p.line, when: hid ? null : p.lineWhen, extra: hid ? ui.showScore(p.gameId, { short: true }) : null });
+let lastModel = null;
+function checkPill() {
+  const m = lastModel;
+  const on = document.documentElement.dataset.page === 'following' && S.tab === 'games' && m && !m.empty;
+  let show = false, up = true;
+  if (on) {
+    const el = dayEl(m);
+    if (el) { const r = el.getBoundingClientRect(); const top = barBottom(); const h = r.top < top - 8 ? 'above' : r.top > innerHeight - 40 ? 'below' : null; show = !!h; up = h === 'above'; }
+  }
+  if (show !== S.pill.show || up !== S.pill.up) { S.pill = { show, up }; if (APP) APP.update(); }
+}
+let wired = false;
+function wire() {
+  if (wired) return; wired = true;
+  let ticking = false;
+  window.addEventListener('scroll', () => { if (ticking) return; ticking = true; requestAnimationFrame(() => { ticking = false; checkPill(); }); }, { passive: true });
+  /* the list stays opened at today while what sits above it loads (the story circles), until the person scrolls */
+  const letGo = () => { S.hold = false; };
+  ['touchstart', 'wheel', 'keydown', 'pointerdown'].forEach((t) => window.addEventListener(t, letGo, { passive: true, capture: true }));
+}
+/* after a paint: open the list at today once its games are in (and again after a pill or a tab pick) */
+function afterPaint(m) {
+  requestAnimationFrame(() => setTimeout(() => {
+    if (document.documentElement.dataset.page !== 'following' || S.tab !== 'games') return;
+    /* held: still where it was put (content that loaded above pushed today down), so it is put back; a scroll since lets go */
+    if (S.hold && Math.abs(scrollY - S.at) > 2) S.hold = false;
+    if ((S.anchor || S.hold) && !m.games.loading && toToday(m, false)) { S.anchor = false; S.hold = true; S.at = scrollY; }
+    checkPill();
+  }, 0));
+}
+
+/* ---------- grids: unfollow, reorder ---------- */
+function unfollow(kind, it) {
+  if (kind === 'team') { if (it.kind === 'club') follows.toggleClub(it.id); else follows.toggleTeam(it.league, it.id); }
+  else if (kind === 'player') follows.togglePlayer({ lk: it.league, id: it.id });
+  else follows.toggleLeague(it.key);
+}
+/* teams are kept per league and players in one list per league (core/follows.js): a tile moves past its neighbours of
+   the same league; clubs and leagues keep their order */
+function sameLeague(items, it) { return items.filter((x) => x.league === it.league && x.kind !== 'club'); }
+function canMove(items, it, by) {
+  if (it.kind === 'club') return false;
+  const same = sameLeague(items, it); const i = same.findIndex((x) => x.key === it.key);
+  return i + by >= 0 && i + by < same.length;
+}
+function move(kind, items, it, by) {
+  if (!canMove(items, it, by)) return;
+  const ids = moved(sameLeague(items, it).map((x) => x.id), it.id, by);
+  if (kind === 'team') follows.reorderTeams(it.league, ids); else follows.reorderPlayers(it.league, ids);
+}
+const search = (chip) => import('./search.js').then((s) => s.openSearch({ chip })).catch((err) => console.error('[rivl] search did not open:', err));
+
+function gridTab(app, kind, part, { title: t, add, popular, popularTitle }) {
+  const items = part.items;
+  const movable = kind !== 'league' && items.filter((x) => x.kind !== 'club').length > 1;
+  const editing = S.edit === kind && movable;
+  const cells = [
+    ...items.map((it) => key(it.key, ui.favTile({ kind, item: it, onStar: () => unfollow(kind, it),
+      edit: editing && it.kind !== 'club' ? { canMove: (by) => canMove(items, it, by), onMove: (by) => move(kind, items, it, by) } : null }))),
+    key('add', ui.addTile({ aria: add.aria, onClick: () => search(add.chip) })),
+  ];
+  return html`${ui.followingSection(t, movable ? { action: { label: editing ? 'Done' : 'Edit', onClick: () => { S.edit = editing ? null : kind; app.update(); } } } : {})}
+    ${ui.favGrid(cells, t)}
+    ${popular.length ? html`${ui.followingSection(popularTitle)}
+      <section class="card fw-pop" aria-label=${popularTitle}>${popular.map((it) => key(it.key, ui.favRow({ kind, item: it, on: !!it.on, onStar: it.onStar })))}</section>` : nothing}`;
+}
+
+function gamesTab(app, m) {
+  const f = allFollows();
+  if (!(f.teams || []).length) {
+    return html`${circleRow(app, m.league)}${ui.card({ body: html`<p class="fw-note">Follow a team and its games of the season show here, by day.</p>
+      <div class="fw-none-b"><button type="button" class="fw-btn" @click=${() => search('teams')}>Find teams</button></div>` })}`;
+  }
+  const days = m.games.days;
+  const body = days.length ? ui.fwDays({ days })
+    : m.games.loading ? ui.card({ body: ui.skeleton('list', 4) })
+    : ui.card({ body: html`<p class="fw-note">${m.league === 'all' ? 'No games on the schedules of your teams this season.' : 'No games of your teams in this league.'}</p>` });
+  return html`${circleRow(app, m.league)}${body}
+    <div class="fw-today-w" ?hidden=${!S.pill.show}>${ui.followTodayPill({ up: S.pill.up, onClick: () => { toToday(m, true); } })}</div>`;
 }
 
 export function view(route, app) {
+  APP = app; wire();
   const f = allFollows();
+  const lfol = follows.followedLeagues();
   const tq = query('today', {});
-  const nq = query('newsFeed');
-  const iq = query('injuries', {});
   const uq = (f.clubs || []).length ? query('unrivaled') : null;
-  const input = { today: tq.data || null, follows: f, news: nq.data && nq.data.feeds ? newsModel(nq.data) : null, injuries: iq.data || null, clubs: uq && uq.data ? uq.data.clubs || null : null };
-  const m = modelOf(input);
-  const current = () => modelOf(Object.assign({}, input, { follows: allFollows() }));
+  /* each followed team's season (the Games list, and the name of a team that does not play today) */
+  const schedules = {};
+  (f.teams || []).slice(0, MAX_TEAMS).forEach((t) => { const q = query('team', t.league, t.id); if (q.data) schedules[t.league + ':' + t.id] = q.data; });
+  /* the Popular lists, only on their tab and only for the leagues in view */
+  const standings = {}, leaders = {};
+  const lks = ['nba', 'wnba', 'ncaam', 'ncaaw'].filter((lk) => S.league === 'all' || lk === S.league);
+  if (S.tab === 'teams') lks.forEach((lk) => { const q = query('standings', lk); if (q.data) standings[lk] = q.data; });
+  if (S.tab === 'players') lks.forEach((lk) => { const q = query('leaders', lk); if (q.data) leaders[lk] = q.data; });
+  const m = modelOf({ today: tq.data || null, follows: f, leagues: lfol, clubs: uq && uq.data ? uq.data.clubs || null : null, schedules, standings, leaders });
+  lastModel = m;
+  m.teams.popular.forEach((it) => { if (!known[it.key]) known[it.key] = it.team; });
+
   const top = html`<header class="fw-top"><span class="nav-act">${ui.iconButton({ icon: 'find', label: 'Search', href: '#search' })}${ui.iconButton({ icon: 'gear', label: 'Settings', href: '#settings' })}</span></header>`;
+  /* a new tab starts at its top (the tab row stays where it sticks); Games opens at today again */
+  const pick = (k) => {
+    if (k === S.tab) return; S.tab = k; S.edit = null; S.hold = false; S.pill = { show: false, up: true };
+    if (k === 'games') S.anchor = true;
+    else { const t = document.querySelector(V + '.fw-lt'); const stick = t ? t.getBoundingClientRect().bottom + scrollY : 0; if (scrollY > stick) window.scrollTo({ top: stick, behavior: 'instant' }); }
+    app.update();
+  };
+  const pills = ui.leaguePills(m.pills, m.league, (k) => { S.league = k; S.anchor = true; app.update(); });
 
-  if (m.empty) {
-    return html`<div class="fw fw--empty">${top}${ui.followingTitle({})}${circleRow(app)}${ui.followEmpty({})}</div>`;
+  let body;
+  if (S.tab === 'teams') {
+    body = gridTab(app, 'team', m.teams, { title: 'My teams', add: { chip: 'teams', aria: 'Add teams' }, popularTitle: 'Popular teams',
+      popular: m.teams.popular.map((it) => Object.assign({}, it, { onStar: () => follows.toggleTeam(it.league, it.id) })) });
+  } else if (S.tab === 'players') {
+    body = gridTab(app, 'player', m.players, { title: 'My players', add: { chip: 'players', aria: 'Add players' }, popularTitle: 'Popular players',
+      popular: m.players.popular.map((it) => Object.assign({}, it, { onStar: () => follows.togglePlayer(it.snap) })) });
+  } else if (S.tab === 'leagues') {
+    body = gridTab(app, 'league', m.leagues, { title: 'My leagues', add: { chip: 'leagues', aria: 'Add leagues' }, popularTitle: 'All leagues',
+      popular: m.leagues.all.map((it) => Object.assign({}, it, { on: it.followed, onStar: () => follows.toggleLeague(it.key) })) });
+  } else {
+    body = gamesTab(app, m);
+    afterPaint(m);
   }
-  const loading = !tq.data;
-  const failed = !tq.data && tq.status === 'error';
-  const stories = S.allStories ? m.stories.slice(0, 20) : m.stories.slice(0, STORIES);
-  const inj = m.injuries || [];
-  /* league pills (round 5): only leagues with a follow, plus All; no row when the follows sit in one league. A picked
-     league hides the sections it has nothing for. */
-  const filtered = m.league !== 'all';
-  const pills = m.pills.length ? ui.leaguePills(m.pills.filter((p) => p.key !== 'unrivaled'), m.league, (k) => { S.league = k; S.allStories = false; S.allInjuries = false; app.update(); }) : nothing;
-  const noTeams = filtered && !m.counts.teams, noPlayers = filtered && !m.counts.players;
-  const none = noTeams && noPlayers ? ui.card({ body: html`<p class="fw-note">Nothing followed in this league yet. <a class="fw-st-a" href="#search">Find teams</a></p>` }) : nothing;
-  const injRows = S.allInjuries ? inj : inj.slice(0, INJURIES);
-  return html`<div class="fw">${top}
-    ${ui.followingTitle({ onEdit: () => edit(app, current) })}
-    ${pills}
-    ${circleRow(app, m.league)}
-    ${none}
-
-    ${noTeams ? nothing : ui.followingSection('My teams', { aside: plural(m.counts.teams, 'team') })}
-    ${failed ? ui.card({ body: ui.failNote({ text: 'Could not load your teams', busy: !!tq.promise, onRetry: () => { refresh((e) => e.fn === 'today'); app.update(); } }) })
-      : loading ? ui.card({ body: ui.skeleton('list', 2) })
-      : m.teams.length ? ui.followRail(m.teams.map((t) => key(t.key, teamTile(t))), 'My teams')
-      : noTeams ? nothing : ui.card({ body: html`<p class="fw-note">No teams yet. <a class="fw-st-a" href="#search">Find teams</a></p>` })}
-
-    ${noPlayers ? nothing : ui.followingSection('My players', { aside: plural(m.counts.players, 'player') })}
-    ${noPlayers ? nothing : loading && !failed ? ui.card({ body: ui.skeleton('list', 2) })
-      : m.players.length ? ui.followRail(m.players.map((p) => key(p.key, playerCard(p))), 'My players')
-      : ui.card({ body: html`<p class="fw-note">No players yet. <a class="fw-st-a" href="#search">Find players</a></p>` })}
-
-    ${m.comingUp.length ? html`${ui.followingSection('Coming up')}${ui.followComingUp({ days: m.comingUp })}` : nothing}
-
-    ${stories.length ? html`${ui.followingSection('Stories', m.stories.length > STORIES ? { action: { label: S.allStories ? 'Show less' : 'See all', onClick: () => { S.allStories = !S.allStories; app.update(); } } } : {})}
-      <section class="card" aria-label="Stories">${stories.map((s) => key(s.id, ui.followStory({ headline: s.headline, image: s.image, team: s.team, tag: s.tagText, when: s.whenText, href: s.href })))}</section>` : nothing}
-
-    ${injRows.length ? html`${ui.followingSection('Injuries on my teams')}
-      <section class="card" aria-label="Injuries on my teams">${injRows.map((i) => key(i.key, ui.followInjury({ player: i.player, team: i.team, detail: i.detail, status: i.statusText, severe: i.severe, ret: i.returnText, href: i.href })))}
-        ${inj.length > INJURIES ? html`<button type="button" class="fw-more" @click=${() => { S.allInjuries = !S.allInjuries; app.update(); }}>${S.allInjuries ? 'Show less' : 'Show all ' + inj.length}</button>` : nothing}</section>` : nothing}
+  return html`<div class="fw" data-fw-tab=${S.tab}>${top}
+    ${ui.followingTitle({})}
+    <div class="fw-bar">${ui.tabRow(TABS, S.tab, { onPick: pick, label: 'Following sections' })}</div>
+    <div class="fw-pills">${pills}</div>
+    <div class="fw-body">${body}</div>
   </div>`;
 }

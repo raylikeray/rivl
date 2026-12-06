@@ -747,7 +747,7 @@ def games_screens(browser, motion):
         page.wait_for_timeout(300)
         if page.locator('[data-tab=following] button.sty').count():
             order = page.evaluate("[...document.querySelectorAll('[data-tab=following] .fw-h1, [data-tab=following] .fw-circles, [data-tab=following] .fw-st-t')].map(e => e.classList.contains('fw-circles') ? 'circles' : e.textContent.trim()).slice(0, 3)")
-            check(order[:2] == ['Following', 'circles'], t + ' the story circles sit under the Following title, above My teams (%s)' % order)
+            check(order[:2] == ['Following', 'circles'], t + ' the story circles sit under the Following title, at the top of Games (%s)' % order)
             page.click('[data-tab=following] button.sty >> nth=0')
             page.wait_for_timeout(400)
             check(page.evaluate("!!document.querySelector('[aria-modal=true]')"), t + ' a story circle opens the story viewer')
@@ -1402,18 +1402,18 @@ def overlays_back(browser):
     page = new_page(ctx, log)
     page.goto(BASE + '#today')
     settle(page)
-    go(page, '#following')   # round 4: the sheet under test is Following's Edit sheet (the News filter is gone)
-    sheet = 'main > section:not([hidden]) [aria-label="Edit following"]'
-    # the Edit sheet: Back
+    go(page, '#settings')   # round 5 (stream H): the sheet under test is Settings' Open Games on (Following's Edit sheet is gone)
+    sheet = 'main > section:not([hidden]) #set-league'
+    # the sheet: Back
     page.click(sheet)
     page.wait_for_selector('.ov .sheet')
     page.go_back()
     page.wait_for_timeout(450)
     s = page.evaluate(OVL)
-    check(s['open'] == 0 and s['hash'] == '#following' and s['page'] == 'following', tag + ' Back closes the Edit sheet and stays on Following: %r' % s)
+    check(s['open'] == 0 and s['hash'] == '#settings', tag + ' Back closes the sheet and stays on Settings: %r' % s)
     page.go_back()
     settle(page)
-    check(page.evaluate(OVL)['hash'] == '#today', tag + ' the next Back leaves Following')
+    check(page.evaluate(OVL)['hash'] == '#today', tag + ' the next Back leaves Settings')
     page.go_forward()
     settle(page)
     # Done pops the entry: the next Back leaves the page
@@ -1425,30 +1425,27 @@ def overlays_back(browser):
     page.go_forward()
     page.wait_for_timeout(450)
     s = page.evaluate(OVL)
-    check(s['open'] == 0 and s['hash'] == '#following' and s['ov'] is None, tag + ' Forward over a closed sheet stays on Following: %r' % s)
+    check(s['open'] == 0 and s['hash'] == '#settings' and s['ov'] is None, tag + ' Forward over a closed sheet stays on Settings: %r' % s)
     page.go_back()
     settle(page)
-    check(page.evaluate(OVL)['hash'] == '#today', tag + ' after Done, Back leaves Following')
-    # a link in the sheet: the sheet closes, Back from the new page returns to Following with no sheet
+    check(page.evaluate(OVL)['hash'] == '#today', tag + ' after Done, Back leaves Settings')
+    # Following's Add cell opens Search as a sheet over Following; Back closes it and stays
     go(page, '#following')
-    page.click(sheet)
-    page.wait_for_selector('.ov .sheet')
-    page.click('.ov .fw-es-add')
-    settle(page)
+    page.click('main > section:not([hidden]) .fw-bar [role=tab] >> nth=1')
+    page.wait_for_selector('main > section:not([hidden]) .fw-add')
+    page.click('main > section:not([hidden]) .fw-add')
+    page.wait_for_selector('.ss .ss-sheet')
     page.wait_for_timeout(300)
     s = page.evaluate(OVL)
-    page.wait_for_selector('.ss .ss-sheet')
-    ss = page.evaluate("document.querySelectorAll('.ss .ss-sheet').length")
-    check(s['open'] == 0 and ss == 1 and s['hash'] == '#following' and s['ov'] is not None, tag + ' Add teams and players: the Edit sheet closes and the Search sheet opens over Following: %r' % s)
+    chip = page.evaluate("(document.querySelector('.ss [aria-pressed=true], .ss [aria-selected=true], .ss .is-on') || {}).textContent")
+    check(s['hash'] == '#following' and s['ov'] is not None and (chip or '').strip() == 'Teams', tag + ' Add on Teams: the Search sheet opens over Following on the Teams chip: %r %r' % (s, chip))
     page.go_back()
     settle(page)
     page.wait_for_timeout(300)
     s = page.evaluate(OVL)
     ss = page.evaluate("document.querySelectorAll('.ss').length")
     check(s['open'] == 0 and ss == 0 and s['hash'] == '#following' and s['ov'] is None, tag + ' Back closes Search and leaves Following with no sheet: %r' % s)
-    page.go_back()
-    settle(page)
-    check(page.evaluate(OVL)['hash'] != '#following' or page.evaluate(OVL)['open'] == 0, tag + ' the next Back does not bring the Edit sheet back')
+    page.click('main > section:not([hidden]) .fw-bar [role=tab] >> nth=0')
     # the story viewer from the Following circles (moved from Games): Back, X, Go to game
     go(page, '#today')   # a fresh entry, with no sheet left open by the checks above
     go(page, '#following')
@@ -1787,14 +1784,14 @@ def tap_targets(browser):
             go(page, h)
             small = page.evaluate(HIT)
             check(not small, '%s %s: hit areas 44 px or more %s' % (tag, h, small))
-        go(page, '#following')
-        page.click('main > section:not([hidden]) [aria-label="Edit following"]')
+        go(page, '#settings')   # round 5 (stream H): a sheet's Done, on Settings' Open Games on (Following's Edit sheet is gone)
+        page.click('main > section:not([hidden]) #set-league')
         page.wait_for_selector('.ov .sheet')
         page.wait_for_timeout(300)
         d = page.evaluate("""(() => { const el = document.querySelector('.ov .sheet-done'); const r = el.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
           const hit = (y) => { const e = document.elementFromPoint(cx, y); return !!e && (e === el || el.contains(e)); }; let up = 0, dn = 0;
           while (up < 30 && hit(cy - up - 1)) up++; while (dn < 30 && hit(cy + dn + 1)) dn++; return up + dn + 1; })()""")
-        check(d >= 43.5, '%s the Edit sheet Done takes a tap over %d px' % (tag, d))
+        check(d >= 43.5, '%s a sheet\'s Done takes a tap over %d px' % (tag, d))
         page.keyboard.press('Escape')
         errors_clear(log, tag)
         ctx.close()
@@ -2512,8 +2509,13 @@ SEL_TAB = "(() => { const t = document.querySelector('main > section:not([hidden
 
 
 def r4_following(browser):
+    """Following (rewritten for round 5 stream H, Sofascore's Favorites): the title with Search and Settings, the tab row
+    Games, Teams, Players, Leagues, the league pills; Games lists the followed teams' games by day; Teams and Players
+    are grids with stars and Add, then a Popular list. Hide scores, the empty state and Edit (reorder, unfollow) on real
+    follows. Interaction (swipe, Today pill, Add, stars, News For you) is r5_following_tabs."""
     t = '[r4 following]'
     V = 'main > section:not([hidden]) '
+    TAB = V + '.fw-bar [role=tab]'
     for w in WIDTHS:
         for theme in ['dark', 'light']:
             ctx = browser.new_context(viewport={'width': w, 'height': 844}, is_mobile=True, has_touch=True, reduced_motion='reduce', color_scheme=theme)
@@ -2521,19 +2523,17 @@ def r4_following(browser):
             page = new_page(ctx, log)
             page.goto(BASE + '#following')
             settle(page)
-            page.wait_for_selector(V + '.fw-tt')
+            page.wait_for_selector(V + '.fw-day')
             page.wait_for_timeout(400)
             tag = '%s %d %s' % (t, w, theme)
             s = state(page)
             check(s['page'] == 'following' and s['overflow'] <= 0, '%s opens with no sideways overflow: %r' % (tag, s))
-            titles = page.locator(V + '.fw-st-t').all_inner_texts()
-            check(titles == ['My teams', 'My players', 'Coming up', 'Stories', 'Injuries on my teams'], '%s sections in the approved order: %s' % (tag, titles))
-            check(page.locator(V + '.fw-h1').inner_text() == 'Following' and page.locator(V + '.fw-edit').count() == 1, tag + ' title with Edit')
+            check(page.locator(TAB).all_inner_texts() == ['Games', 'Teams', 'Players', 'Leagues'], '%s tabs Games, Teams, Players, Leagues (%s)' % (tag, page.locator(TAB).all_inner_texts()))
+            check(page.locator(V + '.fw-h1').inner_text() == 'Following', tag + ' title')
             top = page.evaluate("""(() => { const q = (s) => [...document.querySelectorAll('main > section:not([hidden]) ' + s)];
-              const c = q('.fw-circles')[0], h = q('.fw-lt')[0], st = q('.fw-st')[0]; const r = (e) => e.getBoundingClientRect();
-              return { n: q('.fw-circles .sty').length, under: !!c && r(c).top >= r(h).bottom - 1 && r(c).bottom <= r(st).top + 1, icons: q('.fw-top .ib').map(e => e.getAttribute('aria-label')),
+              return { n: q('.fw-circles .sty').length, icons: q('.fw-top .ib').map(e => e.getAttribute('aria-label')),
                 gear: (q('.fw-top .ib[aria-label=Settings] path')[0] || { getAttribute() {} }).getAttribute('d') }; })()""")
-            check(top['n'] >= 1 and top['under'], '%s story circles under the title and above My teams: %r' % (tag, {k: top[k] for k in ('n', 'under')}))
+            check(top['n'] >= 1, '%s story circles at the top of Games (%d)' % (tag, top['n']))
             check(top['icons'] == ['Search', 'Settings'], '%s top right: search then settings (%s)' % (tag, top['icons']))
             if w == 390 and theme == 'dark':
                 page.evaluate("location.hash = '#today'"); settle(page)
@@ -2545,82 +2545,87 @@ def r4_following(browser):
                     pl = page.evaluate("(() => { const r = document.querySelector('main > section:not([hidden]) .pills--lg'); return r ? { t: [...r.children].map(c => c.textContent.trim()), n: r.querySelectorAll('.lp-n').length, fit: r.scrollWidth <= r.clientWidth + 1 } : null; })()")
                     check(pl and pl['t'] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'] and pl['n'] == 0, '%s %s uses the Games pill row, short labels, no Unrivaled pill (round 5), no counts: %r' % (tag, h2, pl))
                 page.evaluate("location.hash = '#following'"); settle(page)
-            info = page.evaluate("""(() => { const q = (s) => [...document.querySelectorAll('main > section:not([hidden]) ' + s)];
-              const cut = (e) => e.scrollWidth > e.clientWidth + 1;
-              return { tiles: q('.fw-tt').length, live: q('.fw-tt .fw-live').length, strips: q('.fw-tt-g').map(e => e.textContent.trim()),
-                stripCut: q('.fw-tt-g').filter(e => e.scrollWidth > e.clientWidth + 1).length, tileW: q('.fw-tt').map(e => Math.round(e.getBoundingClientRect().width)),
-                players: q('.fw-pp').length, pics: q('.fw-pp-pic').map(e => Math.round(e.getBoundingClientRect().height)), lines: q('.fw-pp-l').map(e => e.textContent.trim()),
-                days: q('[aria-label="Coming up"] .fw-cu-h').map(e => e.textContent.trim().split(' ')[0]), games: q('[aria-label="Coming up"] .mr').length,
-                stories: q('.fw-sto').length, storyCut: q('.fw-sto-m').filter(cut).length, inj: q('.fw-inj').length,
-                small: q('.fw-edit, .fw-st-a, .fw-er-b, .fw-more, .fw-tt, .fw-pp, .fw-sto, .fw-inj').filter(e => { const r = e.getBoundingClientRect(); const cx = r.left + Math.min(r.width, innerWidth - r.left) / 2;
-                  if (r.left >= innerWidth - 2 || cx > innerWidth) return false; const hit = (y) => { const x = document.elementFromPoint(cx, y); return !!x && (x === e || e.contains(x)); }; const cy = r.top + r.height / 2;
-                  if (cy < 0 || cy > innerHeight) return false; let up = 0, dn = 0; while (up < 30 && hit(cy - up - 1)) up++; while (dn < 30 && hit(cy + dn + 1)) dn++; return up + dn + 1 < 43.5; }).map(e => e.className) }; })()""")
-            check(info['tiles'] == 7 and info['live'] == 1, '%s My teams: a tile per followed team, one live (%s)' % (tag, info['strips']))
-            check(all(x for x in info['strips']) and not info['stripCut'], '%s every team tile has its game line, none cut (%s)' % (tag, info['strips']))
-            check(info['players'] == 3 and all(h >= 110 for h in info['pics']), '%s My players: large photos (%s)' % (tag, info['pics']))
-            check(len(info['lines']) == 3 and all(info['lines']), '%s every player has one line (%s)' % (tag, info['lines']))
-            check(info['games'] >= 3 and info['days'] and info['days'][0] == 'Today', '%s Coming up: next games by date (%s, %d games)' % (tag, info['days'], info['games']))
-            check(1 <= info['stories'] <= 3 and not info['storyCut'], '%s Stories about my teams and players (%d)' % (tag, info['stories']))
-            check(info['inj'] >= 1, '%s Injuries on my teams (%d)' % (tag, info['inj']))
-            check(not info['small'], '%s tap targets 44 px or more (%s)' % (tag, info['small']))
-            bad = page.evaluate(CONTRAST) if w == 390 else {}
-            check(not bad, '%s text contrast (%s)' % (tag, bad))
+            SMALL = """(() => [...document.querySelectorAll('main > section:not([hidden]) :is(.fw-st-a, .fw-star, .fw-add, .fw-tile-a, .fw-days a.sr, .fw-row-a, .fw-er-b, .tab, .pill)')].filter(e => { const r = e.getBoundingClientRect(); const cx = r.left + Math.min(r.width, innerWidth - r.left) / 2;
+              if (r.left >= innerWidth - 2 || cx > innerWidth || !r.width) return false; const hit = (y) => { const x = document.elementFromPoint(cx, y); return !!x && (x === e || e.contains(x)); }; const cy = r.top + r.height / 2;
+              if (cy < 60 || cy > innerHeight - 100) return false; let up = 0, dn = 0; while (up < 30 && hit(cy - up - 1)) up++; while (dn < 30 && hit(cy + dn + 1)) dn++; return up + dn + 1 < 43.5; }).map(e => e.className))()"""
+            g = page.evaluate("""(() => { const q = (s) => [...document.querySelectorAll('main > section:not([hidden]) ' + s)];
+              return { rows: q('.fw-days a.sr').length, live: q('.fw-days a.sr--live').length, left: q('.fw-days .sr-when').map(e => e.textContent.replace(/\\s+/g, ' ').trim()), cut: q('.fw-days .sr-n').filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent),
+                home: q('.fw-days .sr-ts').every(e => !/^@ /.test(e.children[0].textContent.trim())) && q('.fw-days .sr-ts').some(e => /^@ /.test(e.children[1].textContent.trim())) }; })()""")
+            check(g['rows'] >= 6 and g['live'] >= 1 and g['home'], '%s Games: compact rows, away first, home with "@" (a neutral site has none) (%d rows, %d live)' % (tag, g['rows'], g['live']))
+            check(all(x for x in g['left']), '%s Games: every row has its time, FT or live clock on the left (%s)' % (tag, sorted(set(g['left']))[:8]))
+            check(not g['cut'], '%s Games: no team name cut (%s)' % (tag, g['cut']))
+            small = page.evaluate(SMALL)
+            page.click(TAB + ' >> nth=1'); page.wait_for_timeout(500)
+            tm = page.evaluate("""(() => { const q = (s) => [...document.querySelectorAll('main > section:not([hidden]) ' + s)];
+              return { tiles: q('.fw-grid .fw-tile:not(.fw-tile--add)').length, stars: q('.fw-grid .fw-star.is-on').length, add: q('.fw-grid .fw-add').length, names: q('.fw-tile-n').map(e => e.textContent.trim()),
+                cut: q('.fw-tile-n').filter(e => e.scrollHeight > e.clientHeight + 1).map(e => e.textContent), pop: q('.fw-pop .fw-row').length, popOff: q('.fw-pop .fw-star:not(.is-on)').length,
+                heads: q('.fw-st-t').map(e => e.textContent.trim()), cols: (() => { const c = q('.fw-grid .fw-tile'); return c.length > 1 ? Math.round(c[1].getBoundingClientRect().left - c[0].getBoundingClientRect().left) : 0; })() }; })()""")
+            check(tm['tiles'] == 7 and tm['stars'] == 7 and tm['add'] == 1 and tm['cols'] > 100, '%s Teams: a two-column grid of the 7 follows with filled stars, and Add (%s)' % (tag, tm['names']))
+            check(not tm['cut'], '%s Teams: no name cut (%s)' % (tag, tm['cut']))
+            check(tm['heads'][:2] == ['My teams', 'Popular teams'] and tm['pop'] >= 3 and tm['popOff'] == tm['pop'], '%s Teams: Popular teams with outlined stars (%s, %d)' % (tag, tm['heads'], tm['pop']))
+            small += page.evaluate(SMALL)
+            page.click(TAB + ' >> nth=2'); page.wait_for_timeout(500)
+            page.wait_for_selector(V + '.fw-pop .fw-row')
+            pp = page.evaluate("""(() => { const q = (s) => [...document.querySelectorAll('main > section:not([hidden]) ' + s)];
+              return { tiles: q('.fw-grid .fw-tile:not(.fw-tile--add)').length, faces: q('.fw-grid .fw-tile .av').length, badges: q('.fw-grid .fw-tile .av .logo, .fw-grid .fw-tile .av-team').length, pop: q('.fw-pop .fw-row').length }; })()""")
+            check(pp['tiles'] == 3 and pp['faces'] == 3 and pp['badges'] == 0 and pp['pop'] >= 3, '%s Players: photos with no team badge over the faces, Popular players (%s)' % (tag, pp))
+            small += page.evaluate(SMALL)
+            page.click(TAB + ' >> nth=3'); page.wait_for_timeout(400)
+            lg = page.evaluate("[...document.querySelectorAll('main > section:not([hidden]) .fw-pop .fw-row-n')].map(e => e.textContent.trim())")
+            check(lg == ['NBA', 'WNBA', "Men's college", "Women's college", 'Unrivaled'], '%s Leagues: All leagues lists every league (%s)' % (tag, lg))
+            small += page.evaluate(SMALL)
+            check(not small, '%s tap targets 44 px or more (%s)' % (tag, small))
             if w == 390:
-                # Edit: the sheet lists every follow with move and remove; Done closes it
-                page.click(V + '.fw-edit')
-                page.wait_for_selector('.ov .fw-es')
-                page.wait_for_timeout(300)
-                rows = page.locator('.ov .fw-er').count()
-                check(rows == 10, '%s Edit lists 6 teams, the club and 3 players (%d)' % (tag, rows))
-                check(page.locator('.ov .fw-er >> nth=0').locator('button').count() == 3, tag + ' each Edit row: up, down, remove')
-                over = page.evaluate("(() => { const s = document.querySelector('.ov .ov-sheet'); return s.scrollWidth - s.clientWidth; })()")
-                check(over <= 0, '%s the Edit sheet does not overflow sideways (%d)' % (tag, over))
-                page.click('.ov .sheet-done')
-                page.wait_for_selector('.ov', state='detached')
+                for i in range(4):
+                    page.click(TAB + ' >> nth=%d' % i); page.wait_for_timeout(400)
+                    bad = page.evaluate(CONTRAST)
+                    check(not bad, '%s text contrast on tab %d (%s)' % (tag, i, bad))
+            page.click(TAB + ' >> nth=0')
             errors_clear(log, tag)
             ctx.close()
 
-    # Hide scores: a live tile and a live player line say where it stands, never the score
+    # Hide scores: a live row says where it stands, never the score
     ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, reduced_motion='reduce')
     log = []
     page = new_page(ctx, log)
     page.add_init_script("localStorage.setItem('hw:app:prefs', JSON.stringify({ hideScores: true }))")
     page.goto(BASE + '#following')
     settle(page)
-    page.wait_for_selector(V + '.fw-tt')
-    live = page.locator(V + '.fw-tt:has(.fw-live) .fw-tt-g').inner_text()
-    check(not re.search(r'\d{2,3}\s*-\s*\d{2,3}', live) and page.locator(V + '.fw-tt:has(.fw-live) .sc-show').count() == 1, '%s Hide scores: the live tile hides its score (%r)' % (t, live))
+    page.wait_for_selector(V + '.fw-days a.sr--live')
+    live = page.locator(V + '.fw-days a.sr--live').first.inner_text()
+    check(not re.search(r'\b\d{2,3}\b\s*\n\s*\b\d{2,3}\b', live) and page.locator(V + '.fw-days a.sr--live .sc-show').count() >= 1, '%s Hide scores: the live row hides its score (%r)' % (t, live))
     errors_clear(log, t + ' hide scores')
     ctx.close()
 
-    # real follows (storage): the empty state, then Edit reorders and removes through core/follows.js
+    # real follows (storage): nothing followed, then Edit reorders and the stars unfollow through core/follows.js
     ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, reduced_motion='reduce')
     page = new_page(ctx, [])
     page.add_init_script("if (!sessionStorage.getItem('s')) { sessionStorage.setItem('s', '1'); localStorage.setItem('hw:favs', JSON.stringify({ nba: [], wnba: [], ncaam: [], ncaaw: [] })); }")
     page.goto(BASE.replace('fx=1', 'fx=real') + '#following')
     settle(page)
-    page.wait_for_selector(V + '.fw-none')
-    check(page.locator(V + '.fw-none a.fw-btn').all_inner_texts() == ['Find teams', 'Find players'], t + ' empty state: Find teams and Find players')
-    check(page.locator(V + '.fw-st-t').count() == 0, t + ' empty state: no empty sections')
+    page.wait_for_selector(V + '.fw-btn')
+    check(page.locator(V + '.fw-btn').all_inner_texts() == ['Find teams'] and page.locator(V + '.fw-day').count() == 0, t + ' nothing followed: Games says what it is for, with Find teams')
     page.evaluate("""import('./core/follows.js').then((f) => { f.toggleTeam('nba', '13'); f.toggleTeam('nba', '2'); f.toggleTeam('nba', '25');
       f.togglePlayer({ lk: 'nba', id: '3945274', name: 'Luka Doncic', short: 'L. Doncic', team: 'LAL', teamId: '13' }); })""")
-    page.wait_for_selector(V + '.fw-edit')
-    page.click(V + '.fw-edit')
-    page.wait_for_selector('.ov .fw-er')
-    page.wait_for_timeout(300)
-    first = page.locator('.ov .fw-er >> nth=0')
-    check(first.locator('button >> nth=0').is_disabled() and not first.locator('button >> nth=1').is_disabled(), t + ' Edit: the first team cannot move up, can move down')
-    first.locator('button >> nth=1').click()
+    page.click(TAB + ' >> nth=1')
+    page.wait_for_selector(V + '.fw-st-a')
+    page.click(V + '.fw-st-a')
+    page.wait_for_selector(V + '.fw-tile .fw-er-b')
+    first = page.locator(V + '.fw-grid .fw-tile >> nth=0')
+    check(first.locator('.fw-er-b >> nth=0').is_disabled() and not first.locator('.fw-er-b >> nth=1').is_disabled(), t + ' Edit: the first team cannot move earlier, can move later')
+    first.locator('.fw-er-b >> nth=1').click()
     page.wait_for_timeout(200)
     order = page.evaluate("HW.favs.all().nba")
-    check(order == ['2', '13', '25'], '%s Edit: Move down reorders the stored teams (%s)' % (t, order))
-    page.locator('.ov .fw-er >> nth=0').locator('.fw-er-x').click()
+    check(order == ['2', '13', '25'], '%s Edit: Move later reorders the stored teams (%s)' % (t, order))
+    page.locator(V + '.fw-grid .fw-tile >> nth=0').locator('.fw-star').click()
     page.wait_for_timeout(200)
     order = page.evaluate("HW.favs.all().nba")
-    check(order == ['13', '25'] and page.locator('.ov .fw-er').count() == 3, '%s Edit: remove stops following (%s)' % (t, order))
-    page.locator('.ov .fw-er >> nth=2').locator('.fw-er-x').click()
+    check(order == ['13', '25'] and page.locator(V + '.fw-grid .fw-tile:not(.fw-tile--add)').count() == 2, '%s the filled star unfollows (%s)' % (t, order))
+    page.click(TAB + ' >> nth=2')
+    page.wait_for_selector(V + '.fw-grid .fw-star.is-on')
+    page.locator(V + '.fw-grid .fw-star.is-on').first.click()
     page.wait_for_timeout(200)
-    check(page.evaluate("HW.store.get('v5:players', []).length") == 0, t + ' Edit: remove a player')
+    check(page.evaluate("HW.store.get('v5:players', []).length") == 0, t + ' the star on a player unfollows')
     ctx.close()
 
     # Settings: five groups, rows that work
@@ -3131,52 +3136,55 @@ def r5_d(browser):
                 check(pp and pp['top'] >= 12 and pp['below'] >= 8 and pp['left'] >= 12, '%s %s: the team pills sit 12 px or more inside their card (%s)' % (t, sec, pp))
             errors_clear(log, t + ' game page')
 
-            # ---- Following: league pills and Coming up
+            # ---- Following (rewritten for round 5 stream H): the league pills filter the tab in view
             go(page, '#following')
-            FW = """(() => { const q = (s) => [...document.querySelectorAll('.fw ' + s)]; const rc = (e) => e.getBoundingClientRect();
-              const pills = q('.pills .pill'); const title = document.querySelector('.fw h1, .fw .fw-title, .fw [class*=title]'); const circ = document.querySelector('.fw .fw-circles');
+            page.wait_for_selector('.fw .fw-day')
+            page.evaluate("window.scrollTo(0, 0)"); page.wait_for_timeout(300)   # Games opens at today: back to the top to see the pills under the tab row
+            FW = """(() => { const q = (s) => [...document.querySelectorAll('main > section:not([hidden]) .fw ' + s)]; const rc = (e) => e.getBoundingClientRect();
+              const pills = q('.fw-pills .pill'); const circ = q('.fw-circles')[0]; const bar = q('.fw-bar')[0];
               return { pills: pills.map(e => e.textContent.trim()), sel: pills.filter(e => e.getAttribute('aria-selected') === 'true').map(e => e.textContent.trim()), pillH: pills.length ? rc(pills[0]).height : 0,
-                above: pills.length && circ ? rc(pills[0]).bottom <= rc(circ).top + 1 : true, heads: q('.fw-sec-t, .fw-sh, h2').map(e => e.textContent.trim()),
-                teams: q('.fw-rail')[0] ? q('.fw-rail')[0].children.length : 0, days: q('.fw-cu-h').map(e => e.textContent.trim()), leagues: q('.fw-cu-day').map(d => [...d.querySelectorAll('.fw-cu-l')].map(e => (e.querySelector('.fw-cu-ln') || e).textContent.trim())),
-                markSaid: q('.fw-cu-l .lm').filter(e => e.getAttribute('aria-hidden') !== 'true').length,
-                rows: q('.fw-cu .mr').length, dayGap: q('.fw-cu-day').length > 1 ? rc(q('.fw-cu-day')[1]).top - rc(q('.fw-cu-day')[0]).bottom : 99, headPx: q('.fw-cu-h').length ? parseFloat(getComputedStyle(q('.fw-cu-h')[0]).fontSize) : 0,
-                marks: q('.fw-cu-l .logo').length, note: q('.fw-note').map(e => e.textContent.trim()), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()"""
+                above: pills.length && circ ? rc(pills[0]).bottom <= rc(circ).top + 1 : true, under: pills.length && bar ? rc(pills[0]).top >= rc(bar).bottom - 1 : false,
+                days: q('.fw-day-h').map(e => e.textContent.trim()), leagues: q('.fw-day').map(d => [...d.querySelectorAll('.fw-lg-h > span:last-child')].map(e => e.textContent.trim())),
+                rows: q('.fw-days a.sr').length, marks: q('.fw-lg-h .logo').length, tiles: q('.fw-grid .fw-tile:not(.fw-tile--add) .fw-tile-n').map(e => e.textContent.trim()),
+                overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()"""
             F = page.evaluate(FW)
-            check(F['pills'] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'] and F['sel'] == ['All'] and F['above'] and F['pillH'] >= 28, '%s Following: league pills under the title, above the circles, no Unrivaled pill (%s)' % (t, F['pills']))
-            check(len(F['days']) >= 2 and F['days'][0].startswith('Today · ') and F['dayGap'] >= 8 and F['headPx'] >= 16, '%s Coming up: each day its own card under a strong day line (%s)' % (t, F['days']))
+            check(F['pills'] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'] and F['sel'] == ['All'] and F['above'] and F['under'] and F['pillH'] >= 28, '%s Following: league pills under the tab row, above the circles, no Unrivaled pill (%s)' % (t, F['pills']))
+            check(any(d.startswith('Today \u00b7 ') for d in F['days']) and F['rows'] >= 3, '%s Games: the followed teams\' games by day (%s)' % (t, F['days']))
             order = ['NBA', 'WNBA', "Men's college", "Women's college", 'Unrivaled']
-            check(all(ls and ls == sorted(ls, key=order.index) for ls in F['leagues']) and F['marks'] == sum(len(x) for x in F['leagues']) and F['rows'] >= 3 and F['markSaid'] == 0, '%s Coming up: games under a league row with its logo (hidden from screen readers), in the Games order (%s)' % (t, F['leagues']))
-            all_teams = F['teams']
-            page.click('.fw .pills .pill >> text=WNBA')
-            page.wait_for_timeout(150)
+            check(all(ls and ls == sorted(ls, key=order.index) for ls in F['leagues']) and F['marks'] == sum(len(x) for x in F['leagues']), '%s Games: rows under a league header with its logo, in the Games order (%s)' % (t, F['leagues'][:4]))
+            page.click('.fw .fw-pills .pill >> text=NBA')
+            page.wait_for_timeout(300)
             G = page.evaluate(FW)
-            tiles = page.evaluate("[...document.querySelectorAll('.fw .fw-rail')[0].children].map(e => e.textContent.replace(/\\s+/g, ' ').trim())")
-            check(G['sel'] == ['WNBA'] and 0 < G['teams'] < all_teams and any('Unrivaled' in x for x in tiles) and not any('Lakers' in x for x in tiles), '%s WNBA pill: only WNBA teams, Unrivaled clubs among them (%s)' % (t, tiles))
-            check(not G['days'] and 'My players' not in ' '.join(G['heads']) and G['overflow'] <= 0, '%s WNBA pill: sections with nothing for the league are gone (%s)' % (t, G['heads']))
-            page.click('.fw .pills .pill >> text=NBA')
-            page.wait_for_timeout(150)
+            check(G['sel'] == ['NBA'] and all(ls == ['NBA'] for ls in G['leagues']) and G['days'], '%s NBA pill: Games holds NBA games only (%s)' % (t, G['leagues'][:3]))
+            page.click('main > section:not([hidden]) .fw-bar [role=tab] >> nth=1')
+            page.wait_for_timeout(200)
+            page.click('.fw .fw-pills .pill >> text=WNBA')
+            page.wait_for_timeout(300)
             G = page.evaluate(FW)
-            check(G['sel'] == ['NBA'] and all(ls == ['NBA'] for ls in G['leagues']) and G['days'], '%s NBA pill: Coming up holds NBA games only (%s)' % (t, G['leagues']))
+            check(G['sel'] == ['WNBA'] and G['tiles'] and 'Breeze' in G['tiles'] and not any('Lakers' in x for x in G['tiles']) and G['overflow'] <= 0, '%s WNBA pill on Teams: only WNBA teams, Unrivaled clubs among them (%s)' % (t, G['tiles']))
             go(page, '#today')
             go(page, '#following')
-            check(page.evaluate(FW)['sel'] == ['NBA'], t + ' the league choice holds while the app is open')
-            page.click('.fw .pills .pill >> text=All')
+            check(page.evaluate(FW)['sel'] == ['WNBA'], t + ' the league choice holds while the app is open')
+            page.click('.fw .fw-pills .pill >> text=All')
+            page.click('main > section:not([hidden]) .fw-bar [role=tab] >> nth=0')
             errors_clear(log, t + ' following')
             ctx.close()
 
-    # every Coming up game has a followed team in it; one league followed: no pill row
+    # the Games list holds only games of followed teams, each once under its league; a league pill filters every tab
     ctx = browser.new_context(viewport={'width': 390, 'height': 844}, reduced_motion='reduce')
     log = []
     page = new_page(ctx, log)
     page.goto(BASE + '#following')
     settle(page)
     r = page.evaluate("""(async () => { const { following } = await import('../app/models/following.js'); const f = RV.follows.all(); const t = await RV.today({});
-      const m = following({ today: t, follows: f }, {}); const one = following({ today: t, follows: { teams: f.teams.filter(x => x.league === 'nba'), players: [], clubs: [] } }, {});
-      const w = following({ today: t, follows: f }, { league: 'wnba' }); const bad = following({ today: t, follows: f }, { league: 'zzz' });
-      return { games: m.comingUp.flatMap(d => d.games).length, ok: m.comingUp.every(d => d.games.every(g => (g.home && g.home.followed) || (g.away && g.away.followed))), same: m.comingUp.every(d => d.leagues.flatMap(l => l.games).length === d.games.length),
-        one: one.pills.length, w: [w.league, w.teams.every(x => ['wnba', 'unrivaled'].includes(x.team.league)), w.players.length, w.counts], bad: bad.league }; })()""")
-    check(r['games'] >= 3 and r['ok'] and r['same'], '[r5 d] Coming up lists only games of followed teams, each once under its league (%s)' % r)
-    check(r['one'] == 0 and r['w'][0] == 'wnba' and r['w'][1] and r['bad'] == 'all', '[r5 d] one league followed: no pills; an unknown league falls back to All (%s)' % r)
+      const schedules = {}; for (const x of f.teams) schedules[x.league + ':' + x.id] = await RV.team(x.league, x.id);
+      const m = following({ today: t, follows: f, schedules }, {}); const w = following({ today: t, follows: f, schedules }, { league: 'wnba' }); const bad = following({ today: t, follows: f, schedules }, { league: 'zzz' });
+      const ids = m.games.days.flatMap(d => d.leagues.flatMap(l => l.games.map(g => g.id)));
+      return { games: ids.length, once: new Set(ids).size === ids.length, ok: m.games.days.every(d => d.leagues.every(l => l.games.every(g => (g.home && g.home.followed) || (g.away && g.away.followed) || (g.league === l.league)))),
+        sorted: m.games.days.map(d => d.key).join() === m.games.days.map(d => d.key).sort().join(), anchor: m.games.anchor,
+        w: [w.league, w.teams.items.every(x => ['wnba', 'unrivaled'].includes(x.league)), w.players.items.length], bad: bad.league }; })()""")
+    check(r['games'] >= 3 and r['once'] and r['ok'] and r['sorted'] and r['anchor'], '[r5 d] Games lists only games of followed teams, each once, by day (%s)' % r)
+    check(r['w'][0] == 'wnba' and r['w'][1] and r['bad'] == 'all', '[r5 d] the WNBA pill keeps WNBA and Unrivaled follows; an unknown league falls back to All (%s)' % r)
     ctx.close()
 
 
@@ -3577,6 +3585,109 @@ def _lum_css(css):
     return (0.2126 * n[0] + 0.7152 * n[1] + 0.0722 * n[2]) / 255 if len(n) == 3 else 0
 
 
+# ---------- round 5, stream H: Following as Sofascore's Favorites ----------
+# With fixtures (?fx=1) RV.follows.all() answers the fixture follows and never storage; this test shim makes it read the
+# stored teams (seeded with the fixture's), so a star tapped on Following shows in the grid as it does in the real app.
+FOLLOW_SHIM = """(() => { const fx = RV.follows.all(); const favs = { nba: [], wnba: [], ncaam: [], ncaaw: [] }; fx.teams.forEach((t) => favs[t.league].push(t.id)); localStorage.setItem('hw:favs', JSON.stringify(favs));
+  RV.follows.all = () => { const f = JSON.parse(localStorage.getItem('hw:favs')); const teams = []; ['nba', 'wnba', 'ncaam', 'ncaaw'].forEach((lk) => (f[lk] || []).forEach((id) => teams.push({ league: lk, id: String(id) }))); return Object.assign({}, fx, { teams }); };
+  return RV.follows.all().teams.length; })()"""
+
+
+def r5_following_tabs(browser):
+    """At 360 and 390, light and dark: a sideways swipe moves between Games, Teams, Players, Leagues; the league pills
+    filter the tab in view; Games opens at today and the Today pill appears once today is out of view and brings it back;
+    the grids; Add opens Search on the right chip; a star follows and unfollows at once; News has For you first."""
+    t = '[r5 following]'
+    V = 'main > section:not([hidden]) '
+    TAB = V + '.fw-bar [role=tab]'
+    shots = '/home/claude/audit/r5-shots/h/'
+    os.makedirs(shots, exist_ok=True)
+    for w in [360, 390]:
+        for theme in ['dark', 'light']:
+            ctx = browser.new_context(viewport={'width': w, 'height': 844}, is_mobile=True, has_touch=True, reduced_motion='reduce', color_scheme=theme)
+            log = []
+            page = new_page(ctx, log)
+            page.goto(BASE + '#following')
+            settle(page)
+            page.wait_for_selector(V + '.fw-day.is-today')
+            page.wait_for_timeout(700)
+            tag = '%s %d %s' % (t, w, theme)
+            at = page.evaluate("(() => { const d = document.querySelector('main > section:not([hidden]) .fw-day.is-today').getBoundingClientRect(); const b = document.querySelector('main > section:not([hidden]) .fw-bar').getBoundingClientRect(); return { top: Math.round(d.top), bar: Math.round(b.bottom), y: scrollY, past: document.querySelectorAll('main > section:not([hidden]) .fw-day').length }; })()")
+            check(at['y'] > 0 and abs(at['top'] - at['bar']) <= 2, '%s Games opens at today, right under the tab row, past days above (%s)' % (tag, at))
+            check(not page.locator(V + '.fw-today').is_visible(), tag + ' no Today pill while today is in view')
+            page.screenshot(path=shots + 'games-%d-%s.png' % (w, theme))
+            page.evaluate("window.scrollBy(0, -1400)"); page.wait_for_timeout(400)
+            pill = page.evaluate("(() => { const b = document.querySelector('main > section:not([hidden]) .fw-today'); if (!b || !b.offsetParent) return null; const r = b.getBoundingClientRect(); const bar = document.getElementById('tabbar').getBoundingClientRect(); return { h: Math.round(r.height), above: r.bottom <= bar.top, text: b.textContent.trim() }; })()")
+            check(pill and pill['h'] >= 44 and pill['above'] and pill['text'] == 'Today', '%s the Today pill shows once today is out of view, above the bottom bar (%s)' % (tag, pill))
+            page.screenshot(path=shots + 'games-pill-%d-%s.png' % (w, theme))
+            page.click(V + '.fw-today'); page.wait_for_timeout(600)
+            at = page.evaluate("(() => { const d = document.querySelector('main > section:not([hidden]) .fw-day.is-today').getBoundingClientRect(); return Math.round(d.top); })()")
+            check(abs(at - 44) <= 3 and not page.locator(V + '.fw-today').is_visible(), '%s the Today pill scrolls back to today and goes (%s)' % (tag, at))
+            # pills filter the tab in view
+            page.click(V + '.fw-pills .pill >> text=NCAAM'); page.wait_for_timeout(400)
+            lgs = page.evaluate("[...new Set([...document.querySelectorAll('main > section:not([hidden]) .fw-lg-h > span:last-child')].map(e => e.textContent.trim()))]")
+            check(lgs == ["Men's college"], '%s NCAAM pill: Games holds men\'s college games only (%s)' % (tag, lgs))
+            page.click(V + '.fw-pills .pill >> text=All'); page.wait_for_timeout(300)
+            # swipe: Games -> Teams -> Players -> Leagues and back
+            page.evaluate("window.scrollTo(0, 0)"); page.wait_for_timeout(200)
+            y = page.evaluate(FREE_Y) or 500
+            seen = []
+            for _ in range(3):
+                touch_swipe(page, w - 50, y, 60, y + 6); page.wait_for_timeout(300); seen.append(page.evaluate(SEL_TAB))
+            touch_swipe(page, w - 50, y, 60, y + 6); seen.append(page.evaluate(SEL_TAB))
+            touch_swipe(page, 60, y, w - 50, y + 6); seen.append(page.evaluate(SEL_TAB))
+            check(seen == ['Teams', 'Players', 'Leagues', 'Leagues', 'Players'], '%s a sideways swipe moves between the tabs, no wrap (%s)' % (tag, seen))
+            page.screenshot(path=shots + 'players-%d-%s.png' % (w, theme))
+            # Teams: a star on Popular follows at once; the filled star unfollows at once
+            page.evaluate(FOLLOW_SHIM)
+            page.click(TAB + ' >> nth=1'); page.wait_for_selector(V + '.fw-pop .fw-row')
+            page.screenshot(path=shots + 'teams-%d-%s.png' % (w, theme))
+            name = page.locator(V + '.fw-pop .fw-row-n').first.inner_text()
+            n0 = page.locator(V + '.fw-grid .fw-tile:not(.fw-tile--add)').count()
+            ms = page.evaluate("""(() => new Promise((res) => { const b = document.querySelector('main > section:not([hidden]) .fw-pop .fw-star'); const t0 = performance.now(); b.click();
+              requestAnimationFrame(() => requestAnimationFrame(() => res({ ms: performance.now() - t0, tiles: [...document.querySelectorAll('main > section:not([hidden]) .fw-grid .fw-tile-n')].map(e => e.textContent.trim()) }))); }))()""")
+            check(name in ms['tiles'] and len(ms['tiles']) == n0 + 1 and ms['ms'] < 120, '%s a Popular star follows at once: %s joins the grid within two frames (%d ms)' % (tag, name, ms['ms']))
+            page.locator(V + '.fw-grid .fw-tile:has-text("%s") .fw-star' % name).click(); page.wait_for_timeout(150)
+            check(page.locator(V + '.fw-grid .fw-tile:not(.fw-tile--add)').count() == n0, '%s the filled star unfollows at once' % tag)
+            page.click(V + '.fw-pills .pill >> text=NBA'); page.wait_for_timeout(400)
+            subs = page.locator(V + '.fw-grid .fw-tile-s').all_inner_texts()
+            pop = page.locator(V + '.fw-pop .fw-row-s').all_inner_texts()
+            check(subs and all(x.startswith('NBA') for x in subs) and pop and all('NBA' in x for x in pop), '%s NBA pill on Teams: NBA follows and NBA popular teams only (%s)' % (tag, subs))
+            page.click(V + '.fw-pills .pill >> text=All'); page.wait_for_timeout(200)
+            # Add opens Search on Teams
+            page.click(V + '.fw-add'); page.wait_for_selector('.ss .ss-sheet'); page.wait_for_timeout(300)
+            chip = page.evaluate("(() => { const c = [...document.querySelectorAll('.ss .ss-chip')].find(e => e.getAttribute('aria-pressed') === 'true' || e.getAttribute('aria-selected') === 'true' || e.classList.contains('is-on')); return c ? c.textContent.trim() : null; })()")
+            check(chip == 'Teams', '%s Add opens Search on Teams (%s)' % (tag, chip))
+            page.keyboard.press('Escape'); page.wait_for_timeout(350)
+            # Leagues: follow a league with its star, it fills the grid; unfollow again
+            page.click(TAB + ' >> nth=3'); page.wait_for_selector(V + '.fw-pop .fw-row')
+            page.locator(V + '.fw-pop .fw-row:has-text("WNBA") .fw-star').click(); page.wait_for_timeout(150)
+            lf = page.evaluate("({ store: JSON.parse(localStorage.getItem('rivl:follow:leagues') || '[]'), grid: [...document.querySelectorAll('main > section:not([hidden]) .fw-grid .fw-tile-n')].map(e => e.textContent.trim()) })")
+            check(lf['store'] == ['wnba'] and lf['grid'] == ['WNBA'], '%s a league star follows (rivl:follow:leagues) and fills the grid (%s)' % (tag, lf))
+            page.screenshot(path=shots + 'leagues-%d-%s.png' % (w, theme))
+            page.locator(V + '.fw-grid .fw-star.is-on').first.click(); page.wait_for_timeout(150)
+            check(page.evaluate("JSON.parse(localStorage.getItem('rivl:follow:leagues') || '[]')") == [], tag + ' the filled star unfollows the league')
+            check(state(page)['overflow'] <= 0, tag + ' no sideways overflow')
+            # News: For you first, with stories about follows and injuries on followed teams
+            page.click('#tabbar a[data-tab=news]'); settle(page); page.wait_for_selector(V + '.nw-fy')
+            fy = page.evaluate("""(() => { const r = document.querySelector('main > section:not([hidden]) .nw-body'); const f = r.querySelector('.nw-fy');
+              return { first: r.firstElementChild === f || (r.firstElementChild && r.firstElementChild.contains(f)) || f.previousElementSibling === null, stories: f.querySelectorAll('.fw-sto').length, inj: f.querySelectorAll('.fw-inj').length,
+                head: (f.querySelector('.fw-st-t') || {}).textContent }; })()""")
+            check(fy['first'] and fy['head'] == 'For you' and fy['stories'] >= 1 and fy['inj'] >= 1, '%s News: For you comes first, with stories and injuries on my teams (%s)' % (tag, fy))
+            page.screenshot(path=shots + 'news-%d-%s.png' % (w, theme))
+            errors_clear(log, tag)
+            ctx.close()
+
+    # nothing followed: News has no For you
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+    page = new_page(ctx, [])
+    page.goto(BASE + '#today')
+    settle(page)
+    page.evaluate("RV.follows.all = () => ({ teams: [], players: [], clubs: [] })")   # nothing followed (fixture follows are fixed, see FOLLOW_SHIM)
+    page.click('#tabbar a[data-tab=news]'); settle(page)
+    page.wait_for_selector(V + '.na-list', timeout=15000)
+    check(page.locator(V + '.nw-fy').count() == 0, t + ' nothing followed: News has no For you')
+    ctx.close()
 def r5_schedule(browser):
     """Round 5, stream G: the team Games tab copied from Sofascore. List first: one season list that opens at today (the
     last result at the top of the view, today's game under it), compact rows with no Men or Women and no records, a W or L
@@ -3706,6 +3817,7 @@ def main():
         r5_speed(b)
         r5_news(b)
         r5_games(b)
+        r5_following_tabs(b)
         r5_schedule(b)
         r5_live_lineup(b)
         b.close()

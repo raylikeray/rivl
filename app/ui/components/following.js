@@ -1,9 +1,8 @@
-// Following tab and Settings pieces (round 4 mockups, sections 6 and 13): the page title with Edit, section titles
-// with a count, the team tile (team colour, a crisp logo, game strip; round 5: no watermark), the player card (photo on
-// team colour, nothing faded behind it), story and injury rows, the Edit sheet, the empty state, and Settings' grouped rows with coloured icons.
+// Following tab and Settings pieces. Round 5 (stream H, Sofascore's Favorites): the title, section titles, the follow
+// star, the followed grid (tiles and the Add cell), the Popular rows, the Games list by day with its Today pill. The
+// story and injury rows are News' For you now (screens/news.js). Settings' grouped rows with coloured icons.
 import { html, nothing, key } from '../../core/html.js';
 import { teamStyle } from '../../ui/color.js';
-import { cutoutOk } from '../../ui/photo.js';
 import { logo, rowName } from './util.js';
 import { avatar } from './avatar.js';
 import { glyph } from './glyphs.js';
@@ -21,7 +20,7 @@ const LINE = {
   bell: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15ZM10 20.6a2.1 2.1 0 0 0 4 0',
   db: 'M5 6c0-1.7 3.1-3 7-3s7 1.3 7 3-3.1 3-7 3-7-1.3-7-3ZM5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3',
   video: 'M4 6h11a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1ZM16 10.5l5-3v9l-5-3',
-  up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', right: 'M9 6l6 6-6 6', x: 'M6 6l12 12M18 6 6 18', plus: 'M12 6v12M6 12h12',
+  up: 'M6 15l6-6 6 6', left: 'M15 6l-6 6 6 6', down: 'M6 9l6 6 6-6', right: 'M9 6l6 6-6 6', x: 'M6 6l12 12M18 6 6 18', plus: 'M12 6v12M6 12h12',
   star: 'M12 3.2l2.7 5.6 6.1.8-4.5 4.3 1.2 6.1L12 17l-5.5 3 1.2-6.1-4.5-4.3 6.1-.8Z',
 };
 /** lineIcon(name, cls): one of the stroke icons above. */
@@ -30,48 +29,15 @@ export const lineIcon = (name, cls = 'gly') => html`<svg class=${cls + ' gly--li
 const hide = (e) => { e.currentTarget.hidden = true; };
 
 /* ---------- Following ---------- */
-/** followingTitle({title, onEdit, editing}): the large title with the Edit pill on its right. */
-export const followingTitle = ({ title = 'Following', onEdit = null }) => html`<div class="fw-lt"><h1 class="fw-h1">${title}</h1>
-  ${onEdit ? html`<button type="button" class="fw-edit" aria-label="Edit following" @click=${onEdit}>Edit</button>` : nothing}</div>`;
+/** followingTitle({title}): the large title. */
+export const followingTitle = ({ title = 'Following' } = {}) => html`<div class="fw-lt"><h1 class="fw-h1">${title}</h1></div>`;
 
-/** followingSection(title, {aside, action}): a section title on the ground; aside is a quiet count ("4 teams"), action
-    {label, onClick | href} an accent control ("See all"). */
+/** followingSection(title, {aside, action}): a section title on the ground; aside is a quiet count, action
+    {label, onClick | href} an accent control ("Edit", "Done"). */
 export function followingSection(title, { aside = null, action = null } = {}) {
   return html`<div class="fw-st"><h2 class="fw-st-t">${title}</h2>${action
     ? (action.href ? html`<a class="fw-st-a" href=${action.href}>${action.label}</a>` : html`<button type="button" class="fw-st-a" @click=${action.onClick}>${action.label}</button>`)
     : aside ? html`<span class="fw-st-n">${aside}</span>` : nothing}</div>`;
-}
-
-/** followRail(items, label): the sideways row of tiles or cards. */
-export const followRail = (items, label) => html`<div class="fw-rail" role="list" aria-label=${label}>${items.map((i) => html`<div class="fw-rail-i" role="listitem">${i}</div>`)}</div>`;
-
-/** followTeamTile({team, record, live, left, right, href, label, game}): a followed team in its colour: logo chip, name,
-    record, and the strip at the foot with its live or next game (LIVE badge, opponent, score or time). right may be a
-    control (Hide scores' "Tap to show score"). */
-export function followTeamTile({ team, record = null, live = false, left = null, right = null, href = null, label = null, game = null }) {
-  const body = html`<span class="fw-tt-lg">${logo(team, 'list', { onTeam: true })}</span>
-    <span class="fw-tt-n">${rowName(team)}</span>
-    ${record ? html`<span class="fw-tt-r">${record}</span>` : nothing}
-    <span class="fw-tt-g">${live ? html`<span class="fw-live">LIVE</span>` : nothing}${left ? html`<span class="fw-tt-gl">${left}</span>` : nothing}${right ? html`<span class="fw-tt-gr">${right}</span>` : nothing}</span>`;
-  return href ? html`<a class="fw-tt tc" style=${teamStyle(team)} href=${href} data-game=${game} aria-label=${label}>${body}</a>`
-    : html`<div class="fw-tt tc" style=${teamStyle(team)} aria-label=${label}>${body}</div>`;
-}
-
-/** followPlayerCard({player, team, number, sub, line, when, live, href, extra}): a followed player: a large photo on the
-    team colour (a clean cut-out stands on the panel's bottom edge; any other picture sits in a circle), then name, team and position, and one line (live in red with the dot, else the last game). */
-export function followPlayerCard({ player, team = null, number = null, sub = null, line = null, when = null, live = false, href = null, extra = null, game = null }) {
-  const name = typeof player.name === 'string' ? player.name : player.name.full;
-  const face = { photo: player.photo, name: typeof player.name === 'string' ? { full: player.name, initials: player.initials } : player.name, jersey: number };
-  const body = html`<span class="fw-pp-pic tc" style=${teamStyle(team)}>
-      ${player.photo && cutoutOk(player.photo)
-        ? html`<img class="fw-pp-cut" src=${player.photo} alt="" width="600" height="436" loading="lazy" decoding="async" @error=${hide}>`
-        : html`<span class="fw-pp-disc">${avatar(face, team, 'xl', { ring: true })}</span>`}
-    </span>
-    <span class="fw-pp-b"><span class="fw-pp-n">${name}</span>${sub ? html`<span class="fw-pp-s">${sub}</span>` : nothing}
-      ${line ? html`<span class=${'fw-pp-l' + (live ? ' is-live' : '')}>${live ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing}<span>${line}</span></span>` : nothing}
-      ${when ? html`<span class="fw-pp-w">${when}</span>` : nothing}${extra || nothing}</span>`;
-  const label = [name, sub, live ? 'live' : null, line, when].filter(Boolean).join(', ');
-  return href ? html`<a class="fw-pp" href=${href} data-game=${game} aria-label=${label}>${body}</a>` : html`<div class="fw-pp" aria-label=${label}>${body}</div>`;
 }
 
 /** followStory({headline, image, team, tag, when, href}): a story row: picture left (the team's colour and logo when the
@@ -91,37 +57,6 @@ export function followInjury({ player, team = null, detail = null, status = null
     <span class="fw-inj-tx"><span class="fw-inj-n">${player.name}</span>${detail ? html`<span class="fw-inj-d">${detail}</span>` : nothing}</span>
     <span class="fw-inj-rt">${status ? html`<span class=${'fw-inj-s' + (severe ? ' is-out' : '')}>${status}</span>` : nothing}${ret ? html`<span class="fw-inj-r">${ret}</span>` : nothing}</span>
     ${team ? logo(team, 'row') : nothing}</a>`;
-}
-
-/** followEmpty({onFind}): nothing followed yet: what the tab is for and the two ways to add. */
-export function followEmpty({ teamsHref = '#search', playersHref = '#search' } = {}) {
-  return html`<section class="card fw-none" aria-label="Nothing followed yet">
-    <span class="fw-none-i" aria-hidden="true">${lineIcon('star')}</span>
-    <h2 class="fw-none-t">Follow your teams and players</h2>
-    <p class="fw-none-p">Their games, stories and injuries show up here. Search for a team or a player, open the page and tap Follow.</p>
-    <div class="fw-none-b"><a class="fw-btn" href=${teamsHref}>Find teams</a><a class="fw-btn fw-btn--q" href=${playersHref}>Find players</a></div>
-  </section>`;
-}
-
-/** editSheet({teams, players, onMove, onRemove, onDone, canMove}): the Edit sheet. Each row: logo or photo, name, up and
-    down (the order My teams and My players use), and remove. teams and players: [{key, name, sub, team | player}]. */
-export function editSheet({ teams = [], players = [], onMove = null, onRemove = null, onDone = null, canMove = () => true, addHref = '#search' }) {
-  const row = (r, kind) => key(r.key, html`<li class="fw-er">
-    ${kind === 'player' ? avatar({ photo: r.player && r.player.photo, name: { full: r.name, initials: r.player && r.player.initials } }, null, 'm') : html`<span class="fw-er-lg">${logo(r.team, 'list')}</span>`}
-    <span class="fw-er-tx"><span class="fw-er-n">${r.name}</span>${r.sub ? html`<span class="fw-er-s">${r.sub}</span>` : nothing}</span>
-    <button type="button" class="ib fw-er-b" aria-label=${'Move ' + r.name + ' up'} ?disabled=${!canMove(r, kind, -1)} @click=${() => onMove(r, kind, -1)}>${lineIcon('up')}</button>
-    <button type="button" class="ib fw-er-b" aria-label=${'Move ' + r.name + ' down'} ?disabled=${!canMove(r, kind, 1)} @click=${() => onMove(r, kind, 1)}>${lineIcon('down')}</button>
-    <button type="button" class="ib fw-er-b fw-er-x" aria-label=${'Stop following ' + r.name} @click=${() => onRemove(r, kind)}>${lineIcon('x')}</button></li>`);
-  return html`<div class="sheet fw-es" role="dialog" aria-modal="true" aria-label="Edit following">
-    <span class="sheet-grab" aria-hidden="true"></span>
-    <div class="sheet-h"><button type="button" class="sheet-done" @click=${onDone}>Done</button><h2 class="sheet-t">Edit following</h2><span></span></div>
-    <div class="fw-es-l">
-      ${teams.length ? html`<h3 class="fw-es-h">My teams</h3><ul>${teams.map((r) => row(r, 'team'))}</ul>` : nothing}
-      ${players.length ? html`<h3 class="fw-es-h">My players</h3><ul>${players.map((r) => row(r, 'player'))}</ul>` : nothing}
-      ${teams.length || players.length ? nothing : html`<p class="empty">Nothing followed yet</p>`}
-      <a class="fw-es-add" href=${addHref}>${lineIcon('plus', 'gly gly--s')}<span>Add teams and players</span></a>
-    </div>
-  </div>`;
 }
 
 /* ---------- Settings: grouped rows with coloured icons ---------- */
@@ -164,14 +99,62 @@ export function choiceSheet({ title, items = [], onPick = null, onDone = null, n
   </div>`;
 }
 
-/* ---------- round 5, stream D: Coming up (kept apart from the tiles above) ---------- */
-import { matchRow, leagueMark } from './games.js';
+/* ---------- round 5, stream H: Sofascore's Favorites ---------- */
+import { leagueMark, compactRow } from './games.js';
 
-/** comingUp({days:[{key, title, leagues:[{league, label, games}]}]}): each day is its own card under a strong day band
-    ("Today · Sun, Dec 6"); inside a day the games sit under a small league row (logo and name), in the Games order. */
-export function comingUp({ days = [] }) {
-  return html`<section class="fw-cu" aria-label="Coming up">${days.map((d) => key(d.key, html`<div class="card fw-cu-day">
-    <h3 class="fw-cu-h">${d.title}</h3>
-    ${d.leagues.map((L) => key(L.league, html`<div class="fw-cu-l">${leagueMark(L.league, 'table')}<span class="fw-cu-ln">${L.label}</span></div>
-      ${L.games.map((g) => key(g.id, matchRow(g, { href: g.href })))}`))}</div>`))}</section>`;
+/** starButton({on, label, onToggle}): the follow star, filled (accent) when followed, outlined when not; 44 px to tap. */
+export const starButton = ({ on = false, label, onToggle }) => html`<button type="button" class=${'fw-star' + (on ? ' is-on' : '')} aria-pressed=${on ? 'true' : 'false'}
+  aria-label=${(on ? 'Unfollow ' : 'Follow ') + label} @click=${(e) => { e.preventDefault(); e.stopPropagation(); onToggle(); }}>${on ? glyph('star', { cls: 'gly fw-star-g' }) : lineIcon('star', 'gly fw-star-g')}</button>`;
+
+/* the picture a tile or a row shows: a team logo, a player photo (no team badge over the face), a league mark */
+function markOf(kind, it, size) {
+  if (kind === 'player') return avatar({ photo: it.player.photo, name: { full: it.player.name, initials: it.player.initials } }, null, size === 'big' ? 'l' : 'm');
+  if (kind === 'league') return leagueMark(it.key, size === 'big' ? 'head' : 'list');
+  return logo(it.team, size === 'big' ? 'head' : 'list');
 }
+const nameOf = (kind, it) => (kind === 'player' ? it.player.name : kind === 'league' ? it.name : rowName(it.team));
+
+/** favTile({kind ('team' | 'player' | 'league'), item, onStar, edit: {onMove(by), canMove(by)} | null}): one cell of
+    the followed grid: picture, name, a quiet line, and the filled star at the top right (unfollows at once). In Edit
+    the foot holds move earlier and move later. */
+export function favTile({ kind, item, onStar, edit = null }) {
+  const name = nameOf(kind, item);
+  return html`<div class="fw-tile" role="listitem">
+    <a class="fw-tile-a" href=${item.href || nothing} aria-label=${[name, item.sub].filter(Boolean).join(', ')}>
+      <span class="fw-tile-m">${markOf(kind, item, 'big')}</span>
+      <span class="fw-tile-n">${name}</span>${item.sub ? html`<span class="fw-tile-s">${item.sub}</span>` : nothing}</a>
+    ${starButton({ on: true, label: name, onToggle: onStar })}
+    ${edit ? html`<span class="fw-tile-e">
+      <button type="button" class="ib fw-er-b" aria-label=${'Move ' + name + ' earlier'} ?disabled=${!edit.canMove(-1)} @click=${() => edit.onMove(-1)}>${lineIcon('left')}</button>
+      <button type="button" class="ib fw-er-b" aria-label=${'Move ' + name + ' later'} ?disabled=${!edit.canMove(1)} @click=${() => edit.onMove(1)}>${lineIcon('right')}</button></span>` : nothing}
+  </div>`;
+}
+
+/** addTile({label, onClick}): the Add cell (plus in a ring) that opens Search on the right chip. */
+export const addTile = ({ label = 'Add', aria, onClick }) => html`<div class="fw-tile fw-tile--add" role="listitem"><button type="button" class="fw-add" aria-label=${aria || label} @click=${onClick}>
+  <span class="fw-add-i" aria-hidden="true">${lineIcon('plus')}</span><span class="fw-add-t">${label}</span></button></div>`;
+
+/** favGrid(cells, label): the two-column grid. */
+export const favGrid = (cells, label) => html`<div class="fw-grid" role="list" aria-label=${label}>${cells}</div>`;
+
+/** favRow({kind, item, on, onStar}): a row of a Popular list: picture, name, quiet line, outlined star (filled once followed). */
+export function favRow({ kind, item, on = false, onStar }) {
+  const name = nameOf(kind, item);
+  return html`<div class="fw-row">
+    <a class="fw-row-a" href=${item.href || nothing}><span class="fw-row-m">${markOf(kind, item, 'row')}</span>
+      <span class="fw-row-tx"><span class="fw-row-n">${name}</span>${item.sub ? html`<span class="fw-row-s">${item.sub}</span>` : nothing}</span></a>
+    ${starButton({ on, label: name, onToggle: onStar })}</div>`;
+}
+
+/* ---------- Games: one list by day (Sofascore's Events) ---------- */
+/** fwDays({days}): the day headers ("Today · Sun, Dec 6"), and under each a card per league (logo and name over its
+    rows, the shared compactRow from ui/components/games.js). */
+export function fwDays({ days = [] }) {
+  return html`<div class="fw-days" aria-label="Games of my teams">${days.map((d) => key(d.key, html`<section class=${'fw-day' + (d.today ? ' is-today' : '')} data-day=${d.key} aria-label=${d.title}>
+    <h3 class="fw-day-h">${d.title}</h3>
+    ${d.leagues.map((L) => key(L.league, html`<div class="card fw-lg"><div class="fw-lg-h">${leagueMark(L.league, 'table')}<span>${L.label}</span></div>
+      ${L.games.map((g) => key(g.id, compactRow(g, { href: g.href })))}</div>`))}</section>`))}</div>`;
+}
+
+/** todayPill({up, onClick}): the floating "Today" pill, with the arrow toward today. */
+export const todayPill = ({ up = true, onClick }) => html`<button type="button" class="fw-today" @click=${onClick}><span>Today</span>${lineIcon(up ? 'up' : 'down', 'gly gly--s')}</button>`;

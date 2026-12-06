@@ -431,6 +431,14 @@
     :root { --mr-logo: 28px; --mr-mid: 78px; --mr-pad: 10px; --t-mr: 1rem; --lh-mr: 1.25rem; --t-mr-score: 1.125rem; --t-mr-time: 1rem; }
   }
 }
+/* Round 5, stream H: Following as Sofascore's Favorites (ui/following.css) */
+@layer tokens {
+  :root {
+    --fw-grid-gap: 8px; --fw-cell-h: 132px; --fw-cell-m: 52px; --fw-star: 22px;
+    --fw-add-bg: #E6EEFC; --fw-add-i: 36px; --fw-add-g: 22px; --fw-add-ring: 2px;
+  }
+  [data-theme="dark"] { --fw-add-bg: #1E2A40; }
+}
 /* Round 5, stream G: the team schedule (Sofascore's Games tab): compact rows, the List / Calendar switch, the month grid,
    the floating Today pill. Home tiles light, away tiles dark in both themes (dark: a lifted grey against near black). */
 @layer tokens {
