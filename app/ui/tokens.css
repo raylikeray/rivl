@@ -339,6 +339,7 @@
   :root {
     --z-gh: 9;                                /* the header and its pinned backing: under the pinned bar and tab row */
     --gh-lap: 2px;                            /* how far the header's paint reaches under the bar and the tab row */
+    --gh-feather: 16px; --gh-mask: #000000;   /* the soft edge under the pinned bar */
     --gh-hold: 12%;                           /* how far in each team colour holds before it falls to the dark centre */
     --gh-pool-w: 58%; --gh-pool-h: 46%; --gh-pool-y: 44%;   /* the colour pool behind each logo */
     --gh-vig: rgb(0 0 0 / .34); --gh-vig-w: 30%; --gh-vig-h: 46%;   /* darker behind the score */
@@ -348,5 +349,6 @@
     --t-gscore: clamp(2.75rem, 12vw, 3.25rem); --lh-gscore: 3.5rem; --t-gdash: 1.25rem;   /* 44 to 52 score */
     --t-gname: 1.0625rem; --lh-gname: 1.375rem;   /* 17 / 22 team name */
     --t-gtab: 0.9375rem;                      /* 15 game tabs */
+    --av-court: clamp(52px, 15.4vw, 62px); --av-bench: 48px; --av-out: 44px;   /* lineup photos: court, bench, out */
   }
 }
