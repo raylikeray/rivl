@@ -640,6 +640,6 @@
 @layer tokens {
   :root {
     --bk-w: 172px; --bk-gap: 28px; --bk-row: 26px; --bk-pad-x: 8px; --bk-pad-y: 4px; --bk-seed: 20px; --bk-slot-y: 6px;
-    --bk-line: var(--line); --bk-line-w: 1.5px; --bk-head-h: 32px; --bk-st-h: 18px; --lgp-mk: 40px; --lgp-mk-s: 24px;
+    --bk-line: var(--line); --bk-line-w: 1.5px; --bk-head-h: 32px; --bk-st-h: 18px; --lgp-mk: 40px; --lgp-mk-s: 24px; --lgp-rank: 24px;
   }
 }

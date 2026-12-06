@@ -13,6 +13,7 @@
 .lgp-links { display: flex; gap: var(--s2); overflow-x: auto; scrollbar-width: none; }
 .lgp-links .pill { color: var(--ink); text-decoration: none; }
 
+.lgp .lr-rank { min-width: var(--lgp-rank); white-space: nowrap; }
 .lgp-days { background: var(--card); border-radius: var(--r-card); overflow: hidden; }
 .lgp-step { display: flex; justify-content: space-between; margin-top: calc(-1 * var(--s1)); }
 .lgp-arr { display: inline-flex; align-items: center; justify-content: center; min-width: var(--tap); min-height: var(--tap); border: 0; background: none; color: var(--accent); cursor: pointer; }
