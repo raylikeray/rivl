@@ -118,6 +118,8 @@ function scopeText(m) {
   return h.conferenceText || (h.standingText ? h.standingText.replace(/^.* in (the )?/, '') : null) || h.leagueLabel || LEAGUE_SHORT[m.league];
 }
 
+/* round 6 AD (Ray): Details reads next / live / last game, Injuries, Recent form, the Standings excerpt, News and videos,
+   then Info and the record splits */
 function details(m, ctx) {
   const team = m.header.team;
   const g = m.live || m.last || m.next;
@@ -137,13 +139,13 @@ function details(m, ctx) {
   return html`<div class="stack">
     ${g ? so.bigGame({ game: g, teamId: team.id, href: g.href, head: { mark: ui.leagueMark(m.league), text: [USA.includes(m.league) ? 'USA' : null, lg].filter(Boolean).join(', ') } })
       : ui.card({ title: 'Next game', body: ui.empty(m.schedule.length ? 'No game left on the schedule' : 'No games on the schedule yet') })}
+    ${injuriesCard(m)}
     ${form.length ? so.recentForm(form) : nothing}
+    ${mine.length ? boardExcerpt(m, ctx)
+      : ctx.standings && Array.isArray(ctx.standings) ? (() => { const gr = groupOf(ctx.standings, team.id); return gr ? standingsCard(m, gr, { excerpt: true, ctx }) : nothing; })() : nothing}
     ${vids.length ? so.explore({ text: 'Explore videos, news, facts, and more about this team.', href: ctx.sectionHref('media'),
       clips: vids.slice(0, 2).map((v) => ({ poster: v.poster, title: v.title, href: clipHref(v) })), more: Math.max(0, vids.length - 2) }) : nothing}
     ${so.rowsCard('Info', info)}
-    ${mine.length ? boardExcerpt(m, ctx)
-      : ctx.standings && Array.isArray(ctx.standings) ? (() => { const gr = groupOf(ctx.standings, team.id); return gr ? standingsCard(m, gr, { excerpt: true, ctx }) : nothing; })() : nothing}
-    ${injuriesCard(m)}
     ${m.splits.length ? so.rowsCard('Record', m.splits.map((x) => ({ label: x.label, value: x.text }))) : nothing}
   </div>`;
 }

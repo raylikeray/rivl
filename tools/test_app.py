@@ -393,6 +393,10 @@ def profiles(browser, motion):
     titles = page.evaluate("[...document.querySelectorAll('[data-child] .card-t, [data-child] .rf-t, [data-child] .rwc-t')].map(t => t.textContent.trim())")
     for want in ['Recent form', 'Injuries', 'Info']:
         check(want in titles, '%s team details has %s (%s)' % (tag, want, titles))
+    # round 6 AD (Ray): Details order: the game, Injuries, Recent form, the Standings excerpt, News and videos, Info
+    order = page.evaluate("[...document.querySelectorAll('[data-child] .stack > *')].map(e => e.classList.contains('bg') || e.querySelector('.bg') ? 'game' : e.classList.contains('ex') ? 'videos' : ((e.querySelector('.card-t, .rf-t, .rwc-t') || {}).textContent || '').trim()).filter(Boolean)")
+    want = [x for x in ['game', 'Injuries', 'Recent form', 'videos', 'Info'] if x in order]
+    check(len(want) >= 4 and [x for x in order if x in want] == want and order.index('Info') > max(order.index(x) for x in want if x != 'Info'), '%s team Details order: game, Injuries, Recent form, standings, videos, Info (%s)' % (tag, order))
     check(page.locator('[data-child] .bg').count() == 1, tag + ' team details has the live, last or next game')
 
     # Follow: FotMob's pill, Follow then Following, kept in storage
