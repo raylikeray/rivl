@@ -155,6 +155,11 @@
 .pill { flex: none; display: inline-flex; align-items: center; gap: var(--s-6); height: var(--pill-h); padding: var(--s0) var(--s4); border-radius: var(--r-round); background: var(--card); box-shadow: inset 0 0 0 var(--hair) var(--pill-line); font-size: var(--t-tab); font-weight: var(--w-med); white-space: nowrap; }
 .pill[aria-selected="true"] { background: var(--ink); color: var(--card); box-shadow: none; }
 .pill.is-dim { color: var(--ink3); }
+/* M9 (Games, News, Search): each pill answers a 44 px tall touch; the row pads for the larger hit area and gives the room back */
+.games .pills, .nw-pills .pills { padding-block: calc((var(--tap) - var(--pill-h)) / 2); margin-block: calc((var(--pill-h) - var(--tap)) / 2); }
+.games .pills .pill, .nw-pills .pill, .pg--search .chips .pill { position: relative; }
+.games .pills .pill::after, .nw-pills .pill::after, .pg--search .chips .pill::after { content: ""; position: absolute; inset: calc((var(--pill-h) - var(--tap)) / 2) var(--s0); }
+.pg--search .chips { row-gap: calc(var(--tap) - var(--pill-h)); }
 .lp-n { color: var(--ink3); font-weight: var(--w-reg); }
 .pill[aria-selected="true"] .lp-n { color: inherit; opacity: .7; }
 
@@ -421,7 +426,7 @@ button.sty { background: none; border: 0; padding: 0; color: inherit; font: inhe
 .sheet { background: var(--card); border-radius: var(--r-sheet) var(--r-sheet) var(--r-0) var(--r-0); padding-bottom: var(--s6); display: flex; flex-direction: column; }
 .sheet-grab { align-self: center; width: var(--grabber-w); height: var(--grabber-h); margin-top: var(--s-6); border-radius: var(--r-round); background: var(--pill-line); }
 .sheet-h { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: var(--tabs-h); padding: var(--s0) var(--pad); }
-.sheet-done { justify-self: start; font-size: var(--t-read); font-weight: var(--w-semi); }
+.sheet-done { justify-self: start; min-height: var(--tap); min-width: var(--tap); font-size: var(--t-read); font-weight: var(--w-semi); }   /* M9 */
 .sheet-t { font-size: var(--t-read); font-weight: var(--w-semi); }
 .sheet-note { padding: var(--s3) var(--s5); background: var(--ground-art); text-align: center; font-size: var(--t-body); line-height: var(--lh-body); color: var(--ink2); }
 .sheet-note a { color: var(--accent); text-decoration: underline; }
