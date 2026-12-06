@@ -5044,6 +5044,78 @@ def r5_hub(browser):
         ctx.close()
 
 
+
+def r5_x(browser):
+    """Round 5, stream X (Ray's Sofascore feedback): the league strip in the band (all five at 360 without scrolling, no
+    counts), the bottom bar out of view on every child page and back on the tab roots, its capsule sliding to a new tab,
+    Following's header back on any scroll up, Watch with no search band, team names on one line with 24 px logos in the
+    shared row (Games, Following, team schedule)."""
+    for w, theme in [(360, 'light'), (390, 'dark')]:
+        tag = '[r5 x %d %s]' % (w, theme)
+        ctx = browser.new_context(viewport={'width': w, 'height': 760}, device_scale_factor=2, is_mobile=True, has_touch=True)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE + '#today'); settle(page); page.wait_for_timeout(400)
+        st = page.evaluate("""(() => { const row = document.querySelector('[data-tab=today] .topb .ls'); const it = [...row.querySelectorAll('.ls-i')];
+          return { n: it.length, labels: it.map(i => i.querySelector('.ls-l').textContent), digits: it.filter(i => /[0-9]/.test(i.textContent)).length,
+            inView: it.every(i => { const r = i.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.width > 0; }), scroll: row.scrollWidth - row.clientWidth,
+            logos: it.filter(i => i.querySelector('.ls-m .lm, .ls-ball')).length, sel: it.filter(i => i.getAttribute('aria-selected') === 'true').map(i => i.textContent.trim()),
+            pillRow: document.querySelectorAll('[data-tab=today] .pills--lg').length,
+            flush: Math.abs(it[0].getBoundingClientRect().bottom - document.querySelector('[data-tab=today] .topb').getBoundingClientRect().bottom) }; })()""")
+        check(st['n'] == 5 and st['labels'] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'] and st['digits'] == 0 and st['inView'] and st['scroll'] <= 0 and st['logos'] == 5,
+              tag + ' the strip: five leagues, each a logo and its name, no counts, all in view without scrolling %s' % st)
+        check(st['sel'] == ['All'] and st['pillRow'] == 0 and st['flush'] <= 1, tag + ' All selected on a tab flush with the band bottom; no grey pill row %s' % st)
+        page.click('[data-tab=today] .ls-i[data-lk=ncaam]'); page.wait_for_timeout(300)
+        check(state(page)['hash'] == '#today/ncaam' and page.evaluate("document.querySelector('[data-tab=today] .ls-i[aria-selected=true]').dataset.lk") == 'ncaam', tag + ' a tap on NCAAM picks it')
+        # names on one line, 24 px logos, in Games, Following and a team schedule
+        for h in ['#today', '#following', '#team/nba/13/games']:
+            go(page, h); page.wait_for_timeout(500)
+            r = page.evaluate("""(() => { const rows = [...document.querySelectorAll('main > section:not([hidden]) .sr--x')];
+              const names = rows.flatMap(r => [...r.querySelectorAll('.sr-n')]); const lh = (e) => parseFloat(getComputedStyle(e).lineHeight);
+              return { rows: rows.length, two: names.filter(e => e.getBoundingClientRect().height > lh(e) * 1.4).map(e => e.textContent.trim()),
+                logos: [...new Set(rows.flatMap(r => [...r.querySelectorAll('.sr-t .logo')]).map(e => Math.round(e.getBoundingClientRect().width)))],
+                inside: rows.every(r => [...r.children].every(c => c.getBoundingClientRect().right <= r.getBoundingClientRect().right + 0.5)) }; })()""")
+            check(r['rows'] > 0 and not r['two'] and r['logos'] and min(r['logos']) >= 24 and r['inside'], '%s %s: names on one line, 24 px logos, nothing past the row %s' % (tag, h, r))
+        # the bar: out of view on every child page, back on a tab root
+        for h in ['#game/nba/401910201', '#team/nba/13', '#player/nba/3945274', '#compare/nba/3945274', '#league/nba', '#bracket/nba', '#article/nba/990101', '#settings', '#search', '#unr']:
+            go(page, h); page.wait_for_timeout(450)
+            b = page.evaluate("(() => { const n = document.getElementById('tabbar'); const r = n.getBoundingClientRect(); const hit = document.elementFromPoint(innerWidth / 2, innerHeight - 30); return { vis: getComputedStyle(n).visibility, top: Math.round(r.top), vh: innerHeight, hit: !!(hit && hit.closest('#tabbar')) }; })()")
+            check(b['vis'] == 'hidden' and b['top'] >= b['vh'] and not b['hit'], '%s %s: no bottom bar on a child page %s' % (tag, h, b))
+        for h in ['#today', '#stats', '#following', '#watch']:
+            go(page, h); page.wait_for_timeout(450)
+            b = page.evaluate("(() => { const n = document.getElementById('tabbar'); const r = n.getBoundingClientRect(); return { vis: getComputedStyle(n).visibility, bottom: Math.round(r.bottom), vh: innerHeight }; })()")
+            check(b['vis'] == 'visible' and b['bottom'] <= b['vh'], '%s %s: the bar is back on a tab root %s' % (tag, h, b))
+        # Watch: no search band
+        go(page, '#watch'); page.wait_for_timeout(300)
+        check(page.evaluate("!document.querySelector('[data-tab=watch] .topb, [data-tab=watch] .topb-sf, [data-tab=watch] [href=\"#search\"]')"), tag + ' Watch has no search band')
+        # Following: the header hides on the way down and comes back on any scroll up
+        go(page, '#following'); page.wait_for_timeout(900)
+        hd = "(() => { const h = document.querySelector('[data-tab=following] .fw-head'); const r = h.getBoundingClientRect(); return { hid: h.classList.contains('is-hid'), top: Math.round(r.top), bottom: Math.round(r.bottom), y: Math.round(scrollY) }; })()"
+        page.mouse.move(w / 2, 500)
+        for _ in range(4):
+            page.mouse.wheel(0, 160); page.wait_for_timeout(120)
+        page.wait_for_timeout(400)
+        down = page.evaluate(hd)
+        check(down['hid'] and down['bottom'] <= 0, tag + ' Following: scrolling down hides the header %s' % down)
+        page.mouse.wheel(0, -50); page.wait_for_timeout(450)
+        up = page.evaluate(hd)
+        check(not up['hid'] and up['top'] == 0 and up['y'] > 300, tag + ' Following: a short scroll up anywhere brings the whole header back %s' % up)
+        check(page.evaluate("[...document.querySelectorAll('[data-tab=following] .fw-head [role=tab]')].length") >= 10, tag + ' the header holds the tabs and the league pills')
+        errors_clear(log, tag)
+        ctx.close()
+    # the capsule slides to the new tab (motion allowed)
+    ctx = browser.new_context(viewport={'width': 390, 'height': 760}, is_mobile=True, has_touch=True)
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE + '#today'); settle(page); page.wait_for_timeout(400)
+    page.evaluate("window.__cap = []; new MutationObserver(() => { const g = document.querySelector('#tabbar .bar-cap'); if (g) window.__cap.push(g.getAnimations().length); }).observe(document.getElementById('tabbar'), { childList: true })")
+    page.tap('#tabbar a[data-tab=following]'); page.wait_for_timeout(600)
+    cap = page.evaluate("[window.__cap, document.querySelectorAll('#tabbar .bar-cap, #tabbar .is-capin').length]")
+    check(cap[0] and cap[0][0] >= 1 and cap[1] == 0, '[r5 x] a tab tap slides the capsule to the new tab, then the copy goes %s' % cap)
+    errors_clear(log, '[r5 x motion]')
+    ctx.close()
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -5112,6 +5184,7 @@ def main():
         r5_v(b)
         r5_shotmap(b)
         r5_hub(b)
+        r5_x(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')
