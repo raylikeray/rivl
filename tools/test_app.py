@@ -1340,6 +1340,44 @@ def busy_night(browser):
     ctx.close()
 
 
+CONTRAST = r"""(() => {
+  const lum = (c) => { const m = c.match(/[\d.]+/g); if (!m) return null; const [r,g,b,a] = m.map(Number); const f = (v) => { v/=255; return v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4; }; return { L: .2126*f(r)+.7152*f(g)+.0722*f(b), a: a === undefined ? 1 : a }; };
+  const bgOf = (el) => { for (let e = el; e; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.backgroundImage !== 'none' && !/gradient/.test(cs.backgroundImage)) return null; const b = lum(cs.backgroundColor); if (b && b.a > .9) return { L: b.L, el: e }; } return { L: lum(getComputedStyle(document.body).backgroundColor).L }; };
+  const out = new Map(); const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
+  while ((n = tw.nextNode())) { const t = n.nodeValue.trim(); if (!t) continue; const el = n.parentElement; if (!el || el.closest('[hidden],.tc,[style*="--team"],.wv,.ly,svg,.vh,.sr-only,.hl-d,.ce-d')) continue;
+    const r = el.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight) continue; const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity < .9) continue;
+    const fg = lum(cs.color); if (!fg || fg.a < .9) continue; const bg = bgOf(el); if (!bg) continue;
+    const c = (Math.max(fg.L, bg.L) + .05) / (Math.min(fg.L, bg.L) + .05); const big = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.6 && +cs.fontWeight >= 700);
+    if (c < (big ? 3 : 4.5)) { const k = (el.className && el.className.baseVal === undefined ? el.className : el.tagName) + ' ' + cs.color; if (!out.has(k)) out.set(k, t.slice(0, 24) + ' ' + c.toFixed(2)); } }
+  return [...out.entries()];
+})()"""
+
+
+def contrast(browser):
+    """Minor 11 and 12: every visible word on the main screens reads at 4.5:1 or more (3:1 for large text) in light and
+    dark (text on team colour and on pictures is the colour rule's and is left out); the dark bottom bar lights the
+    selected tab white."""
+    for dark in [False, True]:
+        tag = '[contrast %s]' % ('dark' if dark else 'light')
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, color_scheme='dark' if dark else 'light', reduced_motion='reduce')
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE + '#today')
+        settle(page)
+        for h in ['#today', '#news', '#stats', '#stats/nba', '#standings', '#search', '#settings', '#game/nba/401909952', '#game/nba/401909952/box', '#game/nba/401910203', '#team/nba/13', '#player/nba/3945274']:
+            go(page, h)
+            for y in [0, 900]:
+                page.evaluate('scrollTo(0, %d)' % y)
+                page.wait_for_timeout(120)
+                low = page.evaluate(CONTRAST)
+                check(not low, '%s %s at %d: no text under 4.5:1 %s' % (tag, h, y, low))
+        if dark:
+            c = page.evaluate("getComputedStyle(document.querySelector('#tabbar [aria-current=page]')).color")
+            check(c == 'rgb(255, 255, 255)', tag + ' minor 12: the selected tab is white (%s)' % c)
+        errors_clear(log, tag)
+        ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -1365,6 +1403,7 @@ def main():
         overlays_back(b)
         back_keeps_place(b)
         busy_night(b)
+        contrast(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')
