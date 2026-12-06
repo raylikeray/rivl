@@ -2937,6 +2937,112 @@ def r4_shell_games(browser):
 
 
 
+def r5_games(browser):
+    """Round 5, stream A: Games bigger and roomier (17 px names, 19 px score, 32 px logos, 72 px rows), the Following
+    card first, league pills at a readable size with no Unrivaled pill (Unrivaled under WNBA), a league header that
+    stands out, conference bands, Next games on an empty day, Injuries without college pills, nothing tiny on the tab
+    roots, the bottom bar and the top bars at FotMob's size."""
+    for w, theme in [(390, 'dark'), (390, 'light'), (360, 'dark')]:
+        tag = '[r5 games %d %s]' % (w, theme)
+        ctx = browser.new_context(viewport={'width': w, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE + '#today'); settle(page); page.wait_for_timeout(400)
+        m = page.evaluate("""(() => { const root = document.querySelector('[data-tab=today]'); const px = (e, p) => parseFloat(getComputedStyle(e)[p]); const h = (e) => Math.round(e.getBoundingClientRect().height);
+          const cards = [...root.querySelectorAll('.lc--one')]; const fol = root.querySelector('.lc--following');
+          const rows = [...root.querySelectorAll('.lc--one .mr')];
+          const pills = [...root.querySelectorAll('.pills .pill')];
+          const bar = document.querySelector('#tabbar'), a = bar.querySelector('a');
+          return { first: cards[0] && cards[0].querySelector('.lc-t').textContent, folRows: fol ? [...fol.querySelectorAll('.mr')].map(r => [r.dataset.game, r.classList.contains('mr--live')]) : [],
+            ids: [...root.querySelectorAll('.lc--one:not(.lc--following) .mr')].map(r => r.dataset.game),
+            name: Math.min(...rows.map(r => px(r.querySelector('.mr-n:not(.is-small)') || r.querySelector('.mr-n'), 'fontSize'))), score: Math.min(...[...root.querySelectorAll('.lc--one .mr-score, .lc--one .mr-time')].map(e => px(e, 'fontSize'))),
+            rec: Math.min(...[...root.querySelectorAll('.lc--one .mr-rec, .lc--one .mr-st, .lc--one .mr-note')].map(e => px(e, 'fontSize'))),
+            logo: Math.min(...[...root.querySelectorAll('.lc--one .mr .logo')].map(e => e.getBoundingClientRect().width)), rowH: Math.min(...rows.map(h)),
+            cut: [...root.querySelectorAll('.lc--one .mr-rec')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent),
+            gap: cards.length > 1 ? Math.round(cards[1].getBoundingClientRect().top - cards[0].getBoundingClientRect().bottom) : 99,
+            head: cards.map(c => [px(c.querySelector('.lc-t'), 'fontSize'), +getComputedStyle(c.querySelector('.lc-t')).fontWeight, Math.round(c.querySelector('.lc-mark .logo').getBoundingClientRect().width), h(c.querySelector('.lc-h')), getComputedStyle(c.querySelector('.lc-h')).backgroundColor]),
+            cardBg: getComputedStyle(cards[0]).backgroundColor,
+            ncaa: [...root.querySelectorAll('.lm--ncaa')].map(e => [Math.round(e.getBoundingClientRect().width), getComputedStyle(e).backgroundColor]),
+            pills: pills.map(p => [p.querySelector('span:not(.live-dot):not(.lp-n)').textContent, px(p, 'fontSize'), h(p)]), fit: root.querySelector('.pills').dataset.fit || '',
+            bar: { a: h(a), ico: Math.round(a.querySelector('.gly').getBoundingClientRect().width), label: px(a.querySelector('.tab-label'), 'fontSize'), pad: px(bar, 'paddingBottom'),
+              on: getComputedStyle(bar.querySelector('[aria-current=page]')).color, onFill: getComputedStyle(bar.querySelector('[aria-current=page] circle')).fill, off: getComputedStyle(bar.querySelector('a:not([aria-current])')).color,
+              offFill: getComputedStyle(bar.querySelector('a:not([aria-current]) rect')).fill, bodyPad: px(document.body, 'paddingBottom'), total: h(bar) },
+            top: { gb: h(root.querySelector('.gb')), wm: Math.round(root.querySelector('.gb-wm').getBoundingClientRect().height), live: [h(root.querySelector('.livep')), px(root.querySelector('.livep'), 'fontSize')],
+              ico: Math.round(root.querySelector('.gb .ib .gly').getBoundingClientRect().width), day: [h(root.querySelector('.day')), px(root.querySelector('.day-l'), 'fontSize')], right: Math.round(root.querySelector('.gb .ib:last-child').getBoundingClientRect().right) } }; })()""")
+        big = w >= 375
+        check(m['first'] == 'Following' and len(m['folRows']) >= 1, tag + ' the Following card is the first thing (%s, %d games)' % (m['first'], len(m['folRows'])))
+        lives = [l for _, l in m['folRows']]
+        check(lives == sorted(lives, reverse=True), tag + ' live games first in Following')
+        check(all(i in m['ids'] for i, _ in m['folRows']), tag + ' followed games still sit in their league below')
+        check(m['name'] >= (17 if big else 16) and m['score'] >= (17 if big else 16) and m['rec'] >= 13, tag + ' names %s px, score and time %s px, small lines %s px' % (m['name'], m['score'], m['rec']))
+        check(m['logo'] >= (32 if big else 28) and m['rowH'] >= 72, tag + ' logos %s px, rows %s px tall' % (m['logo'], m['rowH']))
+        check(not m['cut'], tag + ' no record line is cut %s' % m['cut'])
+        check(m['gap'] >= 16, tag + ' more space between league cards (%d)' % m['gap'])
+        check(all(a >= 18 and b >= 700 and c >= 28 and d >= 52 and e != m['cardBg'] for a, b, c, d, e in m['head']), tag + ' league header: 18 px bold title, 28 px mark, its own band %s' % m['head'])
+        check(len(m['ncaa']) >= 1 and all(a >= 28 and _lum_css(b) > 0.9 for a, b in m['ncaa']), tag + ' the NCAA mark is 28 px on a white disc %s' % m['ncaa'])
+        check([p[0] for p in m['pills']] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'] and all(p[1] >= 14 and p[2] >= 36 for p in m['pills']) and m['fit'] == '', tag + ' pills: 14 px text, 36 px tall, no Unrivaled, never shrunk %s' % m['pills'])
+        b = m['bar']
+        check(b['a'] >= 64 and b['ico'] >= 28 and b['label'] >= 13 and b['pad'] >= 10 and abs(b['bodyPad'] - b['total']) <= 1, tag + ' bottom bar: 64 px of content, 28 px icons, 13 px labels, 10 px under it, the page leaves room for all of it %s' % b)
+        check(b['on'] != b['off'] and b['onFill'] == b['on'] and b['offFill'] == 'none', tag + ' the selected tab is strong ink with a filled icon, the others grey outlines')
+        t = m['top']
+        check(t['gb'] >= 52 and t['wm'] >= 30 and t['live'][0] >= 36 and t['live'][1] >= 15 and t['ico'] >= 28 and t['day'][0] >= 60 and t['day'][1] >= 18 and t['right'] <= w, tag + ' top bar: 52 px, 30 px wordmark, 36 px Live pill, 28 px icons, 60 px day tabs with 18 px labels %s' % t)
+        check(state(page)['overflow'] <= 0, tag + ' Games does not overflow sideways')
+        # Unrivaled under WNBA; the old address lights the WNBA pill
+        go(page, '#today/unrivaled'); page.wait_for_timeout(300)
+        check(page.evaluate("document.querySelector('[data-tab=today] .pill[aria-selected=true] span:not(.live-dot)').textContent") == 'WNBA', tag + ' #today/unrivaled lights the WNBA pill')
+        go(page, '#stats/wnba'); page.wait_for_timeout(500)
+        st = page.evaluate("(() => { const r = document.querySelector('[data-tab=stats]'); return { sub: (r.querySelector('.lg-sub-t') || {}).textContent || '', pills: [...r.querySelectorAll('.pills--lg .pill')].map(p => p.textContent.trim()), after: r.querySelectorAll('.lg-sub ~ .card').length }; })()")
+        check(st['sub'] == 'Unrivaled' and st['after'] >= 1 and 'Unrivaled' not in st['pills'], tag + ' Stats, WNBA pill: WNBA then Unrivaled under its own heading, no Unrivaled pill %s' % st)
+        go(page, '#stats/unrivaled'); page.wait_for_timeout(300)
+        check(page.evaluate("document.querySelector('[data-tab=stats] .pills--lg .pill[aria-selected=true]').textContent.trim()") == 'WNBA', tag + ' #stats/unrivaled lights the WNBA pill')
+        # nothing tiny on the tab roots and Settings, and they still fit
+        for h in ['#today', '#stats', '#news', '#following', '#settings', '#watch']:
+            go(page, h); page.wait_for_timeout(400)
+            tiny = page.evaluate("""(() => { const out = []; const root = document.querySelector('main > section:not([hidden])'); const all = [...root.querySelectorAll('*'), ...document.querySelectorAll('#tabbar *')];
+              for (const e of all) { if (![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue; if (e.closest('.vh, [hidden], svg, .lm-tx')) continue; const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
+                const f = parseFloat(getComputedStyle(e).fontSize); if (f < 12) out.push(e.className + ' ' + f + ' ' + e.textContent.trim().slice(0, 16)); } return out.slice(0, 6); })()""")
+            check(not tiny, '%s %s: no text under 12 px %s' % (tag, h, tiny))
+            check(state(page)['overflow'] <= 0, '%s %s: no sideways overflow' % (tag, h))
+        # Injuries: no college pills; a college pill picked elsewhere falls back to All there
+        go(page, '#news'); page.wait_for_timeout(300)
+        page.click('[data-tab=news] .pills--lg .pill:nth-child(4)'); page.wait_for_timeout(200)
+        go(page, '#news/injuries'); page.wait_for_timeout(300)
+        inj = page.evaluate("(() => { const r = document.querySelector('[data-tab=news] .pills--lg'); return [[...r.querySelectorAll('.pill')].map(p => p.textContent.trim()), r.querySelector('[aria-selected=true]').textContent.trim()]; })()")
+        check(inj == [['All', 'NBA', 'WNBA'], 'All'], tag + ' Injuries pills are All, NBA, WNBA and a college pick falls back to All %s' % inj)
+        page.click('[data-tab=news] .pills--lg .pill:nth-child(1)')
+        # an empty day: the next day with games, as a button that goes there
+        go(page, '#today'); page.wait_for_timeout(300)
+        page.click('[data-tab=today] .day:first-child'); page.wait_for_timeout(900)
+        nx = page.evaluate("(() => { const r = document.querySelector('[data-tab=today]'); const b = r.querySelector('.nxd-b'); return { rows: r.querySelectorAll('.mr').length, t: (r.querySelector('.nxd-t') || {}).textContent || '', b: b ? b.textContent.trim() : '', day: b ? b.dataset.day : null, h: b ? Math.round(b.getBoundingClientRect().height) : 0 }; })()")
+        if nx['rows'] == 0:
+            check(re.match(r'^No games on \w+, \w+ \d+\.$', nx['t']) and re.match(r'^Next games: [A-Z][a-z]{2}, [A-Z][a-z]{2} \d+$', nx['b']) and nx['h'] >= 44, tag + ' an empty day names the next day with games on a 44 px button %s' % nx)
+            page.click('[data-tab=today] .nxd-b'); page.wait_for_timeout(600)
+            after = page.evaluate("(() => { const r = document.querySelector('[data-tab=today]'); return [r.querySelector('.day[aria-selected=true]').dataset.day, r.querySelectorAll('.mr').length]; })()")
+            check(after[0] == nx['day'] and after[1] > 0, tag + ' the button jumps to that day and its games %s' % after)
+        elif VERBOSE:
+            print('note ' + tag + ' the fixture has games yesterday; the empty day is not exercised')
+        errors_clear(log, tag)
+        ctx.close()
+    # conference bands on a busy college night
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    ctx.add_init_script(BUSY_INIT)
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE + '#today'); settle(page); page.wait_for_timeout(800)
+    cb = page.evaluate("""(() => { const hs = [...document.querySelectorAll('[data-tab=today] .lc--one .lc-sh')]; const card = getComputedStyle(document.querySelector('[data-tab=today] .lc--one')).backgroundColor;
+      return hs.slice(0, 6).map((h, i) => { const t = h.querySelector('.lc-st'), n = h.querySelector('.lc-sn').getBoundingClientRect(), r = h.getBoundingClientRect(); const s = getComputedStyle(h);
+        return [t.textContent, +getComputedStyle(t).fontWeight, s.backgroundColor !== card, parseFloat(s.borderTopWidth), n.left > r.left + r.width / 2, parseFloat(getComputedStyle(t).fontSize)]; }); })()""")
+    check(len(cb) >= 2 and all(c[1] >= 700 and c[2] and c[4] and c[5] >= 13 for c in cb) and all(c[3] >= 6 for c in cb[1:2]), '[r5 games busy] conference bands: bold name, its own band, the count on the right, space above %s' % cb)
+    errors_clear(log, '[r5 games busy]')
+    ctx.close()
+
+
+def _lum_css(css):
+    n = [float(x) for x in re.findall(r'[\d.]+', css)[:3]]
+    return (0.2126 * n[0] + 0.7152 * n[1] + 0.0722 * n[2]) / 255 if len(n) == 3 else 0
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -2987,6 +3093,7 @@ def main():
         r4_following(b)
         r4_swipe(b)
         r4_shell_games(b)
+        r5_games(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

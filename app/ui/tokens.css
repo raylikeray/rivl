@@ -361,8 +361,19 @@
        room for the bar (page padding, Watch, the game page) follows. */
     --bar-in: 64px; --bar-pad: 10px; --bar-h: 74px; --ico-bar: 28px; --bar-gap: 5px; --bar-bold: 3.4;
     --t-bar: 0.8125rem;   --lh-bar: 1rem;         /* 13 / 16 */
+    /* item 9, the top bars at FotMob's proportions: a taller bar that sits a little lower, 28 px icons, a 30 px wordmark,
+       a 36 px Live pill with 15 px text, 60 px day tabs with 18 px labels. --nav-h is every top bar's height (tab roots
+       and child pages), so all of them grow together. */
+    --nav-h: 52px; --ico-top: 28px; --top-gap: 6px; --t-nav: 1.125rem;
+    --wm-w: 61px; --wm-h: 30px; --livep-h: 36px; --livep-pad: 14px; --livep-dot: 9px; --t-livep: 0.9375rem;
+    --days-h: 60px; --t-day: 1.125rem; --lh-day: 1.375rem; --t-day-s: 0.8125rem; --lh-day-s: 1rem;
+    /* the league header bands: each league's tone mixed into the card, as plain colours so their contrast can be checked */
+    --lcb-nba: #E2E6F0; --lcb-wnba: #FDE9E1; --lcb-ncaam: #DFF0EC; --lcb-ncaaw: #F7E4F0; --lcb-unrivaled: #EEE8FB; --lcb-following: #E2EAFB;
     --nxd-h: 48px; --lm-tx: 0.4375rem; --lm-tx-l: 0.5625rem; --pill-see: 8px;
   }
+}
+@layer tokens {
+  [data-theme="dark"] { --lcb-nba: #1D2433; --lcb-wnba: #47281D; --lcb-ncaam: #19342C; --lcb-ncaaw: #3E2133; --lcb-unrivaled: #302644; --lcb-following: #29354A; }
 }
 /* Round 5, stream A: a narrow phone (360) gives the names the room the bigger row would take from them */
 @layer tokens {
