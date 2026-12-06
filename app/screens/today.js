@@ -82,9 +82,10 @@ export function view(route, app) {
       ${m && S.live && !groups.length && q.status !== 'error' ? noLive(v) : nothing}
       ${emptyDay && (next || !groups.length) ? html`<div class="card nxd"><p class="nxd-t">${emptyText}${next ? '.' : ''}</p>
         ${next ? html`<button type="button" class="nxd-b" data-day=${next} aria-label=${`Next games: ${nd.long}. Go to that day`} @click=${() => pick(app, next)}>Next games: ${nd.weekday}, ${nd.short}${ui.glyph('right', { cls: 'gly gly--s' })}</button>` : nothing}</div>` : nothing}
-      ${groups.filter((g) => !(emptyDay && next && g.note && !g.failed)).map((g) => key(g.key, ui.leagueCard({ one: true, compact: true, sofa: true, tone: g.key, title: LEAGUE_NAMES[g.key] || g.label, mark: ui.leagueMark(g.key, 'league'), games: g.games,
+      ${groups.filter((g) => !(emptyDay && next && g.note && !g.failed)).map((g) => key(g.key, ui.leagueCard({ one: true, compact: true, band: true, tone: g.key, title: LEAGUE_NAMES[g.key] || g.label, mark: ui.leagueMark(g.key, 'league'), games: g.games,
         scope: SCOPE[g.key] || null, href: g.key === 'following' ? null : g.key === 'unrivaled' ? '#unr' : '#league/' + g.key, star: g.key === 'following' ? null : { on: starred.includes(g.key), onToggle: () => follows.toggleLeague(g.key) },
-        open: anyGames ? isOpen(g.key) : true,   /* round 5 J: no collapse in the header (Sofascore); Hide all stays at the foot */   /* minor 3: with no games anywhere a card never sits collapsed behind Show all */
+        open: anyGames ? isOpen(g.key) : true,   /* round 5 X: the chevron in the head closes and opens one card */
+        onToggle: anyGames ? () => { if (S.allClosed) { S.allClosed = false; groups.forEach((x) => { if (x.key !== g.key) S.closed.add(x.key); }); S.closed.delete(g.key); } else if (S.closed.has(g.key)) S.closed.delete(g.key); else S.closed.add(g.key); S.closed = new Set(S.closed); app.update(); } : null,   /* round 5 J: no collapse in the header (Sofascore); Hide all stays at the foot */   /* minor 3: with no games anywhere a card never sits collapsed behind Show all */
         body: g.failed ? ui.failNote({ text: g.note, busy: !!q.promise, onRetry: retry }) : g.note && !g.games.length ? ui.empty(g.note) : null,
         gendered: g.key === 'ncaam' || g.key === 'ncaaw', sections: g.sections,
         more: g.more ? Object.assign({}, g.more, { onToggle: () => { if (S.more.has(g.key)) S.more.delete(g.key); else S.more.add(g.key); S.more = new Set(S.more); app.update(); } }) : null,
