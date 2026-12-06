@@ -339,6 +339,7 @@
     --pha-rv-w: 54px; --pha-rv-h: 44px; --pha-rv-r: 12px; --rating-top: 12px;
     --fw-tt-logo: 40px;
     --av-row: 44px; --av-mini: 30px; --av-circle: 72px;
+    --cmp-face: 72px; --cmp-row: 44px; --cmp-v: 52px; --cmp-lab: 58px;
     --trc-l: 14.5px; --trc-q: 16px; --trc-seam-w: 1.5; --trc-t: 1.125rem; --trc-t-lh: 1.5rem;
   }
   :root, [data-theme="light"] { --trc-grid: #E4E4E4; --trc-rule: #E8E8E8; --trc-q-bg: #9A9A9A; }
