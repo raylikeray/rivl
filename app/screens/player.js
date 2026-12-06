@@ -2,17 +2,19 @@
    large at the right, the season line with the RIVL rating badge and the tabs in the band), text tabs Profile,
    Games, Stats, Career (Videos when there are clips). Profile carries the Player traits hexagon for the NBA and the WNBA
    (models/player.js traits). page() is shared with Unrivaled players (screens/unrivaled.js). */
-import { html, nothing } from '../core/html.js';
+import { html, nothing, key } from '../core/html.js';
 import { query, peek } from '../core/data.js';
 import * as follows from '../core/follows.js';
 import * as ui from '../ui/components/index.js';
 import { player as playerModel, traits as traitsModel, TRAIT_LEAGUES } from '../models/player.js';
 import { shortDate } from '../models/team.js';
-import { playerHeaderA } from '../ui/components/playerhead.js';
+import * as so from '../ui/components/sofa.js';
+import { gameRating } from '../models/game.js';
+import { playerShots } from '../models/player.js';
 import { traitsCard } from '../ui/components/traits.js';
 
-const ALIAS = { overview: 'profile', bio: 'profile', gamelog: 'games', log: 'games', schedule: 'games', videos: 'videos' };
-export const sectionOf = (s) => ALIAS[s] || s || 'profile';
+const ALIAS = { overview: 'season', bio: 'info', profile: 'info', stats: 'season', gamelog: 'games', log: 'games', schedule: 'games', videos: 'media' };
+export const sectionOf = (s) => ALIAS[s] || s || 'season';
 
 export function title(route) {
   const p = route.params || {};
@@ -49,11 +51,11 @@ function facts(id) {
 
 function sections(m) {
   return [
-    { key: 'profile', label: 'Profile' },
+    { key: 'season', label: 'Season' },
     { key: 'games', label: 'Games' },
-    { key: 'stats', label: 'Stats' },
     { key: 'career', label: 'Career', available: m.career.seasons.length > 0 || m.league !== 'unrivaled' },
-    { key: 'videos', label: 'Videos', available: m.videos.length > 0 },
+    { key: 'media', label: 'Media', available: m.videos.length > 0 || m.news.length > 0 },
+    { key: 'info', label: 'Info' },
   ];
 }
 
@@ -67,120 +69,218 @@ function gameCard(m) {
   return ui.card({ title: m.live ? 'Live now' : 'Next game', aside: m.live ? null : g.dayText, href: g.href, body: ui.nextCard({ game: g, href: g.href }) });
 }
 
-function seasonCard(m, ctx) {
-  const s = m.season;
-  if (!s.main.length) return nothing;
-  const lg = LEAGUE_SHORT[m.league];
-  // the season never breaks at its hyphen ("2026-" over "27" at 360): a no-break hyphen keeps "2026-27" whole
-  const title = (s.label && lg && s.label.includes(lg) ? s.label : [lg, s.label].filter(Boolean).join(' ')).replace(/(\d)-(\d)/g, '$1\u2011$2');
-  return ui.statCard({ title, mark: ui.leagueMark(m.league), aside: s.gamesText, href: ctx.sectionHref('stats'),
-    items: s.main.map((x) => ({ label: MAIN_LABEL[x.key] || x.label, value: x.text, sub: x.rankText })) });
+/* ---------- the season numbers, for All games or for Home or Away only (worked out from the game log) ---------- */
+const num = (v) => (v != null && v !== '' && isFinite(+v) ? +v : null);
+const r1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
+const seasonSlash = (label) => { const x = /^(\d{4})-(\d{2})$/.exec(String(label || '')); return x ? x[1] + '/' + x[1].slice(0, 2) + x[2] : label || 'This season'; };
+/** the season's rows of the log for a filter, newest first, each with its game rating */
+function logRows(m, where) {
+  return m.gameLog.rows.filter((r) => r.stats && (where === 'home' ? r.isHome : where === 'away' ? !r.isHome : true))
+    .map((r) => Object.assign({}, r, { rating: gameRating(r.stats) }));
+}
+function mean(rows, k) { const v = rows.map((r) => num(r.stats[k])).filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }
+function shoot(rows, k) { let made = 0, att = 0, n = 0; rows.forEach((r) => { const x = /^(\d+)-(\d+)$/.exec(String(r.stats[k] || '')); if (x) { made += +x[1]; att += +x[2]; n += 1; } });
+  return n ? { made: made / n, att: att / n, pct: att ? (made / att) * 100 : null } : null; }
+/** {key: text} of the season line: ESPN's averages for All, the log's own means for Home or Away */
+function lineOf(m, rows, where) {
+  const out = {};
+  if (where === 'all') { m.season.averages.forEach((a) => { out[a.key] = a.text; }); if (Object.keys(out).length) return out; }
+  if (!rows.length) return out;
+  out.gp = String(rows.length);
+  ['pts', 'reb', 'ast', 'stl', 'blk', 'to', 'min', 'pf', 'oreb', 'dreb'].forEach((k) => { const v = mean(rows, k); if (v != null) out[k] = r1(v); });
+  [['fg', 'fgPct'], ['tp', 'tpPct'], ['ft', 'ftPct']].forEach(([k, pk]) => { const s = shoot(rows, k); if (s) { out[k] = r1(s.made) + '-' + r1(s.att); if (s.pct != null) out[pk] = r1(s.pct) + '%'; } });
+  return out;
 }
 
-function lastGames(m, ctx) {
-  const rows = m.lastGames.length ? m.lastGames : m.gameLog.rows.slice(0, 5);
-  if (!rows.length) return ui.card({ title: 'Last games', body: ui.empty('No games yet this season') });
-  return ui.card({ title: 'Last ' + rows.length + (rows.length === 1 ? ' game' : ' games'), href: ctx.sectionHref('games'), flush: true,
-    body: ui.logTable({ caption: 'Last games', columns: m.gameLog.columns, rows, keys: ['min', 'pts', 'reb', 'ast'] }) });
+function filters(m, ctx) {
+  const where = ctx.getState('pfWhere') || 'all';
+  const lg = LEAGUE_SHORT[m.league] || 'League';
+  return so.chips([
+    { label: 'League', lead: html`${ui.leagueMark(m.league)}${m.identity.team ? ui.logo(m.identity.team, 'xs') : nothing}`, value: m.league, options: [{ key: m.league, label: m.league === 'nba' || m.league === 'wnba' ? lg : lg }] },
+    { label: 'Season', value: 'cur', options: [{ key: 'cur', label: seasonSlash(m.season.label) }] },
+    { label: 'Games', value: where, options: [{ key: 'all', label: 'All' }, { key: 'home', label: 'Home' }, { key: 'away', label: 'Away' }], onPick: (k) => { ctx.setState({ pfWhere: k, pfPage: 0 }); ctx.update(); } },
+  ]);
 }
 
-function newsCard(m) {
-  if (!m.news.length) return nothing;
-  return html`${ui.secTitle('News')}<div class="na-list">${m.news.slice(0, 4).map((n) => ui.listArticle({ image: n.image, headline: n.headline, source: 'ESPN', when: n.dayText, href: `#article/${m.league}/${n.id}` }))}</div>`;
+function ratingPart(rows, ctx) {
+  const rated = rows.filter((r) => r.rating != null);
+  if (!rated.length) return nothing;
+  const avg = rated.reduce((a, r) => a + r.rating, 0) / rated.length;
+  const pages = Math.ceil(rated.length / 5); const pg = Math.min(ctx.getState('pfPage') || 0, pages - 1);
+  const shown = rated.slice(pg * 5, pg * 5 + 5).reverse();
+  const go = (d) => () => { ctx.setState({ pfPage: pg + d }); ctx.update(); };
+  const note = !ctx.getState('pfNoteOff');
+  return so.ratingCard({ avg, games: shown.map((r) => ({ gameId: r.gameId, href: r.href, dayText: r.dayText, opponent: r.opponent, opponentText: r.opponentText, rating: r.rating })),
+    onOlder: pg < pages - 1 ? go(1) : null, onNewer: pg > 0 ? go(-1) : null, note,
+    onClose: () => { ctx.setState({ pfNoteOff: true }); ctx.update(); }, onInfo: () => { ctx.setState({ pfNoteOff: !ctx.getState('pfNoteOff') }); ctx.update(); } });
 }
 
-function profile(m, ctx) {
-  const id = m.identity;
-  return html`
-    ${ui.card({ body: ui.factsGrid(facts(id)) })}
-    ${seasonCard(m, ctx)}
-    ${traitsCard({ traits: ctx.traits || null, team: id.team, open: !!(ctx.getState && ctx.getState('traitsTip')), onToggle: () => { ctx.setState({ traitsTip: !ctx.getState('traitsTip') }); ctx.update(); } })}
-    ${lastGames(m, ctx)}
-    ${gameCard(m)}
+const BOX = [['pts', 'Points'], ['reb', 'Rebounds'], ['ast', 'Assists'], ['stl', 'Steals']];
+function boxes(m, line, where) {
+  const items = BOX.filter(([k]) => line[k] != null).map(([k, label]) => ({ label, value: line[k], rank: where === 'all' ? (m.season.ranks || {})[k] || null : null }));
+  return items.length ? so.statBoxes(items) : nothing;
+}
+
+/* the Season Shotmap: our shot locations for the season (RV.playerShots), Made, Total or Missed, then the zones */
+function shotmap(m, rows, ctx, lk, id) {
+  if (!m.shotChart || !m.shotChart.available || !lk) return nothing;
+  const open = !!ctx.getState('pfShots');
+  let body = nothing;
+  if (open) {
+    const q = query('playerShots', lk, id);
+    const sm = q.data ? playerShots(q.data) : null;
+    if (!sm) body = q.status === 'error' ? ui.empty('No shot locations for this player') : ui.skeleton('list', 3);
+    else {
+      const ids = new Set(rows.map((r) => String(r.gameId)));
+      const all = sm.points.filter((p) => !p.gameId || ids.has(String(p.gameId)) || (ctx.getState('pfWhere') || 'all') === 'all');
+      const pick = ctx.getState('pfShotKind') || 'total';
+      const pts = pick === 'made' ? all.filter((p) => p.made) : pick === 'missed' ? all.filter((p) => !p.made) : all;
+      body = html`${so.pills([{ key: 'made', label: 'Made' }, { key: 'total', label: 'Total' }, { key: 'missed', label: 'Missed' }], pick, (k) => { ctx.setState({ pfShotKind: k }); ctx.update(); }, 'Shots')}
+        ${ui.shotChart({ shots: pts, team: m.identity.team, label: 'Season shots', made: all.filter((p) => p.made).length, attempts: all.length })}
+        ${sm.zones.length ? so.rowsCard('By zone', sm.zones.map((z) => ({ label: z.label, value: [z.text, z.pctText ? '(' + z.pctText + ')' : null].filter(Boolean).join(' ') }))) : nothing}`;
+    }
+  }
+  return so.collapse({ title: 'Season Shotmap', icon: html`<span class="clp-ic">${so.mark('court')}</span>`, open, body, onToggle: () => { ctx.setState({ pfShots: !open }); ctx.update(); } });
+}
+
+function seasonRows(line) {
+  const L = (label, k, extra) => (line[k] != null ? { label, value: extra ? line[k] + ' (' + line[extra] + ')' : line[k] } : null);
+  const pick = (xs) => xs.filter(Boolean);
+  const shot = (label, k, pk) => (line[k] != null ? { label, value: String(line[k]).split('-')[0] + (line[pk] != null ? ' (' + String(line[pk]).replace(/%?$/, '%') + ')' : '') } : null);
+  return [
+    ['Games', pick([L('Total played', 'gp'), L('Started', 'gs'), L('Minutes per game', 'min')])],
+    ['Points (per game)', pick([L('Total', 'pts'), shot('Free throws', 'ft', 'ftPct'), shot('3 pointers', 'tp', 'tpPct'), shot('Field goals', 'fg', 'fgPct')])],
+    ['Rebounds (per game)', pick([L('Total', 'reb'), L('Defensive rebounds', 'dreb'), L('Offensive rebounds', 'oreb')])],
+    ['Other (per game)', pick([L('Assists', 'ast'), L('Turnovers', 'to'), L('Steals', 'stl'),
+      line.ast != null && num(line.to) ? { label: 'Assist to turnover ratio', value: (num(line.ast) / num(line.to)).toFixed(2) } : null, L('Blocks', 'blk'), L('Personal fouls', 'pf')])],
+  ].filter(([, rows]) => rows.length);
+}
+
+function ratingCardOld(m) {
+  const r = m.rating;
+  if (!r) return nothing;
+  return ui.card({ title: 'RIVL rating', id: 'pf-rating', aside: r.scale ? 'Scale ' + r.scale : null, body: html`
+    <dl class="sc"><div class="sc-i"><dd class="sc-v sc-pill">${r.overallText || '-'}</dd><dt class="sc-l">Overall</dt></div>${r.position ? html`<div class="sc-i"><dd class="sc-v">${r.position.charAt(0).toUpperCase() + r.position.slice(1)}</dd><dt class="sc-l">Position</dt></div>` : nothing}</dl>
+    ${r.summary ? html`<p class="pf-note">${r.summary}</p>` : nothing}
+    <p class="pf-note" data-rating-about>RIVL's own rating: one number${r.scale ? ' from ' + r.scale : ''}, built from the box score. It blends this season with last season and holds small samples near the position average.</p>
+    ${r.traits.length ? html`<p class="pf-note" data-rating-traits>Rating traits: the parts of the rating, each a percentile. They are not the Player traits chart on Info, which uses this season's numbers only, so the two can differ.</p>` : nothing}
+    ${r.traits.map((t) => ui.listRow({ title: t.label, trail: t.text || '-' }))}` });
+}
+
+function season(m, ctx, lk, id) {
+  const where = ctx.getState('pfWhere') || 'all';
+  const rows = logRows(m, where);
+  const line = lineOf(m, rows, where);
+  const sp = m.splits;
+  const empty = !rows.length && !Object.keys(line).length;
+  return html`${filters(m, ctx)}<div class="stack">
     ${m.injury ? injuryCard(m.injury) : nothing}
-    ${m.recruit ? ui.card({ title: 'Recruiting', body: ui.listRow({ title: m.recruit.name, sub: [m.recruit.rankText, m.recruit.label].filter(Boolean).join(', '), href: m.recruit.href }) }) : nothing}
-    ${m.wnbaHref ? ui.card({ body: ui.listRow({ lead: { team: null }, title: 'WNBA profile', sub: 'Career, game log and news', href: m.wnbaHref }) }) : nothing}
-    ${newsCard(m)}`;
+    ${m.live ? gameCard(m) : nothing}
+    ${empty ? ui.card({ title: 'Season', body: ui.empty(where === 'all' ? 'No games yet this season' : 'No ' + where + ' games yet this season') }) : nothing}
+    ${ratingPart(rows, ctx)}
+    ${boxes(m, line, where)}
+    ${shotmap(m, rows, ctx, lk, id)}
+    ${seasonRows(line).map(([t, r]) => so.rowsCard(t, r))}
+    ${ratingCardOld(m)}
+    ${where === 'all' && sp.rows.length ? ui.card({ title: 'Splits', flush: true, body: ui.statTable({ caption: 'Splits', columns: sp.columns,
+      sections: [{ label: 'Split', rows: sp.rows.map((x) => ({ name: x.label, sub: x.gamesText ? x.gamesText + ' GP' : null, cells: cellsBy(sp.columns, x.cells) })) }] }) }) : nothing}
+    ${where === 'all' && sp.byOpponent.length ? ui.card({ title: 'By opponent', flush: true, body: ui.statTable({ caption: 'By opponent', columns: sp.columns,
+      sections: [{ label: 'Opponent', rows: sp.byOpponent.map((x) => ({ name: x.label, sub: x.gamesText ? x.gamesText + ' GP' : null, cells: cellsBy(sp.columns, x.cells) })) }] }) }) : nothing}
+  </div>`;
 }
 
-/* Round 5, stream G: the game log in the schedule's compact row (date and FT, opponent, W or L with the score, then
-   the player's PTS REB AST) */
-function games(m) {
-  const g = m.gameLog;
-  if (!g.rows.length) return ui.card({ title: 'Game log', body: ui.empty('No games yet this season') });
-  const rows = g.rows.map((r) => Object.assign({}, r, { opponentLong: r.opponent ? (r.isHome ? 'vs ' : '@ ') + (r.opponent.short || r.opponent.name) : r.opponentText }));
-  return ui.card({ title: ['Game log', m.season.label].filter(Boolean).join(' '), aside: g.rows.length + (g.rows.length === 1 ? ' game' : ' games'), flush: true,
-    body: ui.playerGames({ rows, columns: g.columns, dateOf: (r) => shortDate(r.ymd) || r.dayText }) });
+/* ---------- Games: a stat pill row, then the log as the shared compact rows under the league, the value at the right ---------- */
+const GSTATS = [['rating', 'Rating'], ['pts', 'Points'], ['reb', 'Rebounds'], ['ast', 'Assists'], ['blk', 'Blocks'], ['stl', 'Steals'], ['min', 'Minutes']];
+function asGame(m, r) {
+  const us = m.identity.team || { name: m.identity.name, short: m.identity.name };
+  const sc = /^(\d+)-(\d+)$/.exec(String(r.score || '').trim());
+  const hi = sc ? Math.max(+sc[1], +sc[2]) : null, lo = sc ? Math.min(+sc[1], +sc[2]) : null;
+  const mine = sc ? (r.won ? hi : lo) : null, theirs = sc ? (r.won ? lo : hi) : null;
+  const a = Object.assign({}, us, { score: mine, winner: !!r.won }), b = Object.assign({}, r.opponent || { name: r.opponentText }, { score: theirs, winner: sc ? !r.won : false });
+  return { id: r.gameId, league: m.league, href: r.href, status: sc ? 'final' : 'pre', statusText: 'Final', away: r.isHome ? b : a, home: r.isHome ? a : b, start: null };
+}
+function games(m, ctx) {
+  const rows = logRows(m, 'all');
+  if (!rows.length) return html`<div class="stack">${ui.card({ title: 'Games', body: ui.empty('No games yet this season') })}</div>`;
+  const have = GSTATS.filter(([k]) => (k === 'rating' ? rows.some((r) => r.rating != null) : rows.some((r) => num(r.stats[k]) != null)));
+  const sel = have.some(([k]) => k === ctx.getState('pfStat')) ? ctx.getState('pfStat') : have[0][0];
+  const val = (r) => (sel === 'rating' ? so.ratingBox(r.rating) : html`<span class="vbx">${r.stats[sel] != null ? r.stats[sel] : '-'}</span>`);
+  return html`${so.chips([{ label: 'Competitions', value: 'all', options: [{ key: 'all', label: 'All competitions' }] }])}
+    ${so.pills(have.map(([k, label]) => ({ key: k, label })), sel, (k) => { ctx.setState({ pfStat: k }); ctx.update(); }, 'Stat')}
+    <div class="stack"><section class="card pgl" aria-label="Game log">
+      <div class="pgl-h">${ui.leagueMark(m.league)}<span class="pgl-ht"><b>${LEAGUE_SHORT[m.league] || ''}</b>${m.league === 'nba' || m.league === 'wnba' ? html`<span>USA</span>` : nothing}</span></div>
+      ${rows.map((r) => key(r.gameId, html`<div class="pgl-r">${ui.compactRow(asGame(m, r), { href: r.href, date: shortDate(r.ymd) || r.dayText })}<span class="pgl-v">${val(r)}</span></div>`))}
+    </section></div>`;
 }
 
 const cellsBy = (columns, cells) => Object.fromEntries(columns.map((c, i) => [c.key, cells[i]]));
 
-function stats(m) {
-  const s = m.season, sp = m.splits, r = m.rating;
-  const parts = [];
-  if (s.averages.length) parts.push(ui.statCard({ title: ['Season averages', s.label].filter(Boolean).join(' '), mark: ui.leagueMark(m.league), aside: s.gamesText,
-    items: s.averages.filter((a) => a.key !== 'gp').map((a) => ({ label: a.label, value: a.text })) }));
-  if (r) {
-    parts.push(ui.card({ title: 'RIVL rating', id: 'pf-rating', aside: r.scale ? 'Scale ' + r.scale : null, body: html`
-      <dl class="sc"><div class="sc-i"><dd class="sc-v sc-pill">${r.overallText || '-'}</dd><dt class="sc-l">Overall</dt></div>${r.position ? html`<div class="sc-i"><dd class="sc-v">${r.position.charAt(0).toUpperCase() + r.position.slice(1)}</dd><dt class="sc-l">Position</dt></div>` : nothing}</dl>
-      ${r.summary ? html`<p class="pf-note">${r.summary}</p>` : nothing}
-      <p class="pf-note" data-rating-about>RIVL's own rating: one number${r.scale ? ' from ' + r.scale : ''}, built from the box score. It blends this season with last season and holds small samples near the position average.</p>
-      ${r.traits.length ? html`<p class="pf-note" data-rating-traits>Rating traits: the parts of the rating, each a percentile. They are not the Player traits chart on Profile, which uses this season's numbers only, so the two can differ.</p>` : nothing}
-      ${r.traits.map((t) => ui.listRow({ title: t.label, trail: t.text || '-' }))}` }));
-  }
-  if (sp.rows.length) {
-    parts.push(ui.card({ title: 'Splits', flush: true, body: ui.statTable({ caption: 'Splits', columns: sp.columns,
-      sections: [{ label: 'Split', rows: sp.rows.map((x) => ({ name: x.label, sub: x.gamesText ? x.gamesText + ' GP' : null, cells: cellsBy(sp.columns, x.cells) })) }] }) }));
-  }
-  if (sp.byOpponent.length) {
-    parts.push(ui.card({ title: 'By opponent', flush: true, body: ui.statTable({ caption: 'By opponent', columns: sp.columns,
-      sections: [{ label: 'Opponent', rows: sp.byOpponent.map((x) => ({ name: x.label, sub: x.gamesText ? x.gamesText + ' GP' : null, cells: cellsBy(sp.columns, x.cells) })) }] }) }));
-  }
-  return parts.length ? parts : ui.card({ title: 'Stats', body: ui.empty('No stats yet this season') });
-}
-
+/* ---------- Career: the season table with its legend ---------- */
+const LEGEND = { gp: 'Games played', gs: 'Games started', min: 'Minutes', pts: 'Points', reb: 'Rebounds', ast: 'Assists', stl: 'Steals', blk: 'Blocks', to: 'Turnovers', pf: 'Personal fouls',
+  oreb: 'Offensive rebounds', dreb: 'Defensive rebounds', fg: 'Field goals made-attempted', fgPct: 'Field goal %', tp: '3 pointers made-attempted', tpPct: '3 point %', ft: 'Free throws made-attempted', ftPct: 'Free throw %' };
 function career(m, ctx) {
   const c = m.career;
-  if (!c.seasons.length) return ui.card({ title: 'Career', body: ui.empty('No career numbers yet') });
+  if (!c.seasons.length) return html`<div class="stack">${ui.card({ title: 'Career', body: ui.empty('No career numbers yet') })}</div>`;
   const totals = ctx.getState('career') === 'totals' && c.totalsColumns.length;
   const cols = totals ? c.totalsColumns : c.columns;
-  return html`${ui.segmented({ items: [{ key: 'pg', label: 'Per game' }, { key: 'totals', label: 'Totals' }], selected: totals ? 'totals' : 'pg', label: 'Career numbers',
-      onPick: (k) => { ctx.setState({ career: k }); ctx.update(); } })}
-    ${ui.card({ title: 'Career', aside: c.seasons.length + (c.seasons.length === 1 ? ' season' : ' seasons'), flush: true,
+  return html`${so.chips([{ label: 'League', lead: ui.leagueMark(m.league), value: m.league, options: [{ key: m.league, label: LEAGUE_SHORT[m.league] || 'League' }] },
+      { label: 'Numbers', value: totals ? 'totals' : 'pg', options: [{ key: 'pg', label: 'Per game' }].concat(c.totalsColumns.length ? [{ key: 'totals', label: 'Totals' }] : []), onPick: (k) => { ctx.setState({ career: k }); ctx.update(); } }])}
+    <div class="stack">${ui.card({ title: 'Regular season', aside: c.seasons.length + (c.seasons.length === 1 ? ' season' : ' seasons'), flush: true,
       body: ui.seasonTable({ caption: 'Career by season', columns: cols, rows: c.seasons.map((x) => ({ season: x.season, team: x.team, teamText: x.teamText, cells: totals ? x.totalsCells : x.cells })),
-        total: c.overall ? { label: 'Career', cells: totals ? c.overall.totalsCells : c.overall.cells } : null }) })}`;
+        total: c.overall ? { label: 'All', cells: totals ? c.overall.totalsCells : c.overall.cells } : null }) })}
+    ${so.rowsCard('Legend', cols.filter((x) => LEGEND[x.key] || x.long).map((x) => ({ label: x.label, value: x.long || LEGEND[x.key] })), { id: 'pf-legend' })}</div>`;
 }
 
-const videos = (m) => ui.card({ title: 'Videos', body: html`<div class="cts">${m.videos.map((v) => ui.clipTile({ poster: v.poster, title: v.title, dayText: v.dayText, href: '#watch' }))}</div>` });
+/* ---------- Media: Highlights (our clips) and News ---------- */
+function media(m, ctx) {
+  const have = [m.videos.length ? { key: 'clips', label: 'Highlights' } : null, m.news.length ? { key: 'news', label: 'News' } : null].filter(Boolean);
+  const sel = have.some((x) => x.key === ctx.getState('pfMedia')) ? ctx.getState('pfMedia') : (have[0] || {}).key;
+  return html`${have.length > 1 ? so.pills(have, sel, (k) => { ctx.setState({ pfMedia: k }); ctx.update(); }, 'Media') : have.length ? so.pills(have, sel, () => {}, 'Media') : nothing}
+    <div class="stack">${sel === 'news' ? m.news.map((n) => so.newsCard(Object.assign({ href: `#article/${m.league}/${n.id}` }, n)))
+      : m.videos.map((v) => so.mediaCard({ poster: v.poster, title: v.title, sub: v.dayText, href: '#watch' }))}</div>`;
+}
+
+/* ---------- Info: the facts, the traits, recruiting, draft history and news ---------- */
+function info(m, ctx) {
+  const id = m.identity;
+  const draft = id.draftText ? /^(\d{4}): Rd (\d+), Pk (\d+)(?: \((\w+)\))?/.exec(id.draftText) : null;
+  return html`<div class="stack">
+    ${id.team ? html`<section class="card inf" aria-label="Team"><a class="inf-t" href=${id.team.href || null}>${ui.logo(id.team, 'table')}<span><b>${id.team.name}</b></span></a>
+      ${id.number ? html`<span class="inf-n">${id.number}</span>` : nothing}</section>` : nothing}
+    ${ui.card({ body: ui.factsGrid(facts(id)) })}
+    ${traitsCard({ traits: ctx.traits || null, team: id.team, open: !!(ctx.getState && ctx.getState('traitsTip')), onToggle: () => { ctx.setState({ traitsTip: !ctx.getState('traitsTip') }); ctx.update(); } })}
+    ${m.videos.length && ctx.sectionHref ? so.explore({ text: 'Explore videos, news, facts, and more about this player.', href: ctx.sectionHref('media'),
+      clips: m.videos.slice(0, 2).map((v) => ({ poster: v.poster, title: v.title, href: ctx.sectionHref('media') })), more: Math.max(0, m.videos.length - 2) }) : nothing}
+    ${draft ? html`<section class="card rwc" aria-label="Draft history"><h2 class="rwc-t rwc-t--c">Draft history</h2><div class="dh-r">${id.team ? ui.logo(id.team, 'table') : nothing}
+      <span class="dh-tx"><b>${draft[4] || 'Drafted'}</b><span>${draft[1]}</span></span><span class="dh-p">Draft round ${draft[2]}, pick ${draft[3]}</span></div></section>` : nothing}
+    ${gameCard(m)}
+    ${m.recruit ? ui.card({ title: 'Recruiting', body: ui.listRow({ title: m.recruit.name, sub: [m.recruit.rankText, m.recruit.label].filter(Boolean).join(', '), href: m.recruit.href }) }) : nothing}
+    ${m.wnbaHref ? ui.card({ body: ui.listRow({ lead: { team: null }, title: 'WNBA profile', sub: 'Career, game log and news', href: m.wnbaHref }) }) : nothing}
+  </div>`;
+}
 
 export function loadingPage(back) {
-  return html`<div class="pf">${ui.bandShell({ team: null, title: '', ident: html`<span class="av av--l"></span>`, tabs: [], selected: null, following: false, back, noFollow: true })}
+  return html`<div class="pf pf--so">${so.sofaHead({ back, name: '', lead: html`<span class="sh-ph is-ini"></span>`, noFollow: true })}
     <div class="stack">${ui.card({ body: ui.skeleton('list', 3) })}</div></div>`;
 }
 
 export function errorPage(back, text) {
-  return html`<div class="pf">${ui.bandShell({ team: null, title: '', ident: nothing, tabs: [], selected: null, following: false, back, noFollow: true })}
+  return html`<div class="pf pf--so">${so.sofaHead({ back, name: '', lead: nothing, noFollow: true })}
     <div class="stack">${ui.card({ body: ui.empty(text) })}</div></div>`;
 }
-
-/* the season line in the band: PTS, REB, AST, FG% (only what the feed has) */
-const BAND = [['pts', 'PTS'], ['reb', 'REB'], ['ast', 'AST'], ['fgPct', 'FG%']];
-const bandStats = (m) => BAND.map(([k, label]) => { const x = m.season.main.find((s) => s.key === k); return x ? { label, text: String(x.text).replace(/%$/, '') } : null; }).filter(Boolean);   // the label says percent
 
 /** page(model, ctx): ctx {section, onSection(key), sectionHref(key), back, following, onFollow, getState, setState, update} */
 export function page(m, ctx) {
   const id = m.identity;
   const secs = sections(m);
-  const sel = secs.some((s) => s.key === ctx.section && s.available !== false) ? ctx.section : 'profile';
-  const body = sel === 'games' ? games(m) : sel === 'stats' ? stats(m) : sel === 'career' ? career(m, ctx) : sel === 'videos' ? videos(m) : profile(m, ctx);
-  return html`<div class="pf">
-    ${playerHeaderA({ player: face(id.player), team: id.team, position: id.position, number: id.number, stats: bandStats(m), rating: m.rating && m.rating.overallText && ctx.sectionHref ? { text: m.rating.overallText, href: ctx.sectionHref('stats'), onClick: ctx.onRating || null } : null, sections: secs, selected: sel, onPick: ctx.onSection, following: ctx.following, onFollow: ctx.onFollow, back: ctx.back })}
-    <div class="stack">${body}</div></div>`;
-}
-
-function toRating(tries = 20) {
-  requestAnimationFrame(() => { const c = document.getElementById('pf-rating');
-    if (c) c.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); else if (tries > 0) toRating(tries - 1); });
+  const sel = secs.some((s) => s.key === ctx.section && s.available !== false) ? ctx.section : 'season';
+  const lk = ctx.shotsLeague || null, pid = ctx.shotsId || null;
+  const body = sel === 'games' ? games(m, ctx) : sel === 'career' ? career(m, ctx) : sel === 'media' ? media(m, ctx) : sel === 'info' ? info(m, ctx) : season(m, ctx, lk, pid);
+  const name = (id.player && id.player.name) || id.name || '';
+  return html`<div class="pf pf--so">
+    ${so.sofaHead({ back: ctx.back, name: typeof name === 'string' ? name : name.full, lead: so.headPhoto(face(id.player)), sub: so.teamLine(id.team), tabs: secs, selected: sel, onPick: ctx.onSection,
+      following: ctx.following, onFollow: ctx.onFollow, compareHref: ctx.compareHref || null })}
+    <div class="pf-b" data-sec=${sel}>${body}</div></div>`;
 }
 
 export function view(route, app) {
@@ -193,13 +293,11 @@ export function view(route, app) {
   const raw = q.data.header;
   const section = sectionOf(route.params.section);
   /* the comparison group for Player traits: every qualified player in the league (one cached answer per league) */
-  const pool = TRAIT_LEAGUES.includes(lk) ? query('leaders', lk, { stat: 'min', limit: 2000 }) : null;
+  const pool = section === 'info' && TRAIT_LEAGUES.includes(lk) ? query('leaders', lk, { stat: 'min', limit: 2000 }) : null;
   return page(m, {
     traits: pool && pool.data ? traitsModel(pool.data, { league: lk, id: String(id) }) : null,
-    section, back,
-    /* the RIVL badge: Stats, scrolled to the rating card (a section change keeps the scroll, so it is set here) */
-    onRating: (e) => { e.preventDefault(); app.navigate(app.href('player', { league: lk, id, section: 'stats' }), { replace: true }); toRating(); },
-    onSection: (k) => app.navigate(app.href('player', { league: lk, id, section: k === 'profile' ? undefined : k }), { replace: true }),
+    section, back, shotsLeague: lk, shotsId: id,
+    onSection: (k) => app.navigate(app.href('player', { league: lk, id, section: k === 'season' ? undefined : k }), { replace: true }),
     sectionHref: (k) => app.href('player', { league: lk, id, section: k }),
     following: follows.hasPlayer(lk, id),
     onFollow: () => follows.togglePlayer(follows.snapshot(lk, raw.player, raw.team)),
