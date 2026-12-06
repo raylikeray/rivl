@@ -22,7 +22,7 @@
      splits: [{key, label, text}], injuries: [{player, statusText, detail, comment, returnText, line ("Back, out until Sat, Dec 12"), ppgText}] (most serious first),
      news, sections, updatedText, empty, error, missing
    } */
-import { memo, gameRow, teamOf, playerOf, whenOf, basketballDay, statText, heightText, weightText, positionWord, injuryWord, injurySeverity, injuryLine, untilText, dateOnly, clean, isNum, href, ordinal, rankText, recordText, oneDec, signed } from './util.js';
+import { memo, gameRow, teamOf, playerOf, whenOf, basketballDay, statText, heightText, weightText, positionWord, injuryWord, injurySeverity, injuryLine, untilText, dateOnly, clean, isNum, href, ordinal, statRank, rankText, recordText, oneDec, signed } from './util.js';
 
 const jerseyNum = (p) => { const n = p && p.number ? parseInt(p.number.replace('#', ''), 10) : NaN; return isFinite(n) ? n : 1000; };
 
@@ -89,7 +89,7 @@ function teamModel(t, opts) {
   const st = t.stats;
   const stats = {
     perGame: (t.teamStats || []).map((s) => ({ key: s.key, label: s.label, text: s.text || statText(s.value, s.unit) })),
-    groups: st ? (st.groups || []).map((g) => ({ key: g.key, label: g.label, rows: (g.rows || []).map((r) => ({ key: r.key, label: r.label, text: r.text || statText(r.value, r.unit), rank: r.rank, rankText: r.rankText ? (r.tied ? 'Tied ' + r.rankText : r.rankText) : null, tied: !!r.tied })) })) : [],
+    groups: st ? (st.groups || []).map((g) => ({ key: g.key, label: g.label, rows: (g.rows || []).map((r) => ({ key: r.key, label: r.label, text: r.text || statText(r.value, r.unit), rank: r.rank, rankText: statRank(isNum(r.rank) ? r.rank : r.rankText, !!r.tied), tied: !!r.tied })) })) : [],
     ratings: st && st.ratings ? { offenseText: oneDec(st.ratings.offense), defenseText: oneDec(st.ratings.defense), netText: signed(st.ratings.net), paceText: oneDec(st.ratings.pace), basis: st.ratings.basis || null, ranks: null } : null,
     rankBasis: st ? st.rankBasis || null : null, ofText: st && isNum(st.of) ? 'of ' + st.of : null,
   };

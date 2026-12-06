@@ -642,3 +642,15 @@ button.sty { background: none; border: 0; padding: 0; color: inherit; font: inhe
 .pill::before, .seg-i::before, .seg-menu::before, .fb::before, .sheet-done::before, .wt-pill::before, .wt-tab::before {
   content: ""; position: absolute; left: var(--s0); right: var(--s0); top: 50%; height: max(var(--full), var(--tap)); transform: translateY(-50%); }
 .pills, .wt-pills, .wt-tabs { padding-block: var(--hit-pad); margin-block: calc(-1 * var(--hit-pad)); }
+
+/* Hide scores (core/spoiler.js): the small "Tap to show score" control in a hidden game's score spot, and the grey
+   blank chip a hidden result leaves in team form */
+.sc-show { display: inline-block; margin: 0; padding: var(--s1) var(--s2); border: 0; border-radius: var(--r-round); background: var(--skel); color: var(--accent); font: inherit; font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-semi); white-space: nowrap; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.sc-show--s { padding: var(--s-half) var(--s2); }
+.sc-show:active { opacity: var(--press); }
+.sc-show:focus-visible { outline: var(--focus-w) solid var(--accent); outline-offset: var(--focus-gap); }
+.fc--hid { background: var(--skel); }
+.tf-show, .sc-hid { margin: var(--s3) 0 0; text-align: center; }
+.sc-hid { margin: 0; }
+.mr-mid .sc-show { white-space: normal; text-align: center; }
+.pc .sc-show, .tt .sc-show { margin-top: var(--s1); }

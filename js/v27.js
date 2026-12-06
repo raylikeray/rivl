@@ -92,7 +92,9 @@
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-act="design-new"]'); if (!b || e.metaKey || e.ctrlKey) return; e.preventDefault();
     try { localStorage.setItem('rivl:design', 'new'); } catch (err) { /* refused storage: open it once anyway */ }
-    location.replace('app/' + location.search + location.hash);
+    /* the new app opens on Games, not on this settings address; ?old=1 (this app's escape) is not carried over */
+    const q = location.search.replace(/^\?/, '').split('&').filter(x => x && x !== 'old=1').join('&');
+    location.replace('app/' + (q ? '?' + q : '') + '#today');
   });
   V.rv27 = { on, vq: vqRow, design: designRow, miss(el, cls) { const p = el.parentNode; if (p) { p.className = (cls || 'ph27') + ' no27'; p.innerHTML = I.me; } },
     row: () => `<div class="gl"><button class="gr ni sw" data-act="rv27" role="switch" aria-checked="${!on()}"><span class="sico" data-k="look"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.500 13.900 9l5.600 1.900-5.600 1.900L12 18.300l-1.900-5.500L4.500 10.900 10.100 9z"/></svg></span><span class="gm wrap"><b>Legacy design</b><span>Go back to the look RIVL had before. Switch it off any time.</span></span><span class="switch"></span></button></div>` };

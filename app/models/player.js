@@ -24,7 +24,7 @@
    }
 
    opts: {now (ms), recruits (rows from RV.recruits() or RV.recruit(), any number of answers) } */
-import { memo, gameRow, teamOf, playerOf, whenOf, basketballDay, statText, heightText, weightText, positionWord, injuryWord, injurySeverity, injuryLine, untilText, dateOnly, clean, isNum, href, ordinal } from './util.js';
+import { memo, gameRow, teamOf, playerOf, whenOf, basketballDay, statText, heightText, weightText, positionWord, injuryWord, injurySeverity, injuryLine, untilText, dateOnly, clean, isNum, href, ordinal, statRank } from './util.js';
 
 const MAIN = ['pts', 'reb', 'ast', 'fgPct', 'tpPct', 'ftPct'];
 const FACTS = ['height', 'weight', 'age', 'born', 'birthplace', 'country', 'college', 'draft', 'class', 'experience', 'highSchool', 'shoots', 'debut', 'fullName'];
@@ -48,7 +48,15 @@ function logRow(r, lk, columns, ref) {
 /* ESPN's log writes most scores winner first ("W 124-114", "L 111-103") but not all ("W 106-113"); RIVL always does */
 function winnerFirst(score) { const m = /^(\d+)-(\d+)$/.exec(String(score).trim()); return m ? Math.max(+m[1], +m[2]) + '-' + Math.min(+m[1], +m[2]) : score; }
 /* ESPN's league ranks read "Tied-56th"; past 150 ESPN's own page says "150+" and so does RIVL */
-export function rankShort(text) { if (!text) return null; const n = parseInt(String(text).replace(/^\D+/, ''), 10); return isFinite(n) && n > 150 ? '150+' : String(text); }
+/* News on a player page: stories tagged with this player; none, then stories tagged with the player's team; none, then
+   nothing (the section hides) rather than league stories about other people */
+export function playerNews(p) {
+  const all = (p && p.news) || []; const id = String(p && p.id); const team = p && p.header && p.header.team ? String(p.header.team.id) : null;
+  const mine = all.filter((n) => (n.athletes || []).map(String).includes(id));
+  if (mine.length) return mine;
+  return team ? all.filter((n) => (n.teams || []).map(String).includes(team)) : [];
+}
+export const rankShort = (text) => statRank(text);   // one helper for every rank (models/util.statRank)
 
 /* ESPN's season line (the overview) can trail the game log by a night: the Dec 5 audit saw 9 games of averages under a
    Last 5 that already held the 10th. When the log has more of this season's games than the line counts, the averages are
@@ -169,7 +177,7 @@ function playerModel(p, opts) {
     awards: null, recruit,
     shotChart: { available: !!(p.shotChart && p.shotChart.available), gamesText: p.shotChart && p.shotChart.games ? p.shotChart.games.length + ' games' : null },
     videos: (p.videos || []).map((c) => ({ id: c.id, title: clean(c.title), poster: c.poster || null, dayText: c.at ? dateOnly(c.at, ref) : null, clip: c })).filter((v) => v.title),
-    news: (p.news || []).map((n) => ({ id: n.id, headline: clean(n.headline), description: clean(n.description), image: n.image || null, dayText: n.published ? dateOnly(n.published, ref) : null })).filter((n) => n.headline),
+    news: playerNews(p).map((n) => ({ id: n.id, headline: clean(n.headline), description: clean(n.description), image: n.image || null, dayText: n.published ? dateOnly(n.published, ref) : null })).filter((n) => n.headline),
     sections: (p.sections || []).map((s) => ({ key: s.key, label: s.label, available: !!s.available })),
     updatedText: p.updatedAt ? p.updatedAt.text : null, empty: !!p.empty, error: p.error || null, missing,
   };

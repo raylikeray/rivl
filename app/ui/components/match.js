@@ -7,6 +7,8 @@ import { teamStyle, gameColors, sideStyle } from '../../ui/color.js';
 import { logo, rowName, logoOnTeam } from './util.js';
 import { avatar } from './avatar.js';
 import { glyph } from './glyphs.js';
+import { hidden } from '../../core/spoiler.js';
+import { showScore } from './games.js';
 
 /** teamTile({team, title, line, sub, live, href}): a followed team in team colour (FotMob Following), compact. */
 export function teamTile({ team, line = null, sub = null, live = false, href = null, label = null, game = null }) {
@@ -47,12 +49,14 @@ export function h2h({ away, home, awayWins, homeWins, games = [], upcoming = [],
 const h2Name = (t) => (t && !t.tbd ? t.short || rowName(t) : rowName(t));
 
 function meeting(g) {
-  const scored = g.awayScore != null && g.homeScore != null;
+  const hid = g.awayScore != null && hidden(g.id);
+  const scored = !hid && g.awayScore != null && g.homeScore != null;
+  if (hid) g = Object.assign({}, g, { winner: null });
   return html`<a class=${'h2-g' + (g.current ? ' is-cur' : '')} href=${g.href}>
     <span class="h2-d"><span class=${g.live ? 'h2-live' : ''}>${g.live ? html`<span class="live-dot" aria-hidden="true"></span>${g.statusText || 'Live'}` : g.dayText}${g.current ? ', this game' : ''}</span>${g.tag ? html`<span class="h2-tag">${g.tag}</span>` : nothing}</span>
     <span class="h2-row">
       <span class=${'h2-t h2-t--a' + (g.winner === 'home' ? ' is-lost' : '')}>${h2Name(g.away)}</span>${logo(g.away, 'row')}
-      <span class=${'h2-s' + (g.live ? ' is-live' : '')}>${scored ? `${g.awayScore} - ${g.homeScore}` : g.timeText || '-'}</span>
+      <span class=${'h2-s' + (g.live ? ' is-live' : '')}>${scored ? `${g.awayScore} - ${g.homeScore}` : hid ? showScore(g.id, { short: true }) : g.timeText || '-'}</span>
       ${logo(g.home, 'row')}<span class=${'h2-t' + (g.winner === 'away' ? ' is-lost' : '')}>${h2Name(g.home)}</span>
     </span></a>`;
 }

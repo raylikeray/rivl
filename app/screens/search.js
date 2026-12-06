@@ -6,6 +6,7 @@
 import { html, nothing, key } from '../core/html.js';
 import { query, peek } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
+import { hides } from '../core/spoiler.js';
 import { search as searchModel, recentSearches, rememberSearch, suggestions } from '../models/search.js';
 
 export const title = 'Search';
@@ -73,13 +74,22 @@ function group(g, app, onTap) {
   return html`<div class="sg" @click=${onTap}>${ui.secTitle(g.label)}${ui.card({ flush: true, body })}</div>`;
 }
 
+/* Hide scores: an answer that tells a started game's result (a score, a team's last game, a player's game) says only
+   that the score is hidden, with the control that shows it */
+function answerOf(card) {
+  const A = card.data || {};
+  const games = [A.game, A.live, A.last && (A.last.game || A.last), A.tile && A.tile.live, A.tile && A.tile.last && A.tile.last.game].filter(Boolean);
+  const g = games.find(hides);
+  return g ? Object.assign({}, card, { line: html`Score hidden ${ui.showScore(g.id)}`, note: null }) : card;
+}
+
 function results(m, app) {
   const run = (c) => setQuery(app, c.query, { now: true });
   const tapped = (e) => { if (e.target.closest('a[href]')) remember(S.asked); };
   if (m.error) return ui.card({ body: html`${ui.empty(m.errorText || 'Search did not load')}` });
   return html`
     ${m.correctedText ? html`<p class="s-cor">${m.correctedText}</p>` : nothing}
-    ${m.card ? html`<div @click=${tapped}>${ui.answerCard(m.card)}</div>` : nothing}
+    ${m.card ? html`<div @click=${tapped}>${ui.answerCard(answerOf(m.card))}</div>` : nothing}
     ${m.alternatives.length ? ui.chips(m.alternatives, run, 'Also try') : nothing}
     ${m.groups.map((g) => key(g.key, group(g, app, tapped)))}
     ${m.empty ? html`${ui.card({ body: ui.empty(`Nothing for "${S.asked}"`) })}

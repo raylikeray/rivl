@@ -6,6 +6,7 @@
 import { html, key, nothing } from '../core/html.js';
 import { query, refresh } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
+import { hides, hidden, idOf } from '../core/spoiler.js';
 import { today as todayModel, dateItem } from '../models/today.js';
 import { storyCircles } from '../models/watch.js';
 import { openStory } from './watch.js';
@@ -44,6 +45,9 @@ function centreDay() {
 /* a followed team's tile: the live score, else the next game, else the last result */
 function tile(m) {
   const g = m.game; const t = m.team;
+  if (g && (g.isLive || g.isFinal) && hides(g)) {   // Hide scores: where it stands, and the control that shows it
+    return ui.teamTile({ team: t, live: !!g.isLive, href: g.href, game: g.id, line: g.isLive ? 'Live' : 'Final', sub: ui.showScore(g.id), label: `${t.name}, ${ui.describe(g)}` });
+  }
   if (g && g.isLive) {
     return ui.teamTile({ team: t, live: true, href: g.href, game: g.id, line: `${g.away.abbr} ${g.away.score} - ${g.home.score} ${g.home.abbr}`, sub: g.statusText, label: `${t.name}, live, ${ui.describe(g)}` });
   }
@@ -58,10 +62,16 @@ function tile(m) {
       : g.start && g.start.relative === 'Today' ? g.timeText : g.start ? g.start.weekday + ' ' + g.timeText : g.dayText;
     return ui.teamTile({ team: t, href: g.href, game: g.id, line: (home ? 'vs ' : '@ ') + (opp ? opp.short : 'TBD'), sub: when, label: `${t.name}, next game ${ui.describe(g)}` });
   }
+  const lastId = idOf(m.lastHref);
+  if (m.lastText && lastId && hidden(lastId)) return ui.teamTile({ team: t, href: m.lastHref, line: 'Last game', sub: ui.showScore(lastId), label: `${t.name}, last game, score hidden` });
   return ui.teamTile({ team: t, href: m.lastHref || t.href, line: m.lastText || m.record, sub: m.lastText ? m.record : null, label: t.name });
 }
 
+/* Hide scores: a player's line from a game whose result is hidden says only where it stands */
+const playerGameId = (p) => (p.game && p.game.id) || idOf(p.gameHref);
+const playerHidden = (p) => (p.state === 'live' || p.state === 'final' || p.state === 'last') && hidden(playerGameId(p));
 function playerLine(p) {
+  if (playerHidden(p)) return p.state === 'live' ? 'Live' : p.state === 'final' ? 'Final' : 'Last game';
   if (p.state === 'live') return p.lineText || p.statusText;
   if (p.state === 'final') return p.lineText || p.resultText;
   if (p.state === 'last' || p.state === 'idle') return p.lastText;
@@ -110,7 +120,7 @@ export function view(route, app) {
           team: { logo: c.image, color: c.color }, mark: c.kind === 'league' ? ui.leagueMark(c.league, 'band') : null }))), 'Stories') : nothing}
       ${m && m.myTeams.length ? html`<section aria-label="My teams">${ui.secTitle('My teams')}<div class="tts">${m.myTeams.map((t) => key(t.team.league + ':' + t.team.id, tile(t)))}</div></section>` : nothing}
       ${m && m.followedPlayers.length ? html`<section aria-label="My players">${ui.secTitle('My players')}${ui.strip(m.followedPlayers.map((p) => key(p.league + ':' + p.player.id,
-          ui.playerCircle({ player: p.player, team: p.team, line: playerLine(p), live: p.state === 'live', href: p.gameHref || p.href, game: p.gameHref && p.game ? p.game.id : null }))), 'My players')}</section>` : nothing}
+          ui.playerCircle({ player: p.player, team: p.team, line: playerLine(p), extra: playerHidden(p) ? ui.showScore(playerGameId(p)) : null, live: p.state === 'live', href: p.gameHref || p.href, game: p.gameHref && p.game ? p.game.id : null }))), 'My players')}</section>` : nothing}
       ${!m ? ui.card({ body: ui.skeleton('match', 4) }) : nothing}
       ${m && q.status === 'error' && !groups.length ? ui.card({ body: ui.failNote({ text: 'Could not load games', busy: !!q.promise, onRetry: () => { refresh((e) => e.fn === 'today'); app.update(); } }) }) : nothing}
       ${m && !groups.length && q.status !== 'error' ? ui.card({ body: ui.empty(`No games ${sel === ref ? 'today' : 'on ' + d.long}`) }) : nothing}

@@ -6,6 +6,7 @@
 import { html, key, nothing } from '../core/html.js';
 import { query } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
+import { hides } from '../core/spoiler.js';
 import { game as gameModel } from '../models/game.js';
 
 export const title = 'Game';
@@ -204,12 +205,16 @@ export function view(route, app) {
   const sel = tabs.some((t) => t.key === want) ? want : tabs[0].key;
   const h = m.header;
   afterDraw(league + '/' + id + '/' + sel);
-  const body = sel === 'summary' ? summary(m) : sel === 'preview' ? preview(m) : sel === 'box' ? box(m, app, route.params.player)
+  /* Hide scores: a started game whose result is hidden shows its header (teams, Live or Final) and one quiet card; every
+     section (leaders, game flow, box score, plays, shots, team stats, meetings) would give the result away */
+  const hg = Object.assign({ id }, h); const hid = hides(hg);
+  const body = hid ? ui.card({ title: 'Score hidden', body: html`<p class="sc-hid">${ui.showScore(id)}</p>` })
+    : sel === 'summary' ? summary(m) : sel === 'preview' ? preview(m) : sel === 'box' ? box(m, app, route.params.player)
     : sel === 'plays' ? plays(m, app) : sel === 'shots' ? shots(m, app) : sel === 'stats' ? teamStats(m) : headToHead(m);
   /* the header names the competition ("NBA Cup - Quarterfinals") and only a real playoff series; ESPN's regular season
      head to head ("MEM leads series 1-0") is said once, in Head to head */
   return html`<div class="gp">
-    ${ui.matchHeader({ game: h, sections: tabs, selected: sel, back: () => app.back(), note: h.note || null, line: h.seriesText || null,
+    ${ui.matchHeader({ game: hg, sections: tabs, selected: sel, back: () => app.back(), note: h.note || null, line: h.seriesText || null,
       onPick: (k) => pickSection(app, league, id, k, sel) })}
     <h1 class="vh">${h.away.name} at ${h.home.name}</h1>
     <div class="stack">${body}</div>

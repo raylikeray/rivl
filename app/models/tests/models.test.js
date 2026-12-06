@@ -2,7 +2,8 @@
 import { test, eq, ok, run } from '../../tests/harness.js';
 import { today, dateSwitch, dateItem, CONFERENCES, BUSY } from '../today.js';
 import { game } from '../game.js';
-import { player, playerShots, rankShort } from '../player.js';
+import { player, playerShots, rankShort, playerNews } from '../player.js';
+import { statRank } from '../util.js';
 import { team } from '../team.js';
 import { zone, byStage, pctOf, pctText, injuryLine, untilText } from '../util.js';
 
@@ -393,8 +394,21 @@ test('player: the season line and the Last 5 describe the same games (Dec 5 audi
   eq(M.luka.season.main.find((x) => x.key === 'pts').text, '36.3');
 });
 
+test('ranks: one style for the player page and team stats', () => {
+  eq(statRank(1539, true), '150+'); eq(statRank(36, true), 'Tied-36th'); eq(statRank(150), '150th'); eq(statRank(151), '150+'); eq(statRank('Tied 3rd'), 'Tied-3rd'); eq(statRank(''), null);
+});
+
+test('player: News only about the player, else the team, else none', () => {
+  const n = (id, athletes, teams) => ({ id, headline: 'h' + id, athletes, teams });
+  const p = { id: '5315599', header: { team: { id: '2565' } }, news: [n(1, [], []), n(2, ['111'], ['99']), n(3, [], ['2565']), n(4, ['5315599'], ['2565'])] };
+  eq(playerNews(p).map((x) => x.id).join(), '4');
+  eq(playerNews(Object.assign({}, p, { news: p.news.slice(0, 3) })).map((x) => x.id).join(), '3');
+  eq(playerNews(Object.assign({}, p, { news: p.news.slice(0, 2) })).length, 0);
+  eq(playerNews({ id: '1', header: {}, news: [n(5, [], ['7'])] }).length, 0);
+});
+
 test('player: rank text like ESPN\'s, scores winner first', () => {
-  eq(rankShort('Tied-182nd'), '150+'); eq(rankShort('151st'), '150+'); eq(rankShort('Tied-56th'), 'Tied-56th'); eq(rankShort('19th'), '19th'); eq(rankShort(null), null);
+  eq(rankShort('Tied-1,539th'), '150+'); eq(rankShort('1,539th'), '150+'); eq(rankShort('Tied-36th'), 'Tied-36th'); eq(rankShort('Tied 12th'), 'Tied-12th'); eq(rankShort('150th'), '150th'); eq(rankShort('Tied-182nd'), '150+'); eq(rankShort('151st'), '150+'); eq(rankShort('Tied-56th'), 'Tied-56th'); eq(rankShort('19th'), '19th'); eq(rankShort(null), null);
   ok(M.luka.gameLog.rows.every((r) => !r.scoreText || +r.scoreText.split('-')[0] >= +r.scoreText.split('-')[1]), 'every log score reads winner first');
   ok(M.luka.lastGames.some((r) => r.resultText === 'W 113-106'), 'ESPN\'s "W 106-113" reads "W 113-106"');
 });
