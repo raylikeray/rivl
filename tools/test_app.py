@@ -4258,9 +4258,8 @@ def r5_player_team(browser):
         check(h['name'] == 'Luka Doncic' and 'Los Angeles Lakers' in (h['team'] or ''), where + ' player header: name and full team name (%s)' % h)
         check(h['tabs'] == ['Season', 'Games', 'Career', 'Media', 'Info'] and h['sel'].strip() == 'Season', where + ' player tabs Season, Games, Career, Media, Info (%s)' % h['tabs'])
         check(h['star'] and h['bell'] and h['cmp'] == '#compare/3945274' and not h['fb'] and not h['followers'], where + ' star, bell and compare; no Follow pill, no followers (%s)' % h)
-        check(110 <= h['phH'] <= 130 and h['phRound'] in ('0px', None), where + ' the photo is 110 to 130 px tall and not a circle (%s, %s)' % (h['phH'], h['phRound']))
-        nums = [int(x) for x in re.findall(r'\d+', h['bg'])[:3]]
-        check(max(nums) - min(nums) < 30 and max(nums) < 70, where + ' header is dark slate, not team colour (%s)' % h['bg'])
+        check(h['phH'] == 40 and h['phRound'] not in ('0px', None), where + ' the photo is a 40 px circle, as Sofascore (round 5 V, Ray) (%s, %s)' % (h['phH'], h['phRound']))
+        check(page.evaluate("document.querySelector('[data-child] .sh').classList.contains('sh--tc')"), where + ' header paints the team colour, not the slate (round 5 V, Ray; contrast in r5_v) (%s)' % h['bg'])
         check(h['chips'][:3] == ['NBA', '2026/2027', 'All'] and h['selects'] >= 3, where + ' chips NBA, 2026/2027, All, each a real select (%s)' % h['chips'])
         check(h['over'] <= 0, where + ' player page has no sideways overflow')
         s = page.evaluate("""(() => { const c = document.querySelector('[data-child]:not([hidden])'); const rt = c.querySelector('.rtc');
