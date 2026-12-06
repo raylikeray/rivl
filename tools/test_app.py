@@ -3252,17 +3252,18 @@ def r5_c(browser):
         check(page.evaluate("document.querySelectorAll('.qc').length") == 0 and state(page)['hash'] == '#stats/nba', where + ' quick card: a swipe down closes it')
         # the same button in the player header, and the RIVL badge
         go(page, '#player/nba/3945274'); page.wait_for_timeout(400)
-        h = page.evaluate("""(() => { const c = document.querySelector('[data-child]:not([hidden])'), p = c.querySelector('.pha'), fb = p.querySelector('.fb--band'), rv = p.querySelector('.pha-rv'), r = (e) => e.getBoundingClientRect();
-          return { fb: fb.textContent.trim(), check: !!fb.querySelector('.fb-ck'), fbBg: getComputedStyle(fb).backgroundColor, rv: rv ? rv.textContent.trim() : null, rvH: rv ? r(rv).height : 0, rvIn: rv ? r(rv).right <= innerWidth && r(rv).left >= r(p.querySelector('.pha-qs')).right - 1 : false,
-            ghost: p.querySelectorAll('.pha-big').length, card: [...c.querySelectorAll('.card-t')].filter((e) => e.textContent === 'RIVL rating').length, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
-        check(h['fb'] == 'Following' and h['check'] and h['fbBg'] != 'rgba(0, 0, 0, 0)', where + ' player header: the followed state is filled with a check: %r' % h)
-        check(h['rv'] and h['rv'].endswith('RIVL') and h['rvH'] >= 44 and h['rvIn'] and h['card'] == 0 and h['ghost'] == 0 and h['over'] <= 0, where + ' player header: the RIVL badge sits by the season line; no RIVL card on Profile, nothing ghosted: %r' % h)
-        page.click('.pha-rv'); page.wait_for_timeout(600)
-        r = page.evaluate("(() => { const c = document.getElementById('pf-rating'); return { hash: location.hash, top: c ? Math.round(c.getBoundingClientRect().top) : null, sel: (document.querySelector('[data-child]:not([hidden]) .pha [role=tab][aria-selected=true]') || {}).textContent }; })()")
-        check(r['hash'] == '#player/nba/3945274/stats' and r['top'] is not None and 0 <= r['top'] < 700 and (r['sel'] or '').strip() == 'Stats', where + ' RIVL badge: a tap opens Stats at the rating: %r' % r)
-        page.click('[data-child]:not([hidden]) .pha .fb--band'); page.wait_for_timeout(150)
-        # traits: six sectors, each as far as its percentile
-        go(page, '#player/nba/3945274'); page.wait_for_timeout(500)
+        # round 5 O: Sofascore's header follows with a star (filled when followed); the RIVL badge gave way to the Average RIVL
+        # Rating card at the top of Season, and the season rating card (#pf-rating) sits on Season, where /stats now lands
+        h = page.evaluate("""(() => { const c = document.querySelector('[data-child]:not([hidden])'), p = c.querySelector('.sh'), st = p.querySelector('.sh-star'), r = (e) => e.getBoundingClientRect();
+          return { pressed: st.getAttribute('aria-pressed'), label: st.getAttribute('aria-label'), fill: getComputedStyle(st.querySelector('path')).fill, h: r(st).height, avg: !!c.querySelector('#pf-avg'),
+            ghost: c.querySelectorAll('.pha-big, .pha').length, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
+        check(h['pressed'] == 'true' and h['label'].startswith('Following') and h['fill'] not in ('none', 'rgba(0, 0, 0, 0)') and h['h'] >= 44, where + ' player header: the followed state is a filled star: %r' % h)
+        check(h['avg'] and h['ghost'] == 0 and h['over'] <= 0, where + ' player header: Average RIVL Rating leads Season, nothing ghosted: %r' % h)
+        go(page, '#player/nba/3945274/stats'); page.wait_for_timeout(500)
+        r = page.evaluate("(() => { const c = document.querySelector('[data-child]:not([hidden]) #pf-rating'); return { hash: location.hash, rating: !!c, sel: (document.querySelector('[data-child]:not([hidden]) .sh [role=tab][aria-selected=true]') || {}).textContent }; })()")
+        check(r['rating'] and (r['sel'] or '').strip() == 'Season', where + ' an old /stats link opens Season with the RIVL rating card: %r' % r)
+        # traits: six sectors, each as far as its percentile (round 5 O: on Info)
+        go(page, '#player/nba/3945274/info'); page.wait_for_timeout(500)
         t = page.evaluate("""(() => { const c = document.querySelector('[data-child]:not([hidden]) .trc'); if (!c) return null; const secs = [...c.querySelectorAll('polygon.trc-sec')]; const pcts = [...c.querySelectorAll('.trc-p')].map((e) => parseInt(e.textContent, 10));
           const reach = secs.map((s) => { const p = s.getAttribute('points').split(' ').map((x) => x.split(',').map(Number)); return Math.round(Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1])); });
           return { n: secs.length, pcts, reach, op: secs.map((s) => +s.getAttribute('fill-opacity')), grid: c.querySelectorAll('polygon.trc-grid').length, seams: c.querySelectorAll('.trc-seam').length, one: c.querySelectorAll('.trc-shape').length,
