@@ -777,7 +777,7 @@
     --t-g5-t: 1.03125rem; --t-g5-sc: 1.03125rem; --t-g5-when: 0.875rem; --lh-g5-when: 1.1875rem; --t-g5-sub: 0.875rem;
     --g5-row: 59px; --g5-line: 23.5px; --g5-logo: 16px; --g5-mark: 32px; --g5-gap: 8px;
     --t-mr: 1.03125rem; --lh-mr: 1.375rem; --t-mr-score: 1.03125rem; --lh-mr-score: 1.375rem; --t-mr-time: 0.875rem;
-    --mr-logo: 16px; --mr-row: 59px; --row-match: 59px;
+    --mr-logo: 24px; --mr-row: 59px; --row-match: 59px;
     /* Game header (946e8ba3): 28.5 px score, 14 px bold names and records, 16.5 px tabs, 48 px logos, a 24 px date pill */
     --t-gscore: 1.78125rem; --lh-gscore: 2.125rem; --t-gname: 0.875rem; --lh-gname: 1.125rem; --t-gtab: 1.03125rem;
     --gh-logo: 48px; --gh-pill-h: 24px; --gh-mid-h: 80px; --t-gmini: 0.875rem; --lh-gmini: 1.125rem;
