@@ -802,3 +802,15 @@
   .tab { --t-tab: 1.03125rem; --lh-tab: 1.375rem; }   /* page tabs 16.5 (Details, Season) */
   .sb-r, .sb-pill { --t-lead: 0.875rem; --lh-lead: 1.1875rem; }  /* a standings row and its pills are 14 px */
 }
+
+/* Round 5, stream Z: the Leagues tab (screens/stats.js hub) and the league page (screens/league.js). League colours for
+   the header's dark ombre (each league's own brand colour, mixed into the muted base the team headers use), the hub's
+   league rows, and Sofascore's ranked rows. */
+@layer tokens {
+  :root {
+    --lg-nba: #1D428A; --lg-wnba: #FA4616; --lg-ncaam: #005EB8; --lg-ncaaw: #005EB8;
+    --lg-mix: 62%; --lg-mix-end: 18%;
+    --lz-row: 56px; --lz-n: 20px; --lz-dtd: var(--rt-mid); --lz-out: var(--live);
+    --lh-row: 64px; --lh-mark: 40px; --lh-sub-pad: 56px; --lh-star: 44px;
+  }
+}

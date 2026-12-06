@@ -2859,7 +2859,7 @@ def r4_shell_games(browser):
         page.goto(BASE + '#today'); settle(page); page.wait_for_timeout(400)
         # 1. bottom tabs (round 5 K: News left the bar)
         tabs = page.evaluate("[...document.querySelectorAll('#tabbar a')].map(a => [a.dataset.tab, a.textContent.trim(), Math.round(a.getBoundingClientRect().height)])")
-        check([t[1] for t in tabs] == ['Games', 'Stats', 'Following', 'Watch'], tag + ' tabs are Games, Stats, Following, Watch (%s)' % [t[1] for t in tabs])
+        check([t[1] for t in tabs] == ['Games', 'Leagues', 'Following', 'Watch'], tag + ' tabs are Games, Leagues, Following, Watch (%s)' % [t[1] for t in tabs])
         check(all(t[2] >= 44 for t in tabs), tag + ' tabs are 44 px tall or more')
         # 3. top band (round 5 K, Sofascore): the band colour, a rounded "Search RIVL" field, Settings to its right; no
         #    wordmark, no calendar icon (the day pill's label opens the calendar)
