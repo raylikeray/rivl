@@ -7,7 +7,9 @@
 //     goes neutral grey when it has none (classes is-alt-l / is-alt-d, per theme)
 //   - before tip the colours are turned down (gh--pre), so a game that has not started stays calm
 // The top bar, the header and the tab row are three pieces (the bar and the tabs stay pinned while the page scrolls); each
-// draws the same sideways blend, so they read as one band.
+// draws the same sideways blend, so they read as one band. Round 5: the header adds a soft pool of each team's colour
+// behind its logo and a darker centre behind the score; both fade to nothing at the header's edges, so the pieces match
+// where they meet. Logos sit at the outer edges with the name under each, the score between them.
 import { html, nothing } from '../../core/html.js';
 import { gameColors, teamColors, sideStyle } from '../../ui/color.js';
 import { logo, shortName, timeParts } from './util.js';
@@ -17,12 +19,14 @@ import { showScore } from './games.js';
 
 const bright = (t) => { const c = teamColors(t); return !!(c && c.light.inkName === 'black'); };
 
-/** The blend layer for one piece of the band. */
+/** The blend layer for one piece of the band: one opaque paint. The outer element carries the away team's colours, the
+    inner one the home team's, and the inner one draws both (game.css). One paint, not a stack of see-through layers:
+    stacked layers that end on a part pixel (pixel density 2.625) each cover it in part and leave a dark line. */
 export function blend(away, home) {
   const c = gameColors(home, away);
-  const a = 'gh-c gh-c--a tc' + (bright(away) ? ' is-bright' : '') + (c.note.light !== 'own' ? ' is-alt-l' : '') + (c.note.dark !== 'own' ? ' is-alt-d' : '');
-  const b = 'gh-c gh-c--b tc' + (bright(home) ? ' is-bright' : '');
-  return html`<span class="gh-bg" aria-hidden="true"><i class=${a} style=${sideStyle(c, 'away')}></i><i class=${b} style=${sideStyle(c, 'home')}></i><i class="gh-sh"></i></span>`;
+  const a = 'gh-bg gh-c--a' + (away ? ' tc' : ' is-none') + (bright(away) ? ' is-bright' : '') + (c.note.light !== 'own' ? ' is-alt-l' : '') + (c.note.dark !== 'own' ? ' is-alt-d' : '');
+  const b = 'gh-c gh-c--b' + (home ? ' tc' : ' is-none') + (bright(home) ? ' is-bright' : '');
+  return html`<span class=${a} style=${sideStyle(c, 'away')} aria-hidden="true"><i class=${b} style=${sideStyle(c, 'home')}></i></span>`;
 }
 
 function side(t, role, g, teamHref, hid) {
@@ -30,7 +34,7 @@ function side(t, role, g, teamHref, hid) {
   const rec = real && !hid ? t.record : null;
   const where = real && !t.gender && !g.neutral ? (role === 'away' ? 'Away' : 'Home') : null;
   return html`<a class=${'mh-team mh-team--' + role} href=${real && t.id ? (teamHref ? teamHref(t) : `#team/${g.league}/${t.id}`) : null}>
-    ${logo(real ? t : null, 'head', { onTeam: true, darkBand: true })}
+    <span class="gh-lg">${logo(real ? t : null, 'head', { onTeam: true, darkBand: true })}</span>
     <span class="mh-name">${shortName(t)}</span>
     ${real && (t.gender || rec || where) ? html`<span class="mh-sub">${t.gender || rec ? html`<span class="mh-rec">${[t.gender, rec].filter(Boolean).join(', ')}</span>` : nothing}${where
       ? html`<span class="mh-ha">${rec ? ' · ' : ''}${where}</span>` : nothing}</span>` : nothing}</a>`;
@@ -80,7 +84,10 @@ export function matchHeader({ game: g, sections = [], selected = null, onPick = 
   const A = g.away && !g.away.tbd ? g.away : null, H = g.home && !g.home.tbd ? g.home : null;
   const bg = () => blend(A, H);
   const mini = html`<span class="gh-title">${place ? html`<span class="mh-place">${place}</span>` : nothing}<span class="mh-mini" aria-hidden="true">${logo(A, 'xs', { onTeam: true, darkBand: true })}<span class="mh-mini-s">${small}</span>${logo(H, 'xs', { onTeam: true, darkBand: true })}</span></span>`;
-  return html`<div class=${'mh-top gh-p gh--' + state}>${bg()}${navBar({ back, title: mini, actions: actions || [{ icon: 'bell', label: 'Notifications', onClick: () => {} }] })}</div>
+  /* round 5: one sticky backing sits behind the pinned bar and tab row, and the header's own paint laps under both, so no
+     gap between the pieces can show the page behind at any scroll position or pixel density */
+  return html`<span class=${'gh-back gh-p gh--' + state + (sections.length ? '' : ' gh-back--bar')} aria-hidden="true">${bg()}</span>
+    <div class=${'mh-top gh-p gh--' + state}>${bg()}${navBar({ back, title: mini, actions: actions || [{ icon: 'bell', label: 'Notifications', onClick: () => {} }] })}</div>
     <header class=${'mh gh-p gh--' + state}>${bg()}
     ${note ? html`<p class="mh-note"><span>${note}</span></p>` : nothing}
     <div class="mh-row">${side(g.away, 'away', g, teamHref, hid)}<div class="mh-mid">${mid}</div>${side(g.home, 'home', g, teamHref, hid)}</div>

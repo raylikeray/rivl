@@ -332,3 +332,21 @@
     --cal-sel-ink: #06122B;
   }
 }
+
+/* Round 5, game page (stream D): one seamless header band with a soft pool of each team's colour, bigger logos, score and
+   type, larger lineup photos. These follow the round 4 game block, so the sizes here are the ones in use. */
+@layer tokens {
+  :root {
+    --z-gh: 9;                                /* the header and its pinned backing: under the pinned bar and tab row */
+    --gh-lap: 2px;                            /* how far the header's paint reaches under the bar and the tab row */
+    --gh-hold: 12%;                           /* how far in each team colour holds before it falls to the dark centre */
+    --gh-pool-w: 58%; --gh-pool-h: 46%; --gh-pool-y: 44%;   /* the colour pool behind each logo */
+    --gh-vig: rgb(0 0 0 / .34); --gh-vig-w: 30%; --gh-vig-h: 46%;   /* darker behind the score */
+    --gh-calm-veil: rgb(18 18 18 / .22);      /* before tip: the colours a little quieter */
+    --gh-logo: clamp(56px, 17vw, 72px); --gh-logo-sh: 0 3px 10px rgb(0 0 0 / .35);
+    --gh-mid-h: 92px; --gh-pill-h: 28px; --gh-ls-row: 24px;
+    --t-gscore: clamp(2.75rem, 12vw, 3.25rem); --lh-gscore: 3.5rem; --t-gdash: 1.25rem;   /* 44 to 52 score */
+    --t-gname: 1.0625rem; --lh-gname: 1.375rem;   /* 17 / 22 team name */
+    --t-gtab: 0.9375rem;                      /* 15 game tabs */
+  }
+}
