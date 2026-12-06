@@ -511,3 +511,109 @@
   }
   @media (max-width: 374px) { :root { --sb-col: 50px; --sb-col-w: 56px; } }
 }
+/* Round 5, stream P: Sofascore's colours. Sampled with PIL from Ray's Sofascore screenshots (uploads <id>-image.jpg, 1080 x 2340,
+   exact pixels) and the standings video frames (r5-video/v21). This block comes last, so its values are the ones in use;
+   the older values above are kept only so the parallel streams merge cleanly. Light is sampled; Sofascore's dark screens
+   were not in the captures, so dark is Sofascore's dark scheme rebuilt from the light samples: a near-black page, dark grey
+   cards, the same accents lifted, every text pair at 4.5:1 or more. RIVL blue (--accent-l, --accent-d) stays for the top
+   band, the Follow button and the RIVL badge; Sofascore's blue takes over links, chevrons, info icons and underlines. */
+@layer tokens {
+  :root {
+    --sofa-blue: #374EF6;        /* links, chevrons, info icons, the 9.0+ rating (946e8ba3, e7ab63f3, 9ac7b0f5 legend) */
+    --sofa-blue-d: #7A8BFF;      /* the same blue lifted for dark: 5.6:1 on a dark card */
+    --win: #12874F;              /* W chip. Sampled #15B168 (0d82239a recent form, e3d5e5b2 schedule): white on it is 2.8:1,
+                                    so the same green one step deeper, white at 4.56:1 */
+    --loss: #C7371F;             /* L chip, sampled (0d82239a recent form "93-131"): white on it 5.26:1 */
+    --zone-top: #26943B;         /* standings stripe, playoffs (e7ab63f3) */
+    --zone-mid: #48CB3F;         /* standings stripe, qualification playoffs (e7ab63f3) */
+
+    /* Rating scale, Sofascore's six steps (9ac7b0f5: the rating boxes and the vertical legend bar). Fills are the sampled
+       colours; the figures on them are white where white clears 4.5:1 and near-black where it does not. */
+    --rt-low: #DC0C00;   --rt-low-ink: #FFFFFF;    /* below 6.0       white 5.13:1 */
+    --rt-mid: #ED7E08;   --rt-mid-ink: #222126;    /* 6.0 to 6.4      ink 5.78:1 */
+    --rt-fair: #D9B000;  --rt-fair-ink: #222126;   /* 6.5 to 6.9      ink 7.74:1 */
+    --rt-good: #00C424;  --rt-good-ink: #222126;   /* 7.0 to 7.9      ink 6.79:1 */
+    --rt-great: #01ADC5; --rt-great-ink: #222126;  /* 8.0 to 8.9      ink 5.93:1 */
+    --rt-top: #374EF6;   --rt-top-ink: #FFFFFF;    /* 9.0 and up      white 5.86:1 */
+
+    /* The dark slate header on Sofascore's player and team pages (9ac7b0f5, 0d82239a): #2F363C at the top, #29333C through
+       the middle, #1E2C36 at the tab row. The no-team header uses it in both themes (white on #29333C 12.9:1). */
+    --slate-a: #2F363C; --slate-b: #29333C; --slate-c: #1E2C36;
+    --slate-grad: linear-gradient(var(--slate-a), var(--slate-b) 45%, var(--slate-c));
+    --team-none: var(--slate-b); --team-none-ink: #FFFFFF; --team-none-deep: var(--slate-c);
+  }
+  :root, [data-theme="light"] {
+    --ground: #EDF0F5;           /* page, sampled on every screenshot (946e8ba3 and the rest) */
+    --ground-art: #EDF0F5;
+    --ground-news: #FFFFFF;
+    --card: #FFFFFF;             /* cards, sampled */
+    --card-head: #F3F4F8;        /* sunk surface: chart and form panels, segment track (9ac7b0f5, bc57f3cb) */
+    --band-neutral: #FFFFFF;
+    --ink: #222126;              /* primary text, sampled (all): 16.0:1 on card, 14.0:1 on ground */
+    --ink2: #66676C;             /* secondary text. Sampled #9B9B9D (e3d5e5b2) is 2.8:1, so the same grey deepened: 4.94:1 on ground */
+    --ink3: #6C6D72;             /* 4.52:1 on ground, 4.70:1 on #F3F4F8 */
+    --ink-soft: #45464B;
+    --line: #E2E5EA;             /* hairline inside a card (9ac7b0f5) */
+    --row-hi: #F3F4F8;
+    --seg-track: #F3F4F8;        /* pill and segment grey (e7ab63f3 "Divisions", bc57f3cb List / Calendar) */
+    --seg-on: #222126;           /* the selected pill is near-black with white text (bc57f3cb, e3d5e5b2, e7ab63f3) */
+    --seg-on-ink: #FFFFFF;
+    --pill: #F3F4F8;
+    --pill-line: #E2E5EA;
+    --hide: #E2E5EA;
+    --badge-bg: #F3F4F8;
+    --bar: #FFFFFF;
+    --bar-line: #E2E5EA;
+    --bar-off: #66676C;
+    --accent: var(--sofa-blue);  /* 5.86:1 on card, 5.13:1 on ground */
+    --ul-white: var(--ink);
+    --live: #BA2020;             /* the Live pill text (1ec2577e): 6.33:1 on card, 5.36:1 on its pink */
+    --loss-ink: var(--live);
+    --win-ink: #0E7A47;          /* a win in words: 4.72:1 on ground */
+    --live5-bg: #FAE8E8; --live5-line: #BA2020;   /* the Live pill fill (1ec2577e) */
+    --dsw-bg: #FFFFFF; --dsw-line: #E2E5EA; --dsw-arr-bg: #F3F4F8;
+    --sw-bg: #F3F4F8; --sw-on: #222126; --sw-on-ink: #FFFFFF; --cl-away-bg: #222126; --cl-none: #F3F4F8;
+    --skel: #E2E5EA;
+    --selection: #CDD2FC;
+    --st-hi-top: #C3ECCA;        /* standings row tint, the leader / my team in a playoff spot (e7ab63f3, v21) */
+    --st-hi-mine: #CDD2FC;       /* standings row tint, the team of the game being viewed (e7ab63f3, v21) */
+  }
+  [data-theme="dark"] {
+    --ground: #0F1013;
+    --ground-art: #0F1013;
+    --ground-news: #0F1013;
+    --card: #1B1D21;
+    --card-head: #23252A;
+    --band-neutral: #1B1D21;
+    --ink: #FFFFFF;              /* 16.9:1 on card */
+    --ink2: #A3A7AE;             /* 6.99:1 on card, 6.04:1 on #26292E */
+    --ink3: #9EA2A9;             /* 6.59:1 on card, 5.69:1 on #26292E */
+    --ink-soft: #DDDFE3;
+    --line: #2C2F35;
+    --row-hi: #26292E;
+    --seg-track: #23252A;
+    --seg-on: #FFFFFF;           /* dark flips the selected pill: white with near-black text */
+    --seg-on-ink: #222126;
+    --pill: #26292E;
+    --pill-line: #34373D;
+    --hide: #1B1D21;
+    --badge-bg: #26292E;
+    --bar: #1B1D21;
+    --bar-line: #2C2F35;
+    --bar-off: #A3A7AE;
+    --accent: var(--sofa-blue-d);   /* 5.6:1 on card, 4.84:1 on #26292E */
+    --ul-white: var(--sofa-blue-d);
+    --live: #FF5A52;             /* 5.49:1 on card */
+    --loss-ink: #FF5A52;
+    --win-ink: #2FBF7F;          /* 7.14:1 on card */
+    --live5-bg: #3A1716; --live5-line: #FF5A52;
+    --dsw-bg: #1B1D21; --dsw-line: #2C2F35; --dsw-arr-bg: #23252A;
+    --sw-bg: #26292E; --sw-on: #FFFFFF; --sw-on-ink: #222126; --cl-away-bg: #0A0B0D; --cl-none: #23252A;
+    --skel: #26292E;
+    --selection: #2B3470;
+    --st-hi-top: #1C3A26;
+    --st-hi-mine: #262E5C;
+    --team-none: #222A31; --team-none-deep: #161C21;   /* the slate one step darker on a near-black page */
+    --zone-mid: #48CB3F;
+  }
+}
