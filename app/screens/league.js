@@ -16,7 +16,7 @@
    The old Media tab is News (#league/<lk>/media still opens it). #league/unrivaled is the Unrivaled hub (#unr).
    Data: query() from core/data.js, the same answers Games, Watch and Search use; RIVL ratings from js/rating.js. */
 import { html, nothing, key } from '../core/html.js';
-import { query, define } from '../core/data.js';
+import { query, define, refresh } from '../core/data.js';
 import * as follows from '../core/follows.js';
 import * as ui from '../ui/components/index.js';
 import * as so from '../ui/components/sofa.js';
@@ -43,7 +43,11 @@ define('leagueRatings', async (lk) => {
   const HW = window.HW; const RV = window.RV; const L = HW && HW.LEAGUES ? HW.LEAGUES[lk] : null;
   if (!L || !HW.rating || !RV || !RV._util) return { rows: [] };
   const U = RV._util;
-  const [r, lg, ctx] = await Promise.all([HW.rating.league(L), HW.hub && HW.hub.league ? HW.hub.league(L).catch(() => null) : null, U.baseCtx([lk])]);
+  /* fixture runs have no team statistics file to read (the rating then leaves out the team's net rating, as it does
+     whenever that file is missing) */
+  const ts = HW.teamStats; if (RV.isFixtures && RV.isFixtures()) HW.teamStats = null;
+  const rp = HW.rating.league(L).finally(() => { HW.teamStats = ts; });
+  const [r, lg, ctx] = await Promise.all([rp, HW.hub && HW.hub.league ? HW.hub.league(L).catch(() => null) : null, U.baseCtx([lk])]);
   if (!r || !r.byId) return { rows: [] };
   const hub = {}; ((lg && lg.players) || []).forEach((p) => { hub[String(p.id)] = p; });
   const rows = Object.values(r.byId).filter((x) => x.qualified).sort((a, b) => b.ovr - a.ovr || (b.raw.pts || 0) - (a.raw.pts || 0)).slice(0, 60).map((x) => {
@@ -174,7 +178,9 @@ function standingsTop(lk, app) {
 function standingsTab(lk, app) {
   const mode = app.getState('lgMode') || undefined;
   const { q, b } = boardOf(lk, mode);
-  if (!b) return q.status === 'error' ? emptyCard('Standings', 'Standings did not load') : loading('Standings');
+  const fail = () => ui.card({ title: 'Standings', body: ui.failNote({ text: 'Standings did not load', busy: !!q.promise, onRetry: () => { refresh((e) => e.fn === 'standings'); app.update(); } }) });
+  if (!b) return q.status === 'error' ? fail() : loading('Standings');
+  if (q.data.error && (b.empty || !(q.data.groups || []).length)) return fail();   // the feed did not answer: say so, with Try again
   if (b.empty) return emptyCard('Standings', 'No standings yet');
   return ui.standingsBoard({ board: b, followedHi: true, pills: !b.college, onMode: (k) => { app.setState({ lgMode: k }); app.update(); } });
 }
@@ -192,7 +198,8 @@ function topPlayers(lk, app, { limit = 3 } = {}) {
 /* ---------------------------------------------------------------- stats */
 function playerCards(lk, app) {
   const { q: first, b: base } = baseBoard(lk);
-  if (!base) return first.status === 'error' ? emptyCard('Leaders', 'Leaders did not load') : loading('Points');
+  /* while the first list loads the titles are already the words (Points, Rebounds, Assists), never the raw keys */
+  if (!base) return first.status === 'error' ? emptyCard('Leaders', 'Leaders did not load') : html`${loading('Points')}${loading('Rebounds')}${loading('Assists')}`;
   if (base.empty && base.error) return emptyCard('Leaders', base.error.message || 'No leaders yet');
   const tabs = base.tabs && base.tabs.length ? base.tabs : BOARDS.map((k) => ({ key: k, label: k.toUpperCase(), long: k }));
   const rq = query('leagueRatings', lk);

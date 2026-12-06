@@ -31,13 +31,19 @@ ROUTES = [
     ('#nba', 'today', 'today', True),
     ('#ncaaw', 'today', 'today', True),
     ('#stats', 'stats', 'stats', True),
-    ('#stats/wnba', 'stats', 'stats', True),
+    # round 5, stream Z: Stats is the Leagues hub; its league addresses open the league pages under Leagues
+    ('#stats/wnba', 'league', 'stats', False),
     ('#standings', 'stats', 'stats', True),
     ('#record', 'stats', 'stats', True),
+    ('#record/nba', 'league', 'stats', False),
     ('#today/unrivaled', 'today', 'today', True),
-    ('#stats/unrivaled', 'stats', 'stats', True),
-    ('#stats/nba/reb', 'stats', 'stats', True),
-    ('#stats/unrivaled/ast', 'stats', 'stats', True),
+    ('#stats/unrivaled', 'unrivaled', 'today', False),
+    ('#stats/nba/reb', 'league', 'stats', False),
+    ('#stats/unrivaled/ast', 'unrivaled', 'today', False),
+    ('#stats/recruits', 'stats', 'stats', True),
+    ('#league/nba', 'league', 'stats', False),
+    ('#league/ncaaw/recruits', 'league', 'stats', False),
+    ('#league/nba/stats/pts', 'league', 'stats', False),
     # round 5 K: News left the bar. Its old addresses open the new homes (Following's News tab, Stats' sections)
     ('#news', 'following', 'following', True),
     ('#news/foryou', 'following', 'following', True),
@@ -174,13 +180,14 @@ def deep_links(browser, motion):
             errors_clear(log, where)
         # round 5 K: an old News address is replaced by its new home's address, with that section picked
         if w == 390:
-            for h, want, sec in [('#news', '#following/news', 'News'), ('#news/foryou', '#following/news', 'News'), ('#news/latest', '#stats/news', 'News'),
-                                 ('#news/injuries', '#stats/injuries', 'Injuries'), ('#news/recruiting', '#stats/recruits', 'Recruits')]:
+            # round 5, stream Z: Stats' sections are the Leagues hub picking a league for that section (recruits: High school recruits)
+            for h, want, sec in [('#news', '#following/news', 'News'), ('#news/foryou', '#following/news', 'News'), ('#news/latest', '#stats/news', 'News: pick a league'),
+                                 ('#news/injuries', '#stats/injuries', 'Injuries: pick a league'), ('#news/recruiting', '#stats/recruits', 'High school recruits')]:
                 page.goto('about:blank')
                 page.goto(BASE + h)
                 settle(page)
-                got = page.evaluate("[location.hash, (document.querySelector('#main > section:not([hidden]) .topb-tabs [role=tab][aria-selected=true]') || {}).textContent, history.length]")
-                check(got[0] == want and (got[1] or '').strip() == sec, '[%s] %s moves to %s, %s picked (%s)' % (motion, h, want, sec, got))
+                got = page.evaluate("[location.hash, (document.querySelector('#main > section:not([hidden]) .topb-tabs [role=tab][aria-selected=true], #main > section:not([hidden]) .lh-pick') || {}).textContent, history.length]")
+                check(got[0] == want and (got[1] or '').strip() == sec, '[%s] %s moves to %s, %s shown (%s)' % (motion, h, want, sec, got))
             errors_clear(log, '[%s] old News addresses' % motion)
         ctx.close()
 
@@ -306,41 +313,32 @@ def stats_search_settings(browser, motion):
     ctx = browser.new_context(viewport={'width': 360, 'height': 700}, reduced_motion=motion)
     log = []
     page = new_page(ctx, log)
+    # round 5, stream Z: Stats is the Leagues hub; a league card opens its page, whose Stats tab holds a card per
+    # category (See all opens the full list with category tabs) and whose Standings tab the board
     page.goto(BASE + '#stats')
     settle(page)
-    page.wait_for_selector('[data-tab=stats] .tp')
-    # round 5 B: the first league is asked for at once, the others one at a time when the browser is idle; wait for
-    # all four leagues (NBA, WNBA, NCAAM, NCAAW) to arrive, then require a card for each
-    TP_TITLES = "[...document.querySelectorAll('[data-tab=stats] .tp-s')].map(t => t.closest('.card').getAttribute('aria-label'))"
-    WANT = ['NBA', 'WNBA', "Men's college", "Women's college"]
-    try:
-        page.wait_for_function("((want) => { const t = %s; return want.every(w => t.includes(w)); })(%r)" % (TP_TITLES, WANT), timeout=15000)
-    except Exception:
-        pass
-    got = [w for w in WANT if w in page.evaluate(TP_TITLES)]
-    check(got == WANT, tag + ' Stats All shows a Top players card per league (%s)' % got)
-    page.click('[data-tab=stats] .pill:has-text("NBA")')
+    names = page.evaluate("[...document.querySelectorAll('[data-tab=stats] .lh-nm')].map(e => e.textContent.trim())")
+    check(names == ['NBA', 'WNBA', 'Unrivaled', "Men's college", "Women's college", 'High school recruits'], tag + ' Leagues lists every league (%s)' % names)
+    page.click('[data-tab=stats] .lh-row[data-league=nba]')
     settle(page)
-    check(state(page)['hash'] == '#stats/nba', '%s the NBA pill opens #stats/nba (%s)' % (tag, state(page)['hash']))
-    page.wait_for_selector('[data-tab=stats] .sr')
-    page.click('[data-tab=stats] .card-ha >> nth=0')
+    check(state(page)['hash'] == '#league/nba' and state(page)['current'] == ['stats'], '%s the NBA card opens #league/nba under Leagues (%s)' % (tag, state(page)))
+    page.click('[data-child] .sh-tabs [role=tab]:has-text("Stats")')
     settle(page)
-    check(state(page)['hash'] == '#stats/nba/pts', '%s a category card opens its full list (%s)' % (tag, state(page)['hash']))
-    page.click('[data-tab=stats] [role=tab]:has-text("Rebounds")')
+    page.wait_for_selector('[data-child] .lz-r')
+    page.click('[data-child] .lz:has(.lz-t:text-is("Points")) .lz-see')
+    settle(page)
+    check(state(page)['hash'] == '#league/nba/stats/pts', '%s a category card opens its full list (%s)' % (tag, state(page)['hash']))
+    page.click('[data-child] [role=tab]:has-text("Rebounds")')
     settle(page)
     page.wait_for_timeout(300)
-    check(state(page)['hash'] == '#stats/nba/reb', '%s the category tabs switch the list (%s)' % (tag, state(page)['hash']))
-    check(page.evaluate("document.querySelectorAll('[data-tab=stats] .sr--list').length") >= 10, tag + ' the full list shows every qualified player')
-    page.click('[data-tab=stats] .tab:has-text("Standings")')
-    settle(page)
-    page.wait_for_selector('[data-tab=stats] .sb-r')   # round 5 M: the Short view is Sofascore's board
-    for view in ['Short', 'Full', 'Form']:
-        page.click('[data-tab=stats] .seg-i:has-text("%s")' % view)
-        page.wait_for_timeout(200)
-        bad = page.evaluate("""[...document.querySelectorAll('[data-tab=stats] .st tbody tr, [data-tab=stats] .sb-r')].filter(tr => {
-            const n = tr.querySelector('.st-name, .sb-nm'), c = tr.querySelector('td.st-n, td.st-form .form, .sb-c'); if (!n || !c) return false;
-            return n.getBoundingClientRect().right > c.getBoundingClientRect().left - 4; }).length""")
-        check(bad == 0, '%s %s standings: no team name runs into the numbers at 360 (%d rows)' % (tag, view, bad))
+    check(state(page)['hash'] == '#league/nba/stats/reb', '%s the category tabs switch the list (%s)' % (tag, state(page)['hash']))
+    check(page.evaluate("document.querySelectorAll('[data-child] .sr--list').length") >= 10, tag + ' the full list shows every qualified player')
+    go(page, '#league/nba/standings')
+    page.wait_for_selector('[data-child] .sb-r')
+    bad = page.evaluate("""[...document.querySelectorAll('[data-child] .sb-r')].filter(tr => {
+        const n = tr.querySelector('.sb-nm'), c = tr.querySelector('.sb-c'); if (!n || !c) return false;
+        return n.getBoundingClientRect().right > c.getBoundingClientRect().left - 4; }).length""")
+    check(bad == 0, '%s standings: no team name runs into the numbers at 360 (%d rows)' % (tag, bad))
     errors_clear(log, tag + ' stats')
 
     go(page, '#search')   # round 4: Search left the bar; its address is a page
@@ -2180,17 +2178,15 @@ def r3_data(browser):
     page.goto(BASE + '#today')
     settle(page)
     page.evaluate(NBA_FAIL_JS)
-    go(page, '#stats/nba')
-    page.click('[data-tab=stats] [role=tab]:has-text("Standings")')
-    settle(page)
+    go(page, '#league/nba/standings')   # round 5, stream Z: standings live on the league page
     page.wait_for_timeout(300)
-    txt = page.evaluate("document.querySelector('[data-tab=stats] .stack').innerText")
+    txt = page.evaluate("document.querySelector('[data-child] .stack').innerText")
     check('Standings did not load' in txt and 'off season' not in txt, t + ' item 1: failed NBA standings say "Standings did not load" (%s)' % txt[:120])
-    check(page.locator('[data-tab=stats] .fail-b').count() == 1, t + ' item 1: with Try again')
+    check(page.locator('[data-child] .fail-b').count() == 1, t + ' item 1: with Try again')
     page.evaluate("window.__stFail = false")
-    page.click('[data-tab=stats] .fail-b')
+    page.click('[data-child] .fail-b')
     page.wait_for_timeout(1200)
-    check(page.locator('[data-tab=stats] .sb-r').count() > 0, t + ' item 1: Try again loads the table')
+    check(page.locator('[data-child] .sb-r').count() > 0, t + ' item 1: Try again loads the table')
     # item 3 (My teams tiles on Yesterday) moved with the tiles to the Following tab in round 4 (stream B's screen)
     for w in (360, 390):
         page.set_viewport_size({'width': w, 'height': 800})
@@ -2248,10 +2244,9 @@ def r3_data(browser):
     page.set_viewport_size({'width': 390, 'height': 844})
     # (b) Leaders while loading: card titles are words, never "pts"
     page.evaluate("(() => { window.__lw = RV.leaders; RV.leaders = () => new Promise(() => {}); return 1; })()")
-    go(page, '#stats/ncaaw')
-    page.click('[data-tab=stats] [role=tab]:has-text("Leaders")')
+    go(page, '#league/ncaaw/stats')   # round 5, stream Z: leaders live on the league page's Stats tab
     page.wait_for_timeout(400)
-    titles = page.evaluate("[...document.querySelectorAll('[data-tab=stats] .card .card-t')].map(e => e.textContent.trim())")
+    titles = page.evaluate("[...document.querySelectorAll('[data-child] .card .card-t')].map(e => e.textContent.trim())")
     check(titles[:3] == ['Points', 'Rebounds', 'Assists'], t + ' (b) loading leader cards say Points, Rebounds, Assists (%s)' % titles)
     page.evaluate("RV.leaders = window.__lw")
     # (c) Top players read each player's own season line (RV.player, as the player page and Search do)
@@ -3105,29 +3100,24 @@ def r5_news(browser):
             ctx.add_init_script("try { localStorage.setItem('hw:v5:theme', JSON.stringify(%r)) } catch (e) {}" % theme)
             log = []
             page = new_page(ctx, log)
-            page.goto(BASE + '#news/injuries')   # round 5 K: the old address opens Stats' Injuries
+            page.goto(BASE + '#news/injuries')   # round 5 Z: the old address opens the Leagues hub picking a league for Injuries
             settle(page)
-            page.wait_for_selector('[data-tab=stats] .ir')
-            o = page.evaluate("""() => { const card = document.querySelector('[data-tab=stats] .nw-cards .card');
-              const rows = [...card.querySelectorAll('.ir')].map((r) => ({ name: r.querySelector('.ir-n').textContent.trim(), team: (r.querySelector('.ir-tm') || {}).textContent || null,
-                st: (r.querySelector('.ir-st') || {}).textContent || null, note: (r.querySelector('.ir-note') || {}).textContent || '',
-                photo: !!r.querySelector('.av img.shot'), lead: !!r.querySelector('.ir-lg img'), face: !!r.querySelector('.av .face, .av [class*=face]') }));
-              return { title: card.querySelector('h2, .card-t, [class*=title]') ? card.querySelector('h2, .card-t, [class*=title]').textContent.trim() : '', rows }; }""")
-            check(o['title'] == 'Injuries', tag + ' the card is titled Injuries (%r)' % o['title'])
-            notes = ' | '.join(r['note'] for r in o['rows'])
-            check(not re.search(r"big step|starting five|WNBA season|Vanderbilt", notes), tag + ' no lineup or general news in Injuries (%s)' % notes[:200])
-            cade = [r for r in o['rows'] if r['name'] == 'Cade Cunningham']
-            check(cade and cade[0]['team'] == 'Detroit Pistons' and cade[0]['st'] == 'Out', tag + ' Cade Cunningham, Detroit Pistons, Out (%s)' % cade)
-            check(all(r['st'] != 'Lineup' for r in o['rows']), tag + ' no Lineup chip')
-            vet = [r for r in o['rows'] if r['name'].startswith('Veteran guard')]
-            check(vet and vet[0]['lead'], tag + ' a post with no player shows the league mark on a disc (%s)' % vet)
-            check(all(r['photo'] or r['lead'] or r['face'] for r in o['rows']), tag + ' no empty grey circle')
-            # Latest: the Tatum story's tile is the Celtics (his own team), not the Pistons it was tagged with
-            page.goto(BASE + '#stats/news')
-            settle(page)
-            page.wait_for_selector('[data-tab=stats] .na-list')
-            src = page.evaluate("(() => { const i = document.querySelector('[data-tab=stats] a[href=\"#article/nba/990105\"] .na-tint img'); return i ? i.getAttribute('src') : null; })()")
-            check(src is not None and '/bos' in src, tag + ' Tatum story tile shows the Celtics logo (%s)' % src)
+            check(page.evaluate("location.hash") == '#stats/injuries' and page.locator('[data-tab=stats] .lh-row[href="#league/nba/injuries"]').count() == 1, tag + ' #news/injuries picks a league for Injuries')
+            # the league's Injuries tab: the report grouped by team, each player under his own team, status Out red
+            page.goto(BASE + '#league/nba/injuries'); settle(page)
+            page.wait_for_selector('[data-child] .lz-ir')
+            o = page.evaluate("""() => [...document.querySelectorAll('[data-child] .lz-inj')].map((c) => ({ team: c.querySelector('.lz-tt').textContent.trim(),
+              rows: [...c.querySelectorAll('.lz-ir')].map((r) => ({ name: r.querySelector('.lz-nm').textContent.trim(), st: r.querySelector('.lz-st').textContent.trim(),
+                cls: r.querySelector('.lz-st').className, color: getComputedStyle(r.querySelector('.lz-st')).color, face: !!r.querySelector('.av') })) }))""")
+            det = [g for g in o if g['team'] == 'Detroit Pistons']
+            cade = [r for g in det for r in g['rows'] if r['name'] == 'Cade Cunningham']
+            check(cade and cade[0]['st'] == 'Out' and 'is-out' in cade[0]['cls'], tag + ' Cade Cunningham under Detroit Pistons, Out (%s)' % cade)
+            check(all(r['face'] for g in o for r in g['rows']), tag + ' every injury row has a face or initials, no empty grey circle')
+            check(all(r['st'] not in ('Lineup', '') for g in o for r in g['rows']), tag + ' no Lineup or empty status chip')
+            # News: the Tatum story is a card on the NBA page's News tab
+            page.goto(BASE + '#league/nba/news'); settle(page)
+            page.wait_for_selector('[data-child] .nwc')
+            check(page.locator('[data-child] .nwc[href="#article/nba/990105"]').count() == 1, tag + ' the NBA News tab shows the Tatum story as a card')
             # the matchup header of a game story with no photo
             page.goto(BASE + '#article/ncaam/990303')
             settle(page)
@@ -4110,11 +4100,11 @@ def r5_standings(browser):
         ex = page.evaluate("(() => { const r = [...document.querySelectorAll('[data-child]:not([hidden]) .sb-ex .sb-r')]; return { n: r.length, mine: r.filter(x => x.classList.contains('is-mine')).map(x => x.querySelector('.sb-nm').textContent.trim()) }; })()")
         check(ex['n'] == 5 and ex['mine'] == ['Lakers'], tag + ' team overview: five rows around the team, the team green (%s)' % ex)
         # B. Stats: the Short view is the board, followed teams green
-        page.goto(BASE + '#stats/nba')
+        page.goto(BASE + '#league/nba/games')   # round 5 Z: the Stats tab's standings live on the league page
         settle(page)
-        page.click('[data-tab=stats] [role=tab]:has-text("Standings")')
+        page.click('[data-child] .sh-tabs [role=tab]:has-text("Standings")')
         settle(page)
-        page.wait_for_selector('[data-tab=stats] .sb-r')
+        page.wait_for_selector('[data-child] .sb-r')
         st = page.evaluate(SB)
         fol = page.evaluate("RV.standings('nba').then(s => s.groups.flatMap(g => g.rows).filter(r => r.team.followed).map(r => r.team.short))")
         check(st['pills'] == ['Conferences*', 'Divisions', 'League'] and sorted(st['mine']) == sorted(fol) and fol, tag + ' stats: board, followed teams green (%s vs %s)' % (st['mine'], fol))
@@ -4122,22 +4112,22 @@ def r5_standings(browser):
         page.screenshot(path='/home/claude/audit/r5-shots/m/test-stats-390-%s.png' % theme)
         # WNBA: Conferences / League only, playoffs top 8 in the league table (stubbed from the NBA fixture as a WNBA answer)
         page.evaluate(WNBA_FINAL_JS)
-        page.goto(BASE + '#stats/wnba')
+        page.goto(BASE + '#league/wnba/games')
         settle(page)
         page.evaluate(WNBA_FINAL_JS)
-        page.click('[data-tab=stats] [role=tab]:has-text("Standings")')
+        page.click('[data-child] .sh-tabs [role=tab]:has-text("Standings")')
         settle(page)
-        page.wait_for_selector('[data-tab=stats] .sb-pill')
+        page.wait_for_selector('[data-child] .sb-pill')
         w = page.evaluate(SB)
         check(w['pills'] == ['Conferences*', 'League'] and not w['brackets'], tag + ' WNBA: Conferences / League, no conference brackets (%s %s)' % (w['pills'], w['brackets']))
-        page.click('[data-tab=stats] .sb-pill:has-text("League")')
+        page.click('[data-child] .sb-pill:has-text("League")')
         page.wait_for_timeout(250)
         w = page.evaluate(SB)
         check(w['brackets'][:1] == [['z-playoff', 8]] and w['labels'][:1] == ['Playoffs'], tag + ' WNBA League: top 8 under Playoffs (%s)' % w['brackets'])
         # college: conference only, no pills, the game page tab only when the teams' conference is held
-        page.goto(BASE + '#stats/ncaaw')
+        page.goto(BASE + '#league/ncaaw/standings')
         settle(page)
-        page.wait_for_selector('[data-tab=stats] .sb-r')
+        page.wait_for_selector('[data-child] .sb-r')
         c = page.evaluate(SB)
         check(not c['pills'] and c['heads'] == ['CONF', 'W-L', 'STR'] and c['titles'], tag + ' college: conference cards, no pills, CONF W-L STR (%s)' % c)
         errors_clear(log, tag)
@@ -4146,11 +4136,10 @@ def r5_standings(browser):
     ctx = browser.new_context(viewport={'width': 390, 'height': 844})
     log = []
     page = new_page(ctx, log)
-    page.goto(BASE.replace('fx=1', 'fx=real') + '#stats/nba')
+    page.goto(BASE.replace('fx=1', 'fx=real') + '#league/nba/standings')
     settle(page)
-    page.click('[data-tab=stats] [role=tab]:has-text("Standings")')
     page.wait_for_timeout(2500)
-    r = page.evaluate("(() => ({ rows: document.querySelectorAll('[data-tab=stats] .sb-r').length, cards: document.querySelectorAll('[data-tab=stats] .sb-card').length, txt: document.querySelector('[data-tab=stats] .stack').innerText.slice(0, 200) }))()")
+    r = page.evaluate("(() => ({ rows: document.querySelectorAll('[data-child] .sb-r').length, cards: document.querySelectorAll('[data-child] .sb-card').length, txt: document.querySelector('[data-child] .stack').innerText.slice(0, 200) }))()")
     check(r['rows'] > 0 or (r['cards'] == 0 and ('did not load' in r['txt'] or 'Loading' in r['txt'] or r['txt'].strip() != '')), '[r5 standings real] the board has rows or says why (%s)' % r)
     ctx.close()
 
@@ -4600,52 +4589,57 @@ def r5_league(browser):
         page.goto(BASE + '#league/nba'); settle(page)
         page.wait_for_selector('[data-child]:not([hidden]) .lgp .sb-r')
         r = page.evaluate("""(() => { const root = document.querySelector('[data-child]:not([hidden])');
-          return { name: (root.querySelector('.band-name') || {}).textContent, sub: (root.querySelector('.band-sub') || {}).textContent,
-            tabs: [...root.querySelectorAll('.tabs--band [role=tab]')].map(t => t.textContent.trim()), bell: root.querySelectorAll('[aria-label=Notifications]').length,
-            games: root.querySelectorAll('.lc .sr').length, rows: root.querySelectorAll('.sb-r').length, top: root.querySelectorAll('.tp-s').length,
+          return { name: (root.querySelector('.sh-name') || {}).textContent, sub: ((root.querySelector('.sh-sub') || {}).textContent || '').trim(),
+            tabs: [...root.querySelectorAll('.sh-tabs [role=tab]')].map(t => t.textContent.trim()), bell: root.querySelectorAll('[aria-label=Notifications]').length,
+            games: root.querySelectorAll('.lc .sr').length, rows: root.querySelectorAll('.sb-r').length, top: root.querySelectorAll('.lz[aria-label="Top players"] .lz-r').length,
+            season: ((root.querySelector('.fch-row .fch-t') || {}).textContent || '').trim(), news: root.querySelectorAll('.nwc').length, inj: !!root.querySelector('.lz-ic'),
             over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
         check(r['name'] == 'NBA' and r['sub'] == 'USA' and r['bell'] == 0, tag + ' band: NBA, USA, no bell (%s)' % r)
-        check(r['tabs'] == ['Overview', 'Games', 'Standings', 'Bracket', 'Stats', 'Media'], tag + ' tabs (%s)' % r['tabs'])
+        check(r['tabs'] == ['Overview', 'Games', 'Standings', 'Stats', 'Injuries', 'News', 'Bracket'], tag + ' tabs (%s)' % r['tabs'])
+        check(r['top'] == 3 and r['season'] == '2026-27' and r['news'] == 1 and r['inj'], tag + ' overview: top 3 by RIVL rating, season chip, newest story, injury count (%s)' % r)
         check(r['games'] > 0 and r['rows'] == 5 and r['over'] <= 0, tag + ' overview: games, top 5 of the standings, no overflow (%s)' % r)
         page.wait_for_timeout(600)
-        page.screenshot(path='/home/claude/audit/r5-shots/u/league-nba-390-%s.png' % theme, full_page=True)
-        page.click('[data-child]:not([hidden]) .lgp .fb >> visible=true'); page.wait_for_timeout(150)
+        page.screenshot(path='/home/claude/audit/r5-shots/z/league-nba-390-%s.png' % theme, full_page=True)
+        page.click('[data-child]:not([hidden]) .lgp .sh-star'); page.wait_for_timeout(150)
         check(page.evaluate("JSON.parse(localStorage.getItem('rivl:follow:leagues') || '[]').includes('nba')"), tag + ' Follow stars the league')
-        page.click('[data-child]:not([hidden]) .lgp .fb >> visible=true'); page.wait_for_timeout(150)
-        page.click('[data-child]:not([hidden]) .tabs--band [role=tab]:has-text("Stats")'); settle(page)
-        page.wait_for_selector('[data-child]:not([hidden]) .lgp .sr-name')
+        page.click('[data-child]:not([hidden]) .lgp .sh-star'); page.wait_for_timeout(150)
+        page.click('[data-child]:not([hidden]) .sh-tabs [role=tab]:has-text("Stats")'); settle(page)
+        page.wait_for_selector('[data-child]:not([hidden]) .lgp .lz-nm')
         check('#league/nba/stats' in page.url, tag + ' Stats tab address')
         n = page.evaluate("document.querySelectorAll('[data-child]:not([hidden]) .lgp .card').length")
         check(n >= 3, tag + ' stats: a card per category (%d)' % n)
-        page.screenshot(path='/home/claude/audit/r5-shots/u/league-stats-390-%s.png' % theme, full_page=True)
-        page.click('[data-child]:not([hidden]) .pills .pill:has-text("Teams")'); page.wait_for_timeout(300)
-        t = page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .lgp .card-t')].map(e => e.textContent.trim())")
+        page.screenshot(path='/home/claude/audit/r5-shots/z/league-stats-390-%s.png' % theme, full_page=True)
+        page.click('[data-child]:not([hidden]) .spl-i:has-text("Teams")'); page.wait_for_timeout(300)
+        t = page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .lgp .lz-t')].map(e => e.textContent.trim())")
         check('Points per game' in t and 'Point margin' in t, tag + ' stats Teams: team leaders from the standings (%s)' % t)
         page.click('[data-child]:not([hidden]) .lgp-all >> nth=0'); page.wait_for_timeout(200)
-        k = page.evaluate("document.querySelectorAll('[data-child]:not([hidden]) .lgp .card:first-of-type .lr').length")
+        k = page.evaluate("document.querySelectorAll('[data-child]:not([hidden]) .lgp section.lz:first-of-type .lr').length")
         check(k > 3, tag + ' stats Teams: See all opens the whole list (%d)' % k)
-        page.screenshot(path='/home/claude/audit/r5-shots/u/league-teams-390-%s.png' % theme, full_page=True)
+        page.screenshot(path='/home/claude/audit/r5-shots/z/league-teams-390-%s.png' % theme, full_page=True)
         page.goto(BASE + '#league/nba/games'); settle(page)
         d = page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .lgp .day')].map(e => e.getAttribute('aria-selected'))")
         check(len(d) >= 3 and d.count('true') == 1, tag + ' games: day tabs, one picked (%s)' % d)
         page.goto(BASE + '#league/nba/standings'); settle(page)
         page.wait_for_selector('[data-child]:not([hidden]) .lgp .sb-pill')
         check(page.evaluate("document.querySelectorAll('[data-child]:not([hidden]) .lgp .sb-r').length") >= 30, tag + ' standings: the whole board')
-        page.screenshot(path='/home/claude/audit/r5-shots/u/league-standings-390-%s.png' % theme, full_page=False)
+        page.screenshot(path='/home/claude/audit/r5-shots/z/league-standings-390-%s.png' % theme, full_page=False)
         page.goto(BASE + '#league/nba/media'); settle(page); page.wait_for_timeout(800)
-        page.screenshot(path='/home/claude/audit/r5-shots/u/league-media-390-%s.png' % theme, full_page=True)
+        check(page.evaluate("(document.querySelector('[data-child]:not([hidden]) .sh-tabs [aria-selected=true]') || {}).textContent").strip() == 'News' and page.locator('[data-child]:not([hidden]) .nwc').count() > 0, tag + ' the old Media address opens News with story cards')
+        page.screenshot(path='/home/claude/audit/r5-shots/z/league-media-390-%s.png' % theme, full_page=True)
         page.goto(BASE + '#league/ncaam'); settle(page)
-        check(page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .tabs--band [role=tab]')].map(t => t.textContent.trim())") == ['Overview', 'Games', 'Standings', 'Bracket', 'Stats', 'Media'], tag + ' ncaam tabs')
-        page.screenshot(path='/home/claude/audit/r5-shots/u/league-ncaam-390-%s.png' % theme, full_page=True)
+        check(page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .sh-tabs [role=tab]')].map(t => t.textContent.trim())") == ['Overview', 'Games', 'Standings', 'Stats', 'News', 'Recruits', 'Bracket'], tag + ' ncaam tabs: no Injuries (colleges publish none), Recruits')
+        page.screenshot(path='/home/claude/audit/r5-shots/z/league-ncaam-390-%s.png' % theme, full_page=True)
         page.goto(BASE + '#league/wnba'); settle(page)
-        check(page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .tabs--band [role=tab]')].map(t => t.textContent.trim())").count('Bracket') == 0, tag + ' wnba: no Bracket tab without a bracket event')
+        check(page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .sh-tabs [role=tab]')].map(t => t.textContent.trim())").count('Bracket') == 0, tag + ' wnba: no Bracket tab without a bracket event')
         # links in: Games league card header, Stats pill links, Search leagues, Unrivaled
         page.goto(BASE + '#today'); settle(page)
         hrefs = page.evaluate("[...document.querySelectorAll('main > section:not([hidden]) .lc-hl')].map(a => a.getAttribute('href'))")
         check('#league/nba' in hrefs, tag + ' Games: the league card header links to the league page (%s)' % hrefs)
+        page.goto(BASE + '#stats'); settle(page)
+        sl = page.evaluate("[...document.querySelectorAll('main > section:not([hidden]) .lh-row')].map(a => a.getAttribute('href'))")
+        check(sl == ['#league/nba', '#league/wnba', '#unr', '#league/ncaam', '#league/ncaaw', '#stats/recruits'], tag + ' Leagues: a link to every league page (%s)' % sl)
         page.goto(BASE + '#stats/nba'); settle(page)
-        sl = page.evaluate("[...document.querySelectorAll('main > section:not([hidden]) .lgp-links a')].map(a => a.getAttribute('href'))")
-        check(sl == ['#league/nba', '#bracket/nba', '#bracket/nbacup'], tag + ' Stats: league page and bracket links (%s)' % sl)
+        check(page.evaluate("location.hash") == '#league/nba/stats', tag + ' the old #stats/nba address opens the NBA page Stats tab')
         page.goto(BASE + '#league/unrivaled'); settle(page)
         check(page.evaluate("document.documentElement.dataset.page") == 'unrivaled', tag + ' #league/unrivaled is the Unrivaled hub')
         check(not [e for e in log if 'Failed to load resource' not in e], tag + ' no console errors (%s)' % log[:3])
@@ -4654,9 +4648,9 @@ def r5_league(browser):
     ctx = browser.new_context(viewport={'width': 390, 'height': 844}); log = []
     page = new_page(ctx, log)
     page.goto(BASE.replace('fx=1', 'fx=real') + '#league/nba'); settle(page); page.wait_for_timeout(1500)
-    r = page.evaluate("(() => { const root = document.querySelector('[data-child]:not([hidden])'); return { name: (root.querySelector('.band-name') || {}).textContent, games: root.querySelectorAll('.lc .sr').length, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()")
+    r = page.evaluate("(() => { const root = document.querySelector('[data-child]:not([hidden])'); return { name: (root.querySelector('.sh-name') || {}).textContent, games: root.querySelectorAll('.lc .sr').length, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()")
     check(r['name'] == 'NBA' and r['over'] <= 0, '[r5 league fx=real] band draws, no overflow (%s)' % r)
-    page.screenshot(path='/home/claude/audit/r5-shots/u/league-nba-real-390-light.png', full_page=True)
+    page.screenshot(path='/home/claude/audit/r5-shots/z/league-nba-real-390-light.png', full_page=True)
     ctx.close()
 
 
@@ -4947,6 +4941,79 @@ def r5_shotmap(browser):
     ctx.close()
 
 
+def r5_hub(browser):
+    """Round 5, stream Z: the Leagues tab (#stats). Bottom bar label Leagues; a white card per league (NBA, WNBA with
+    Unrivaled under it, Men's college, Women's college, High school recruits) with mark, name, scope, star and chevron;
+    a starred league moves to Following at the top; a card opens the league page lit as Leagues; the section addresses pick
+    a league; High school recruits shows Boys / Girls rankings; the old addresses land on the league pages. 390 light and dark."""
+    for theme in ['light', 'dark']:
+        tag = '[r5 hub 390 %s]' % theme
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, color_scheme=theme)
+        ctx.add_init_script("try { localStorage.setItem('hw:v5:theme', JSON.stringify('%s')) } catch (e) {}" % theme)
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE + '#stats'); settle(page)
+        h = page.evaluate("""(() => { const root = document.querySelector('[data-tab=stats]');
+          return { bar: (document.querySelector('#tabbar [data-tab=stats] .tab-label') || {}).textContent, cards: root.querySelectorAll('.lh-card').length,
+            rows: [...root.querySelectorAll('.lh-row')].map(r => ({ name: r.querySelector('.lh-nm').textContent, scope: !!r.querySelector('.lh-sc').textContent,
+              mark: !!r.querySelector('.lh-mk'), star: !!r.querySelector('.fw-star'), chev: !!r.querySelector('.lh-chev'), h: r.getBoundingClientRect().height, sub: r.classList.contains('is-sub') })),
+            over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
+        check(h['bar'] == 'Leagues', tag + ' the bottom bar says Leagues (%s)' % h['bar'])
+        check(h['cards'] == 5 and [r['name'] for r in h['rows']] == ['NBA', 'WNBA', 'Unrivaled', "Men's college", "Women's college", 'High school recruits'], tag + ' a card per league, Unrivaled under WNBA (%s)' % h)
+        check(all(r['mark'] and r['scope'] and r['chev'] and r['h'] >= 44 for r in h['rows']) and [r['star'] for r in h['rows']] == [True, True, False, True, True, False], tag + ' rows: mark, scope, chevron, 44 px, a star on each league (%s)' % h['rows'])
+        check([r['name'] for r in h['rows'] if r['sub']] == ['Unrivaled'] and h['over'] <= 0, tag + ' Unrivaled indented under WNBA, no overflow')
+        page.screenshot(path='/home/claude/audit/r5-shots/z/hub-390-%s.png' % theme, full_page=True)
+        # star a league: it moves to Following at the top, the tap does not open the page
+        page.click('[data-tab=stats] .lh-row[data-league=ncaaw] .fw-star'); page.wait_for_timeout(250)
+        f = page.evaluate("[location.hash, [...document.querySelectorAll('[data-tab=stats] .lh-sec')].map(e => e.textContent), (document.querySelector('[data-tab=stats] .lh-row .lh-nm') || {}).textContent, JSON.parse(localStorage.getItem('rivl:follow:leagues') || '[]')]")
+        check(f[0] == '#stats' and f[1] == ['Following', 'All leagues'] and f[2] == "Women's college" and f[3] == ['ncaaw'], tag + ' a starred league moves to Following at the top (%s)' % f)
+        page.screenshot(path='/home/claude/audit/r5-shots/z/hub-followed-390-%s.png' % theme, full_page=True)
+        page.click('[data-tab=stats] .lh-row[data-league=ncaaw] .fw-star'); page.wait_for_timeout(200)
+        # a card opens the league page, lit as Leagues; Back returns to the hub
+        page.click('[data-tab=stats] .lh-row[data-league=wnba]'); settle(page)
+        s = state(page)
+        check(s['hash'] == '#league/wnba' and s['visible'] == ['child'] and s['current'] == ['stats'], tag + ' WNBA opens its page under Leagues (%s)' % s)
+        page.go_back(); settle(page)
+        check(state(page)['visible'] == ['stats'], tag + ' Back returns to Leagues')
+        # section addresses pick a league; injuries only for the leagues that publish a report
+        page.goto(BASE + '#stats/injuries'); settle(page)
+        hs = page.evaluate("[...document.querySelectorAll('[data-tab=stats] .lh-row')].map(a => a.getAttribute('href'))")
+        check(hs == ['#league/nba/injuries', '#league/wnba/injuries'], tag + ' #stats/injuries picks NBA or WNBA (%s)' % hs)
+        page.screenshot(path='/home/claude/audit/r5-shots/z/hub-pick-injuries-390-%s.png' % theme, full_page=True)
+        page.goto(BASE + '#standings'); settle(page)
+        hs = page.evaluate("[...document.querySelectorAll('[data-tab=stats] .lh-row')].map(a => a.getAttribute('href'))")
+        check(hs == ['#league/nba/standings', '#league/wnba/standings', '#league/ncaam/standings', '#league/ncaaw/standings'], tag + ' #standings picks a league (%s)' % hs)
+        # High school recruits: commitments, stories and the rankings, Boys / Girls
+        page.goto(BASE + '#stats/recruits'); settle(page)
+        page.wait_for_selector('[data-tab=stats] .sr')
+        g0 = page.evaluate("(document.querySelector('[data-tab=stats] .card-t') ? [...document.querySelectorAll('[data-tab=stats] .card-t')].map(e => e.textContent).find(t => /class of/.test(t)) : null)")
+        page.click('[data-tab=stats] .pill:has-text("Girls")'); page.wait_for_timeout(500)
+        g1 = page.evaluate("[...document.querySelectorAll('[data-tab=stats] .card-t')].map(e => e.textContent).find(t => /class of/.test(t)) || null")
+        check(g0 and g1 and g0.startswith('Boys') and g1.startswith('Girls'), tag + ' High school recruits: Boys then Girls rankings (%s, %s)' % (g0, g1))
+        page.screenshot(path='/home/claude/audit/r5-shots/z/hub-recruits-390-%s.png' % theme, full_page=True)
+        # old addresses land on the league pages, rewritten in place
+        for old, new in [('#stats/ncaam', '#league/ncaam/stats'), ('#stats/nba/ast', '#league/nba/stats/ast'), ('#record/wnba', '#league/wnba/standings'), ('#record', '#standings'), ('#stats/unrivaled', '#unr')]:
+            page.goto(BASE + old); settle(page)
+            check(page.evaluate('location.hash') == new, tag + ' %s lands on %s (%s)' % (old, new, page.evaluate('location.hash')))
+        # the league page sections Ray asked for, screenshots of each
+        for sec in ['', '/stats', '/injuries', '/news', '/stats/rating']:
+            page.goto(BASE + '#league/nba' + sec); settle(page); page.wait_for_timeout(700)
+            over = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+            check(over <= 0, tag + ' #league/nba%s: no overflow (%d)' % (sec, over))
+            page.screenshot(path='/home/claude/audit/r5-shots/z/league-nba%s-390-%s.png' % (sec.replace('/', '-'), theme), full_page=True)
+        rows = page.evaluate("document.querySelectorAll('[data-child] .lz-r').length")
+        check(rows >= 30, tag + ' See all on Top players lists every qualified player by RIVL rating (%d)' % rows)
+        page.goto(BASE + '#league/ncaam/recruits'); settle(page)
+        page.wait_for_selector('[data-child] .sr')
+        t = page.evaluate("[...document.querySelectorAll('[data-child] .card-t')].map(e => e.textContent).find(t => /class of/.test(t)) || null")
+        check(t and t.startswith('Boys'), tag + ' Men\'s college Recruits: the boys class rankings (%s)' % t)
+        page.screenshot(path='/home/claude/audit/r5-shots/z/league-ncaam-recruits-390-%s.png' % theme, full_page=True)
+        tr = page.evaluate(TEXT_RULES)
+        check(not tr['dash'] and not tr['betting'], tag + ' text rules (%s)' % tr)
+        errors_clear(log, tag)
+        ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -5014,6 +5081,7 @@ def main():
         r5_game_extras(b)
         r5_v(b)
         r5_shotmap(b)
+        r5_hub(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')
