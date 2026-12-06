@@ -747,6 +747,8 @@
     --row-list: 56px; --row-head: 40px; --row-table: 40px; --row-sheet: 48px;
     --logo-row: 16px; --logo-table: 24px; --logo-head: 40px; --logo-list: 24px;
     --av-row: 36px; --av-m: 36px; --av-l: 40px;
+    /* the merged player, team and game card screens: 20 px header name, 16.5 px tabs and rating title, 20 px stat value, 28.5 px card score */
+    --t-sh: var(--t-band); --t-sh-tab: 1.03125rem; --t-rbx-l: var(--t-lead); --t-sbx: var(--t-val); --t-bg-score: var(--t-score);
   }
   .tab { --t-tab: 1.03125rem; --lh-tab: 1.375rem; }   /* page tabs 16.5 (Details, Season) */
   .sb-r, .sb-pill { --t-lead: 0.875rem; --lh-lead: 1.1875rem; }  /* a standings row and its pills are 14 px */
