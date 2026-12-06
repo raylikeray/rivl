@@ -133,10 +133,13 @@ function hub(app, gameId) {
   if (gameId) {
     const g = u.game ? gameRow(u.game) : null;
     const same = u.game ? (u.games || []).filter((x) => x.start && u.game.start && x.start.ymd === u.game.start.ymd && x.id !== u.game.id && (!x.venue || !u.game.venue || x.venue.name === u.game.venue.name)) : [];
-    return html`<div class="pf">
-      <header class="mh">${ui.navBar({ back, title: html`${mark()}<span>Unrivaled game</span>` })}</header>
+    const info = g ? [g.tvText, g.venueText].filter(Boolean).join(', ') : '';
+    /* minor 19: the same match header as every other game (FotMob's), the club pages behind the names */
+    return html`<div class="pf gp">
+      ${g ? ui.matchHeader({ game: g, back, note: g.note || 'Unrivaled', teamHref: (t) => `#unr/club/${t.id}`,
+        actions: [{ icon: 'find', label: 'Search', href: '#search' }] }) : html`<header class="mh">${ui.navBar({ back, title: html`${mark()}<span>Unrivaled game</span>` })}</header>`}
       <div class="stack">
-        ${g ? ui.card({ title: g.dayText || 'Game', mark: mark(), body: ui.nextCard({ game: g }) }) : ui.card({ body: ui.empty('No game found') })}
+        ${g ? (info ? ui.card({ title: 'Game info', mark: mark(), body: html`<p class="wc-foot">${info}</p>` }) : nothing) : ui.card({ body: ui.empty('No game found') })}
         ${same.length ? ui.leagueCard({ title: 'Same night', mark: mark(), games: rowsOf(same), rowHref: gameHref }) : nothing}
       </div></div>`;
   }

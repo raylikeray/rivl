@@ -1432,6 +1432,25 @@ def small_text(browser):
     ctx.close()
 
 
+def unrivaled_header(browser):
+    """Minor 19: an Unrivaled game opens on the same match header as every game (logos, names, the centre column), its
+    names lead to the club pages."""
+    tag = '[unrivaled header]'
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE + '#unr')
+    settle(page)
+    page.wait_for_selector('[data-child] a[href^="#unr/game/"]')
+    go(page, page.get_attribute('[data-child] a[href^="#unr/game/"]', 'href'))
+    s = page.evaluate("""(() => ({ mh: document.querySelectorAll('[data-child] .mh-top, [data-child] .mh-row').length, teams: [...document.querySelectorAll('[data-child] .mh-team')].map(a => a.getAttribute('href')),
+      mid: !!document.querySelector('[data-child] .mh-mid .mh-score') }))()""")
+    check(s['mh'] == 2 and s['mid'], tag + ' the match header: %r' % s)
+    check(len(s['teams']) == 2 and all(h and h.startswith('#unr/club/') for h in s['teams']), tag + ' the names lead to the club pages: %r' % s['teams'])
+    errors_clear(log, tag)
+    ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -1460,6 +1479,7 @@ def main():
         contrast(b)
         safe_area(b)
         small_text(b)
+        unrivaled_header(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')
