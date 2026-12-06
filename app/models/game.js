@@ -34,7 +34,7 @@
 
    No betting words: the win chance model may use a market number inside the engine, but nothing here names it, and
    any reason text that reads as betting is dropped. */
-import { memo, gameRow, teamOf, playerOf, whenOf, basketballDay, statText, thousands, wholePct, clean, injuryWord, injurySeverity, dateOnly, oneDec, plural, isNum, href, sentenceCase, signed } from './util.js';
+import { memo, gameRow, teamOf, playerOf, whenOf, basketballDay, statText, thousands, wholePct, clean, injuryWord, injurySeverity, dateOnly, oneDec, plural, isNum, href, sentenceCase, signed, pctOf } from './util.js';
 
 /* period lengths in minutes and the regulation count, per league */
 const CLOCK = { nba: [12, 4], wnba: [10, 4], ncaaw: [10, 4], ncaam: [20, 2], unrivaled: [7, 4] };
@@ -130,8 +130,18 @@ function boxOf(box, h, lineups, lk) {
   return { available: true, columns: cols, teams, source: lineups && lineups.home && lineups.home.source === 'announced' ? 'Announced starters' : null };
 }
 
+/* a game's percentages, worked out from made and attempted (ESPN sends whole numbers: "38" for 5-13) */
+const PCT_FROM = { fieldGoalPct: 'fieldGoals', threePointFieldGoalPct: 'threePointFieldGoals', freeThrowPct: 'freeThrows' };
+const madeAtt = (t) => { const m = /^(\d+)-(\d+)$/.exec(String(t || '').trim()); return m ? [+m[1], +m[2]] : null; };
 function teamStatsOf(list) {
-  return (list || []).map((s) => {
+  const byKey = Object.fromEntries((list || []).map((s) => [s.key, s]));
+  list = (list || []).map((s) => {
+    const src = PCT_FROM[s.key] && byKey[PCT_FROM[s.key]];
+    if (!src) return s;
+    const side = (k) => { const ma = madeAtt(src[k] && (src[k].value || src[k].text)); if (!ma || !ma[1]) return s[k]; const t = pctOf(ma[0], ma[1]); return { value: parseFloat(t), text: t }; };
+    return Object.assign({}, s, { away: side('away'), home: side('home') });
+  });
+  return list.map((s) => {
     const val = (x) => (x == null ? null : s.unit === 'made-att' ? +String(x.value).split('-')[0] : isNum(+x.value) ? +x.value : null);
     const a = val(s.away), b = val(s.home);
     let better = null;
@@ -172,11 +182,16 @@ function playsOf(g, h) {
   for (const p of plays) {
     const k = p.period || 0;
     if (!per.has(k)) per.set(k, { period: k, label: p.periodLabel || (k ? 'P' + k : null), plays: [] });
+    /* a block is the blocking team's play (ESPN files it under the shooter's team); ESPN's text tidied: "Avdija 's" and a
+       sentence that starts in lower case ("shot clock turnover") */
+    const blocked = /^.+?\s+blocks\s+/i.test(p.text || '');
+    const side = blocked && (p.side === 'home' || p.side === 'away') ? (p.side === 'home' ? 'away' : 'home') : p.side || null;
+    const text = p.text ? String(p.text).replace(/\s+'s\b/g, "'s").replace(/\s{2,}/g, ' ').trim().replace(/^[a-z]/, (c) => c.toUpperCase()) : null;
     per.get(k).plays.push({
-      id: p.id, period: p.period, periodLabel: p.periodLabel || null, clock: p.clock || null, text: p.text || null,
+      id: p.id, period: p.period, periodLabel: p.periodLabel || null, clock: p.clock || null, text,
       scoring: !!p.scoring, points: isNum(p.points) ? p.points : null, awayScore: p.awayScore, homeScore: p.homeScore,
       scoreText: isNum(p.awayScore) && isNum(p.homeScore) ? p.awayScore + '-' + p.homeScore : null,
-      side: p.side || null, teamAbbr: p.side && h[p.side] ? h[p.side].abbr : null, kind: p.kind || 'other', made: p.made ?? null, three: p.three ?? null,
+      side, teamAbbr: side && h[side] ? h[side].abbr : null, blocked, kind: p.kind || 'other', made: p.made ?? null, three: p.three ?? null,
       playerIds: p.playerIds || [], run: runAt.get(p.id) || null,
     });
   }
@@ -221,40 +236,145 @@ function flowOf(g, h) {
   };
 }
 
-function shotsOf(s, h, lk) {
+/* Shots. ESPN's coordinates are feet across (the rim at x 25) and feet out from the rim (y 0 at the rim); the chart draws them
+   on a half court measured from the baseline. A three is what ESPN says it is, or, for a miss ESPN only describes as
+   "misses 25-foot running jump shot", what its distance says against the league's line. Zones: at the rim is a dunk,
+   layup, tip or putback, or anything within 4 feet; the paint is the rest of the lane; mid-range is every other two.
+   (The same rule as RV's shotsFrom in next/vm.js, kept here so an answer from before that rule reads the same.)
+
+   The counts always agree with the box score: per player, a shot the play log has and the box score does not count (a
+   heave after the horn, a play ESPN later took back) is left off the chart, latest or longest first; a shot the box
+   score counts and the play log never placed is counted as "No location". Totals, zones and the players list are the
+   box score's numbers; only the dots come from the play log. */
+const ARC = { nba: [23.75, 22], wnba: [22.15, 22], ncaam: [22.15, 21.65], ncaaw: [22.15, 21.65], unrivaled: [22.15, 22] };
+const AT_RIM = /\b(dunk|layup|lay-up|tip|tip-in|putback|put back|alley oop|finger roll)\b/i;
+const ZONE_LABEL = { rim: 'At the rim', paint: 'In the paint', mid: 'Mid-range', none: 'No location', three: 'Three-pointers' };
+function shotPlace(lk, sh) {
+  const placed = isNum(sh.x) && isNum(sh.y) && Math.abs(sh.x) <= 100 && Math.abs(sh.y) <= 100;
+  const dist = placed ? Math.hypot(sh.x - 25, sh.y) : null;
+  const [arc, corner] = ARC[lk] || ARC.nba;
+  const three = !!sh.three || (dist != null && (dist >= arc - 0.25 || (Math.abs(sh.x - 25) >= corner - 0.25 && sh.y <= 9)));
+  const zone = three ? 'three' : !placed ? 'none' : dist <= 4 || AT_RIM.test(sh.kind || '') ? 'rim' : Math.abs(sh.x - 25) <= 8 && sh.y <= 13.75 ? 'paint' : 'mid';
+  return { placed, dist, three, zone };
+}
+function boxShooting(box) {
+  const out = { away: null, home: null };
+  ['away', 'home'].forEach((side) => {
+    const T = box && box[side]; const ps = (T && T.players) || [];
+    const rows = ps.filter((p) => p.played !== false && p.stats && p.player && p.player.id).map((p) => {
+      const fg = madeAtt(p.stats.fg) || [0, 0], tp = madeAtt(p.stats.tp) || [0, 0];
+      return { player: p.player, id: String(p.player.id), fgm: fg[0], fga: fg[1], tpm: tp[0], tpa: tp[1] };
+    });
+    if (!rows.length) return;
+    const tot = T.totals ? [madeAtt(T.totals.fg), madeAtt(T.totals.tp)] : [null, null];
+    const sum = (k) => rows.reduce((a, r) => a + r[k], 0);
+    out[side] = { rows, fgm: tot[0] ? tot[0][0] : sum('fgm'), fga: tot[0] ? tot[0][1] : sum('fga'), tpm: tot[1] ? tot[1][0] : sum('tpm'), tpa: tot[1] ? tot[1][1] : sum('tpa') };
+  });
+  return out;
+}
+function shotsOf(s, h, lk, box) {
   if (!s || !Array.isArray(s.list) || !s.list.length) return null;
   const order = (a) => (a.period || 0) * 10000 - (clockSecs(a.clock) || 0);
+  const all = s.list.slice().sort((a, b) => order(a) - order(b)).map((x, i) => Object.assign({ i, raw: x }, shotPlace(lk, x)));
+  const B = boxShooting(box);
+  const keep = new Set(all.map((x) => x.i));
+  const missing = { away: { m2: 0, a2: 0 }, home: { m2: 0, a2: 0 } };
+  ['away', 'home'].forEach((side) => {
+    const bx = B[side]; if (!bx) return;
+    const mine = all.filter((x) => x.raw.side === side);
+    const ids = new Set(bx.rows.map((r) => r.id));
+    mine.filter((x) => !x.raw.playerId || !ids.has(String(x.raw.playerId))).forEach((x) => keep.delete(x.i));   // no one the box score counts
+    bx.rows.forEach((r) => {
+      const want = { '3m': r.tpm, '3x': r.tpa - r.tpm, '2m': r.fgm - r.tpm, '2x': (r.fga - r.tpa) - (r.fgm - r.tpm) };
+      Object.entries(want).forEach(([k, n]) => {
+        const got = mine.filter((x) => String(x.raw.playerId) === r.id && (x.three ? '3' : '2') + (x.raw.made ? 'm' : 'x') === k);
+        if (got.length > n) got.slice().sort((a, b) => ((b.dist || 0) > 40) - ((a.dist || 0) > 40) || b.i - a.i).slice(0, got.length - Math.max(0, n)).forEach((x) => keep.delete(x.i));
+      });
+    });
+  });
+  const kept = all.filter((x) => keep.has(x.i));
+  const zones = {}, totals = {}, players = [];
+  ['away', 'home'].forEach((side) => {
+    const bx = B[side]; const mine = kept.filter((x) => x.raw.side === side);
+    const twos = mine.filter((x) => !x.three);
+    const z = ['rim', 'paint', 'mid', 'none'].map((k) => { const l = twos.filter((x) => x.zone === k); return { zone: k, made: l.filter((x) => x.raw.made).length, attempts: l.length }; });
+    const loc = mine.filter((x) => x.three);
+    let three = { zone: 'three', made: loc.filter((x) => x.raw.made).length, attempts: loc.length };
+    if (bx) {
+      three = { zone: 'three', made: bx.tpm, attempts: bx.tpa };
+      const none = z[3]; const placedM = z[0].made + z[1].made + z[2].made, placedA = z[0].attempts + z[1].attempts + z[2].attempts;
+      none.made = Math.max(0, bx.fgm - bx.tpm - placedM); none.attempts = Math.max(none.made, bx.fga - bx.tpa - placedA);
+      totals[side] = { made: bx.fgm, attempts: bx.fga };
+      bx.rows.filter((r) => r.fga > 0).forEach((r) => players.push({ player: playerOf(r.player, lk), side, made: r.fgm, attempts: r.fga, text: r.fgm + '-' + r.fga, threesText: r.tpa ? r.tpm + '-' + r.tpa : null }));
+    } else {
+      totals[side] = { made: mine.filter((x) => x.raw.made).length, attempts: mine.length };
+    }
+    const drawn = mine.filter((x) => x.placed);
+    missing[side] = { made: Math.max(0, totals[side].made - drawn.filter((x) => x.raw.made).length), attempts: Math.max(0, totals[side].attempts - drawn.length) };
+    zones[side] = [...z, three].filter((q) => q.attempts > 0).map((q) => ({ zone: q.zone, label: ZONE_LABEL[q.zone], made: q.made, attempts: q.attempts, text: q.made + '-' + q.attempts, pctText: pctOf(q.made, q.attempts) }));
+  });
+  if (!B.away && !B.home) {   // no box score: the play log's own counts
+    const per = {};
+    kept.forEach((x) => { const k = x.raw.playerId || x.raw.name; if (!k) return; const r = per[k] = per[k] || { id: x.raw.playerId, name: x.raw.name, side: x.raw.side, m: 0, a: 0, tm: 0, ta: 0 }; r.a++; if (x.raw.made) r.m++; if (x.three) { r.ta++; if (x.raw.made) r.tm++; } });
+    const sp = (s.players || []).reduce((o, p) => { if (p.playerId) o[p.playerId] = p.player; return o; }, {});
+    Object.values(per).forEach((r) => players.push({ player: playerOf(sp[r.id] || { id: r.id, name: r.name }, lk), side: r.side, made: r.m, attempts: r.a, text: r.m + '-' + r.a, threesText: r.ta ? r.tm + '-' + r.ta : null }));
+  }
+  players.sort((a, b) => b.attempts - a.attempts || b.made - a.made);
   return {
-    trusted: s.trusted !== false, court: { width: 50, depth: 47, hoop: s.hoop || { x: 25, y: 5.25 } },
-    points: s.list.slice().sort((a, b) => order(a) - order(b)).map((x) => ({
-      x: x.x, y: x.y, made: !!x.made, three: !!x.three, side: x.side, color: x.side && h[x.side] ? h[x.side].color : null,
-      playerId: x.playerId || null, name: x.name || null, period: x.period, clock: x.clock || null, zone: x.zone || null,
-      distanceText: isNum(x.distance) ? Math.round(x.distance) + ' ft' : null, resultText: x.made ? 'Made' : 'Missed',
+    trusted: s.trusted !== false, court: { width: 50, depth: 47, hoop: { x: 25, y: 5.25 } },
+    points: kept.filter((x) => x.placed).map((x) => ({
+      x: x.raw.x, y: x.raw.y, made: !!x.raw.made, three: x.three, side: x.raw.side, color: x.raw.side && h[x.raw.side] ? h[x.raw.side].color : null,
+      playerId: x.raw.playerId || null, name: x.raw.name || null, period: x.raw.period, clock: x.raw.clock || null, zone: x.zone,
+      distanceText: x.dist != null ? Math.round(x.dist) + ' ft' : null, resultText: x.raw.made ? 'Made' : 'Missed',
     })),
-    players: (s.players || []).slice().sort((a, b) => b.attempts - a.attempts || b.made - a.made).map((p) => ({
-      player: playerOf(p.player, lk), side: p.side, text: p.made + '-' + p.attempts, threesText: isNum(p.threes) && p.threes ? p.threesMade + '-' + p.threes : null,
-    })),
-    zones: Object.fromEntries(['away', 'home'].map((side) => [side, ((s.zones || {})[side] || []).map((z) => ({ zone: z.zone, label: z.label, text: z.made + '-' + z.attempts, pctText: isNum(z.pct) ? oneDec(z.pct) + '%' : null }))])),
+    totals, unplaced: missing, fromBox: !!(B.away || B.home),
+    players, zones,
   };
 }
 
+/* What kind of game a meeting is: the competition note when there is one ("NBA Cup - Quarterfinals" is the NBA Cup),
+   else the series' own label (ESPN's "Regular Season Series"). */
+function kindOf(note, title, isPost) {
+  if (/\bcup\b/i.test(note || '')) return 'NBA Cup';
+  if (/play-?in/i.test(note || '')) return 'Play-In';
+  if (isPost || /playoff|round|conference finals|\bfinals\b/i.test(note || '')) return 'Playoffs';
+  if (/regular/i.test(title || '')) return 'Regular season';
+  return null;
+}
+/* ESPN's "MEM leads series 1-0" is the regular season's head to head, not a series this game is part of: said as such. */
+function seasonSeriesText(summary, title) {
+  const t = clean(summary); if (!t) return null;
+  if (!/regular|season/i.test(title || '')) return t;
+  const m = /^(\w+)\s+(?:leads?|lead)\s+series\s+(\d+-\d+)$/i.exec(t) || /^(\w+)\s+(?:wins?|won)\s+series\s+(\d+-\d+)$/i.exec(t);
+  if (m) return 'Season series: ' + m[1] + (/win|won/i.test(t) ? ' won ' : ' leads ') + m[2];
+  const tie = /^series\s+(?:is\s+)?tied\s+(\d+-\d+)$/i.exec(t);
+  if (tie) return 'Season series: tied ' + tie[1];
+  return 'Season series: ' + t.replace(/\s*series\s*/i, ' ').replace(/\s+/g, ' ').trim();
+}
+/* The meetings: this game first while it is on (live, with its score) or once it is over, then the earlier meetings newest
+   first; meetings still to come apart, soonest first. Only finished games count as wins. */
 function meetingsOf(ss, h, ref) {
   if (!ss || !Array.isArray(ss.games) || !ss.games.length) return null;
   const games = ss.games.map((m) => {
-    const w = whenOf(m.when, ref); const final = m.status === 'final';
+    const w = whenOf(m.when, ref); const cur = !!m.current;
+    const live = cur && h.isLive, final = cur ? h.isFinal : m.status === 'final';
     const ht = teamOf(m.home), at = teamOf(m.away);
-    const win = m.winner === 'home' ? ht : m.winner === 'away' ? at : null;
+    const hs = cur && (live || final) ? h.home.scoreValue : m.homeScore, as = cur && (live || final) ? h.away.scoreValue : m.awayScore;
+    const winner = final ? (cur ? (h.home.winner ? 'home' : h.away.winner ? 'away' : isNum(hs) && isNum(as) ? (hs > as ? 'home' : as > hs ? 'away' : null) : null) : m.winner) : null;
+    const win = winner === 'home' ? ht : winner === 'away' ? at : null;
     return {
       id: m.id, href: href.game(m.home ? m.home.league : h.home.league, m.id), dayText: w ? w.day : null, sortMs: w && w.ms != null ? w.ms : 0,
-      away: at, home: ht, isFinal: final, current: !!m.current,
-      scoreText: final && isNum(m.awayScore) && isNum(m.homeScore) ? m.awayScore + '-' + m.homeScore : null,
-      resultText: final && win && isNum(m.homeScore) ? win.short + ' won ' + Math.max(m.homeScore, m.awayScore) + '-' + Math.min(m.homeScore, m.awayScore) : final ? null : w ? w.text : null,
-      winnerShort: win ? win.short : null,
+      away: at, home: ht, isFinal: final, isLive: live, current: cur, statusText: live ? (h.statusText || 'Live') : null,
+      tag: kindOf(cur ? h.note : m.note, ss.title, false),
+      scoreText: (final || live) && isNum(as) && isNum(hs) ? as + '-' + hs : null,
+      resultText: final && win && isNum(hs) ? win.short + ' won ' + Math.max(hs, as) + '-' + Math.min(hs, as) : final ? null : live ? null : w ? w.text : null,
+      winnerShort: win ? win.short : null, winner,
     };
   });
-  const played = games.filter((m) => m.isFinal || m.current).sort((a, b) => b.sortMs - a.sortMs);
-  const upcoming = games.filter((m) => !m.isFinal && !m.current).sort((a, b) => a.sortMs - b.sortMs);
-  return { title: ss.title || 'Season series', summaryText: clean(ss.summary), playedText: isNum(ss.played) ? plural(ss.played, 'game') + ' played' : null, games: played, upcoming };
+  const played = games.filter((m) => m.isFinal || m.isLive).sort((a, b) => (b.isLive - a.isLive) || b.sortMs - a.sortMs);
+  const upcoming = games.filter((m) => !m.isFinal && !m.isLive && !m.current).sort((a, b) => a.sortMs - b.sortMs);
+  const wins = (side) => played.filter((m) => m.isFinal && m.winner && m[m.winner] && m[m.winner].id === h[side].id).length;
+  return { title: ss.title || 'Season series', summaryText: seasonSeriesText(ss.summary, ss.title), playedText: isNum(ss.played) ? plural(ss.played, 'game') + ' played' : null, games: played, upcoming, awayWins: wins('away'), homeWins: wins('home') };
 }
 
 function injuriesOf(inj, impact, lk, ref) {
@@ -277,7 +397,7 @@ function gameModel(g, opts) {
   const h = header(g.header, ref, g.venue, g.tv);
   const wc = winChanceOf(g, h);
   if (!wc.value) missing.winChance = wc.why; else if (wc.confidenceWhy) missing.confidence = wc.confidenceWhy;
-  const shots = shotsOf(g.shots, h, g.league);
+  const shots = shotsOf(g.shots, h, g.league, g.box);
   if (!shots) missing.shots = h.isPre ? 'No shots before tip.' : 'ESPN sent no shot locations for this game.';
   const lastMeetings = meetingsOf(g.seasonSeries, h, ref);
   missing.olderMeetings = 'RV gives this season\'s meetings only; earlier seasons are not modelled.';

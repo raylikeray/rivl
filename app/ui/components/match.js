@@ -18,10 +18,12 @@ export function teamTile({ team, line = null, sub = null, live = false, href = n
     : html`<div class="tt tc" style=${teamStyle(team)} aria-label=${label}>${body}</div>`;
 }
 
-/** h2h({away, home, games, summary, title}): FotMob's head to head: each side's wins over the one bar, then the
-    meetings, newest first, away left as basketball lists them. games: [{href, dayText, away, home, awayScore, homeScore,
-    winner ('away'|'home'|null), tag, current}] */
-export function h2h({ away, home, awayWins, homeWins, games = [], upcoming = [], tag = null }) {
+/** h2h({away, home, awayWins, homeWins, games, upcoming, series}): FotMob's head to head: each side's wins over the one
+    bar, the season series line once, then the meetings: this game first while it is on (live, with its score), the
+    earlier ones newest first, and the meetings still to come under their own heading, soonest first. Away left, as
+    basketball lists them. games: [{id, href, dayText, away, home, awayScore, homeScore, winner ('away'|'home'|null), tag,
+    current, live, statusText, timeText}] */
+export function h2h({ away, home, awayWins, homeWins, games = [], upcoming = [], series = null }) {
   const c = gameColors(home, away); const total = awayWins + homeWins;
   const ap = total ? Math.round((awayWins / total) * 100) : 50;
   return html`<section class="card h2" aria-label=${`Head to head: ${away.short} ${awayWins} wins, ${home.short} ${homeWins} wins`}>
@@ -34,18 +36,19 @@ export function h2h({ away, home, awayWins, homeWins, games = [], upcoming = [],
       <rect class="tc" style=${sideStyle(c, 'away')} x="0" y="0" height="100%" width=${ap + '%'} rx="3"></rect>
       <rect class="tc" style=${sideStyle(c, 'home')} x=${ap + '%'} y="0" height="100%" width=${100 - ap + '%'} rx="3"></rect>
     </svg>
-    ${games.map((g) => key(g.id, meeting(g, tag)))}
-    ${upcoming.map((g) => key(g.id, meeting(g, tag)))}
+    ${series ? html`<p class="h2-series">${series}</p>` : nothing}
+    ${games.map((g) => key(g.id, meeting(g)))}
+    ${upcoming.length ? html`<h3 class="h2-sub">Still to play</h3>${upcoming.map((g) => key(g.id, meeting(g)))}` : nothing}
   </section>`;
 }
 
-function meeting(g, tag) {
-  const final = g.awayScore != null && g.homeScore != null;
+function meeting(g) {
+  const scored = g.awayScore != null && g.homeScore != null;
   return html`<a class=${'h2-g' + (g.current ? ' is-cur' : '')} href=${g.href}>
-    <span class="h2-d"><span>${g.dayText}${g.current ? ', this game' : ''}</span>${tag ? html`<span class="h2-tag">${tag}</span>` : nothing}</span>
+    <span class="h2-d"><span class=${g.live ? 'h2-live' : ''}>${g.live ? html`<span class="live-dot" aria-hidden="true"></span>${g.statusText || 'Live'}` : g.dayText}${g.current ? ', this game' : ''}</span>${g.tag ? html`<span class="h2-tag">${g.tag}</span>` : nothing}</span>
     <span class="h2-row">
       <span class=${'h2-t h2-t--a' + (g.winner === 'home' ? ' is-lost' : '')}>${rowName(g.away)}</span>${logo(g.away, 'row')}
-      <span class="h2-s">${final ? `${g.awayScore} - ${g.homeScore}` : g.timeText || '-'}</span>
+      <span class=${'h2-s' + (g.live ? ' is-live' : '')}>${scored ? `${g.awayScore} - ${g.homeScore}` : g.timeText || '-'}</span>
       ${logo(g.home, 'row')}<span class=${'h2-t' + (g.winner === 'away' ? ' is-lost' : '')}>${rowName(g.home)}</span>
     </span></a>`;
 }

@@ -46,7 +46,7 @@ export function gameFlow({ flow, away, home }) {
   const c = gameColors(home, away);
   const label = `Game flow. ${away.short} ${flow.maxLeadText.away ? flow.maxLeadText.away.toLowerCase() : 'never led'}, ${home.short} ${flow.maxLeadText.home ? flow.maxLeadText.home.toLowerCase() : 'never led'}. ${flow.leadChangesText}, ${flow.tiesText}.`;
   return html`<figure class="gf" role="img" aria-label=${label}>
-    <div class="gf-side">${logo(away, 'xs')}<span>${away.short}</span><b>${flow.maxLead.away ? '+' + flow.maxLead.away : '0'}</b></div>
+    <div class="gf-side">${logo(away, 'xs')}<span>${away.short}</span><span class="gf-lead">Largest lead <b>${flow.maxLead.away || 0}</b></span></div>
     <div class="gf-plot"><svg class="gf-svg" viewBox=${`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
       ${flow.periodMarks.map((m) => svg`<line class="gf-q" x1=${m.x * W} x2=${m.x * W} y1="0" y2=${H}></line>`)}
       <path class="gf-a tc" style=${sideStyle(c, 'away')} d=${area(1)}></path>
@@ -54,18 +54,23 @@ export function gameFlow({ flow, away, home }) {
       <line class="gf-base" x1="0" x2=${W} y1=${H / 2} y2=${H / 2}></line>
     </svg></div>
     <svg class="gf-x" width="100%" aria-hidden="true">${flow.periodMarks.filter((m) => m.label).map((m) => svg`<text class="gf-xl" x=${(m.x * 100).toFixed(1) + '%'} y="10" text-anchor="middle">${m.label}</text>`)}</svg>
-    <div class="gf-side">${logo(home, 'xs')}<span>${home.short}</span><b>${flow.maxLead.home ? '+' + flow.maxLead.home : '0'}</b></div>
+    <div class="gf-side">${logo(home, 'xs')}<span>${home.short}</span><span class="gf-lead">Largest lead <b>${flow.maxLead.home || 0}</b></span></div>
     <figcaption class="gf-foot"><span>${flow.leadChangesText}</span><span>${flow.tiesText}</span></figcaption>
   </figure>`;
 }
 
-/** shotChart({shots, team, label}): half court in feet (50 wide, 47 deep, hoop 5.25 from the baseline). Makes are dots in
-    the team's colour, misses hollow rings in grey: FotMob's calm shot map. Takes the game model's shot points or RV's. */
-export function shotChart({ shots, team, label = 'Shot chart' }) {
-  const made = shots.filter((s) => s.made).length;
-  const desc = `${label}: ${made} of ${shots.length} made`;
+/** shotChart({shots, team, label, made, attempts, unplaced}): a half court in feet (50 wide, 47 deep, the rim 5.25 from the
+    baseline), drawn with its hoop and backboard. Shots come in ESPN's frame (feet across, x 25 at the rim; feet out from
+    the rim, y 0 at the rim) and are moved onto the court here. Makes are dots in the team's colour, misses hollow grey
+    rings: FotMob's calm shot map. made and attempts: the box score's field goals (the key shows those, so it agrees with
+    the box); unplaced: shots the play log never placed, said under the key. */
+const RIM_Y = 5.25;
+export function shotChart({ shots, team, label = 'Shot chart', made = null, attempts = null, unplaced = 0 }) {
+  const m = made != null ? made : shots.filter((s) => s.made).length;
+  const a = attempts != null ? attempts : shots.length;
+  const desc = `${label}: ${m} of ${a} made`;
   const r = 0.62;
-  const yy = (v) => Math.max(-0.5, Math.min(46.5, v));
+  const yy = (v) => Math.max(-0.5, Math.min(46.5, v + RIM_Y));
   return html`<figure class="shc tc" style=${teamStyle(team)} role="img" aria-label=${desc}>
     <svg class="shc-svg" viewBox="0 -1 50 48" aria-hidden="true">
       <g class="shc-court">
@@ -73,14 +78,15 @@ export function shotChart({ shots, team, label = 'Shot chart' }) {
         <rect x="17" y="0" width="16" height="19"></rect>
         <path d="M19 19A6 6 0 0 0 31 19"></path>
         <path d="M3 0V14.19A23.75 23.75 0 0 0 47 14.19V0"></path>
-        <circle cx="25" cy="5.25" r="0.75"></circle>
-        <line x1="22" x2="28" y1="4" y2="4"></line>
+        <path d="M21 5.25A4 4 0 0 0 29 5.25"></path>
         <path d="M19 47A6 6 0 0 1 31 47"></path>
       </g>
+      <g class="shc-hoop"><line class="shc-board" x1="22" x2="28" y1="4" y2="4"></line><circle class="shc-rim" cx="25" cy=${RIM_Y} r="0.75"></circle></g>
       ${shots.filter((s) => !s.made).map((s) => svg`<circle class="shc-miss" cx=${s.x} cy=${yy(s.y)} r=${r}></circle>`)}
       ${shots.filter((s) => s.made).map((s) => svg`<circle class="shc-make" cx=${s.x} cy=${yy(s.y)} r=${r}></circle>`)}
     </svg>
-    <figcaption class="shc-key"><span><span class="shc-k shc-k--make" aria-hidden="true"></span>Made <span class="w-semi">${made}</span></span>
-      <span><span class="shc-k shc-k--miss" aria-hidden="true"></span>Missed <span class="w-semi">${shots.length - made}</span></span></figcaption>
+    <figcaption class="shc-key"><span><span class="shc-k shc-k--make" aria-hidden="true"></span>Made <span class="w-semi">${m}</span></span>
+      <span><span class="shc-k shc-k--miss" aria-hidden="true"></span>Missed <span class="w-semi">${a - m}</span></span>
+      ${unplaced ? html`<span class="shc-un">${unplaced === 1 ? '1 shot has no location' : unplaced + ' shots have no location'}</span>` : nothing}</figcaption>
   </figure>`;
 }

@@ -1,0 +1,14 @@
+{
+  "about": "Real ESPN answers read through a browser on Sat Dec 5 2026 (US Central), saved raw with only links, uid, guid, $ref, geo/device restriction lists, descriptions and most plays trimmed. now is the clock the loader sets (the moment the last answer was read).",
+  "now": "2026-12-06T04:58:00Z",
+  "files": {
+    "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=20261205&limit=50": "nba-scoreboard-20261205.json",
+    "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401909453": "nba-summary-401909453.json",
+    "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=20261206&limit=50": "nba-scoreboard-20261206.json"
+  },
+  "read": {
+    "nba-scoreboard-20261205.json": "2026-12-06T03:30Z (MEM at POR live, 10:28 4th; BOS at DET final, NBA Cup quarterfinal)",
+    "nba-summary-401909453.json": "2026-12-06T04:57Z (live, 9:08 4th; 11 of about 450 plays and 7 of about 450 win-probability points kept)",
+    "nba-scoreboard-20261206.json": "2026-12-06T05:20Z (Sunday slate; first event only, PHX at HOU pregame with odds; the rest of the slate cut)"
+  }
+}

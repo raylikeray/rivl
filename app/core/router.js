@@ -60,6 +60,18 @@ export function parse(hash) {
 
 const clean = (parts) => parts.filter((x) => x != null && x !== '').join('/');
 
+/** The tab a page belongs to when it is opened straight from an address (a shared link, a typed address, a reload with
+    no history): a tab root is its own tab; an article belongs to News, a recruit to Stats (Recruits), everything else
+    (games, teams, players, Unrivaled, Settings) to Games. A page opened by a tap inside the app belongs to the tab it was
+    opened from, as in FotMob, and stays lit as that tab. */
+export function ownerTab(route) {
+  if (!route) return 'today';
+  if (route.tab) return route.name;
+  if (route.name === 'article') return 'news';
+  if (route.name === 'recruit') return 'stats';
+  return 'today';
+}
+
 /** href(route) or href(name, params): the canonical hash for a route. */
 export function href(route, params) {
   if (typeof route === 'string') route = { name: route, params: params || {} };
@@ -212,7 +224,8 @@ function onPop(e) {
   else {
     // an address typed or set with location.hash: a new entry
     st.n += 1;
-    app.setState({ n: st.n, tab: parse(location.hash).tab ? undefined : st.tab });
+    const r = parse(location.hash);
+    app.setState({ n: st.n, tab: r.tab ? undefined : ownerTab(r) });
   }
   go(parse(location.hash), dir, !!(e && e.hasUAVisualTransition));
 }
@@ -285,7 +298,7 @@ export async function start({ main, bar, screens }) {
   const hs = history.state;
   st.n = hs && typeof hs.n === 'number' ? hs.n : 0;
   const first = parse(location.hash);
-  if (!first.tab) st.tab = (hs && hs.tab) || (first.name === 'article' ? 'news' : 'today'); // a shared article link opens under News
+  if (!first.tab) st.tab = (hs && hs.tab && TABS.includes(hs.tab)) ? hs.tab : ownerTab(first); // a shared article link opens under News
   app.setState({ n: st.n, tab: first.tab ? undefined : st.tab });
   window.addEventListener('popstate', onPop);
   document.addEventListener('click', onLinkClick);

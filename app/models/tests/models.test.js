@@ -4,7 +4,7 @@ import { today, dateSwitch, dateItem, CONFERENCES, BUSY } from '../today.js';
 import { game } from '../game.js';
 import { player, playerShots, rankShort } from '../player.js';
 import { team } from '../team.js';
-import { zone, byStage } from '../util.js';
+import { zone, byStage, pctOf, pctText } from '../util.js';
 
 const RV = window.RV;
 await RV.useFixtures(true);
@@ -383,6 +383,82 @@ test('player: rank text like ESPN\'s, scores winner first', () => {
   eq(rankShort('Tied-182nd'), '150+'); eq(rankShort('151st'), '150+'); eq(rankShort('Tied-56th'), 'Tied-56th'); eq(rankShort('19th'), '19th'); eq(rankShort(null), null);
   ok(M.luka.gameLog.rows.every((r) => !r.scoreText || +r.scoreText.split('-')[0] >= +r.scoreText.split('-')[1]), 'every log score reads winner first');
   ok(M.luka.lastGames.some((r) => r.resultText === 'W 113-106'), 'ESPN\'s "W 106-113" reads "W 113-106"');
+
+/* ---------- audit round 1: game page ---------- */
+const madeAttOf = (t) => (t || '').split('-').map(Number);
+test('percentages: one decimal from made and attempted, rounded half up (5 of 13 is 38.5)', () => {
+  eq(pctOf(5, 13), '38.5%'); eq(pctOf(9, 28), '32.1%'); eq(pctOf(3, 9), '33.3%'); eq(pctOf(23, 51), '45.1%'); eq(pctOf(1, 16), '6.3%'); eq(pctOf(0, 4), '0.0%'); eq(pctOf(2, 0), null);
+  eq(pctText(38.45), '38.5%'); eq(pctText(45), '45.0%');
+  ['final', 'live'].forEach((k) => {
+    const ts = M[k].teamStats; const by = Object.fromEntries(ts.map((r) => [r.key, r]));
+    [['fieldGoalPct', 'fieldGoals'], ['threePointFieldGoalPct', 'threePointFieldGoals'], ['freeThrowPct', 'freeThrows']].forEach(([pk, mk]) => {
+      if (!by[pk] || !by[mk]) return;
+      ['away', 'home'].forEach((side) => { const [m, a] = madeAttOf(by[mk][side].text); eq(by[pk][side].text, pctOf(m, a), k + ' ' + side + ' ' + pk); });
+    });
+  });
+});
+
+test('shots agree exactly with the box score: totals, threes, zones and every player', () => {
+  ['final', 'live'].forEach((k) => {
+    const m = M[k]; const s = m.shots;
+    m.box.teams.forEach((T) => {
+      const col = (key) => m.box.columns.findIndex((c) => c.key === key);
+      const [fgm, fga] = madeAttOf(T.totals[col('fg')]); const [tpm, tpa] = madeAttOf(T.totals[col('tp')]);
+      eq(s.totals[T.side].made + '-' + s.totals[T.side].attempts, fgm + '-' + fga, k + ' ' + T.side + ' field goals');
+      const z = s.zones[T.side]; const sum = z.reduce((a, q) => [a[0] + q.made, a[1] + q.attempts], [0, 0]);
+      eq(sum.join('-'), fgm + '-' + fga, k + ' ' + T.side + ' zones add up to the field goals');
+      eq((z.find((q) => q.zone === 'three') || { text: '0-0' }).text, tpm + '-' + tpa, k + ' ' + T.side + ' three-pointers');
+      const pts = s.points.filter((p) => p.side === T.side);
+      eq(pts.length + s.unplaced[T.side].attempts, fga, k + ' ' + T.side + ' dots plus unplaced shots are the attempts');
+      [...T.starters, ...T.bench].forEach((r) => {
+        const [pm, pa] = madeAttOf(r.cells[col('fg')]); const [p3m, p3a] = madeAttOf(r.cells[col('tp')]); if (!pa) return;
+        const row = s.players.find((p) => p.player.id === r.player.id);
+        ok(row, k + ' ' + r.player.name + ' in Shooting');
+        if (row) { eq(row.text, pm + '-' + pa, r.player.name); eq(row.threesText, p3a ? p3m + '-' + p3a : null, r.player.name + ' threes'); }
+      });
+    });
+  });
+});
+
+test('shots: dunks and layups are at the rim, a far miss is a three, a heave the box leaves out is dropped, a blocked shot is the shooter\'s', () => {
+  const g = copy(A.final);
+  const pid = g.box.away.players.find((p) => p.played !== false && p.stats).player.id;
+  const mk = (x, y, made, three, kind, extra) => Object.assign({ x, y, made, three, side: 'away', playerId: pid, name: 'X', period: 1, clock: '5:00', distance: null, zone: null, kind }, extra || {});
+  g.box.away.players = g.box.away.players.map((p) => (p.player.id === pid ? Object.assign({}, p, { stats: Object.assign({}, p.stats, { fg: '2-4', tp: '0-1' }) }) : Object.assign({}, p, { stats: Object.assign({}, p.stats || {}, { fg: '0-0', tp: '0-0' }) })));
+  g.box.away.totals = Object.assign({}, g.box.away.totals, { fg: '2-4', tp: '0-1' });
+  g.shots = { trusted: true, list: [mk(24, 1, true, false, 'Running Dunk Shot'), mk(26, 2, true, false, 'Layup Shot'), mk(31, 24, false, false, 'Running Jump Shot'),
+    mk(25, 9, false, false, 'Jump Shot'), mk(25, 45, false, true, 'Heave Jump Shot', { period: 2, clock: '0:00' })] };
+  const s = game(g, O).shots; const z = Object.fromEntries(s.zones.away.map((q) => [q.zone, q.text]));
+  eq(z.rim, '2-2', 'dunk and layup at the rim'); eq(z.three, '0-1', 'far miss counted as a three, heave dropped'); eq(z.paint, '0-1');
+  eq(s.points.filter((p) => p.side === 'away').length, 4, 'the heave the box score does not count is not drawn');
+  eq(s.totals.away.made + '-' + s.totals.away.attempts, '2-4');
+});
+
+test('head to head: the live game first with its score, tagged NBA Cup; one season series line; past newest first, the rest after', () => {
+  const g = copy(A.live); g.header.note = 'NBA Cup - Quarterfinals';
+  g.seasonSeries.games.push({ id: g.id, when: g.header.start, status: 'pre', home: g.header.home, away: g.header.away, homeScore: null, awayScore: null, winner: null, current: true });
+  g.seasonSeries.games.push(Object.assign(copy(g.seasonSeries.games[0]), { id: 'older', when: Object.assign({}, g.seasonSeries.games[0].when, { iso: '2026-10-30T23:30:00.000Z' }), current: false }));
+  const L = game(g, O).lastMeetings; const cur = L.games[0];
+  ok(cur.current && cur.isLive, 'live game first'); eq(cur.scoreText, g.header.away.score + '-' + g.header.home.score); eq(cur.tag, 'NBA Cup');
+  eq(L.games.slice(1).map((x) => x.id).join(), '401909952,older', 'past meetings newest first');
+  ok(L.games.slice(1).every((x) => x.tag === 'Regular season'));
+  eq(L.upcoming.length, 1); eq(L.summaryText, 'Season series: LAL leads 1-0');
+  eq(L.awayWins + L.homeWins, 2, 'only finished games count');
+});
+
+test('game header: the competition note, and ESPN\'s regular season series is never a series line', () => {
+  const g = copy(A.live); g.header.note = 'NBA Cup - Quarterfinals'; g.header.series = { title: 'Regular Season Series', summary: 'MEM leads series 1-0', homeWins: 0, awayWins: 1 };
+  const h = game(g, O).header; eq(h.note, 'NBA Cup - Quarterfinals'); eq(h.seriesText, null);
+  const p = copy(A.live); p.header.series = { title: 'East 1st Round', summary: 'LAL leads series 2-1', homeWins: 1, awayWins: 2, playoff: true };
+  eq(game(p, O).header.seriesText, 'LAL leads series 2-1');
+});
+
+test('plays: a block is the blocking team\'s play; ESPN\'s text tidied', () => {
+  const g = copy(A.final); const blk = g.plays.find((p) => /\bblocks\b/.test(p.text || '') && p.side);
+  ok(blk, 'a block in the fixture');
+  const all = game(g, O).plays.periods.flatMap((x) => x.plays); const b = all.find((p) => p.id === blk.id);
+  eq(b.side, blk.side === 'home' ? 'away' : 'home'); ok(!/\s's\b/.test(b.text), b.text);
+  ok(all.every((p) => !p.text || !/^[a-z]/.test(p.text)), 'no play starts in lower case');
 });
 
 run();

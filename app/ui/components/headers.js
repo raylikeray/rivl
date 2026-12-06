@@ -54,28 +54,37 @@ function mhSide(t, role, g) {
 const OFF_WORDS = { postponed: 'Postponed', cancelled: 'Canceled', suspended: 'Suspended', delayed: 'Delayed' };
 
 /** matchHeader({game, sections, selected, onPick, back, note, line, actions}): FotMob's calm match header. Basketball's
-    order: away left, home right, score "away - home". Takes an RV game header or the game model's header. */
+    order: away left, home right, score "away - home". The status sits small above the score (the live clock in red with
+    the live mark, "Final", the day before tip), as in the score rows. note: the competition ("NBA Cup - Quarterfinals");
+    line: a playoff series only ("BOS leads series 2-1"). The top bar and the tab row are separate pieces that stay pinned
+    while the page scrolls (FotMob): when the big score has scrolled away the top bar shows a small one. Takes an RV game
+    header or the game model's header. */
 export function matchHeader({ game: g, sections = [], selected = null, onPick = null, back = '#today', note = null, line = null, actions = null }) {
   const live = g.status === 'live', final = g.status === 'final';
-  let mid;
+  let mid, small;
   if (live || final) {
     const st = live ? (g.clock && g.clock.text) || g.clockText || g.statusText || 'Live' : g.statusText || 'Final';
-    mid = html`<span class="mh-score">${g.away.score} - ${g.home.score}</span>
-      <span class=${'mh-st' + (live ? ' is-live' : '')}>${live ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing}${st}</span>`;
+    mid = html`<span class=${'mh-st' + (live ? ' is-live' : '')}>${live ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing}${st}</span>
+      <span class="mh-score">${g.away.score} - ${g.home.score}</span>`;
+    small = `${g.away.score} - ${g.home.score}`;
   } else if (OFF_WORDS[g.status]) {
-    mid = html`<span class="mh-score mh-off">${OFF_WORDS[g.status]}</span><span class="mh-st">${(g.start && (g.start.day || g.start.relative)) || ''}</span>`;
+    mid = html`<span class="mh-st">${(g.start && (g.start.day || g.start.relative)) || ''}</span><span class="mh-score mh-off">${OFF_WORDS[g.status]}</span>`;
+    small = OFF_WORDS[g.status];
   } else {
     const t = g.start && !g.start.timeTbd && !g.timeTbd ? timeParts(g.start.time || g.start.timeText) : null;
-    mid = html`<span class="mh-score mh-time">${t ? html`${t.digits}<span class="mh-unit">${t.unit}</span>` : 'TBD'}</span>
-      <span class="mh-st">${(g.start && (g.start.day || g.start.relative)) || g.dayText || ''}</span>`;
+    mid = html`<span class="mh-st">${(g.start && (g.start.day || g.start.relative)) || g.dayText || ''}</span>
+      <span class="mh-score mh-time">${t ? html`${t.digits}<span class="mh-unit">${t.unit}</span>` : 'TBD'}</span>`;
+    small = t ? `${t.digits} ${t.unit}` : 'TBD';
   }
-  return html`<header class="mh">
-    ${navBar({ back, actions: actions || [{ icon: 'share', label: 'Share', onClick: () => {} }, { icon: 'bell', label: 'Notifications', onClick: () => {} }] })}
+  const mini = html`<span class="mh-mini" aria-hidden="true">${logo(g.away && !g.away.tbd ? g.away : null, 'xs')}<span class="mh-mini-s">${small}</span>${logo(g.home && !g.home.tbd ? g.home : null, 'xs')}</span>`;
+  return html`<div class="mh-top">${navBar({ back, title: mini, actions: actions || [{ icon: 'share', label: 'Share', onClick: () => {} }, { icon: 'bell', label: 'Notifications', onClick: () => {} }] })}</div>
+    <header class="mh">
     ${note ? html`<p class="mh-note"><span>${note}</span></p>` : nothing}
     <div class="mh-row">${mhSide(g.away, 'away', g)}<div class="mh-mid">${mid}</div>${mhSide(g.home, 'home', g)}</div>
     ${line ? html`<p class="mh-line">${line}</p>` : nothing}
-    ${sections.length ? tabRow(sections, selected, { onPick, label: 'Game sections' }) : nothing}
-  </header>`;
+  </header>
+  <span class="mh-anchor" aria-hidden="true"></span>
+  ${sections.length ? tabRow(sections, selected, { onPick, label: 'Game sections', cls: 'mh-tabs' }) : nothing}`;
 }
 
 export { glyph };
