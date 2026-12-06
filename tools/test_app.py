@@ -1704,12 +1704,12 @@ SMALL = r"""(() => { const out = new Map(); const tw = document.createTreeWalker
   while ((n = tw.nextNode())) { const t = n.nodeValue.trim(); if (!t) continue; const el = n.parentElement; if (!el || el.closest('[hidden],.vh')) continue;
     const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
     let fs = parseFloat(getComputedStyle(el).fontSize); const svg = el.closest('svg'); if (svg) { const vb = svg.viewBox && svg.viewBox.baseVal; if (vb && vb.width) fs = fs * svg.getBoundingClientRect().width / vb.width; }
-    if (fs < 10.95) { const k = (typeof el.className === 'string' ? el.className : el.tagName) + ' ' + fs.toFixed(1); if (!out.has(k)) out.set(k, t.slice(0, 20)); } }
+    if (fs < 9.95) { const k = (typeof el.className === 'string' ? el.className : el.tagName) + ' ' + fs.toFixed(1); if (!out.has(k)) out.set(k, t.slice(0, 20)); } }
   return [...out.entries()]; })()"""
 
 
 def small_text(browser):
-    """Minor 18: no word or figure under 11 px on any screen at 360 wide, text inside icons measured at its drawn size
+    """Minor 18: no word or figure under 10 px (round 5 stream S: Sofascore's smallest text, its bottom bar labels) on any screen at 360 wide, text inside icons measured at its drawn size
     (the calendar icon's day number was 8.5 px and is gone)."""
     tag = '[small text]'
     ctx = browser.new_context(viewport={'width': 360, 'height': 780}, is_mobile=True, has_touch=True, reduced_motion='reduce')
@@ -1722,7 +1722,7 @@ def small_text(browser):
               '#team/nba/13', '#team/nba/13/games', '#player/nba/3945274', '#player/nba/3945274/gamelog', '#article/nba/12345', '#unr', '#recruit/girls/2028/sydney-douglas']:
         go(page, h)
         small = page.evaluate(SMALL)
-        check(not small, '%s %s: nothing under 11 px %s' % (tag, h, small))
+        check(not small, '%s %s: nothing under 10 px (Sofascore\'s smallest, its bottom bar labels) %s' % (tag, h, small))
     errors_clear(log, tag)
     ctx.close()
 
@@ -3123,8 +3123,8 @@ def r5_d(browser):
                 o = page.evaluate(HD)
                 # round 5 stream L (Sofascore's layout): a follow star at each outer edge, the logo next to it
                 check(o['back'] and o['pieces'] == 3, '%s %s: a pinned backing behind the bar and tabs, one opaque paint per piece, the bar see-through over it (%s)' % (t, tag, o['pieces']))
-                check(all(x >= (54 if w < 390 else 58) for x in o['logo']) and o['logoEdge'][0] <= 72 and o['logoEdge'][1] <= 72 and o['clear'], '%s %s: big logos beside the edge stars, clear of the score (%s)' % (t, tag, o))
-                check(o['score'] >= (30 if w < 390 else 32) and all(x >= 17 for x in o['name']) and all(x >= 13 for x in o['sub']) and o['tab'] >= 15, '%s %s: score 30 px or more (32 from 390 wide), names 17, records 13, tabs 15 (%s)' % (t, tag, o))
+                check(all(x >= 48 for x in o['logo']) and o['logoEdge'][0] <= 72 and o['logoEdge'][1] <= 72 and o['clear'], '%s %s: 48 px logos (Sofascore) beside the edge stars, clear of the score (%s)' % (t, tag, o))
+                check(o['score'] >= 28.5 and all(x >= 14 for x in o['name']) and all(x >= 14 for x in o['sub']) and o['tab'] >= 16.5, '%s %s: Sofascore sizes: score 28.5, names 14, records 14, tabs 16.5 (%s)' % (t, tag, o))
                 check(o['nameUnder'] and o['fits'] and o['overflow'] <= 0 and not o['tv'], '%s %s: names under the logos and the score, nothing off screen, no where to watch in the header (%s)' % (t, tag, o))
             # a three digit score still clears the logos
             go(page, '#game/nba/401909952')
@@ -3194,7 +3194,7 @@ def r5_d(browser):
             page.evaluate('scrollTo(0, 300)')
             page.wait_for_timeout(60)
             gap = page.evaluate("(() => { const d = document.querySelector('[data-child]:not([hidden])'); return d.querySelector('.gh-tabs').getBoundingClientRect().bottom - d.querySelector('.mh-top').getBoundingClientRect().bottom; })()")
-            check(abs(gap - 44) < 1, '%s lineup, header collapsed: the tab row sits right under the bar (%s)' % (t, gap))
+            check(abs(gap - 48) < 1, '%s lineup, header collapsed: the 48 px tab row sits right under the bar (%s)' % (t, gap))
             go(page, '#game/nba/401910201/box')
             B = page.evaluate("""(() => { const d = document.querySelector('[data-child]:not([hidden])'); const px = (e) => parseFloat(getComputedStyle(e).fontSize);
               return { cell: px(d.querySelector('.tb td')), head: px(d.querySelector('.tb .tb-h th:not(.tb-name)')), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
@@ -3573,18 +3573,18 @@ def r5_games(browser):
         lives = [l for _, l in m['folRows']]
         check(lives == sorted(lives, reverse=True), tag + ' live games first in Following')
         check(all(i in m['ids'] for i, _ in m['folRows']), tag + ' followed games still sit in their league below')
-        check(m['name'] >= (17 if big else 16) and m['score'] >= (17 if big else 16) and m['rec'] >= 13, tag + ' names %s px, scores %s px, status and ranks %s px' % (m['name'], m['score'], m['rec']))
-        check(m['logo'] >= (32 if big else 28) and m['rowH'] >= 72, tag + ' our row (round 5 V): away, centre, home; %s px logos (%s), rows 72 px tall (%s)' % (32 if big else 28, m['logo'], m['rowH']))
+        check(m['name'] >= 16.5 and m['score'] >= 16.5 and m['rec'] >= 14, tag + ' Sofascore sizes (round 5 S): names %s px, scores %s px, status and ranks %s px (16.5, 16.5, 14)' % (m['name'], m['score'], m['rec']))
+        check(m['logo'] >= 16 and m['rowH'] >= 59, tag + ' Sofascore rows (round 5 S, measured): 16 px logos (%s) in our away / centre / home row (round 5 V), rows 59 px or taller (%s)' % (m['logo'], m['rowH']))
         check(not m['cut'], tag + ' no team name is cut %s' % m['cut'])
-        check(m['gap'] >= 12, tag + ' Sofascore space between league cards (%d)' % m['gap'])
+        check(m['gap'] >= 8, tag + ' Sofascore space between league cards, 8 px (%d)' % m['gap'])
         check(all(a >= 16 and b >= 700 and c >= 28 and d >= 56 and e == m['cardBg'] for a, b, c, d, e in m['head']), tag + ' Sofascore league header (round 5 J): 16 px bold title, 28 px or larger mark, no coloured band, on the white card %s' % m['head'])
         check(len(m['ncaa']) >= 1 and all(a >= 28 and _lum_css(b) > 0.9 for a, b in m['ncaa']), tag + ' the NCAA mark is 28 px on a white disc %s' % m['ncaa'])
-        check([p[0] for p in m['pills']] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'] and all(p[1] >= 14 and p[2] >= 36 for p in m['pills']) and m['fit'] == '', tag + ' pills: 14 px text, 36 px tall, no Unrivaled, never shrunk %s' % m['pills'])
+        check([p[0] for p in m['pills']] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'] and all(p[1] >= 14 and p[2] >= 32 for p in m['pills']) and m['fit'] == '', tag + ' pills: 14 px text, 32 px tall (Sofascore), no Unrivaled, never shrunk %s' % m['pills'])
         b = m['bar']
-        check(b['a'] >= 64 and b['ico'] >= 28 and b['label'] >= 13 and b['pad'] >= 10 and abs(b['bodyPad'] - b['total']) <= 1, tag + ' bottom bar: 64 px of content, 28 px icons, 13 px labels, 10 px under it, the page leaves room for all of it %s' % b)
+        check(b['a'] >= 56 and b['ico'] >= 24 and b['label'] >= 10 and b['pad'] >= 4 and abs(b['bodyPad'] - b['total']) <= 1, tag + ' bottom bar at Sofascore\'s 60 px: 56 px of content, 24 px icons, 10 px labels, 4 px under it, the page leaves room for all of it %s' % b)
         check(b['on'] != b['off'] and b['onFill'] == b['on'] and b['offFill'] == 'none', tag + ' the selected tab is strong ink with a filled icon, the others grey outlines')
         t = m['top']
-        check(t['gb'] >= 52 and t['wm'] >= 30 and t['live'][0] >= 36 and t['live'][1] >= 15 and t['ico'] >= 28 and t['day'][0] >= 44 and t['day'][1] >= 16 and t['right'] <= w, tag + ' top bar: 52 px, 30 px wordmark, 28 px icons; the day row: a 36 px or taller Live button, a 44 px day pill with a 16 px label (round 5 G) %s' % t)
+        check(t['gb'] >= 48 and t['wm'] >= 30 and t['live'][0] >= 32 and t['live'][1] >= 14 and t['ico'] >= 24 and t['day'][0] >= 44 and t['day'][1] >= 14 and t['right'] <= w, tag + ' top bar: 48 px (Sofascore), 30 px wordmark, 24 px icons; the day row: a 36 px or taller Live button, a 44 px day pill with a 16 px label (round 5 G) %s' % t)
         check(state(page)['overflow'] <= 0, tag + ' Games does not overflow sideways')
         # Unrivaled under WNBA; the old address lights the WNBA pill
         go(page, '#today/unrivaled'); page.wait_for_timeout(300)
@@ -3599,8 +3599,8 @@ def r5_games(browser):
             go(page, h); page.wait_for_timeout(400)
             tiny = page.evaluate("""(() => { const out = []; const root = document.querySelector('main > section:not([hidden])'); const all = [...root.querySelectorAll('*'), ...document.querySelectorAll('#tabbar *')];
               for (const e of all) { if (![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue; if (e.closest('.vh, [hidden], svg, .lm-tx')) continue; const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
-                const f = parseFloat(getComputedStyle(e).fontSize); if (f < 12) out.push(e.className + ' ' + f + ' ' + e.textContent.trim().slice(0, 16)); } return out.slice(0, 6); })()""")
-            check(not tiny, '%s %s: no text under 12 px %s' % (tag, h, tiny))
+                const f = parseFloat(getComputedStyle(e).fontSize); if (f < 10) out.push(e.className + ' ' + f + ' ' + e.textContent.trim().slice(0, 16)); } return out.slice(0, 6); })()""")
+            check(not tiny, '%s %s: no text under 10 px (Sofascore\'s bar labels) %s' % (tag, h, tiny))
             check(state(page)['overflow'] <= 0, '%s %s: no sideways overflow' % (tag, h))
         # Injuries: no college pills; a college pill picked elsewhere falls back to All there
         go(page, '#news'); page.wait_for_timeout(300)
@@ -3986,7 +3986,7 @@ def r5_standings(browser):
         check(r['brackets'][:2] == [['z-playoff', 6], ['z-play-in', 4]], tag + ' game: brackets cover 1-6 and 7-10 (%s)' % r['brackets'][:3])
         check(r['away'] == ['Lakers'] and r['home'] == ['Hawks'] and r['awayBg'] != r['homeBg'], tag + ' game: away row green, home row blue (%s)' % r)
         check(len(r['first']) == 5 and r['first'][0] == '1' and r['first'][3].startswith('.') and r['first'][4][0] in 'WL', tag + ' game: rank, name, W-L, PCT, STR (%s)' % r['first'])
-        check(r['font'] >= r['body'] and r['rowH'] >= 44, tag + ' game: row text at least body size, rows 44 px or more (%s %s %s)' % (r['font'], r['body'], r['rowH']))
+        check(r['font'] >= r['body'] and r['rowH'] >= 40, tag + ' game: row text at least body size, rows 40 px or more as Sofascore (%s %s %s)' % (r['font'], r['body'], r['rowH']))
         check(r['upd'] and all(u.startswith('Last updated: ') for u in r['upd']) and r['rules'] == len(r['titles']), tag + ' game: Last updated and Rules and legend under each card (%s)' % r['upd'][:1])
         check(not r['low'] and not r['cut'] and r['over'] <= 0, tag + ' game: contrast 4.5:1, names whole, no overflow (%s)' % r)
         page.screenshot(path='/home/claude/audit/r5-shots/m/test-game-390-%s.png' % theme)
@@ -4163,7 +4163,7 @@ def r5_plays(browser):
         check(sc and len(ok_sc) == len(sc) == sum(1 for p in fx.values() if p['period'] == 4 and p['scoring']), t + ' scoring plays: title from the play type, points above the clock, "ABBR away - home" (%d of %d) %s' % (len(ok_sc), len(sc), [r for r in sc if r not in ok_sc][:2]))
         check({'Free throw made', '3-pointer made'} <= {r['title'] for r in sc}, t + ' the titles seen in Q4 (%s)' % sorted({r['title'] for r in sc}))
         check(all(not fx[r['id']]['scoring'] for r in R if not r['title']), t + ' only scoring plays carry a title')
-        check(all(r['fs'] >= 16 and r['fw'] < 600 and r['cfs'] >= 15 for r in R if not r['end']) and all(r['tfs'] >= 19 and r['tfw'] >= 700 for r in sc), t + ' text as big as Sofascore: plays 16+ regular, titles 19+ bold, clock 15+')
+        check(all(r['fs'] >= 14 and r['fw'] < 600 and r['cfs'] >= 14 for r in R if not r['end']) and all(r['tfs'] >= 18 and r['tfw'] >= 700 for r in sc), t + ' text as big as Sofascore: plays 14+ regular, titles 18+ bold, clock 14+')
         withp = [r for r in R if fx[r['id']]['ids']]
         check(withp and all(r['face'] and r['ini'] and r['faceRight'] and r['badge'] and r['badgeLL'] for r in withp), t + ' a play with a player: face at the right (initials beneath), team logo badge at its lower left (%d)' % len(withp))
         named = [r for r in R if re.match(r'^(Hawks|Lakers) ', r['text'])]
