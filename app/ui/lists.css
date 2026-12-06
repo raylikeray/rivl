@@ -49,6 +49,7 @@ a.sr:active { background: var(--row-hi); }
 .set-t { font-size: var(--t-read); line-height: var(--lh-val); }
 .set-s { font-size: var(--t-body); line-height: var(--lh-body); color: var(--ink2); }
 .set > :not(.set-h) { margin-left: var(--set-col); }
+.set > .tg, .set > .ck { width: auto; }   /* B2: a row straight in the card takes what is left after the indent, so the switch stays inside the card */
 .set > .segrow { margin: var(--s0) var(--pad) var(--s4) var(--set-col); padding: var(--s0); }
 .ck, .tg { display: flex; align-items: center; gap: var(--s3); width: var(--full); min-height: var(--row-sheet); padding: var(--s2) var(--pad) var(--s2) var(--s0); text-align: left; box-shadow: inset 0 var(--hair) var(--line); }
 .ck-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
