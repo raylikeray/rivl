@@ -73,7 +73,10 @@ export function photoViewer(src, name = '') {
   return ly;
 }
 export const teamLine = (team) => (team ? html`<a class="sh-sub" href=${team.href || null}>${bandLogo(team, 'xs')}<span>${team.name}</span></a>` : nothing);
-export const scopeLine = (text, flag) => (text ? html`<p class="sh-sub">${flag ? usFlag() : nothing}<span>${text}</span></p>` : nothing);
+/* round 6 AD: with href (a team's league), the line is a link to the league page */
+export const scopeLine = (text, flag, href = null, label = null) => (!text ? nothing : href
+  ? html`<p class="sh-sub"><a class="sh-sub-a" href=${href} aria-label=${label || text}>${flag ? usFlag() : nothing}<span>${text}</span></a></p>`
+  : html`<p class="sh-sub">${flag ? usFlag() : nothing}<span>${text}</span></p>`);
 
 /** chips([{label, lead, value, options:[{key,label}], onPick}]): the outlined dropdown chips under the tabs. A native
     select sits over each chip, so it opens the phone's own picker and is reachable by keyboard and screen readers. */

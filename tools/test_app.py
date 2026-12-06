@@ -1367,7 +1367,8 @@ def game_page(browser):
             # B8: the competition note in the header; ESPN's regular season series is not a header line; a playoff series is
             go(page, '#game/nba/cup1')
             note = page.evaluate("(document.querySelector('[data-child] .mh-note') || {}).textContent || ''").strip()
-            check(note == 'NBA Cup - Quarterfinals', t + ' the header names the competition (%r)' % note)
+            comp = page.evaluate("(document.querySelector('[data-child] .mh-note a.mh-comp') || { getAttribute() { return null; } }).getAttribute('href')")
+            check(note == 'NBA, NBA Cup - Quarterfinals' and comp == '#league/nba', t + ' the header names the competition, a link to the league (round 6 AD) (%r, %r)' % (note, comp))
             check(page.locator('[data-child] .mh-line').count() == 0, t + ' no series line for a regular season series')
             check('leads series' not in page.inner_text('[data-child] .mh'), t + ' the header never says "leads series" for the season head to head')
             go(page, '#game/nba/po1')
