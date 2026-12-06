@@ -219,9 +219,6 @@ a.sq:active, a.lr:active, a.ij:active { background: var(--row-hi); }
 .rbx { display: inline-grid; place-items: center; min-width: var(--rbx-w); height: var(--rbx-h); padding: var(--s0) var(--s1); font-size: var(--t-rbx); font-weight: var(--w-bold); color: var(--on-chip); }
 .rbx--l { min-width: var(--s0); height: auto; padding: var(--s0); background: none; color: var(--ink); font-size: var(--t-rbx-l); gap: var(--s2); display: inline-flex; align-items: center; }
 .rbx--l::before { content: ""; width: var(--rbx-l); height: var(--rbx-l); background: currentColor; }
-.rbx--top { background: var(--rt-top); } .rbx--good { background: var(--rt-good); } .rbx--mid { background: var(--rt-mid); } .rbx--low { background: var(--rt-low); }
-.rbx--l.rbx--top { background: none; } .rbx--l.rbx--good { background: none; } .rbx--l.rbx--mid { background: none; } .rbx--l.rbx--low { background: none; }
-.rbx--l.rbx--top::before { background: var(--rt-top); } .rbx--l.rbx--good::before { background: var(--rt-good); } .rbx--l.rbx--mid::before { background: var(--rt-mid); } .rbx--l.rbx--low::before { background: var(--rt-low); }
 
 /* Average RIVL Rating */
 .rtc { padding: var(--s4) var(--s3) var(--s3); }
@@ -239,10 +236,12 @@ a.sq:active, a.lr:active, a.ij:active { background: var(--row-hi); }
 .rtc-ch { display: grid; grid-template-columns: var(--tap) 1fr var(--tap); align-items: center; margin-top: var(--s2); }
 .rtc-svg { display: block; width: var(--full); height: auto; overflow: visible; }
 .rtc-ln { fill: none; stroke-width: 2.5; }
-.rtc-ln--top { stroke: var(--rt-top); } .rtc-ln--good { stroke: var(--rt-good); } .rtc-ln--mid { stroke: var(--rt-mid); } .rtc-ln--low { stroke: var(--rt-low); }
-.rtc-b.rbx--top rect { fill: var(--rt-top); } .rtc-b.rbx--good rect { fill: var(--rt-good); } .rtc-b.rbx--mid rect { fill: var(--rt-mid); } .rtc-b.rbx--low rect { fill: var(--rt-low); }
 .rtc-b { background: none; }
-.rtc-b text { fill: var(--on-chip); font-size: var(--t-rtc-svg); font-weight: var(--w-bold); text-anchor: middle; }
+.rbx--top { background: var(--rt-top); color: var(--rt-top-ink); } .rbx--great { background: var(--rt-great); color: var(--rt-great-ink); } .rbx--good { background: var(--rt-good); color: var(--rt-good-ink); } .rbx--fair { background: var(--rt-fair); color: var(--rt-fair-ink); } .rbx--mid { background: var(--rt-mid); color: var(--rt-mid-ink); } .rbx--low { background: var(--rt-low); color: var(--rt-low-ink); }
+.rbx--l.rbx--top { background: none; color: var(--ink); } .rbx--l.rbx--top::before { background: var(--rt-top); } .rbx--l.rbx--great { background: none; color: var(--ink); } .rbx--l.rbx--great::before { background: var(--rt-great); } .rbx--l.rbx--good { background: none; color: var(--ink); } .rbx--l.rbx--good::before { background: var(--rt-good); } .rbx--l.rbx--fair { background: none; color: var(--ink); } .rbx--l.rbx--fair::before { background: var(--rt-fair); } .rbx--l.rbx--mid { background: none; color: var(--ink); } .rbx--l.rbx--mid::before { background: var(--rt-mid); } .rbx--l.rbx--low { background: none; color: var(--ink); } .rbx--l.rbx--low::before { background: var(--rt-low); }
+.rtc-ln--top { stroke: var(--rt-top); } .rtc-ln--great { stroke: var(--rt-great); } .rtc-ln--good { stroke: var(--rt-good); } .rtc-ln--fair { stroke: var(--rt-fair); } .rtc-ln--mid { stroke: var(--rt-mid); } .rtc-ln--low { stroke: var(--rt-low); }
+.rtc-b.rbx--top rect { fill: var(--rt-top); } .rtc-b.rbx--top text { fill: var(--rt-top-ink); } .rtc-b.rbx--great rect { fill: var(--rt-great); } .rtc-b.rbx--great text { fill: var(--rt-great-ink); } .rtc-b.rbx--good rect { fill: var(--rt-good); } .rtc-b.rbx--good text { fill: var(--rt-good-ink); } .rtc-b.rbx--fair rect { fill: var(--rt-fair); } .rtc-b.rbx--fair text { fill: var(--rt-fair-ink); } .rtc-b.rbx--mid rect { fill: var(--rt-mid); } .rtc-b.rbx--mid text { fill: var(--rt-mid-ink); } .rtc-b.rbx--low rect { fill: var(--rt-low); } .rtc-b.rbx--low text { fill: var(--rt-low-ink); }
+.rtc-b text { font-size: var(--t-rtc-svg); font-weight: var(--w-bold); text-anchor: middle; }
 .rtc-lw { display: grid; place-items: center; }
 .rtc-leg { display: grid; width: var(--rtc-leg-w); height: var(--rtc-leg-h); }
 .rtc-leg i { display: block; }

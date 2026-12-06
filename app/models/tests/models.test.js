@@ -544,7 +544,7 @@ test('r4 game: the game rating is the documented score on a 3.0 to 10.0 scale, w
   eq(gameRating({ min: 0, pts: 0 }), null, 'no minutes, no rating'); eq(gameRating(null), null);
   eq(gameRating({ min: 40, pts: 60, fg: '20-25', ft: '15-15', reb: 12, stl: 3, ast: 10, blk: 2, pf: 1, to: 1 }), 10, 'held at 10');
   eq(gameRating({ min: 30, pts: 0, fg: '0-15', ft: '0-6', stl: 0, ast: 0, blk: 0, pf: 6, to: 8 }), 3, 'held at 3');
-  eq([9, 8.9, 7, 6.9, 5.5, 5.4].map(ratingBand).join(), 'top,good,good,mid,mid,low');
+  eq([9, 8.9, 8, 7.9, 7, 6.9, 6.5, 6.4, 6, 5.9].map(ratingBand).join(), 'top,great,great,good,good,fair,fair,mid,mid,low');
 });
 test('r4 game: lineup has five placed starters a side, ratings, bench by minutes, out list, one top performer', () => {
   for (const k of ['nba/401910201', 'nba/401909952']) {

@@ -97,7 +97,8 @@
 .rat { display: inline-grid; place-items: center; flex: none; min-width: var(--rat-w); height: var(--rat-h); padding: var(--s0) var(--s1); border-radius: var(--rat-r);
   font-size: var(--t-xs); line-height: 1; font-weight: var(--w-heavy); color: var(--white); font-variant-numeric: tabular-nums lining-nums; }
 .rat--l { min-width: var(--rat-w-l); height: var(--rat-h-l); font-size: var(--t-sm); }
-.rat--top { background: var(--rt-top); } .rat--good { background: var(--rt-good); } .rat--mid { background: var(--rt-mid); } .rat--low { background: var(--rt-low); }
+.rat--top { background: var(--rt-top); color: var(--rt-top-ink); } .rat--great { background: var(--rt-great); color: var(--rt-great-ink); } .rat--good { background: var(--rt-good); color: var(--rt-good-ink); }
+.rat--fair { background: var(--rt-fair); color: var(--rt-fair-ink); } .rat--mid { background: var(--rt-mid); color: var(--rt-mid-ink); } .rat--low { background: var(--rt-low); color: var(--rt-low-ink); }
 .mk { display: inline-grid; place-items: center; flex: none; height: var(--mk); min-width: var(--mk); padding: var(--s0) var(--s1); border-radius: var(--r-round);
   font-size: var(--t-xxs); line-height: 1; font-weight: var(--w-heavy); font-variant-numeric: tabular-nums lining-nums; white-space: pre; }
 .mk--pf { background: var(--mk-pf); color: var(--mk-pf-ink); }

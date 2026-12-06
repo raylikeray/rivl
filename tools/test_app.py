@@ -1110,7 +1110,8 @@ def feeds_fixes(browser, motion):
         pill = page.evaluate("""(() => { const r = document.querySelector('[data-tab=today] .pills'), on = r.querySelector('[aria-selected=true]');
           const a = on.getBoundingClientRect(), b = r.getBoundingClientRect(); return { inView: a.left >= b.left - 1 && a.right <= b.right + 1, text: on.textContent }; })()""")
         check(pill['inView'], t + ' the selected pill is fully in view (%s)' % pill)
-        SECS = "[...document.querySelectorAll('[data-tab=today] .lc-sh')].map(b => [b.querySelector('.lc-st').textContent, b.querySelector('.lc-sn').textContent, b.getAttribute('aria-expanded')]).filter(x => x[0] !== 'My teams')"
+        # round 5 J: Sofascore's plain section labels (no count, always open); the count is the rows under the label
+        SECS = "[...document.querySelectorAll('[data-tab=today] .lc-sh')].map(b => [b.querySelector('.lc-st').textContent, b.parentElement.querySelectorAll('.sr').length + ' games', b.closest('.lc-sec') ? 'true' : 'false']).filter(x => x[0] !== 'My teams')"
         secs = page.evaluate(SECS)
         check(secs and secs[0][0] == 'Top 25' and secs[0][1] == '3 games', t + ' Top 25 first with its count (%s)' % secs[:2])
         check([x[0] for x in secs][1:] == ['ACC', 'Big Ten', 'SEC', 'Big East'], t + ' then the big conferences, in round 4 order (%s)' % [x[0] for x in secs])
@@ -1134,8 +1135,8 @@ def feeds_fixes(browser, motion):
         names = page.evaluate("[...document.querySelectorAll('[data-tab=following] .sty-name')].map(e => e.textContent)")
         go(page, '#today')
         check('Duke Men' in names, t + ' a college story circle says Men or Women (%s)' % names)
-        # calendar: a past date
-        page.click('[data-tab=today] .gb-cal')
+        # calendar: a past date (round 5 J: the day label opens it)
+        page.click('[data-tab=today] .dsw-l')
         page.wait_for_selector('.ov .cal')
         page.click('.cal-nav[aria-label="Previous month"]')
         page.wait_for_timeout(150)
@@ -2840,7 +2841,7 @@ def r4_shell_games(browser):
         check(len(rows['live']) >= 1 and all(a <= 24 and 0 <= b <= 80 and c >= 0 and hue(d) is not None and (hue(d) < 20 or hue(d) > 340) for a, b, c, d in rows['live']), tag + ' live: the clock in red at the left edge, the two scores stacked at the right (round 5) %s' % rows['live'])
         check(rows['mine'] == 0 and rows['follow'] <= 1, tag + ' no My teams or My players blocks on Games; at most the one Following card (round 5)')
         check(rows['rows'] == rows['total'], tag + ' every game of the day is listed once (%d rows, All %d)' % (rows['rows'], rows['total']))
-        check([c for c in rows['cards'] if c != 'Following'][:1] == ['NBA'] and rows['cards'].index('Following') == 0 and all(re.match(r'^\d+ games?$', h) for h in rows['heads']), tag + ' one card per league with its games count %s %s' % (rows['cards'], rows['heads']))
+        check([c for c in rows['cards'] if c != 'Following'][:1] == ['NBA'] and rows['cards'].index('Following') == 0 and not rows['heads'], tag + ' one card per league, no game count in the header (Sofascore, round 5 J) %s %s' % (rows['cards'], rows['heads']))
         # 3. Live pill on
         page.click('[data-tab=today] .livep'); page.wait_for_timeout(250)
         lv = page.evaluate("""(() => { const root = document.querySelector('[data-tab=today]'); const p = root.querySelector('.livep');
@@ -2861,12 +2862,12 @@ def r4_shell_games(browser):
             small: ds.filter(d => { const b = d.getBoundingClientRect(); return b.width < 44 || b.height < 44; }).length, heads: [...c.querySelectorAll('.cal-w')].map(x => x.textContent).join(''),
             nav: [...c.querySelectorAll('.cal-nav')].map(b => Math.round(b.getBoundingClientRect().width)), key: c.querySelector('.cal-key').textContent }; })()""")
         if check(cal is not None, tag + ' the calendar icon opens the month sheet'):
-            check(re.match(r'^[A-Z][a-z]+ \d{4}$', cal['title']) and cal['cells'] in (28, 35, 42) and cal['heads'] == 'SMTWTFS', tag + ' a month grid (%s, %d days)' % (cal['title'], cal['cells']))
+            check(re.match(r'^[A-Z][a-z]+ \d{4}$', cal['title']) and cal['cells'] in (28, 35, 42) and cal['heads'] == 'SunMonTueWedThuFriSat', tag + ' a month grid, Sun to Sat as Sofascore (%s, %d days)' % (cal['title'], cal['cells']))
             check(cal['today'] == 1 and cal['sel'] == 1, tag + ' today is marked')
             check(cal['dots'] >= 1 and cal['my'] >= 1, tag + ' dots on days with games (%d), accent dots when followed teams play (%d)' % (cal['dots'], cal['my']))
             check(cal['small'] == 0 and all(n >= 44 for n in cal['nav']), tag + ' days and month arrows are 44 px targets')
             check(cal['bottom'] <= cal['vh'] + 1 and cal['left'] >= 0 and cal['right'] <= cal['vw'], tag + ' the sheet fits the screen')
-            check('Games that day' in cal['key'] and 'My teams play' in cal['key'], tag + ' the key explains the dots')
+            check('Game days for your teams' in cal['key'], tag + ' the key explains the marks (Sofascore: game days for your teams)')
             t0 = page.evaluate("document.querySelector('.cal-t').textContent")
             page.click('.cal-nav[aria-label="Next month"]'); page.wait_for_timeout(150)
             check(page.evaluate("document.querySelector('.cal-t').textContent") != t0, tag + ' the arrow moves to the next month')
@@ -2875,11 +2876,16 @@ def r4_shell_games(browser):
             page.click('.cal-d[data-day="%s"]' % target); page.wait_for_timeout(500)
             d4 = page.evaluate("(() => { const l = document.querySelector('[data-tab=today] .dsw-l'); return [l.dataset.day, l.textContent.trim(), Math.round(document.querySelector('[data-tab=today] .dsw').getBoundingClientRect().right)]; })()")
             check(page.evaluate("!document.querySelector('.ov .cal')") or page.evaluate("!document.querySelector('.ov.is-in')"), tag + ' picking a day closes the sheet')
+            # round 5 J: the first pick shows Sofascore's one-time tip; Close dismisses it for good
+            tip = page.evaluate("(() => { const t = document.querySelector('.ov--tip .tip5'); return t ? [t.querySelector('.tip5-t').textContent, Math.round(t.querySelector('.tip5-b').getBoundingClientRect().height)] : null; })()")
+            check(tip is not None and tip[0] == 'To change the date, swipe left or right.' and tip[1] >= 44, tag + ' the first pick shows the swipe tip once, with a 44 px Close (%s)' % tip)
+            if tip: page.click('.tip5-b'); page.wait_for_timeout(350)
             check(d4[0] == target and re.match(r'^([A-Z][a-z]{2} [A-Z][a-z]{2} \d+|Yesterday|Tomorrow)$', d4[1]), tag + ' the picked day shows in the day pill (%s)' % d4)
             check(d4[2] <= w and state(page)['overflow'] <= 0, tag + ' the day pill fits')
             page.click('[data-tab=today] .dsw-l'); page.wait_for_timeout(500)
             check(page.evaluate("!!document.querySelector('.ov .cal')"), tag + ' tapping the day label opens the calendar too')
             page.click('.cal-d.is-today'); page.wait_for_timeout(400)
+            check(page.evaluate("!document.querySelector('.ov--tip')"), tag + ' the swipe tip shows only once')
             check(page.evaluate("document.querySelector('[data-tab=today] .dsw-l').textContent.trim()") == 'Today', tag + ' picking today in it comes back to Today')
         # 2. search sheet
         page.click('[data-tab=today] .gb a[href="#search"]'); page.wait_for_timeout(450)
@@ -2976,7 +2982,7 @@ def r4_shell_games(browser):
     page = new_page(ctx, log)
     page.goto(BASE + '#today'); settle(page); page.wait_for_timeout(900)
     c = page.evaluate("""(() => { const out = {}; for (const k of ['ncaam', 'ncaaw']) { const card = document.querySelector('[data-tab=today] .lc--' + k); if (!card) { out[k] = null; continue; }
-      out[k] = { head: card.querySelector('.lc-k').textContent, secs: [...card.querySelectorAll('.lc-st')].map(s => s.textContent), more: [...card.querySelectorAll('.lc-more')].map(b => b.textContent.trim()), rows: card.querySelectorAll('.sr').length, top: Math.round(card.getBoundingClientRect().top) }; }
+      out[k] = { head: card.querySelector('.lc-sc').textContent, secs: [...card.querySelectorAll('.lc-st')].map(s => s.textContent), more: [...card.querySelectorAll('.lc-more')].map(b => b.textContent.trim()), rows: card.querySelectorAll('.sr').length, top: Math.round(card.getBoundingClientRect().top) }; }
       out.order = [...document.querySelectorAll('[data-tab=today] .lc--one .lc-t')].map(t => t.textContent); out.split = document.querySelectorAll('[data-tab=today] .lc--split').length; return out; })()""")
     check(c['order'].index("Men's college") < c['order'].index("Women's college") and c['split'] == 0, tag + " Men's then Women's, one card each %s" % c['order'])
     OPEN = ['My teams', 'Top 25', 'ACC', 'Big Ten', 'Big 12', 'SEC', 'Big East']
@@ -2984,17 +2990,16 @@ def r4_shell_games(browser):
         x = c[k]
         if not check(x is not None, tag + ' %s card' % k):
             continue
-        m = re.match(r'^(\d+) of (\d+) shown$', x['head'])
-        check(m is not None and int(m.group(1)) == x['rows'], tag + ' %s header says N of M shown (%s, %d rows)' % (k, x['head'], x['rows']))
+        check(x['head'] == {'ncaam': 'NCAA Men', 'ncaaw': 'NCAA Women'}[k], tag + ' %s header: the scope line, no count (Sofascore, round 5 J) (%s)' % (k, x['head']))
         check(all(s in OPEN for s in x['secs']) and x['secs'] == [s for s in OPEN if s in x['secs']], tag + ' %s open sections in order %s' % (k, x['secs']))
-        check(len(x['more']) == 1 and m is not None and x['more'][0] == 'More games (%d)' % (int(m.group(2)) - int(m.group(1))), tag + ' %s has ONE More games (N) row %s' % (k, x['more']))
+        check(len(x['more']) == 1 and re.match(r'^More games \(\d+\)$', x['more'][0]), tag + ' %s has ONE More games (N) row %s' % (k, x['more']))
     y0 = page.evaluate("(() => { const b = document.querySelector('[data-tab=today] .lc--ncaam .lc-more'); b.scrollIntoView({ block: 'center' }); return Math.round(b.getBoundingClientRect().top); })()")
     page.click('[data-tab=today] .lc--ncaam .lc-more'); page.wait_for_timeout(300)
     o = page.evaluate("""(() => { const card = document.querySelector('[data-tab=today] .lc--ncaam'); const secs = [...card.querySelectorAll('.lc-sh')];
-      return { head: card.querySelector('.lc-k').textContent, rows: card.querySelectorAll('.sr').length, more: card.querySelector('.lc-more').textContent.trim(), exp: card.querySelector('.lc-more').getAttribute('aria-expanded'), secs: secs.length,
+      return { rows: card.querySelectorAll('.sr').length, more: card.querySelector('.lc-more').textContent.trim(), exp: card.querySelector('.lc-more').getAttribute('aria-expanded'), secs: secs.length,
         w: document.querySelector('[data-tab=today] .lc--ncaaw .lc-more').getAttribute('aria-expanded') }; })()""")
-    m2 = re.match(r'^(\d+) games$', o['head'])
-    check(m2 is not None and int(m2.group(1)) == o['rows'] and o['exp'] == 'true' and o['more'] == 'Fewer games', tag + ' More games opens the rest in place (%s, %d rows)' % (o['head'], o['rows']))
+    n_more = int(re.match(r'^More games \((\d+)\)$', c['ncaam']['more'][0]).group(1)) if c['ncaam'] and c['ncaam']['more'] else -1
+    check(o['rows'] == c['ncaam']['rows'] + n_more and o['exp'] == 'true' and o['more'] == 'Fewer games', tag + ' More games (%d) opens exactly that many more rows in place (%d to %d)' % (n_more, c['ncaam']['rows'], o['rows']))
     check(o['w'] == 'false', tag + " the women's card keeps its own More row closed")
     check(state(page)['overflow'] <= 0, tag + ' no sideways overflow')
     errors_clear(log, tag)
@@ -3160,8 +3165,8 @@ def r5_d(browser):
               const pills = q('.fw-pills .pill'); const circ = q('.fw-circles')[0]; const bar = q('.fw-bar')[0];
               return { pills: pills.map(e => e.textContent.trim()), sel: pills.filter(e => e.getAttribute('aria-selected') === 'true').map(e => e.textContent.trim()), pillH: pills.length ? rc(pills[0]).height : 0,
                 above: pills.length && circ ? rc(pills[0]).bottom <= rc(circ).top + 1 : true, under: pills.length && bar ? rc(pills[0]).top >= rc(bar).bottom - 1 : false,
-                days: q('.fw-day-h').map(e => e.textContent.trim()), leagues: q('.fw-day').map(d => [...d.querySelectorAll('.fw-lg-h > span:last-child')].map(e => e.textContent.trim())),
-                rows: q('.fw-days a.sr').length, marks: q('.fw-lg-h .logo').length, tiles: q('.fw-grid .fw-tile:not(.fw-tile--add) .fw-tile-n').map(e => e.textContent.trim()),
+                days: q('.fw-day-h').map(e => e.textContent.trim()), leagues: q('.fw-day').map(d => [...d.querySelectorAll('.fw-lg .lc-t')].map(e => e.textContent.trim())),
+                rows: q('.fw-days a.sr').length, marks: q('.fw-lg .lc-mark .logo').length, tiles: q('.fw-grid .fw-tile:not(.fw-tile--add) .fw-tile-n').map(e => e.textContent.trim()),
                 overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()"""
             F = page.evaluate(FW)
             check(F['pills'] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'] and F['sel'] == ['All'] and F['above'] and F['under'] and F['pillH'] >= 28, '%s Following: league pills under the tab row, above the circles, no Unrivaled pill (%s)' % (t, F['pills']))
@@ -3441,11 +3446,20 @@ def r5_speed(browser):
             if f.get('pop'): check(f['popular'] == 'false' and f.get('back') and f['gone'] in f['back'], '%s the team waits in Popular teams with an empty star and a tap follows it again at once (%r, %r, %r)' % (tag, f['popular'], f['gone'], f.get('pop')))
             check(f['edit'], tag + ' Done goes back to Edit and hides the arrows')
         fp.close()
-        # 5b. sheets: a drag down from the grab handle closes the sheet; a nudge does not (the Games calendar sheet)
+        # 5b. sheets: a drag down from the grab handle closes the sheet; a nudge does not. Round 5 J: the Games calendar now
+        # comes down from the top (Sofascore) and closes with its X, so the drag is checked on a Settings choice sheet
         go(page, '#today')
-        page.click('[data-tab=today] .gb-cal')
+        page.click('[data-tab=today] .dsw-l')
         page.wait_for_timeout(500)
-        if check(page.locator('.ov.is-in .ov-sheet').count() == 1, tag + ' the calendar opens as a sheet'):
+        ct = page.evaluate("(() => { const s = document.querySelector('.ov.ov--top.is-in .ov-sheet'); return s ? Math.round(s.getBoundingClientRect().top) : null; })()")
+        check(ct is not None and abs(ct) <= 1, tag + ' the calendar comes down from the top (%s)' % ct)
+        if ct is not None:
+            page.click('.cal-x'); page.wait_for_timeout(500)
+            check(page.locator('.ov').count() == 0 and state(page)['page'] == 'today', tag + ' its X closes it and stays on Games')
+        go(page, '#settings')
+        page.click('#set-league')
+        page.wait_for_timeout(500)
+        if check(page.locator('.ov.is-in .ov-sheet').count() == 1, tag + ' a choice sheet opens as a sheet'):
             r = page.evaluate("(() => { const b = document.querySelector('.ov-sheet').getBoundingClientRect(); return [Math.round(b.left + b.width / 2), Math.round(b.top + 8), Math.round(b.height)]; })()")
             mid = page.evaluate(HOLD, [r[0], r[1], r[0], r[1] + 40, True, 400])
             page.wait_for_timeout(500)
@@ -3455,7 +3469,7 @@ def r5_speed(browser):
             page.evaluate(HOLD, [r[0], r[1], r[0], r[1] + int(r[2] * 0.6), True, 30])
             page.wait_for_timeout(900)
             check(page.locator('.ov').count() == 0, tag + ' a drag down past a third closes the sheet')
-            check(page.evaluate("history.state && history.state.ov") is None and state(page)['page'] == 'today', tag + ' closing by drag pops the sheet entry and stays on the page')
+            check(page.evaluate("history.state && history.state.ov") is None and state(page)['page'] == 'settings', tag + ' closing by drag pops the sheet entry and stays on the page')
         # 6. Watch: fill from the first frame; talk clips whole; the rule reads the clip's own data
         go(page, '#watch')
         page.wait_for_selector('[data-tab=watch] .wv')
@@ -3511,10 +3525,10 @@ def r5_games(browser):
         check(lives == sorted(lives, reverse=True), tag + ' live games first in Following')
         check(all(i in m['ids'] for i, _ in m['folRows']), tag + ' followed games still sit in their league below')
         check(m['name'] >= (17 if big else 16) and m['score'] >= (17 if big else 16) and m['rec'] >= 13, tag + ' names %s px, scores %s px, status and ranks %s px' % (m['name'], m['score'], m['rec']))
-        check(m['logo'] >= 20 and m['rowH'] >= 72, tag + ' Sofascore rows: small logos (%s px) beside each stacked name, rows %s px tall' % (m['logo'], m['rowH']))
+        check(m['logo'] >= 20 and m['rowH'] >= 60, tag + ' Sofascore rows (round 5 J, measured): 20 px logos (%s) beside each stacked name, rows 60 px tall (%s)' % (m['logo'], m['rowH']))
         check(not m['cut'], tag + ' no team name is cut %s' % m['cut'])
-        check(m['gap'] >= 16, tag + ' more space between league cards (%d)' % m['gap'])
-        check(all(a >= 18 and b >= 700 and c >= 28 and d >= 52 and e != m['cardBg'] for a, b, c, d, e in m['head']), tag + ' league header: 18 px bold title, 28 px mark, its own band %s' % m['head'])
+        check(m['gap'] >= 12, tag + ' Sofascore space between league cards (%d)' % m['gap'])
+        check(all(a >= 16 and b >= 700 and c >= 28 and d >= 56 and e == m['cardBg'] for a, b, c, d, e in m['head']), tag + ' Sofascore league header (round 5 J): 16 px bold title, 28 px or larger mark, no coloured band, on the white card %s' % m['head'])
         check(len(m['ncaa']) >= 1 and all(a >= 28 and _lum_css(b) > 0.9 for a, b in m['ncaa']), tag + ' the NCAA mark is 28 px on a white disc %s' % m['ncaa'])
         check([p[0] for p in m['pills']] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'] and all(p[1] >= 14 and p[2] >= 36 for p in m['pills']) and m['fit'] == '', tag + ' pills: 14 px text, 36 px tall, no Unrivaled, never shrunk %s' % m['pills'])
         b = m['bar']
@@ -3566,9 +3580,9 @@ def r5_games(browser):
     page = new_page(ctx, log)
     page.goto(BASE + '#today'); settle(page); page.wait_for_timeout(800)
     cb = page.evaluate("""(() => { const hs = [...document.querySelectorAll('[data-tab=today] .lc--one .lc-sh')]; const card = getComputedStyle(document.querySelector('[data-tab=today] .lc--one')).backgroundColor;
-      return hs.slice(0, 6).map((h, i) => { const t = h.querySelector('.lc-st'), n = h.querySelector('.lc-sn').getBoundingClientRect(), r = h.getBoundingClientRect(); const s = getComputedStyle(h);
-        return [t.textContent, +getComputedStyle(t).fontWeight, s.backgroundColor !== card, parseFloat(s.borderTopWidth), n.left > r.left + r.width / 2, parseFloat(getComputedStyle(t).fontSize)]; }); })()""")
-    check(len(cb) >= 2 and all(c[1] >= 700 and c[2] and c[4] and c[5] >= 13 for c in cb) and all(c[3] >= 6 for c in cb[1:2]), '[r5 games busy] conference bands: bold name, its own band, the count on the right, space above %s' % cb)
+      return hs.slice(0, 6).map((h) => { const t = h.querySelector('.lc-st'); const s = getComputedStyle(h);
+        return [t.textContent, s.backgroundColor === 'rgba(0, 0, 0, 0)' || s.backgroundColor === card, getComputedStyle(t).color !== getComputedStyle(document.querySelector('[data-tab=today] .lc-t')).color, !h.querySelector('.lc-sn, .gly'), parseFloat(getComputedStyle(t).fontSize), getComputedStyle(t).textTransform]; }); })()""")
+    check(len(cb) >= 2 and all(c[1] and c[2] and c[3] and c[4] >= 13 and c[5] == 'none' for c in cb), '[r5 games busy] Sofascore section labels (round 5 J): plain grey text, no band, no count or chevron, 13 px or larger %s' % cb)
     errors_clear(log, '[r5 games busy]')
     ctx.close()
 
@@ -3697,7 +3711,7 @@ def r5_following_tabs(browser):
             check(abs(at - 44) <= 3 and not page.locator(V + '.fw-today').is_visible(), '%s the Today pill scrolls back to today and goes (%s)' % (tag, at))
             # pills filter the tab in view
             page.click(V + '.fw-pills .pill >> text=NCAAM'); page.wait_for_timeout(400)
-            lgs = page.evaluate("[...new Set([...document.querySelectorAll('main > section:not([hidden]) .fw-lg-h > span:last-child')].map(e => e.textContent.trim()))]")
+            lgs = page.evaluate("[...new Set([...document.querySelectorAll('main > section:not([hidden]) .fw-lg .lc-t')].map(e => e.textContent.trim()))]")   # round 5 J: the Games card header
             check(lgs == ["Men's college"], '%s NCAAM pill: Games holds men\'s college games only (%s)' % (tag, lgs))
             page.click(V + '.fw-pills .pill >> text=All'); page.wait_for_timeout(300)
             # swipe: Games -> Teams -> Players -> Leagues and back

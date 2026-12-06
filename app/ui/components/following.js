@@ -100,7 +100,7 @@ export function choiceSheet({ title, items = [], onPick = null, onDone = null, n
 }
 
 /* ---------- round 5, stream H: Sofascore's Favorites ---------- */
-import { leagueMark, compactRow } from './games.js';
+import { leagueMark, compactRow, leagueHead } from './games.js';
 
 /** starButton({on, label, onToggle}): the follow star, filled (accent) when followed, outlined when not; 44 px to tap. */
 export const starButton = ({ on = false, label, onToggle }) => html`<button type="button" class=${'fw-star' + (on ? ' is-on' : '')} aria-pressed=${on ? 'true' : 'false'}
@@ -147,12 +147,13 @@ export function favRow({ kind, item, on = false, onStar }) {
 }
 
 /* ---------- Games: one list by day (Sofascore's Events) ---------- */
+const FW_SCOPE = { nba: 'USA', wnba: 'USA', unrivaled: 'USA', ncaam: 'NCAA Men', ncaaw: 'NCAA Women' };   // round 5 J: the Games card's header
 /** fwDays({days}): the day headers ("Today · Sun, Dec 6"), and under each a card per league (logo and name over its
     rows, the shared compactRow from ui/components/games.js). */
 export function fwDays({ days = [] }) {
   return html`<div class="fw-days" aria-label="Games of my teams">${days.map((d) => key(d.key, html`<section class=${'fw-day' + (d.today ? ' is-today' : '')} data-day=${d.key} aria-label=${d.title}>
     <h3 class="fw-day-h">${d.title}</h3>
-    ${d.leagues.map((L) => key(L.league, html`<div class="card fw-lg"><div class="fw-lg-h">${leagueMark(L.league, 'table')}<span>${L.label}</span></div>
+    ${d.leagues.map((L) => key(L.league, html`<div class="card fw-lg">${leagueHead({ mark: leagueMark(L.league, 'league'), title: L.label, scope: FW_SCOPE[L.league] || null })}
       ${L.games.map((g) => key(g.id, compactRow(g, { href: g.href })))}</div>`))}</section>`))}</div>`;
 }
 

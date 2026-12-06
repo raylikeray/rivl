@@ -102,7 +102,7 @@ function rowLabel(v, hid) {
 export function rowView(v) {
   const hid = hides(v);
   const showSc = !hid && (v.isLive || v.isFinal);
-  const teams = html`<span class="sr-ts">${v.sides.map((s) => html`<span class=${'sr-t' + (!hid && s.lost ? ' is-lost' : '')}>${logo(s.team, 'xs')}<span class="sr-n">${s.at ? '@ ' : ''}${s.rank ? html`<span class="sr-rank">${s.rank}</span>` : nothing}${s.name}</span></span>`)}</span>`;
+  const teams = html`<span class="sr-ts">${v.sides.map((s) => html`<span class=${'sr-t' + (!hid && s.lost ? ' is-lost' : '')}>${logo(s.team, 'xs')}<span class="sr-n">${s.at ? '@ ' : ''}${s.name}</span></span>`)}</span>`;   /* round 5 J: no rank, as Sofascore's college rows */
   const scores = showSc ? html`<span class=${'sr-sc' + (v.isLive ? ' is-live' : '')}>${v.sides.map((s) => html`<span class=${'sr-v' + (s.won ? ' is-win' : '') + (s.lost ? ' is-lost' : '')}>${s.score == null ? '-' : s.score}</span>`)}</span>` : nothing;
   const end = hid ? html`<span class="sr-end">${showScore(v.id, { short: true })}</span>`
     : v.result ? html`<span class="sr-end"><span class=${'sr-wl sr-wl--' + v.result} aria-hidden="true">${v.result}</span></span>` : html`<span class="sr-end"></span>`;
@@ -124,9 +124,28 @@ export function compactRow(g, opts = {}) {
   const us = sides.findIndex((s) => s.us);
   const ot = fin ? (/(\d*OT)/.exec(g.statusText || '') || [])[1] : null;
   const t = timeOf(g);
-  const status = live ? (/half/i.test(clockParts(g).join(' ')) ? 'Half' : clockParts(g).join(' ').trim()) : fin ? ot || 'FT' : OFF[g.status] || (t ? t.digits + ' ' + t.unit : 'TBD');
+  /* round 5 J (Sofascore): the tip time on top, the state under it: "-" before tip, "07:14 Q4" or "HT" live, "FT" final */
+  const tip = t ? t.digits + ' ' + t.unit : 'TBD';
+  const status = live ? liveClock(g) : fin ? ot || 'FT' : OFF[g.status] || '-';
   return rowView({ id: g.id, href: opts.href !== undefined ? opts.href : g.href || null, status: g.status, isLive: live, isFinal: fin, isPre: pre,
-    top: opts.date || status, bottom: opts.date ? status : null, sides, result: fin && us >= 0 ? (sides[us].won ? 'W' : sides[us].lost ? 'L' : null) : null, anchor: !!opts.anchor });
+    top: opts.date || tip, bottom: opts.date ? (pre ? tip : status) : status, sides, result: fin && us >= 0 ? (sides[us].won ? 'W' : sides[us].lost ? 'L' : null) : null, anchor: !!opts.anchor });
+}
+
+/** liveClock(g): Sofascore's live line, "07:14 Q4", "HT" at the half, the period alone when the clock is out. */
+export function liveClock(g) {
+  const [p, c] = clockParts(g);
+  if (/half/i.test(p + ' ' + c)) return 'HT';
+  if (!c || !/^\d+:\d+/.test(c)) return (p + ' ' + c).trim();
+  return c.replace(/^(\d):/, '0$1:') + ' ' + p;
+}
+
+/** leagueHead({mark, title, scope, star}): Sofascore's league card header: the league logo in the row's time column,
+    the name bold with the scope line under it ("USA", "NCAA Men"), the star in a light ring at the right. */
+export function leagueHead({ mark, title, scope = null, star = null }) {
+  return html`<div class="lc-h lc-h--s"><span class="lc-mark">${mark}</span>
+    <span class="lc-tt"><span class="lc-t">${title}</span>${scope ? html`<span class="lc-sc">${scope}</span>` : nothing}</span>
+    ${star ? html`<button type="button" class=${'lc-star' + (star.on ? ' is-on' : '')} aria-pressed=${star.on ? 'true' : 'false'}
+      aria-label=${(star.on ? 'Following ' : 'Follow ') + title} @click=${star.onToggle}>${glyph('star', { cls: 'gly' })}</button>` : nothing}</div>`;
 }
 
 /** The sentence a screen reader hears for one row. Away first, as basketball says it. */
@@ -143,20 +162,22 @@ export function describe(g) {
     gendered: the card is one gender's (Men's or Women's college), so its rows leave Men or Women out.
     sections: [{key, label, countText, liveCount, games}] FotMob's competitions inside the card (Top 25, then
     conferences), each a header with its count that opens and closes (isOpen(key), onSection(key)). */
-export function leagueCard({ title, mark = null, games, open = true, onToggle = null, rowHref = null, kicker = null, live = false, body = null, gendered = false, sections = null, isOpen = null, onSection = null, more = null, one = false, tone = null, compact = false, scope = null, star = null }) {
+export function leagueCard({ title, mark = null, games, open = true, onToggle = null, rowHref = null, kicker = null, live = false, body = null, gendered = false, sections = null, isOpen = null, onSection = null, more = null, one = false, tone = null, compact = false, scope = null, star = null, sofa = false }) {
   /* round 5, stream G: compact (Games) draws the shared compact row; scope is the line under the title ("USA", "NCAA");
      star {on, onToggle} is the follow-the-league button at the right of the header */
   const row = (g) => key(g.league + ':' + g.id, compact ? compactRow(g, { href: rowHref ? rowHref(g) : g.href || null }) : matchRow(g, { href: rowHref ? rowHref(g) : g.href || null, gender: !gendered }));
   const secHead = (x, on) => html`<button type="button" class="lc-sh" aria-expanded=${on ? 'true' : 'false'} @click=${onSection ? () => onSection(x.key) : null}>
       <span class="lc-st">${x.label}</span>${x.liveCount ? html`<span class="lc-sl"><span class="live-dot" aria-hidden="true"></span>${x.liveCount} live</span>` : nothing}<span class="lc-sn">${x.countText}</span>
       ${glyph(on ? 'chevronUp' : 'chevronDown', { cls: 'gly gly--s lc-chev' })}</button>`;
-  const sec = (x) => { const on = isOpen ? isOpen(x.key) : true;
+  /* round 5 J (Sofascore): a plain grey label over a section's rows, no band, no count, always open */
+  const sec = sofa ? (x) => html`<div class="lc-sec"><h3 class="lc-sh lc-sh--s"><span class="lc-st">${x.label}</span>${x.liveCount ? html`<span class="lc-sl"><span class="live-dot" aria-hidden="true"></span>${x.liveCount} live</span>` : nothing}</h3>${x.games.map(row)}</div>`
+    : (x) => { const on = isOpen ? isOpen(x.key) : true;
     return html`<div class="lc-sec">${secHead(x, on)}${on ? x.games.map(row) : nothing}</div>`; };
   const titleEl = scope ? html`<span class="lc-tt"><span class="lc-t">${title}</span><span class="lc-sc">${scope}</span></span>` : html`<span class="lc-t">${title}</span>`;
   const head0 = html`<button type="button" class="lc-h" aria-expanded=${open ? 'true' : 'false'} @click=${onToggle}>
       <span class="lc-mark">${mark}</span>${titleEl}${live ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing}${kicker ? html`<span class="lc-k">${kicker}</span>` : nothing}
       ${glyph(open ? 'chevronUp' : 'chevronDown', { cls: 'gly gly--s lc-chev' })}</button>`;
-  const head = star ? html`<div class="lc-hw">${head0}<button type="button" class=${'lc-star' + (star.on ? ' is-on' : '')} aria-pressed=${star.on ? 'true' : 'false'}
+  const head = sofa ? leagueHead({ mark, title, scope, star }) : star ? html`<div class="lc-hw">${head0}<button type="button" class=${'lc-star' + (star.on ? ' is-on' : '')} aria-pressed=${star.on ? 'true' : 'false'}
       aria-label=${(star.on ? 'Following ' : 'Follow ') + title} @click=${star.onToggle}>${glyph('star', { cls: 'gly' })}</button></div>` : head0;
   /* round 4 (Games): one card per league. Its open sections (My teams, Top 25, the big conferences), then ONE "More
      games (N)" row that opens the rest in place. more: {label, open, sections, onToggle}. tone: the league key, for the
@@ -166,7 +187,7 @@ export function leagueCard({ title, mark = null, games, open = true, onToggle = 
       ${head}
       ${open ? html`<div class="lc-b">${sections && sections.length ? sections.map((x) => key(x.key, sec(x))) : games.map(row)}
         ${more && more.open ? more.sections.map((x) => key(x.key, sec(x))) : nothing}
-        ${more ? html`<button type="button" class="lc-more" aria-expanded=${more.open ? 'true' : 'false'} @click=${more.onToggle}>${more.open ? 'Fewer games' : more.label}${glyph(more.open ? 'chevronUp' : 'chevronDown', { cls: 'gly gly--s' })}</button>` : nothing}
+        ${more ? html`<button type="button" class="lc-more" aria-expanded=${more.open ? 'true' : 'false'} @click=${more.onToggle}>${more.open ? 'Fewer games' : more.label}${sofa ? nothing : glyph(more.open ? 'chevronUp' : 'chevronDown', { cls: 'gly gly--s' })}</button>` : nothing}
         ${body || nothing}</div>` : nothing}
     </section>`;
   }

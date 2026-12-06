@@ -84,7 +84,7 @@ export function ratingCard({ avg, games, onOlder = null, onNewer = null, note = 
         ${n > 1 ? svg`<polyline class=${'rtc-ln rtc-ln--' + ratingBand(avg)} points=${pts.map((p) => p.join(',')).join(' ')}></polyline>` : nothing}
         ${games.map((g, i) => svg`<g class=${'rtc-b rbx--' + ratingBand(g.rating)}><rect x=${pts[i][0] - 19} y=${pts[i][1] - 14} width="38" height="28"></rect>
           <text x=${pts[i][0]} y=${pts[i][1] + 5.5}>${g.rating.toFixed(1)}</text></g>`)}</svg>
-        <span class="rtc-lw"><span class="rtc-leg" aria-hidden="true"><i class="rbx--top"></i><i class="rbx--good"></i><i class="rbx--mid"></i><i class="rbx--low"></i></span></span></div>
+        <span class="rtc-lw"><span class="rtc-leg" aria-hidden="true"><i class="rbx--top"></i><i class="rbx--great"></i><i class="rbx--good"></i><i class="rbx--fair"></i><i class="rbx--mid"></i><i class="rbx--low"></i></span></span></div>
     </div>
     ${note ? html`<p class="rtc-n">${mark('info')}<span>Average rating during selected competition. Each game is rated from its box score (6.0 is an average game).</span>
       <button type="button" class="ib rtc-x" aria-label="Close note" @click=${onClose}>${mark('close')}</button></p>` : nothing}
