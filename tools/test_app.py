@@ -370,44 +370,44 @@ def profiles(browser, motion):
     # team page: header with name and record line, five text tabs, the overview cards
     page.goto(BASE + '#team/nba/13')
     settle(page)
-    page.wait_for_selector('[data-child] .band-name')
-    tabs = page.evaluate("[...document.querySelectorAll('[data-child] .band .tab')].map(t => t.textContent.trim())")
-    check(tabs == ['Overview', 'Games', 'Standings', 'Roster', 'Stats'], '%s team tabs (%s)' % (tag, tabs))
-    check('17-5' in page.inner_text('[data-child] .band-sub'), tag + ' team line carries the record')
-    titles = page.evaluate("[...document.querySelectorAll('[data-child] .card-t')].map(t => t.textContent.trim())")
-    for want in ['Team form', 'Top players', 'Injuries']:
-        check(want in titles, '%s team overview has %s (%s)' % (tag, want, titles))
-    check(any(t.startswith('Live now') or t.startswith('Next game') for t in titles), tag + ' team overview has the next or live game')
+    page.wait_for_selector('[data-child] .sh-name')   # round 5 O: Sofascore's header and Details
+    tabs = page.evaluate("[...document.querySelectorAll('[data-child] .sh .tab')].map(t => t.textContent.trim())")
+    check(tabs == ['Details', 'Games', 'Standings', 'Roster', 'Top players', 'Statistics', 'Media'], '%s team tabs (%s)' % (tag, tabs))
+    check('17-5' in page.inner_text('[data-child] .rwc[aria-label=Info]'), tag + ' team Info card carries the record')
+    titles = page.evaluate("[...document.querySelectorAll('[data-child] .card-t, [data-child] .rf-t, [data-child] .rwc-t')].map(t => t.textContent.trim())")
+    for want in ['Recent form', 'Injuries', 'Info']:
+        check(want in titles, '%s team details has %s (%s)' % (tag, want, titles))
+    check(page.locator('[data-child] .bg').count() == 1, tag + ' team details has the live, last or next game')
 
     # Follow: FotMob's pill, Follow then Following, kept in storage
-    fb = '[data-child] .band-ab .fb'
-    first = page.inner_text(fb).strip()
+    fb = '[data-child] .sh .sh-star'   # round 5 O: Sofascore's star
+    first = page.get_attribute(fb, 'aria-label').split(' ')[0]
     page.click(fb)
     page.wait_for_timeout(150)
-    second = page.inner_text(fb).strip()
+    second = page.get_attribute(fb, 'aria-label').split(' ')[0]
     check({first, second} == {'Follow', 'Following'}, '%s Follow toggles (%s then %s)' % (tag, first, second))
     check(page.get_attribute(fb, 'aria-pressed') == ('true' if second == 'Following' else 'false'), tag + ' Follow aria-pressed matches')
     page.click(fb)
     page.wait_for_timeout(150)
-    check(page.inner_text(fb).strip() == first, tag + ' Follow toggles back')
+    check(page.get_attribute(fb, 'aria-label').split(' ')[0] == first, tag + ' Follow toggles back')
 
     # a tab tap changes the section in place (same header node, address updated, no new history entry)
-    page.evaluate("document.querySelector('[data-child] .band-name').__mark = 7; window.__len = history.length")
-    page.click('[data-child] .band .tab:has-text(\"Roster\")')
+    page.evaluate("document.querySelector('[data-child] .sh-name').__mark = 7; window.__len = history.length")
+    page.click('[data-child] .sh .tab:has-text(\"Roster\")')
     settle(page)
     check(page.evaluate("location.hash") == '#team/nba/13/roster', tag + ' Roster tab sets the address')
-    check(page.evaluate("document.querySelector('[data-child] .band-name').__mark === 7"), tag + ' tab change keeps the header')
+    check(page.evaluate("document.querySelector('[data-child] .sh-name').__mark === 7"), tag + ' tab change keeps the header')
     check(page.evaluate("history.length === window.__len"), tag + ' tab change adds no history entry')
-    groups = page.evaluate("[...document.querySelectorAll('[data-child] .card-t')].map(t => t.textContent.trim())")
-    check('Guards' in groups and 'Centers' in groups, '%s roster grouped by position (%s)' % (tag, groups))
-    check(page.locator('[data-child] .sq').count() == 17, tag + ' long roster: every player listed')
+    groups = page.evaluate("[...document.querySelectorAll('[data-child] .rr-h')].map(t => t.textContent.trim())")
+    check('Guard' in groups and 'Center' in groups, '%s roster grouped by position (%s)' % (tag, groups))
+    check(page.locator('[data-child] .rr').count() == 17, tag + ' long roster: every player listed')
 
     # standings tab highlights the team; games tab lists results and upcoming games
-    page.click('[data-child] .band .tab:has-text(\"Standings\")')
+    page.click('[data-child] .sh .tab:has-text(\"Standings\")')
     settle(page)
     page.wait_for_selector('[data-child] .sb-r.is-mine')   # round 5 M: Sofascore's board, the team's row green
     check(page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .sb-r.is-mine .sb-nm')].map(e => e.textContent.trim())") == ['Lakers'], tag + ' standings highlight the team (one row)')
-    page.click('[data-child] .band .tab:has-text(\"Games\")')
+    page.click('[data-child] .sh .tab:has-text(\"Games\")')
     settle(page)
     # round 5 G: one season list (results above, upcoming below) in place of the Results and Upcoming games cards
     t = page.evaluate("(() => { const r = [...document.querySelectorAll('[data-child] .sch-l .sr')]; return { fin: r.filter(e => e.classList.contains('sr--final')).length, pre: r.filter(e => e.classList.contains('sr--pre')).length, order: r.map(e => e.classList.contains('sr--final') ? 'F' : 'x').join('') }; })()")
@@ -425,16 +425,17 @@ def profiles(browser, motion):
     # player page: tabs, facts grid with age and birth date, season card, last games
     page.goto(BASE + '#player/nba/3945274')
     settle(page)
-    page.wait_for_selector('[data-child] .facts')
-    tabs = page.evaluate("[...document.querySelectorAll('[data-child] .pha .tab')].map(t => t.textContent.trim())")
-    check(tabs == ['Profile', 'Games', 'Stats', 'Career', 'Videos'], '%s player tabs with Videos (%s)' % (tag, tabs))
+    page.wait_for_selector('[data-child] .sbx')   # round 5 O: Season, then facts on Info and the log on Games
+    tabs = page.evaluate("[...document.querySelectorAll('[data-child] .sh .tab')].map(t => t.textContent.trim())")
+    check(tabs == ['Season', 'Games', 'Career', 'Media', 'Info'], '%s player tabs with Media (%s)' % (tag, tabs))
+    check(page.locator('[data-child] .sbx-i').count() == 4, tag + ' season boxes')
+    check(page.locator('[data-child] .rtc-b').count() == 5, tag + ' last 5 games on the rating line')
+    page.goto(BASE + '#player/nba/3945274/info'); settle(page); page.wait_for_selector('[data-child] .facts')
     facts = page.inner_text('[data-child] .facts')
     check('27 years' in facts and '1999' in facts, '%s age with birth date (%s)' % (tag, facts.replace(chr(10), ' ')))
-    check(page.locator('[data-child] .sc').count() >= 1, tag + ' season card')
-    check(page.locator('[data-child] .gl tbody tr').count() == 5, tag + ' last 5 games')
 
     # B2: the sticky Game column and the Top players text stay under the bottom bar while they scroll past it
-    for h, sel in [('#player/nba/3945274', '[data-child] .gl'), ('#team/ncaam/150', '[data-child] .tp-b')]:
+    for h, sel in [('#player/nba/3945274/games', '[data-child] .pgl-r:nth-child(4)'), ('#team/ncaam/150/top', '[data-child] .rr:nth-of-type(3)')]:
         page.goto(BASE + h)
         settle(page)
         page.evaluate("(s) => { const el = document.querySelector(s); const bar = document.getElementById('tabbar').getBoundingClientRect(); window.scrollBy(0, el.getBoundingClientRect().top - bar.top + 30); }", sel)
@@ -445,8 +446,8 @@ def profiles(browser, motion):
     # a player with no clips has no Videos tab; an injured player shows the injury card
     page.goto(BASE + '#player/nba/3934672')
     settle(page)
-    tabs = page.evaluate("[...document.querySelectorAll('[data-child] .pha .tab')].map(t => t.textContent.trim())")
-    check('Videos' not in tabs, '%s no Videos tab without clips (%s)' % (tag, tabs))
+    tabs = page.evaluate("[...document.querySelectorAll('[data-child] .sh .tab')].map(t => t.textContent.trim())")
+    check('Media' not in tabs, '%s no Media tab without clips or news (%s)' % (tag, tabs))
     page.goto(BASE + '#player/nba/4278104')
     settle(page)
     t = page.evaluate("[...document.querySelectorAll('[data-child] .card-t')].map(t => t.textContent.trim())")
@@ -455,9 +456,9 @@ def profiles(browser, motion):
     # women's college player with no photo: initials in the header, never an image
     page.goto(BASE + '#player/ncaaw/5315599')
     settle(page)
-    check(page.inner_text('[data-child] .pha-disc .face-ini').strip() == 'KP', tag + ' no photo: initials in the header')
-    check(page.locator('[data-child] .pha-disc img').count() == 0, tag + ' no photo: no image element')
-    check('Women' in page.inner_text('[data-child] .pha-chip'), tag + " women's college team named with Women")
+    check(page.inner_text('[data-child] .sh-ph.is-ini .sh-ini').strip() == 'KP', tag + ' no photo: initials in the header')
+    check(page.locator('[data-child] .sh-ph img').count() == 0, tag + ' no photo: no image element')
+    check('Women' in page.inner_text('[data-child] .sh-sub'), tag + " women's college team named with Women")
 
     # recruit: commitment with the school, Rankings tab
     page.goto(BASE + '#recruit/girls/2027/jezelle-gg-banks')
@@ -471,10 +472,10 @@ def profiles(browser, motion):
     # Unrivaled club reuses the team page
     page.goto(BASE + '#unr/club/breeze')
     settle(page)
-    check(page.inner_text('[data-child] .band-name').strip() == 'Breeze', tag + ' Unrivaled club uses the team header')
-    page.click('[data-child] .band .tab:has-text(\"Roster\")')
+    check(page.inner_text('[data-child] .sh-name').strip() == 'Breeze', tag + ' Unrivaled club uses the team header')
+    page.click('[data-child] .sh .tab:has-text(\"Roster\")')
     settle(page)
-    check(page.locator('[data-child] .sq').count() > 0, tag + ' Unrivaled roster tab (local state)')
+    check(page.locator('[data-child] .rr').count() > 0, tag + ' Unrivaled roster tab (local state)')
 
     # no betting words, no em dashes on any of these pages
     for h in ['#team/nba/13', '#player/nba/3945274', '#recruit/girls/2028/sydney-douglas', '#unr/club/breeze']:
@@ -514,56 +515,56 @@ def profiles_r2(browser):
                 route.fulfill(response=r, body=body)
             page.route(re.compile(r'/next/fixtures/(team|player|today|game)\.js'), longify)
 
-            # M6: option C shows the name and, under it, the team (player) or the record line (team), above the fold
-            for h, want in [('#player/nba/4278073', 'Oklahoma City Thunder'), ('#player/nba/3945274', 'Los Angeles Lakers'), ('#team/nba/13', '17-5')]:
-                page.goto(BASE.replace('fx=1', 'fx=1&hdr=c') + h)
+            # M6 (round 5 O: one header, Sofascore's): the name and, under it, the team (player) or USA (team), above the fold
+            for h, want in [('#player/nba/4278073', 'Oklahoma City Thunder'), ('#player/nba/3945274', 'Los Angeles Lakers'), ('#team/nba/13', 'USA')]:
+                page.goto(BASE + h)
                 settle(page)
-                c = page.evaluate("""() => { const pl = document.querySelector('[data-child] .pha');   /* round 4: a player has one header, Option A, whatever hdr says */
-                  const b = pl || document.querySelector('[data-child] .band-c'); const l = b && b.querySelector(pl ? '.pha-chip' : '.band-cl'); const n = b && b.querySelector(pl ? '.pha-ln' : '.band-cn');
-                  return b && l && n ? { a: !!pl, shown: !!b.offsetParent, line: l.innerText.trim(), bottom: l.getBoundingClientRect().bottom, name: n.innerText.trim(), cut: n.scrollHeight > n.clientHeight + 1 || l.scrollWidth > l.clientWidth + 1 } : null; }""")
-                check(c and c['shown'] and want in c['line'] and c['bottom'] < (260 if c['a'] else 200), '%s %s header C: team line under the name above the fold (%s)' % (tag, h, c))
-                check(c and not c['cut'], '%s %s header C: name and team line not cut (%s)' % (tag, h, c))
-                check(page.evaluate(STATE)['overflow'] <= 0, '%s %s header C: no sideways scroll' % (tag, h))
+                c = page.evaluate("""() => { const b = document.querySelector('[data-child] .sh'); const l = b && b.querySelector('.sh-sub'); const n = b && b.querySelector('.sh-name');
+                  return b && l && n ? { shown: !!b.offsetParent, line: l.innerText.trim(), bottom: l.getBoundingClientRect().bottom, name: n.innerText.trim(), cut: n.scrollHeight > n.clientHeight + 1 || l.scrollWidth > l.clientWidth + 1 } : null; }""")
+                check(c and c['shown'] and want in c['line'] and c['bottom'] < 260, '%s %s header: team line under the name above the fold (%s)' % (tag, h, c))
+                check(c and not c['cut'], '%s %s header: name and team line not cut (%s)' % (tag, h, c))
+                check(page.evaluate(STATE)['overflow'] <= 0, '%s %s header: no sideways scroll' % (tag, h))
 
-            # minor 15: team header B shows its logo whole and opaque inside the band, no faint cropped circle
-            page.goto(BASE.replace('fx=1', 'fx=1&hdr=b') + '#team/nba/13')
-            settle(page)
-            b = page.evaluate("""() => { const band = document.querySelector('[data-child] .band'); const big = band.querySelector('.band-big');
-              const r = big.getBoundingClientRect(), br = band.getBoundingClientRect(); const id = band.querySelector('.band-id').getBoundingClientRect();
-              return { op: +getComputedStyle(big).opacity, inside: r.left >= br.left && r.right <= br.right + 0.5 && r.top >= br.top && r.bottom <= br.bottom, clear: id.right <= r.left + 1 }; }""")
-            check(b['op'] == 1 and b['inside'] and b['clear'], '%s team header B: logo whole, opaque, beside the name (%s)' % (tag, b))
-
-            # M1: the longest names wrap on profile pages, never cut, at 360 and 390
+            # minor 15: the team logo stands whole and opaque beside the name, no faint cropped circle
             page.goto(BASE + '#team/nba/13')
             settle(page)
-            rows = page.evaluate("[...document.querySelectorAll('[data-child] .tp-row-n')].map(e => e.textContent.trim())")
+            b = page.evaluate("""() => { const band = document.querySelector('[data-child] .sh'); const big = band.querySelector('.sh-id > .logo');
+              const r = big.getBoundingClientRect(), br = band.getBoundingClientRect(); const id = band.querySelector('.sh-tx').getBoundingClientRect();
+              return { op: +getComputedStyle(big).opacity, inside: r.left >= br.left && r.right <= br.right + 0.5 && r.top >= br.top && r.bottom <= br.bottom, clear: r.right <= id.left + 1 }; }""")
+            check(b['op'] == 1 and b['inside'] and b['clear'], '%s team header: logo whole, opaque, beside the name (%s)' % (tag, b))
+
+            # M1: the longest names wrap on profile pages, never cut, at 360 and 390 (round 5 O: Top players is its own tab)
+            page.goto(BASE + '#team/nba/13/top')
+            settle(page)
+            rows = page.evaluate("[...document.querySelectorAll('[data-child] .rr-n')].map(e => e.textContent.trim())")
             check('Shai Gilgeous-Alexander' in rows, '%s Top players lists the long name (%s)' % (tag, rows[:3]))
-            cut = page.evaluate(CLAMPED, '[data-child] .tp-row-n, [data-child] .tp-last, [data-child] .sq-n, [data-child] .ij-nm, [data-child] .band-name, [data-child] .nc-n')
-            check(not cut, '%s team overview: no long name cut (%s)' % (tag, cut))
-            tv = page.evaluate("[...document.querySelectorAll('[data-child] .tp')].filter(t => t.offsetParent).every(t => { const b = t.querySelector('.tp-b').getBoundingClientRect(), v = t.querySelector('.tp-v').getBoundingClientRect(); return v.bottom <= b.bottom + 0.5; })")
-            check(tv, tag + ' Top players: the value stays inside the block under a two-line last name')
-            check(all(e['h'] >= 44 for e in page.evaluate("[...document.querySelectorAll('[data-child] .tp-row')].filter(e => e.offsetParent).map(e => ({h: e.getBoundingClientRect().height}))")), tag + ' Top players rows at least 44 px tall')
+            cut = page.evaluate(CLAMPED, '[data-child] .rr-n, [data-child] .sh-name, [data-child] .nc-n')
+            check(not cut, '%s team top players: no long name cut (%s)' % (tag, cut))
+            tv = page.evaluate("[...document.querySelectorAll('[data-child] .rr')].filter(t => t.offsetParent).every(t => { const b = t.getBoundingClientRect(), v = t.querySelector('.rr-v').getBoundingClientRect(); return v.bottom <= b.bottom + 0.5 && v.right <= b.right + 0.5; })")
+            check(tv, tag + ' Top players: the value stays inside its row')
+            check(all(e['h'] >= 44 for e in page.evaluate("[...document.querySelectorAll('[data-child] .rr')].filter(e => e.offsetParent).map(e => ({h: e.getBoundingClientRect().height}))")), tag + ' Top players rows at least 44 px tall')
             for h in ['#team/nba/13/roster', '#player/nba/4278073', '#recruit/girls/2027/ivanna-wilson-manyacka']:
                 page.goto(BASE + h)
                 settle(page)
-                cut = page.evaluate(CLAMPED, '[data-child] .band-name, [data-child] .band-chip span, [data-child] .pha-ln, [data-child] .pha-chip span, [data-child] .sq-n')
+                cut = page.evaluate(CLAMPED, '[data-child] .band-name, [data-child] .band-chip span, [data-child] .sh-name, [data-child] .sh-sub span, [data-child] .rr-n')
                 check(not cut, '%s %s: no name cut (%s)' % (tag, h, cut))
                 check(page.evaluate(STATE)['overflow'] <= 0, '%s %s: no sideways scroll' % (tag, h))
 
             # a college in the Next game card: the school on two lines at most, Men or Women in the grey line, never cut
             page.goto(BASE + '#team/ncaaw/2579')
             settle(page)
-            nc = page.evaluate("[...document.querySelectorAll('[data-child] .nc-t')].map(t => [t.querySelector('.nc-n').textContent.trim(), (t.querySelector('.nc-r') || {}).textContent || ''])")
-            check(nc and nc[0][0] == 'South Carolina' and nc[0][1].startswith('Women'), '%s next game: school name, Women in the grey line (%s)' % (tag, nc))
-            check(not page.evaluate(CLAMPED, '[data-child] .nc-n'), tag + ' next game: school names not cut')
+            # round 5 O: Sofascore's game card names the schools (the page is the women's team, its header says so)
+            nc = page.evaluate("[...document.querySelectorAll('[data-child] .bg-n')].map(t => t.textContent.trim())")
+            check(nc and any('South Carolina' in x for x in nc), '%s game card: school name (%s)' % (tag, nc))
+            check(not page.evaluate(CLAMPED, '[data-child] .bg-n'), tag + ' game card: school names not cut')
 
             # M9: Follow keeps its 26 px look with a 44 px hit area; a game log row taps across the whole row
             page.goto(BASE + '#player/nba/3945274/games')
             settle(page)
-            hit = page.evaluate(HIT_ONE, '[data-child] .pha .fb')
-            check(hit and hit['h'] < 44 and hit['top'] and hit['bottom'], '%s Follow: 44 px hit area around the pill (%s)' % (tag, hit))
-            href = page.evaluate("document.querySelector('[data-child] .pg-r[href]').getAttribute('href')")
-            page.locator('[data-child] .pg-r[href]').first.locator('.pg-v').last.tap()
+            hit = page.evaluate("(() => document.querySelector('[data-child] .sh .sh-star').getBoundingClientRect().height)()")
+            check(hit >= 44, '%s Follow star: 44 px hit area (%s)' % (tag, hit))
+            href = page.evaluate("document.querySelector('[data-child] .pgl-r a[href]').getAttribute('href')")
+            page.locator('[data-child] .pgl-r').first.locator('.pgl-v').tap()
             settle(page)
             check(page.evaluate('location.hash') == href, '%s a tap on a game log number opens the game (%s, %s)' % (tag, href, page.evaluate('location.hash')))
 

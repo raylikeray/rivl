@@ -209,7 +209,7 @@ function games(m, ctx) {
     ${so.pills(have.map(([k, label]) => ({ key: k, label })), sel, (k) => { ctx.setState({ pfStat: k }); ctx.update(); }, 'Stat')}
     <div class="stack"><section class="card pgl" aria-label="Game log">
       <div class="pgl-h">${ui.leagueMark(m.league)}<span class="pgl-ht"><b>${LEAGUE_SHORT[m.league] || ''}</b>${m.league === 'nba' || m.league === 'wnba' ? html`<span>USA</span>` : nothing}</span></div>
-      ${rows.map((r) => key(r.gameId, html`<div class="pgl-r">${ui.compactRow(asGame(m, r), { href: r.href, date: shortDate(r.ymd) || r.dayText })}<span class="pgl-v">${val(r)}</span></div>`))}
+      ${rows.map((r) => key(r.gameId, html`<div class="pgl-r" @click=${(e) => { if (r.href && !e.target.closest('a')) location.hash = r.href.replace(/^#/, ''); }}>${ui.compactRow(asGame(m, r), { href: r.href, date: shortDate(r.ymd) || r.dayText })}<span class="pgl-v">${val(r)}</span></div>`))}
     </section></div>`;
 }
 
