@@ -2,7 +2,7 @@
 // or in a viewBox, colour comes from the team's chart colour (color.js) through CSS, so nothing needs a raw style.
 import { html, svg, nothing } from '../../core/html.js';
 import { teamStyle, gameColors, sideStyle } from '../../ui/color.js';
-import { perGame, logo } from './util.js';
+import { perGame, logo, shortName } from './util.js';
 
 /** lastGames({games:[{value, opp, result}], average, team, label}) */
 export function lastGames({ games, average = null, team, label = 'Points' }) {
@@ -44,9 +44,9 @@ export function gameFlow({ flow, away, home }) {
     return d + `L${last} ${H / 2}Z`;
   };
   const c = gameColors(home, away);
-  const label = `Game flow. ${away.short} ${flow.maxLeadText.away ? flow.maxLeadText.away.toLowerCase() : 'never led'}, ${home.short} ${flow.maxLeadText.home ? flow.maxLeadText.home.toLowerCase() : 'never led'}. ${flow.leadChangesText}, ${flow.tiesText}.`;
+  const label = `Game flow. ${shortName(away)} ${flow.maxLeadText.away ? flow.maxLeadText.away.toLowerCase() : 'never led'}, ${shortName(home)} ${flow.maxLeadText.home ? flow.maxLeadText.home.toLowerCase() : 'never led'}. ${flow.leadChangesText}, ${flow.tiesText}.`;
   return html`<figure class="gf" role="img" aria-label=${label}>
-    <div class="gf-side">${logo(away, 'xs')}<span>${away.short}</span><span class="gf-lead">Largest lead <b>${flow.maxLead.away || 0}</b></span></div>
+    <div class="gf-side">${logo(away, 'xs')}<span>${shortName(away)}</span><span class="gf-lead">Largest lead <b>${flow.maxLead.away || 0}</b></span></div>
     <div class="gf-plot"><svg class="gf-svg" viewBox=${`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
       ${flow.periodMarks.map((m) => svg`<line class="gf-q" x1=${m.x * W} x2=${m.x * W} y1="0" y2=${H}></line>`)}
       <path class="gf-a tc" style=${sideStyle(c, 'away')} d=${area(1)}></path>
@@ -54,7 +54,7 @@ export function gameFlow({ flow, away, home }) {
       <line class="gf-base" x1="0" x2=${W} y1=${H / 2} y2=${H / 2}></line>
     </svg></div>
     <svg class="gf-x" width="100%" aria-hidden="true">${flow.periodMarks.filter((m) => m.label).map((m) => svg`<text class="gf-xl" x=${(m.x * 100).toFixed(1) + '%'} y="10" text-anchor="middle">${m.label}</text>`)}</svg>
-    <div class="gf-side">${logo(home, 'xs')}<span>${home.short}</span><span class="gf-lead">Largest lead <b>${flow.maxLead.home || 0}</b></span></div>
+    <div class="gf-side">${logo(home, 'xs')}<span>${shortName(home)}</span><span class="gf-lead">Largest lead <b>${flow.maxLead.home || 0}</b></span></div>
     <figcaption class="gf-foot"><span>${flow.leadChangesText}</span><span>${flow.tiesText}</span></figcaption>
   </figure>`;
 }
@@ -63,7 +63,7 @@ export function gameFlow({ flow, away, home }) {
     baseline), drawn with its hoop and backboard. Shots come in ESPN's frame (feet across, x 25 at the rim; feet out from
     the rim, y 0 at the rim) and are moved onto the court here. Makes are dots in the team's colour, misses hollow grey
     rings: FotMob's calm shot map. made and attempts: the box score's field goals (the key shows those, so it agrees with
-    the box); unplaced: shots the play log never placed, said under the key. */
+    the box); unplaced: shots the play log never placed, one quiet footnote under the chart when more than zero. */
 const RIM_Y = 5.25;
 export function shotChart({ shots, team, label = 'Shot chart', made = null, attempts = null, unplaced = 0 }) {
   const m = made != null ? made : shots.filter((s) => s.made).length;
@@ -87,6 +87,7 @@ export function shotChart({ shots, team, label = 'Shot chart', made = null, atte
     </svg>
     <figcaption class="shc-key"><span><span class="shc-k shc-k--make" aria-hidden="true"></span>Made <span class="w-semi">${m}</span></span>
       <span><span class="shc-k shc-k--miss" aria-hidden="true"></span>Missed <span class="w-semi">${a - m}</span></span>
-      ${unplaced ? html`<span class="shc-un">${unplaced === 1 ? '1 shot has no location' : unplaced + ' shots have no location'}</span>` : nothing}</figcaption>
+</figcaption>
+    ${unplaced > 0 ? html`<p class="shc-fn">${unplaced === 1 ? '1 shot had no court location' : unplaced + ' shots had no court location'}</p>` : nothing}
   </figure>`;
 }

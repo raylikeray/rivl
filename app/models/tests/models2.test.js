@@ -182,7 +182,7 @@ test('recruits: boys and girls by class, no stars unless real, commitment with l
   const b = M.boys; eq(b.genders.map((g) => g.label).join(), 'Boys,Girls'); eq(b.classes.map((c) => c.label).join(), 'Class of 2027,Class of 2028'); eq(b.classes[0].selected, true);
   for (let i = 1; i < b.rows.length; i++) ok(b.rows[i - 1].rank < b.rows[i].rank, 'board order');
   const u = b.rows[0]; eq(u.name, 'Lewis Uvwo'); eq(u.heightText, '6\'11"'); eq(u.weightText, '225 lb'); eq(u.statusText, 'Uncommitted'); eq(u.stars, null); eq(u.starsText, null); ok(b.missing.stars);
-  eq(u.schools[0].name, 'Kentucky'); ok(u.schools[0].logo); eq(u.schools[1].logo, null); eq(u.href, '#recruit/boys/2027/lewis-uvwo');
+  eq(u.schools[0].name, 'Kentucky'); ok(u.schools[0].logo); ok(u.schools[1].logo, 'r3 item 6: every top school ESPN knows has its logo (' + u.schools[1].name + ')'); eq(u.href, '#recruit/boys/2027/lewis-uvwo');
   const c = b.rows.find((r) => r.status === 'committed'); eq(c.statusText, 'Committed'); ok(c.commitment.name); eq(c.schools.length, 0);
   const g = M.girls; eq(g.gender, 'girls'); ok(g.rows.some((r) => r.tied && r.sourceRankText)); ok(g.rows.every((r) => r.photo || r.initials));
 });
@@ -544,6 +544,57 @@ test('minor 20: "9th season" in lower case; season ranks all or none within PTS 
   const shoot = m.season.main.filter((x) => ['fgPct', 'tpPct', 'ftPct'].includes(x.key));
   ok(shoot.every((x) => !x.rankText) || shoot.every((x) => x.rankText), 'shooting ranks all or none: ' + shoot.map((x) => x.key + '=' + x.rankText).join());
   const count = m.season.main.filter((x) => ['pts', 'reb', 'ast'].includes(x.key)); ok(count.every((x) => x.rankText), 'the scoring ranks stay when all three have one');
+});
+
+test('r3 item 2: a college team circle whose name has not loaded never says "null Men"', () => {
+  const clip = JSON.parse(JSON.stringify(A.stories.subjects[0].clips[0]));
+  const sub = (id, team, name, short, lg = 'ncaam') => ({ key: lg + ':t' + id, kind: 'team', league: lg, id, name, short, image: null, color: null, team, clips: [clip], unseen: true, firstUnseen: 0 });
+  const s = { subjects: [sub('150', { id: '150', gender: 'Men', abbr: 'DUKE', short: null }, null, null), sub('2509', { id: '2509', gender: 'Men' }, null, null),
+    sub('41', { id: '41', gender: 'Women' }, null, null, 'ncaaw'), sub('99', { id: '99', gender: 'Men', abbr: null }, 'null', 'undefined')] };
+  const c = storyCircles(s, Object.assign({ teamNames: { 'ncaaw:41': 'UConn' } }, O)).circles;
+  const labels = c.map((x) => x.label + '|' + x.short).join();
+  ok(!/null|undefined/.test(labels), labels);
+  eq(c.map((x) => x.key).join(), 'ncaam:t150,ncaaw:t41', 'a circle with no name, short name or abbreviation is dropped: ' + labels);
+  eq(c[0].label, 'DUKE Men'); eq(c[1].label, 'UConn Women');
+});
+
+test('r3 item 1: an empty standings table says why: feed error, off season only out of season, else no table yet', () => {
+  const dec = Date.UTC(2026, 11, 6, 15); const jul = Date.UTC(2026, 6, 6, 15);
+  const fail = { league: 'nba', label: 'NBA', groups: [], empty: true, error: { code: 'feed', message: 'The standings feed did not answer.' } };
+  const m = standings(fail, Object.assign({}, O, { now: dec })); eq(m.feedError, true); eq(m.offSeason, false); eq(m.emptyText, 'Standings did not load');
+  eq(standings(fail, Object.assign({}, O, { now: jul })).emptyText, 'Standings did not load', 'a failed feed is never called the off season');
+  const none = (lk) => ({ league: lk, label: lk, groups: [], empty: true, error: null });
+  eq(standings(none('nba'), Object.assign({}, O, { now: dec })).emptyText, 'No standings yet', 'the NBA in December is in season');
+  eq(standings(none('nba'), Object.assign({}, O, { now: jul })).emptyText, 'No standings in the off season');
+  eq(standings(none('wnba'), Object.assign({}, O, { now: dec })).offSeason, true);
+  eq(standings(A.stNba, Object.assign({}, O, { now: dec })).emptyText, null);
+});
+
+test('r3 item 6: recruit schools match ESPN teams for logos: Indiana, Rutgers, St. John\'s, however spelled', () => {
+  const U = RV._util; const noIdx = { idx: {} }; const ix = { idx: { ncaam: { byId: { 2599: { id: '2599', name: "St. John's Red Storm", short: "St. John's", loc: "St. John's", abbr: 'SJU' }, 282: { id: '282', name: 'Indiana State Sycamores', short: 'Indiana St', loc: 'Indiana State', abbr: 'INST' } } } }, follows: { teams: [], players: [] } };
+  eq(U.schoolKey("St. John's"), U.schoolKey("St John's")); eq(U.schoolKey('Indiana Hoosiers'), 'indiana'); eq(U.schoolKey('Rutgers Scarlet Knights'), 'rutgers'); eq(U.schoolKey('Saint John\u2019s'), U.schoolKey("St. John's"));
+  for (const [n, id] of [['Indiana', '84'], ['Indiana Hoosiers', '84'], ['Rutgers', '164'], ["St John's", '2599'], ["St. John's", '2599'], ['St. John\u2019s Red Storm', '2599']]) {
+    const a = U.schoolTeam(n, 'ncaam', ix), b = U.schoolTeam(n, 'ncaaw', noIdx);
+    eq(a && a.id, id, n + ' (with the team list)'); eq(b && b.id, id, n + ' (no team list)'); ok(b && /teamlogos\/ncaa\/500\/\d+\.png/.test(b.logo || ''), n + ' has a logo: ' + (b && b.logo));
+  }
+  eq(U.schoolTeam('Indiana', 'ncaam', ix).name, 'Indiana', 'Indiana is never Indiana State');
+});
+
+test('r3 (a, c): the season line is the freshest one, and the player page, Search and Top players read the same one', async () => {
+  const L = HW.LEAGUES.ncaaw; const pts = [18, 22, 25, 19, 20, 21, 23, 17, 20, 28], reb = [8, 9, 10, 9, 8, 9, 10, 8, 9, 13], ast = [3, 4, 4, 3, 4, 3, 4, 3, 4, 5];
+  const events = {}, evs = pts.map((p, i) => { const id = String(900 + i); events[id] = { gameDate: new Date(Date.UTC(2026, 10, 5 + i * 3, 0)).toISOString(), opponent: { id: '120', displayName: 'Maryland Terrapins', abbreviation: 'MD' }, atVs: 'vs', gameResult: 'W', score: '80-70' }; return { eventId: id, stats: ['30', String(p), String(reb[i]), String(ast[i])] }; });
+  const raw = { bio: { athlete: { id: '5239592', displayName: 'Sarah Strong', team: { id: '41', displayName: 'UConn Huskies', abbreviation: 'CONN' } } },
+    overview: { statistics: { labels: ['GP', 'PTS', 'REB', 'AST'], splits: [{ displayName: 'Regular Season', stats: ['9', '20.6', '8.7', '3.6'] }] } },
+    stats: { categories: [{ name: 'averages', labels: ['GP', 'PTS', 'REB', 'AST'], statistics: [{ season: { displayName: '2026-27', year: 2027 }, stats: ['9', '20.6', '8.7', '3.6'] }] }] },
+    gamelog: { labels: ['MIN', 'PTS', 'REB', 'AST'], seasonTypes: [{ displayName: '2026-27 Regular Season', categories: [{ events: evs }] }], events } };
+  const ctx = { idx: {}, follows: { teams: [], players: [] } };
+  const pv = RV._shape.player(L, '5239592', raw, ctx); const sa = {}; pv.seasonAverages.stats.forEach((x) => { sa[x.key] = x.value; });
+  eq(sa.gp, 10, 'ten games, not the overview\'s nine'); eq(sa.pts, 21.3); eq(sa.reb, 9.3); eq(sa.ast, 3.7);
+  const page = playerModel(pv, O); const main = {}; page.season.main.forEach((x) => { main[x.key] = x.text; });
+  eq(main.pts, '21.3', 'the player page'); eq(main.reb, '9.3'); eq(page.season.gamesText, '10 games');
+  const one = (v) => (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, '.0');
+  const line = `${pv.header.player.name.full} averages ${one(sa.pts)} points, ${one(sa.reb)} rebounds and ${one(sa.ast)} assists over 10 games`;
+  ok(/21\.3 points, 9\.3 rebounds and 3\.7 assists over 10 games/.test(line), 'Search reads RV.player\'s seasonAverages: ' + line);
 });
 
 run();

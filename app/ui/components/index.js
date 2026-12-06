@@ -1,5 +1,5 @@
 // Every component, one import for screens: import * as ui from '../ui/components/index.js'
-export { icon, logo, tc, timeParts, perGame, pct, ordinal, teamName, rowName } from './util.js';
+export { icon, logo, tc, timeParts, perGame, pct, ordinal, teamName, rowName, shortName } from './util.js';
 export { glyph, calendarGlyph } from './glyphs.js';
 export { avatar, playerCircle, initialsOf } from './avatar.js';
 export { iconButton, navBar, gamesBar, pageHeader, tabRow, dateRow, leaguePills, segmented, hideAll, followButton, bottomBar, searchField } from './chrome.js';

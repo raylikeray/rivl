@@ -7,7 +7,7 @@
      Recruits: Boys / Girls, the class dropdown, FotMob list rows (photo, rank, position, height, school, commitment).
    Data: query() from core/data.js; models in models/stats.js. Live and fixture answers take the same path. */
 import { html, nothing, key } from '../core/html.js';
-import { query } from '../core/data.js';
+import { query, refresh } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
 import { statsPills, leadersAll, leaderBoard, standings as standingsModel, recruits as recruitsModel } from '../models/stats.js';
 
@@ -15,6 +15,7 @@ export const title = 'Stats';
 
 const LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw'];
 const BOARDS = ['pts', 'reb', 'ast'];
+const BOARD_WORDS = { pts: 'Points', reb: 'Rebounds', ast: 'Assists' };
 const SECTIONS = [{ key: 'leaders', label: 'Leaders' }, { key: 'standings', label: 'Standings' }, { key: 'recruits', label: 'Recruits' }];
 const VIEWS = [{ key: 'short', label: 'Short' }, { key: 'full', label: 'Full' }, { key: 'form', label: 'Form' }];
 const GIRLS = { wnba: true, ncaaw: true, unrivaled: true };
@@ -111,7 +112,9 @@ function leadersLeagueView(lk, app) {
   if (lk === 'unrivaled') return unrivaledLeaders(app);
   const first = query('leaders', lk, leadersOpts(lk, 'pts'));
   const base = first.data ? leaderBoard(first.data) : null;
-  const stats = base && base.tabs.length ? base.tabs : BOARDS.map((k) => ({ key: k, label: k.toUpperCase(), long: k }));
+  /* while the first list loads the titles are still the words ("Points"), never the raw keys (r3 b) */
+  const defs = (window.RV && RV.stats && RV.stats.defs ? RV.stats.defs() : []);
+  const stats = base && base.tabs.length ? base.tabs : BOARDS.map((k) => Object.assign({ key: k, label: k.toUpperCase(), long: BOARD_WORDS[k] || k }, defs.find((d) => d.key === k && d.long && d.long !== k) || {}));
   const mark = ui.leagueMark(lk);
   return html`${seasonTools(lk, base, app)}
     ${base && base.error && base.empty ? errorCard(base.label || 'Leaders', base.error.message || 'No leaders for this season', mark) : nothing}
@@ -198,7 +201,9 @@ function tableCard(m, g, { lk, legend = true, title = null, aside = null }) {
 function standingsLeague(lk, app, { compact = false } = {}) {
   const q = lk === 'unrivaled' ? query('unrivaled') : query('standings', lk);
   const label = lk === 'unrivaled' ? 'Unrivaled' : { nba: 'NBA', wnba: 'WNBA', ncaam: "Men's college", ncaaw: "Women's college" }[lk];
-  if (!q.data) return q.status === 'error' ? errorCard(label, 'Standings did not load', ui.leagueMark(lk)) : loadingCard(label, ui.leagueMark(lk));
+  const fn = lk === 'unrivaled' ? 'unrivaled' : 'standings';
+  const failCard = () => ui.card({ title: label, mark: ui.leagueMark(lk), body: ui.failNote({ text: 'Standings did not load', busy: !!q.promise, onRetry: () => { refresh((e) => e.fn === fn); app.update(); } }) });
+  if (!q.data) return q.status === 'error' ? failCard() : loadingCard(label, ui.leagueMark(lk));
   const base = standingsModel(q.data, { view: S.view });
   if (lk === 'unrivaled' && !base.groups.length) {
     /* before the first result there is no table: the clubs, unnumbered, and when the season starts */
@@ -234,7 +239,7 @@ function standingsLeague(lk, app, { compact = false } = {}) {
       ${shown.filter((g) => g.rows.length).map((g) => key(g.id, tableCard(m, g, { lk })))}`;
   }
   return html`${m.groups.filter((g) => g.rows.length).map((g) => key(g.id, tableCard(m, g, { lk, title: lk === 'unrivaled' ? 'Unrivaled' : compact ? `${label}, ${g.name.replace(/ Conference$/, '')}` : g.name })))}
-    ${!m.groups.length ? errorCard(label, 'No standings in the off season', ui.leagueMark(lk)) : nothing}`;
+    ${!m.groups.length ? (m.feedError ? failCard() : errorCard(label, m.emptyText || 'No standings yet', ui.leagueMark(lk))) : nothing}`;
 }
 
 function standingsView(pill, app) {

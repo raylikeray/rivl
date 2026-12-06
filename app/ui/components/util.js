@@ -109,3 +109,14 @@ export const teamName = (t) => (t ? t.displayName || t.name || t.short : 'To be 
 /** The label for a team inside a game: the nickname for a pro team ("Lakers"), the school with Men or Women for a
     college ("USC Women"), so a men's and a women's team can never be mistaken. */
 export const rowName = (t) => (!t ? 'To be decided' : t.gender ? t.displayName || t.name : t.short || t.displayName || t.name);
+
+/** shortName(t): one name for a team everywhere in and around a game (rows, the game header, Game flow, win chance):
+    a pro team's nickname ("Lakers"), a college's school ("UConn", "Maryland"), never its mascot ("Huskies"). Men or Women
+    goes on the small line under it, not in the name. The game summary feed sends the mascot as the short name, so a
+    short name that is the nickname (or the end of the full name after the school) gives way to the school. */
+export const shortName = (t) => {
+  if (!t || t.tbd) return 'To be decided';
+  if (!t.gender) return t.short || t.displayName || t.name || t.abbr || 'To be decided';
+  const mascot = t.short && ((t.nickname && t.short === t.nickname) || (t.location && t.name && t.name === t.location + ' ' + t.short));
+  return (!mascot && t.short) || t.location || t.short || t.abbr || t.name || 'To be decided';
+};

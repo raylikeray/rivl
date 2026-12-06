@@ -250,12 +250,20 @@ const goGame = g => (g && g.id ? { to: 'game', league: g.league, id: g.id } : nu
 const goAsk = query => ({ to: 'search', query });
 const A = (kind, title, o) => Object.assign({ kind, title: title || null, line: null, note: null, source: null, go: null }, o || {});
 const tname = t => (t ? t.displayName || t.name || t.short : null);
-const tshort = t => (t ? (t.gender ? `${t.location || t.short} ${t.gender}` : t.short || t.name) : null);   // a school in full in a sentence: never "Jax State"
+const tshort = t => { if (!t) return null; if (!t.gender) return t.short || t.name || t.abbr || null; const n = t.location || t.short || t.abbr || t.name || null; return n ? (/\b(Men|Women)$/.test(n) ? n : `${n} ${t.gender}`) : null; };   // a school in full in a sentence: never "Jax State"
 const vsWord = (g, id) => (g.home.id === String(id) ? 'vs' : 'at');
 const oppOf = (g, id) => (g.home.id === String(id) ? g.away : g.home);
 const usOf = (g, id) => (g.home.id === String(id) ? g.home : g.away);
-const dayWordOf = st => (st.relative === 'Today' ? (st.time && /PM$/.test(st.time) && +st.time.split(':')[0] >= 5 && +st.time.split(':')[0] < 12 ? 'tonight' : 'today') : st.relative ? st.relative.toLowerCase() : st.day);
+/* the day word is worked out from the game's own date against today now, never from a relative word kept with an older
+   answer, so the line and the card agree ("tonight" never beside "Tue, Dec 8"; r3 item 7) */
+const relOf = st => { const t = today(); return !st || !st.ymd ? st && st.relative : st.ymd === t ? 'Today' : st.ymd === U.addDays(t, 1) ? 'Tomorrow' : st.ymd === U.addDays(t, -1) ? 'Yesterday' : null; };
+const dayLong = st => (st.weekday && st.date ? `${st.weekday}, ${st.date}` : st.day);
+const dayWordOf = st => { const r = relOf(st); return r === 'Today' ? (st.time && /PM$/.test(st.time) && +st.time.split(':')[0] >= 5 && +st.time.split(':')[0] < 12 ? 'tonight' : 'today') : r ? r.toLowerCase() : dayLong(st); };
 const whenText = g => (g && g.start ? (g.start.time ? `${dayWordOf(g.start)} at ${g.start.time}` : dayWordOf(g.start)) : 'at a time not set yet');
+/* a next game said the natural way: "Next: at Texas, tonight 7:00 PM" (the school's name alone: the line already says Men or Women) */
+const schoolOnly = t => (!t ? null : t.gender ? t.location || t.short || t.abbr || t.name || null : t.short || t.name || t.abbr || null);
+const nextText = (g, id) => { const o = oppOf(g, id); const w = g.start ? (g.start.time ? `${dayWordOf(g.start)} ${g.start.time}` : dayWordOf(g.start)) : 'time not set yet';
+  return `Next: ${vsWord(g, id)} ${schoolOnly(o) || 'TBD'}, ${w}`; };
 const LEAGUE_PHRASE = { nba: 'the NBA', wnba: 'the WNBA', ncaam: "men's college basketball", ncaaw: "women's college basketball" };
 
 /* ============================== sources: RV view models first, raw feeds only where none exists ============================== */
@@ -592,7 +600,7 @@ async function teamCard(C, e) {
 async function pairAns(C, e, g) {
   const list = pairOrder(e, g); const tiles = await Promise.all(list.map(x => tile(C, x, true)));
   const detail = g ? await teamCard(C, list[0]) : null; const school = e.t.loc || e.t.short || e.t.name;
-  const line = tiles.map(t => `${t.team.gender}: ${t.record ? t.record.text : 'no games yet'}${t.live ? ', playing now' : t.next ? `, next ${vsWord(t.next, t.team.id)} ${tshort(oppOf(t.next, t.team.id))} ${whenText(t.next)}` : ''}`).join('. ') + '.';
+  const line = tiles.map(t => `${t.team.gender}: ${t.record ? t.record.text : 'no games yet'}${t.live ? ', playing now' : t.next ? `. ${nextText(t.next, t.team.id)}` : ''}`).join('. ') + '.';
   return A('pair', school, { school, tiles, named: g ? 0 : null, detail, line, source: 'ESPN', go: goAsk(school) });
 }
 async function rosterAns(C, e, nq) {

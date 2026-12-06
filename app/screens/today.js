@@ -10,6 +10,7 @@ import { hides, hidden, idOf } from '../core/spoiler.js';
 import { today as todayModel, dateItem } from '../models/today.js';
 import { storyCircles } from '../models/watch.js';
 import { openStory } from './watch.js';
+import { players as followedPlayers } from '../core/follows.js';
 import { addDays, basketballDay } from '../models/util.js';
 
 export const title = 'Games';
@@ -19,6 +20,13 @@ const S = { ymd: null, closed: new Set(), allClosed: false, touch: null, flipped
 const LEAGUE_NAMES = { nba: 'NBA', wnba: 'WNBA', ncaam: "Men's college", ncaaw: "Women's college", unrivaled: 'Unrivaled' };
 
 function readSeen() { try { return JSON.parse(localStorage.getItem('hw:v5:storyseen') || '{}') || {}; } catch (e) { return {}; } }
+/* team names kept in follows storage (each followed player's snapshot names his team), for a story circle whose team
+   name has not loaded yet: 'lk:id' -> short name */
+function teamNames() {
+  const o = {};
+  followedPlayers().forEach((p) => { if (p && p.lk && p.teamId && p.team) o[p.lk + ':' + p.teamId] = p.team; });
+  return o;
+}
 
 function days(sel, ref) {
   const out = [];
@@ -94,7 +102,7 @@ export function view(route, app) {
   const q = query('today', sel === ref ? (league === 'all' ? {} : { league }) : Object.assign({ date: sel }, league === 'all' ? {} : { league }));
   const m = q.data ? todayModel(q.data, { league }) : null;
   const st = query('stories').data; const w = query('watch').data;
-  const circles = st || w ? storyCircles(st || {}, { watch: w, seen: readSeen() }).circles : [];
+  const circles = st || w ? storyCircles(st || {}, { watch: w, seen: readSeen(), teamNames: teamNames() }).circles : [];
   const d = dateItem(sel);
   if (S.centred !== sel) { S.centred = sel; requestAnimationFrame(centreDay); }
   if (S.pill !== league) { S.pill = league; requestAnimationFrame(showPill); }
@@ -123,7 +131,7 @@ export function view(route, app) {
           ui.playerCircle({ player: p.player, team: p.team, line: playerLine(p), extra: playerHidden(p) ? ui.showScore(playerGameId(p)) : null, live: p.state === 'live', href: p.gameHref || p.href, game: p.gameHref && p.game ? p.game.id : null }))), 'My players')}</section>` : nothing}
       ${!m ? ui.card({ body: ui.skeleton('match', 4) }) : nothing}
       ${m && q.status === 'error' && !groups.length ? ui.card({ body: ui.failNote({ text: 'Could not load games', busy: !!q.promise, onRetry: () => { refresh((e) => e.fn === 'today'); app.update(); } }) }) : nothing}
-      ${m && !groups.length && q.status !== 'error' ? ui.card({ body: ui.empty(`No games ${sel === ref ? 'today' : 'on ' + d.long}`) }) : nothing}
+      ${m && !groups.length && q.status !== 'error' ? ui.card({ body: ui.empty(`No ${m.myTeams.some((x) => x.game) ? 'other ' : ''}${league !== 'all' && LEAGUE_NAMES[league] ? LEAGUE_NAMES[league] + ' ' : ''}games ${sel === ref ? 'today' : 'on ' + d.long}`) }) : nothing}
       ${groups.map((g) => key(g.key, ui.leagueCard({ title: g.key === 'following' ? 'Following' : LEAGUE_NAMES[g.key] || g.label, mark: ui.leagueMark(g.key), games: g.games, live: g.liveCount > 0,
         open: anyGames ? isOpen(g.key) : true, onToggle: anyGames ? toggle(g.key) : null,   /* minor 3: with no games anywhere a card never sits collapsed behind Show all */
         body: g.failed ? ui.failNote({ text: g.note, busy: !!q.promise, onRetry: () => { refresh((e) => e.fn === 'today'); app.update(); } }) : g.note && !g.games.length ? ui.empty(g.note) : null,

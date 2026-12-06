@@ -21,6 +21,7 @@
    tab root. Tapping another tab returns to where you left that tab. back() uses history.back() only when the previous
    entry is ours; otherwise it goes to the tab root. */
 
+import { fitWords } from '../ui/fit.js';
 import { render } from './html.js';
 import { swap } from './transition.js';
 import * as data from './data.js';
@@ -166,10 +167,14 @@ function paint(container, route) {
     data.endRender();
   }
   render(out, container);
+  fitWords(container);
   st.painted = { container, route };
   const t = typeof mod.title === 'function' ? mod.title(route, app) : mod.title;
   document.title = t ? t + ' · RIVL' : 'RIVL';
 }
+
+let fitTimer = 0;
+window.addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => { const p = st.painted; if (p && !p.container.hidden) fitWords(p.container); }, 100); });
 
 function repaint() {
   const p = st.painted;

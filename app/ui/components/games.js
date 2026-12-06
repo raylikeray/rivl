@@ -4,7 +4,7 @@
 // Rows take RV game rows or the models' game rows (models/util.gameRow): both shapes are read here.
 import { html, nothing, key } from '../../core/html.js';
 import { gameColors, sideStyle } from '../../ui/color.js';
-import { logo, timeParts, teamName, rowName } from './util.js';
+import { logo, timeParts, teamName, rowName, shortName } from './util.js';
 import { glyph } from './glyphs.js';
 import { hides, reveal } from '../../core/spoiler.js';
 
@@ -25,10 +25,15 @@ function team(t, role, g, gender = true, hid = false) {
   const tbd = !t || t.tbd;
   const lost = !hid && g.status === 'final' && t && (t.loser || (t.winner === false && (g.home && g.home.winner || g.away && g.away.winner)));
   const college = t && !tbd && t.gender;
+<<<<<<< HEAD
   const name = tbd ? 'To be decided' : college ? t.short || rowName(t) : rowName(t);
   const sub = [college && gender ? t.gender : null, t && !hid ? t.record : null].filter(Boolean).join(', ');
+=======
+  const name = tbd ? 'To be decided' : college ? shortName(t) : rowName(t);
+  const sub = [college && gender ? t.gender : null, t && t.record].filter(Boolean).join(', ');
+>>>>>>> r3-data
   return html`<span class=${'mr-t mr-t--' + role + (lost ? ' is-lost' : '')}>
-    <span class="mr-n">${t && t.rank ? html`<span class="mr-rank">${t.rank}</span>` : nothing}${name}</span>
+    <span class=${'mr-n' + (/^\S{8,}$/.test(name) ? ' is-word' : '')}>${t && t.rank ? html`<span class="mr-rank">${t.rank}</span>` : nothing}${name}</span>
     ${sub ? html`<span class="mr-rec">${sub}</span>` : nothing}</span>`;
 }
 
@@ -142,7 +147,7 @@ export function formChips(results, { label = 'Recent results' } = {}) {
 export function whoWillWin({ home, away, chance, basis = null, title = 'Who will win?', reasons = [], foot = null }) {
   const c = gameColors(home, away);
   const h = Math.round(chance.homePct), a = Math.round(chance.awayPct);
-  const label = `${title} ${away.short} ${a} percent, ${home.short} ${h} percent${chance.live ? ', live' : ''}`;
+  const label = `${title} ${shortName(away)} ${a} percent, ${shortName(home)} ${h} percent${chance.live ? ', live' : ''}`;
   return html`<section class="card wc" aria-label=${label}>
     <div class="card-h"><h2 class="card-t">${title}</h2>${basis ? html`<span class="card-aside">${basis}</span>` : nothing}</div>
     <div class="wc-row">
@@ -153,7 +158,7 @@ export function whoWillWin({ home, away, chance, basis = null, title = 'Who will
       <rect class="wc-a tc" style=${sideStyle(c, 'away')} x="0" y="0" height="100%" width=${a + '%'} rx="3"></rect>
       <rect class="wc-h tc" style=${sideStyle(c, 'home')} x=${a + '%'} y="0" height="100%" width=${h + '%'} rx="3"></rect>
     </svg>
-    ${reasons.length ? html`<ul class="wc-why">${reasons.map((r) => html`<li class=${'wc-r' + (r.against ? ' is-against' : '')}>${r.team ? logo(r.team, 'xs') : html`<span class="logo logo--xs"></span>`}<span>${r.team ? html`<span class="wc-rt">${r.team.short}:</span> ` : nothing}${r.text}</span></li>`)}</ul>` : nothing}
+    ${reasons.length ? html`<ul class="wc-why">${reasons.map((r) => html`<li class=${'wc-r' + (r.against ? ' is-against' : '')}>${r.team ? logo(r.team, 'xs') : html`<span class="logo logo--xs"></span>`}<span>${r.team ? html`<span class="wc-rt">${shortName(r.team)}:</span> ` : nothing}${r.text}</span></li>`)}</ul>` : nothing}
     ${foot ? html`<p class="wc-foot">${foot}</p>` : nothing}
   </section>`;
 }

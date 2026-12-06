@@ -38,9 +38,9 @@ export function h2h({ away, home, awayWins, homeWins, games = [], upcoming = [],
       <rect class="tc" style=${sideStyle(c, 'away')} x="0" y="0" height="100%" width=${ap + '%'} rx="3"></rect>
       <rect class="tc" style=${sideStyle(c, 'home')} x=${ap + '%'} y="0" height="100%" width=${100 - ap + '%'} rx="3"></rect>
     </svg>
-    ${series ? html`<p class="h2-series">${series}</p>` : nothing}
     ${games.map((g) => key(g.id, meeting(g)))}
     ${upcoming.length ? html`<h3 class="h2-sub">Still to play</h3>${upcoming.map((g) => key(g.id, meeting(g)))}` : nothing}
+    ${series ? html`<p class="h2-series">${series}</p>` : nothing}
   </section>`;
 }
 

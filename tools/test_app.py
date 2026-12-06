@@ -2009,10 +2009,132 @@ def player_ranks_news(browser):
     ctx.close()
 
 
+NBA_FAIL_JS = r"""(() => { const o = RV.standings; window.__stFail = true; RV.standings = async (lk, x) => (lk === 'nba' && window.__stFail ? { league: 'nba', label: 'NBA', groups: [], groupList: [], polls: [], empty: true, error: { code: 'feed', message: 'The standings feed did not answer.' } } : o(lk, x)); return 1; })()"""
+
+
+def r3_data(browser):
+    """Final fix round (r3 data): standings feed errors, story circle names, Yesterday cards, shot chart footnote,
+    head to head, recruit logos, search next-game lines, long single words at 360."""
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=3, is_mobile=True, has_touch=True)
+    log = []
+    page = new_page(ctx, log)
+    t = '[r3 data]'
+    # item 1: a failed NBA standings feed says so, with Try again; never the off season in December
+    page.goto(BASE + '#today')
+    settle(page)
+    page.evaluate(NBA_FAIL_JS)
+    go(page, '#stats/nba')
+    page.click('[data-tab=stats] [role=tab]:has-text("Standings")')
+    settle(page)
+    page.wait_for_timeout(300)
+    txt = page.evaluate("document.querySelector('[data-tab=stats] .stack').innerText")
+    check('Standings did not load' in txt and 'off season' not in txt, t + ' item 1: failed NBA standings say "Standings did not load" (%s)' % txt[:120])
+    check(page.locator('[data-tab=stats] .fail-b').count() == 1, t + ' item 1: with Try again')
+    page.evaluate("window.__stFail = false")
+    page.click('[data-tab=stats] .fail-b')
+    page.wait_for_timeout(1200)
+    check(page.locator('[data-tab=stats] .st tbody tr').count() > 0, t + ' item 1: Try again loads the table')
+    # item 3: Yesterday: My teams tiles show that day's game or "No game", never another night's result; nothing cut
+    for w in (360, 390):
+        page.set_viewport_size({'width': w, 'height': 800})
+        go(page, '#today')
+        page.click('[data-tab=today] .dr .tab:has-text("Yesterday")')
+        settle(page)
+        page.wait_for_timeout(300)
+        y = page.evaluate("""(() => { const tiles = [...document.querySelectorAll('[data-tab=today] .tt')].map(t => ({ line: (t.querySelector('.tt-line') || {}).textContent || '', sub: (t.querySelector('.tt-sub') || {}).textContent || '',
+            cut: [...t.querySelectorAll('.tt-line, .tt-sub')].some(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > t.getBoundingClientRect().right + 0.5) }));
+          return { tiles, text: document.querySelector('[data-tab=today] .stack').innerText }; })()""")
+        check(not any(re.match(r'^[WL] \d', x['line']) for x in y['tiles']), t + ' item 3 %d: no tile shows another day\'s W/L result on Yesterday (%s)' % (w, y['tiles']))
+        check(not any(x['cut'] for x in y['tiles']), t + ' item 3 %d: no tile text cut at the edge (%s)' % (w, [x for x in y['tiles'] if x['cut']]))
+        shows = any(re.search(r'\d+ - \d+', x['line']) for x in y['tiles'])
+        check(not (shows and re.search(r'No games on', y['text'])), t + ' item 3 %d: "No games on" never sits beside a tile with that day\'s game' % w)
+        page.click('[data-tab=today] .dr .tab:has-text("Today")')
+        settle(page)
+    page.set_viewport_size({'width': 390, 'height': 844})
+    # item 4: unplaced shots: one quiet footnote under the chart, only when more than zero
+    go(page, '#game/nba/401909952/shots')
+    page.wait_for_selector('[data-child] .shc')
+    sc = page.evaluate("""(() => { const f = document.querySelector('[data-child] .shc'); const n = f.querySelector('.shc-fn');
+      return { key: f.querySelector('.shc-key').textContent, fn: n ? n.textContent : null, after: n ? !!(n.compareDocumentPosition(f.querySelector('.shc-svg')) & Node.DOCUMENT_POSITION_PRECEDING) : null }; })()""")
+    check('location' not in sc['key'], t + ' item 4: the legend says nothing about unplaced shots (%s)' % sc['key'])
+    check(sc['fn'] is None or (re.match(r'^\d+ shots? had no court location$', sc['fn']) and not sc['fn'].startswith('0 ') and sc['after']), t + ' item 4: footnote wording and place (%s)' % sc)
+    html_fn = page.evaluate("""(async () => { const ui = await import('/rivl/app/ui/components/index.js'); const { render } = await import('/rivl/app/core/html.js'); const d = document.createElement('div');
+      render(ui.shotChart({ shots: [], team: null, unplaced: 0 }), d); const z = d.querySelector('.shc-fn'); render(ui.shotChart({ shots: [], team: null, unplaced: 69 }), d); return [!!z, (d.querySelector('.shc-fn') || {}).textContent || null]; })()""")
+    check(html_fn == [False, '69 shots had no court location'], t + ' item 4: no footnote at 0, "69 shots had no court location" at 69 (%s)' % html_fn)
+    # item 5: the season series line sits under the meetings list, not as the heading
+    go(page, '#game/nba/401909952/meetings')
+    page.wait_for_selector('[data-child] .h2-g')
+    pos = page.evaluate("""(() => { const s = document.querySelector('[data-child] .h2-series'); if (!s) return 'none'; const g = [...document.querySelectorAll('[data-child] .h2 .h2-g')].pop();
+      return !!(g.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING); })()""")
+    check(pos in ('none', True), t + ' item 5: the season series line comes after the meetings (%s)' % pos)
+    page.evaluate("""(async () => { const ui = await import('/rivl/app/ui/components/index.js'); const { render } = await import('/rivl/app/core/html.js'); const d = document.createElement('div'); d.id = 'h2t'; document.body.appendChild(d);
+      const T = (s) => ({ id: s, short: s, abbr: s, name: s, color: '#123456' }); const g = { id: '1', href: '#', dayText: 'Dec 1', away: T('MEM'), home: T('LAL'), awayScore: 110, homeScore: 100, winner: 'away' };
+      render(ui.h2h({ away: T('MEM'), home: T('LAL'), awayWins: 1, homeWins: 0, games: [g], upcoming: [], series: 'Season series: MEM leads 1-0' }), d); })()""")
+    page.wait_for_timeout(100)
+    order = page.evaluate("[...document.querySelectorAll('#h2t .h2-g, #h2t .h2-series')].map(e => e.className.split(' ')[0])")
+    check(order == ['h2-g', 'h2-series'], t + ' item 5: meetings first, then the season series line (%s)' % order)
+    page.evaluate("document.getElementById('h2t').remove()")
+    # item 9: one long word ("Mercyhurst") steps down to 13 before any cut at 360
+    page.set_viewport_size({'width': 360, 'height': 780})
+    go(page, '#today')
+    page.wait_for_selector('[data-tab=today] .lc .mr')
+    fit = page.evaluate("""(async () => { const ui = await import('/rivl/app/ui/components/index.js'); const { render } = await import('/rivl/app/core/html.js'); const { fitWords } = await import('/rivl/app/ui/fit.js');
+      const host = document.querySelector('[data-tab=today] .lc'); const d = document.createElement('div'); d.id = 'fitt'; host.appendChild(d);
+      const T = (id, short) => ({ id, short, name: short, abbr: short.slice(0, 4).toUpperCase(), gender: 'Women', record: '4-5', league: 'ncaaw' });
+      const out = []; for (const nm of ['Mercyhurst', 'Northwestern', 'Duke']) {
+        render(ui.matchRow({ id: 'x', league: 'ncaaw', status: 'final', isFinal: true, statusText: 'Final', away: Object.assign(T('1', nm), { score: 70 }), home: Object.assign(T('2', 'Tennessee'), { score: 68 }), href: '#' }), d);
+        fitWords(d); const n = d.querySelector('.mr-n'); out.push({ nm, size: getComputedStyle(n).fontSize, cut: n.scrollWidth > n.clientWidth + 1 }); }
+      d.remove(); return out; })()""")
+    merc = fit[0]
+    print('fit', fit) if os.environ.get('RV_DEBUG') else None
+    check(all(not x['cut'] for x in fit if x['size'] == '15px'), t + ' item 9: no name is cut at 15 at 360; a long word steps down first (%s)' % fit)
+    check(fit[1]['size'] == '13px', t + ' item 9: "Northwestern" steps down to 13 at 360 (%s)' % fit[1])
+    check(fit[2]['size'] == '15px', t + ' item 9: a short name keeps 15 (%s)' % fit[2])
+    check(all(x['size'] in ('15px', '13px') for x in fit), t + ' item 9: only one step down (%s)' % fit)
+    page.set_viewport_size({'width': 390, 'height': 844})
+    # (b) Leaders while loading: card titles are words, never "pts"
+    page.evaluate("(() => { window.__lw = RV.leaders; RV.leaders = () => new Promise(() => {}); return 1; })()")
+    go(page, '#stats/ncaaw')
+    page.click('[data-tab=stats] [role=tab]:has-text("Leaders")')
+    page.wait_for_timeout(400)
+    titles = page.evaluate("[...document.querySelectorAll('[data-tab=stats] .card .card-t')].map(e => e.textContent.trim())")
+    check(titles[:3] == ['Points', 'Rebounds', 'Assists'], t + ' (b) loading leader cards say Points, Rebounds, Assists (%s)' % titles)
+    page.evaluate("RV.leaders = window.__lw")
+    # (c) Top players read each player's own season line (RV.player, as the player page and Search do)
+    page.evaluate("""(() => { window.__pv = RV.player; RV.player = async (lk, id) => { const v = await window.__pv(lk, id); const f = 10 + (+id % 97) / 10;
+      return Object.assign({}, v, { seasonAverages: { season: '2026-27', stats: [{ key: 'gp', value: 10, text: '10' }, { key: 'pts', value: f, text: f.toFixed(1) }] } }); }; return 1; })()""")
+    go(page, '#team/ncaam/150')
+    page.wait_for_selector('[data-child] .tp-b', timeout=10000)
+    page.wait_for_timeout(1500)
+    tp = page.evaluate("""(() => { const c = [...document.querySelectorAll('[data-child] .tp')].find(x => /Points/.test(x.textContent)); if (!c) return null;
+      return [c.querySelector('.tp-b')].concat([...c.querySelectorAll('.tp-row')]).map(a => [a.getAttribute('href'), (a.querySelector('.tp-v, .tp-row-v') || {}).textContent]); })()""")
+    page.evaluate("RV.player = window.__pv")
+    bad = [x for x in (tp or []) if not x[0] or x[1] != '%.1f' % (10 + (int(x[0].rsplit('/', 1)[1]) % 97) / 10)]
+    check(tp and not bad, t + ' (c) Top players show each player\'s own season line (%s)' % (bad or tp))
+    # (d) college teams are named by school in and around a game, as in the rows: "UConn", "Women" on the small line
+    sn = page.evaluate("""(async () => { const ui = await import('/rivl/app/ui/components/index.js'); const { render } = await import('/rivl/app/core/html.js');
+      const uc = { id: '41', league: 'ncaaw', gender: 'Women', name: 'UConn Huskies', short: 'Huskies', nickname: 'Huskies', location: 'UConn', displayName: 'Huskies Women', abbr: 'CONN', record: '9-0', color: '#000e2f' };
+      const md = { id: '120', league: 'ncaaw', gender: 'Women', name: 'Maryland Terrapins', short: 'Terrapins', location: 'Maryland', displayName: 'Terrapins Women', abbr: 'MD', record: '8-1', color: '#e03a3e' };
+      const row = { short: 'Maryland', nickname: 'Terrapins', location: 'Maryland', gender: 'Women', name: 'Maryland Terrapins' }; const lal = { short: 'Lakers', nickname: 'Lakers', location: 'Los Angeles', name: 'Los Angeles Lakers' };
+      const d = document.createElement('div'); document.body.appendChild(d);
+      const g = { id: '1', league: 'ncaaw', status: 'final', isFinal: true, statusText: 'Final', away: Object.assign({}, uc, { score: 80 }), home: Object.assign({}, md, { score: 70 }) };
+      render(ui.matchHeader({ game: g, sections: [], selected: null, back: () => {}, onPick: () => {} }), d);
+      const head = [...d.querySelectorAll('.mh-name')].map(e => e.textContent.trim()), sub = [...d.querySelectorAll('.mh-rec')].map(e => e.textContent.trim());
+      d.remove(); return { names: [ui.shortName(uc), ui.shortName(md), ui.shortName(row), ui.shortName(lal)], head, sub }; })()""")
+    check(sn['names'] == ['UConn', 'Maryland', 'Maryland', 'Lakers'], t + ' (d) one shared name: UConn, Maryland, never the mascot; pro teams keep the nickname (%s)' % sn['names'])
+    check(sn['head'] == ['UConn', 'Maryland'] and all(x.startswith('Women') for x in sn['sub']), t + ' (d) the game header says UConn and Maryland with Women under (%s)' % sn)
+#R3MORE
+    errors_clear(log, t)
+    ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        if os.environ.get('RV_ONLY'):
+            globals()[os.environ['RV_ONLY']](b)
+            b.close(); srv.shutdown(); print('FAILED %d' % len(fails) if fails else 'all passed'); sys.exit(1 if fails else 0)
         for motion in ['no-preference', 'reduce']:
             deep_links(b, motion)
             flows(b, motion)
@@ -2049,6 +2171,7 @@ def main():
         off_season(b)
         last5_fit(b)
         player_ranks_news(b)
+        r3_data(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

@@ -207,6 +207,13 @@ function unrivaledForms(u) {
   });
   return out;
 }
+/* the months each league plays (regular season and playoffs, in the basketball day's month): outside them an empty table
+   is the off season; inside them it is a feed that failed or a season not started (r3 item 1) */
+const SEASON_MONTHS = { nba: [10, 11, 12, 1, 2, 3, 4, 5, 6], wnba: [5, 6, 7, 8, 9, 10], ncaam: [11, 12, 1, 2, 3, 4], ncaaw: [11, 12, 1, 2, 3, 4], unrivaled: [1, 2, 3] };
+export function inSeason(lk, now) {
+  const months = SEASON_MONTHS[lk]; if (!months) return true;
+  const d = new Date(now == null ? Date.now() : now); return months.includes(d.getUTCMonth() + 1);
+}
 function standingsModel(answer, opts) {
   opts = opts || {}; const missing = {};
   const views = (v) => ['short', 'full', 'form'].map((k) => ({ key: k, label: k[0].toUpperCase() + k.slice(1), selected: k === (v || 'short') }));
@@ -227,7 +234,7 @@ function standingsModel(answer, opts) {
     return Object.assign(base, { groups: [{ id: 'unrivaled', name: 'Unrivaled', followed: rows.some((r) => r.followed), rows }], clubs: [], groupList: [], empty: !rows.length, error: u.error || null, missing });
   }
   const s = answer;
-  if (!s || !s.league) return { league: null, groups: [], groupList: [], views: views(opts.view), legend: [], rankings: { polls: [], ap: null, coaches: null }, empty: true, error: (s && s.error) || null, missing: { all: 'No standings answer.' } };
+  if (!s || !s.league) return { league: null, groups: [], groupList: [], views: views(opts.view), legend: [], rankings: { polls: [], ap: null, coaches: null }, empty: true, error: (s && s.error) || null, feedError: true, offSeason: false, emptyText: 'Standings did not load', missing: { all: 'No standings answer.' } };
   const lk = s.league; const college = lk === 'ncaam' || lk === 'ncaaw';
   const groups = (s.groups || []).map((g) => {
     const rows = (g.rows || []).map((r) => standingRowModel(r, lk, opts, g.name)).sort((a, b) => (a.rank || 99) - (b.rank || 99));
@@ -255,6 +262,10 @@ function standingsModel(answer, opts) {
     groups, groupList: (s.groupList || []).map((g) => ({ id: g.id, name: g.name, followed: !!g.followed, selected: g.id === s.selectedGroup })),
     legend, rankings: { polls: [ap, coaches].filter(Boolean), ap, coaches }, clubs: [],
     updatedText: s.updatedAt ? s.updatedAt.text : null, empty: !groups.length, error: s.error || null, missing,
+    /* an empty table says why: a feed that did not answer ("Standings did not load", with Try again), the off season (only
+       when the league is really out of season: never the NBA in December), or a season with no table yet */
+    feedError: !groups.length && !!s.error, offSeason: !groups.length && !s.error && !inSeason(lk, opts.now),
+    emptyText: groups.length ? null : s.error ? 'Standings did not load' : !inSeason(lk, opts.now) ? 'No standings in the off season' : 'No standings yet',
   };
 }
 

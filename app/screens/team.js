@@ -43,10 +43,20 @@ function formItems(m) {
 }
 const resultOf = (g) => (g.isFinal && g.won != null ? (g.won ? 'W' : 'L') : null);
 
+/* r3 (c): Top players read the same season line as the player page and Search (RV.player's seasonAverages, the freshest);
+   the roster's numbers stand in only until that answer is in, or when it has none */
+function freshStat(lk, r, k) {
+  if (!r.player || !r.player.id) return null;
+  const q = query('player', lk, String(r.player.id));
+  const st = q.data && q.data.seasonAverages ? (q.data.seasonAverages.stats || []).find((x) => x.key === k) : null;
+  return st && st.value != null && isFinite(+st.value) ? { value: +st.value, text: st.text || String(st.value) } : null;
+}
 function topCards(m) {
-  const team = m.header.team;
+  const team = m.header.team; const lk = team.league;
   const by = (k, label) => {
     const rows = m.roster.filter((r) => num(r.stats[k]) != null && (num(r.stats.gp) == null || num(r.stats.gp) > 0))
+      .sort((a, b) => num(b.stats[k]) - num(a.stats[k])).slice(0, 3)
+      .map((r) => { const f = freshStat(lk, r, k); return f ? Object.assign({}, r, { stats: Object.assign({}, r.stats, { [k]: f.text }), fresh: f.value }) : r; })
       .sort((a, b) => num(b.stats[k]) - num(a.stats[k]));
     if (!rows.length) {
       const l = m.leaders.find((x) => x.key === k);
