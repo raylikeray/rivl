@@ -36,7 +36,7 @@
     --t-top: 1.375rem;                            /* 22  top players value */
     --t-topname: 1.125rem;                        /* 18  top players last name */
     --w-reg: 400; --w-med: 500; --w-semi: 600; --w-bold: 700; --w-heavy: 800;
-    --track-large: 0.01em; --track-0: 0; --track-caps: 0.02em;
+    --track-large: 0.01em; --track-0: 0; --track-caps: 0.02em; --track-tight: -0.03em;
 
     /* Space */
     --s0: 0;

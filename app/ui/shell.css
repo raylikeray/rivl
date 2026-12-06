@@ -237,6 +237,7 @@ html[data-pager] main > section:not([hidden]) { overflow-x: clip; }
 .lc--one .mr-n { font-size: var(--t-mr); line-height: var(--lh-mr); font-weight: var(--w-semi); }
 .lc--one .mr-n.is-small { font-size: var(--t-mr-1); line-height: var(--lh-mr-1); }
 .lc--one .mr-n.is-xsmall { font-size: var(--t-mr-2); line-height: var(--lh-mr-2); }
+.lc--one .mr-n.is-tight { letter-spacing: var(--track-tight); }   /* round 5 F: never cut a long word (fit.js) */
 .lc--one .mr-t.is-lost .mr-n { font-weight: var(--w-reg); }
 .lc--one .mr-rank { font-size: var(--t-xs); font-weight: var(--w-semi); }
 .lc--one .mr-rec { font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink2); }

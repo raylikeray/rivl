@@ -2144,10 +2144,12 @@ def r3_data(browser):
       d.remove(); return out; })()""")
     merc = fit[0]
     print('fit', fit) if os.environ.get('RV_DEBUG') else None
-    check(all(not x['cut'] for x in fit if x['size'] == '15px'), t + ' item 9: no name is cut at 15 at 360; a long word steps down first (%s)' % fit)
-    check(fit[1]['size'] == '13px', t + ' item 9: "Northwestern" steps down to 13 at 360 (%s)' % fit[1])
-    check(fit[2]['size'] == '15px', t + ' item 9: a short name keeps 15 (%s)' % fit[2])
-    check(all(x['size'] in ('15px', '13px') for x in fit), t + ' item 9: only one step down (%s)' % fit)
+    # round 5: Games rows are bigger (16 px names at 360, then 15 and 13); the rule stays: a short name keeps full size, one
+    # long word steps down at most twice, and no name is cut
+    check(not any(x['cut'] for x in fit), t + ' item 9: no name is cut at 360; a long word steps down first (%s)' % fit)
+    check(fit[0]['size'] in ('15px', '13px') and fit[1]['size'] == '13px', t + ' item 9: "Mercyhurst" and "Northwestern" step down at 360 (%s)' % fit[:2])
+    check(fit[2]['size'] == '16px', t + ' item 9: a short name keeps the full 16 (%s)' % fit[2])
+    check(all(x['size'] in ('16px', '15px', '13px') for x in fit), t + ' item 9: at most two steps down (%s)' % fit)
     page.set_viewport_size({'width': 390, 'height': 844})
     # (b) Leaders while loading: card titles are words, never "pts"
     page.evaluate("(() => { window.__lw = RV.leaders; RV.leaders = () => new Promise(() => {}); return 1; })()")
