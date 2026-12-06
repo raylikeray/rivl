@@ -3505,10 +3505,10 @@ def r5_games(browser):
         check(lives == sorted(lives, reverse=True), tag + ' live games first in Following')
         check(all(i in m['ids'] for i, _ in m['folRows']), tag + ' followed games still sit in their league below')
         check(m['name'] >= (17 if big else 16) and m['score'] >= (17 if big else 16) and m['rec'] >= 13, tag + ' names %s px, scores %s px, status and ranks %s px' % (m['name'], m['score'], m['rec']))
-        check(m['logo'] >= 20 and m['rowH'] >= 72, tag + ' Sofascore rows: small logos (%s px) beside each stacked name, rows %s px tall' % (m['logo'], m['rowH']))
+        check(m['logo'] >= 20 and m['rowH'] >= 60, tag + ' Sofascore rows (round 5 J, measured): 20 px logos (%s) beside each stacked name, rows 60 px tall (%s)' % (m['logo'], m['rowH']))
         check(not m['cut'], tag + ' no team name is cut %s' % m['cut'])
-        check(m['gap'] >= 16, tag + ' more space between league cards (%d)' % m['gap'])
-        check(all(a >= 18 and b >= 700 and c >= 28 and d >= 52 and e != m['cardBg'] for a, b, c, d, e in m['head']), tag + ' league header: 18 px bold title, 28 px mark, its own band %s' % m['head'])
+        check(m['gap'] >= 12, tag + ' Sofascore space between league cards (%d)' % m['gap'])
+        check(all(a >= 16 and b >= 700 and c >= 28 and d >= 56 and e == m['cardBg'] for a, b, c, d, e in m['head']), tag + ' Sofascore league header (round 5 J): 16 px bold title, 28 px or larger mark, no coloured band, on the white card %s' % m['head'])
         check(len(m['ncaa']) >= 1 and all(a >= 28 and _lum_css(b) > 0.9 for a, b in m['ncaa']), tag + ' the NCAA mark is 28 px on a white disc %s' % m['ncaa'])
         check([p[0] for p in m['pills']] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'] and all(p[1] >= 14 and p[2] >= 36 for p in m['pills']) and m['fit'] == '', tag + ' pills: 14 px text, 36 px tall, no Unrivaled, never shrunk %s' % m['pills'])
         b = m['bar']
@@ -3560,9 +3560,9 @@ def r5_games(browser):
     page = new_page(ctx, log)
     page.goto(BASE + '#today'); settle(page); page.wait_for_timeout(800)
     cb = page.evaluate("""(() => { const hs = [...document.querySelectorAll('[data-tab=today] .lc--one .lc-sh')]; const card = getComputedStyle(document.querySelector('[data-tab=today] .lc--one')).backgroundColor;
-      return hs.slice(0, 6).map((h, i) => { const t = h.querySelector('.lc-st'), n = h.querySelector('.lc-sn').getBoundingClientRect(), r = h.getBoundingClientRect(); const s = getComputedStyle(h);
-        return [t.textContent, +getComputedStyle(t).fontWeight, s.backgroundColor !== card, parseFloat(s.borderTopWidth), n.left > r.left + r.width / 2, parseFloat(getComputedStyle(t).fontSize)]; }); })()""")
-    check(len(cb) >= 2 and all(c[1] >= 700 and c[2] and c[4] and c[5] >= 13 for c in cb) and all(c[3] >= 6 for c in cb[1:2]), '[r5 games busy] conference bands: bold name, its own band, the count on the right, space above %s' % cb)
+      return hs.slice(0, 6).map((h) => { const t = h.querySelector('.lc-st'); const s = getComputedStyle(h);
+        return [t.textContent, s.backgroundColor === 'rgba(0, 0, 0, 0)' || s.backgroundColor === card, getComputedStyle(t).color !== getComputedStyle(document.querySelector('[data-tab=today] .lc-t')).color, !h.querySelector('.lc-sn, .gly'), parseFloat(getComputedStyle(t).fontSize), getComputedStyle(t).textTransform]; }); })()""")
+    check(len(cb) >= 2 and all(c[1] and c[2] and c[3] and c[4] >= 13 and c[5] == 'none' for c in cb), '[r5 games busy] Sofascore section labels (round 5 J): plain grey text, no band, no count or chevron, 13 px or larger %s' % cb)
     errors_clear(log, '[r5 games busy]')
     ctx.close()
 
