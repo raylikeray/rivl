@@ -15,7 +15,8 @@ Add `?fx=1` to the address to answer from RV's fixtures (no network). Add `?hdr=
 | `app.js` | Entry module: applies prefs, maps route names to screen modules, starts the router. |
 | `core/html.js` | The renderer (below). |
 | `core/router.js` | Hash routes (old grammar), tab roots kept alive, scroll per route, Back, retap. |
-| `core/transition.js` | The only caller of `document.startViewTransition`. Never throws. |
+| `core/transition.js` | How navigation moves (round 5): push and pop are a view transition (the page slides in over the list, and back out), bottom tabs draw in the tap's own task and fade, section changes draw at once. The only caller of `document.startViewTransition`. Never throws. |
+| `core/swipe.js` | The pager: in-page tab rows (`data-swipe`) and the Games day row (`data-pager`) follow the finger, both panes side by side, snap on release. |
 | `core/data.js` | View model cache around RV: time to live, one refresh timer, refresh on resume and on finals, shared in-flight requests. |
 | `core/follows.js` | The only writer of follows (`hw:favs`, `hw:v5:players`, `hw:v5:unrfav`), same shapes as the old app. |
 | `core/prefs.js` | Theme (shares `hw:v5:theme`), header option `hdr-a`/`hdr-b`/`hdr-c`, hide scores, clip sharpness, Today league. |
@@ -127,7 +128,7 @@ without loading. Times to live: today 20 s with a live game, else 2 min; a live 
 final or resume); team 30 s live, else 10 min; player 10 min; leaders, standings and recruits 30 min. Only entries the
 visible screen used in its last render are polled. Polling stops while the page is hidden; after more than 60 s away
 everything on screen refreshes. A game seen going from live to final dispatches `rivl:final` (`{league, id, teams}`),
-which expires today, that league's standings and leaders, the teams' pages and the game. A failed refresh keeps the
+which expires today, that league's standings and leaders, the teams' pages and the game. Round 5: a load asked for while a screen is drawn waits until that frame is painted; `later()` is `query()` for answers that can load when idle, one at a time (Stats: other leagues); leaders, standings and Games answers are kept in `localStorage` (`rivl:dc:*`) and shown as stale at the next visit while the fresh answer loads; a finger going down on a link starts that page's load (`core/router.js` onPress, or a screen's own `prefetch(route)`). A failed refresh keeps the
 last good answer (`status: 'stale'`, `error` set). At most 40 answers are kept.
 
 ## Tests
