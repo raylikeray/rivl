@@ -74,9 +74,11 @@ function flowCard(m) {
 
 /* ---------- sections ---------- */
 function summary(m) {
-  return html`${chanceCard(m)}
-    ${m.periods ? ui.card({ title: 'Scoring', flush: true, body: ui.lineScore(m.periods) }) : nothing}
-    ${flowCard(m)}${leadersCard(m)}${highlightsCard(m)}${injuriesCard(m)}${infoCard(m)}`;
+  const scoring = m.periods ? ui.card({ title: 'Scoring', flush: true, body: ui.lineScore(m.periods) }) : nothing;
+  /* live: the chance leads, as FotMob's live match facts; final: the highlights and the box first, the old chance later */
+  return m.isFinal
+    ? html`${highlightsCard(m)}${scoring}${leadersCard(m)}${flowCard(m)}${chanceCard(m)}${injuriesCard(m)}${infoCard(m)}`
+    : html`${chanceCard(m)}${scoring}${flowCard(m)}${leadersCard(m)}${highlightsCard(m)}${injuriesCard(m)}${infoCard(m)}`;
 }
 
 function preview(m) {
@@ -161,6 +163,7 @@ export function view(route, app) {
     : sel === 'plays' ? plays(m, app) : sel === 'shots' ? shots(m, app) : sel === 'stats' ? teamStats(m) : headToHead(m);
   return html`<div class="gp">
     ${ui.matchHeader({ game: h, sections: tabs, selected: sel, back: () => app.back(), note: h.note || h.seriesText,
+      line: m.lastMeetings && m.lastMeetings.summaryText && (m.isLive || m.isFinal) ? m.lastMeetings.summaryText : null,
       onPick: (k) => app.navigate(app.href('game', { league, id, section: k }), { replace: true }) })}
     <h1 class="vh">${h.away.name} at ${h.home.name}</h1>
     <div class="stack">${body}</div>

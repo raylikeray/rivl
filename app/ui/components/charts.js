@@ -53,8 +53,8 @@ export function gameFlow({ flow, away, home }) {
       <path class="gf-h tc" style=${sideStyle(c, 'home')} d=${area(-1)}></path>
       <line class="gf-base" x1="0" x2=${W} y1=${H / 2} y2=${H / 2}></line>
     </svg></div>
-    <div class="gf-side">${logo(home, 'xs')}<span>${home.short}</span><b>${flow.maxLead.home ? '+' + flow.maxLead.home : '0'}</b></div>
     <svg class="gf-x" width="100%" aria-hidden="true">${flow.periodMarks.filter((m) => m.label).map((m) => svg`<text class="gf-xl" x=${(m.x * 100).toFixed(1) + '%'} y="10" text-anchor="middle">${m.label}</text>`)}</svg>
+    <div class="gf-side">${logo(home, 'xs')}<span>${home.short}</span><b>${flow.maxLead.home ? '+' + flow.maxLead.home : '0'}</b></div>
     <figcaption class="gf-foot"><span>${flow.leadChangesText}</span><span>${flow.tiesText}</span></figcaption>
   </figure>`;
 }
