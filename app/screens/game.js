@@ -25,7 +25,7 @@ function tabsFor(m) {
 function chanceCard(m) {
   const w = m.winChance; if (!w) return nothing;
   const h = m.header;
-  const reasons = (w.reasons || []).map((r) => ({ text: r.text, team: r.favors === 'home' ? h.home : r.favors === 'away' ? h.away : null }));
+  const reasons = (w.reasons || []).map((r) => ({ text: r.text, against: !!r.against, team: r.favors === 'home' ? h.home : r.favors === 'away' ? h.away : null }));
   const foot = [w.pregame ? w.pregame.text : null, w.projected ? w.projected.text : null, w.confidenceText].filter(Boolean).join('. ') || null;
   return ui.whoWillWin({ home: h.home, away: h.away, chance: w, title: w.final ? 'Before tip' : 'Who will win?', basis: w.live ? 'Live' : null, reasons, foot });
 }

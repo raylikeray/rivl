@@ -135,9 +135,10 @@ test('game: the header carries the current overall record, the same as Today and
 
 test('game: win chance with percents, favourite, reasons; none for a game without one', () => {
   const w = M.live.winChance;
-  eq(w.awayText, '75%'); eq(w.homeText, '25%'); eq(w.favorite, 'away'); eq(w.headline, 'Lakers 75%'); eq(w.label, 'Live win chance');
+  eq(w.awayText, '77%'); eq(w.homeText, '23%'); eq(w.favorite, 'away'); eq(w.headline, 'Lakers 77%'); eq(w.label, 'Live win chance');
   ok(w.reasons.length >= 1 && w.reasons.every((r) => r.text && (r.favors === null || r.teamShort)), 'reasons');
-  eq(w.pregame.text, 'Before tip: Hawks 54%'); ok(/^Projected Lakers \d+, Hawks \d+$/.test(w.projected.text), w.projected.text);
+  eq(w.pregame.text, 'Before tip: Hawks 54%'); eq(w.projected, null, 'no pregame projected score beside a live chance');
+  ok(/^Projected Thunder \d+, Mavericks \d+$/.test(M.pre.winChance.projected.text), M.pre.winChance.projected.text);
   ok('confidence' in w); ok(M.live.missing.confidence || w.confidence, 'confidence or a reason');
   eq(M.pre.winChance.favorite, 'away'); eq(M.pre.winChance.label, 'Win chance');
   eq(M.noWC.winChance, null); ok(typeof M.noWC.missing.winChance === 'string');
@@ -269,7 +270,42 @@ test('the betting scan catches planted words, and the models drop betting prose'
   const planted = { a: { reasons: [{ text: 'Lakers -3.5 on the spread' }] }, b: { note: 'O/U 221' }, c: { name: 'Spreadbury Line', text: 'Spreadbury Line scores' } };
   const hits = bettingScan(planted); eq(hits.length, 2, hits.join('|'));
   const g = copy(A.live); g.winChanceReasons = [{ key: 'm', favors: 'away', text: 'Lakers are 3.5-point favorites on the line' }, { key: 'x', favors: 'away', text: 'Moneyline -150' }, { key: 'y', favors: 'home', text: 'Hawks play at home.' }];
-  const m = game(g, O); eq(m.winChance.reasons.map((r) => r.text).join('|'), 'Hawks play at home.');
+  const m = game(g, O); eq(m.winChance.reasons.map((r) => r.text).join('|'), 'Projected to win by 7|Hawks play at home.');
+  eq(m.winChance.reasons.map((r) => (r.against ? 'against:' : '') + r.teamShort).join('|'), 'Lakers|against:Hawks');
+});
+
+/* The report that started this: the pregame fixture showed Thunder 58% with two reasons, both for the Mavericks. The win
+   chance's reasons must read the same way as its number: the favourite's first, at most one for the other side, marked. */
+const reasonsAgree = (w) => {
+  if (!w || !w.reasons.length) return null;
+  if (!w.favorite) return w.reasons.every((r) => !r.favors) ? null : 'a reason for a side in an even game';
+  const con = w.reasons.filter((r) => r.favors && r.favors !== w.favorite);
+  if (w.reasons[0].favors && w.reasons[0].favors !== w.favorite) return 'first reason favours ' + w.reasons[0].favors;
+  if (!w.reasons[0].favors && w.reasons.length > 1) return 'a neutral reason before others';
+  if (con.length > 1) return con.length + ' reasons against the favourite';
+  if (con.length && w.reasons[w.reasons.length - 1] !== con[0]) return 'the reason against is not last';
+  if (w.reasons.some((r) => r.against !== !!(r.favors && r.favors !== w.favorite))) return 'against flag wrong';
+  if (w.reasons.some((r) => r.favors && !r.teamShort)) return 'a reason without its team';
+  return null;
+};
+test('game: the reasons agree with the favourite in every fixture game, and on the old answer that showed the opposite', () => {
+  for (const [k, ans] of Object.entries(window.RVFIX.vm.game)) {
+    if (!ans || !ans.header) continue;
+    const w = game(ans, O).winChance; const why = reasonsAgree(w);
+    ok(!why, k + ': ' + why + ' ' + JSON.stringify(w && w.reasons));
+  }
+  const p = game(A.pre, O).winChance;
+  eq(p.favorite, 'away'); eq(p.reasons[0].teamShort, 'Thunder'); ok(p.reasons.some((r) => r.against && r.teamShort === 'Mavericks'), JSON.stringify(p.reasons));
+  /* the answer as the report saw it: 42 to 58 from the older path, both reasons for the home side, no favourite field */
+  const old = copy(A.pre); old.winChance = { homePct: 42, awayPct: 58, unit: 'pct', live: false, source: 'rivl', basis: 'margin', series: null, pregame: { homePct: 42, awayPct: 58 }, projected: { home: 114, away: 116, margin: -2.4 },
+    reasons: [{ key: 'home', favors: 'home', text: 'Dallas Mavericks play at home.' }, { key: 'strength', favors: 'home', text: 'Dallas Mavericks have been the stronger team this season, by about 1 point a game.' }] };
+  old.winChanceReasons = old.winChance.reasons;
+  const o = game(old, O).winChance;
+  eq(o.favorite, 'away'); ok(!reasonsAgree(o), reasonsAgree(o));
+  eq(o.reasons.map((r) => (r.against ? 'against:' : '') + r.teamShort + ': ' + r.text).join('|'), 'Thunder: Projected to win by 2|against:Mavericks: Dallas Mavericks play at home.');
+  /* an even game keeps only reasons for neither side */
+  const even = copy(A.pre); even.winChance = Object.assign({}, even.winChance, { homePct: 50, awayPct: 50, favorite: null, reasons: [{ key: 'even', favors: null, text: 'Even matchup' }] }); even.winChanceReasons = even.winChance.reasons;
+  eq(game(even, O).winChance.reasons.map((r) => r.text).join('|'), 'Even matchup');
 });
 
 test('a model is built once per answer (memo)', () => {

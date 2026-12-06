@@ -103,8 +103,9 @@ export function formChips(results, { label = 'Recent results' } = {}) {
     <span class=${'fc fc--' + r + (i === results.length - 1 ? ' is-last' : '')} aria-hidden="true">${r}</span>`)}</span>`;
 }
 
-/** whoWillWin({home, away, chance:{homePct, awayPct, live}, basis, title, reasons, foot}): FotMob's "Who will win" card,
-    two teams (away left, home right), one bar in the two teams' colours, then the reasons in plain words. Never a line. */
+/** whoWillWin({home, away, chance:{homePct, awayPct, live}, basis, title, reasons:[{text, team, against}], foot}): FotMob's
+    "Who will win" card, two teams (away left, home right), one bar in the two teams' colours, then the reasons in plain
+    words, each led by the team it favours, so one that cuts against the favourite says so. Never a line. */
 export function whoWillWin({ home, away, chance, basis = null, title = 'Who will win?', reasons = [], foot = null }) {
   const c = gameColors(home, away);
   const h = Math.round(chance.homePct), a = Math.round(chance.awayPct);
@@ -113,13 +114,13 @@ export function whoWillWin({ home, away, chance, basis = null, title = 'Who will
     <div class="card-h"><h2 class="card-t">${title}</h2>${basis ? html`<span class="card-aside">${basis}</span>` : nothing}</div>
     <div class="wc-row">
       <span class=${'wc-side' + (a > h ? ' is-fav' : '')}>${logo(away, 'table')}<span class="wc-pct">${a}%</span></span>
-      <span class=${'wc-side wc-side--h' + (h >= a ? ' is-fav' : '')}><span class="wc-pct">${h}%</span>${logo(home, 'table')}</span>
+      <span class=${'wc-side wc-side--h' + (h > a ? ' is-fav' : '')}><span class="wc-pct">${h}%</span>${logo(home, 'table')}</span>
     </div>
     <svg class="wc-bar" aria-hidden="true" width="100%">
       <rect class="wc-a tc" style=${sideStyle(c, 'away')} x="0" y="0" height="100%" width=${a + '%'} rx="3"></rect>
       <rect class="wc-h tc" style=${sideStyle(c, 'home')} x=${a + '%'} y="0" height="100%" width=${h + '%'} rx="3"></rect>
     </svg>
-    ${reasons.length ? html`<ul class="wc-why">${reasons.map((r) => html`<li class="wc-r">${r.team ? logo(r.team, 'xs') : html`<span class="logo logo--xs"></span>`}<span>${r.text}</span></li>`)}</ul>` : nothing}
+    ${reasons.length ? html`<ul class="wc-why">${reasons.map((r) => html`<li class=${'wc-r' + (r.against ? ' is-against' : '')}>${r.team ? logo(r.team, 'xs') : html`<span class="logo logo--xs"></span>`}<span>${r.team ? html`<span class="wc-rt">${r.team.short}:</span> ` : nothing}${r.text}</span></li>`)}</ul>` : nothing}
     ${foot ? html`<p class="wc-foot">${foot}</p>` : nothing}
   </section>`;
 }

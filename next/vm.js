@@ -1400,9 +1400,12 @@ async function game(league, id) {
     const clips = clipIndex(feed, null); ctx.clipGames = clips.games;
     const x = { ctx, hub, fctx, clips, stories, clipsUpdated: feed && feed.updated, fetchedAt: Date.now() }; const vm = shape.game(L, id, d, x);
     /* the forecast behind the win chance, for its reasons, the pregame call and the matchup */
-    if (x.g && fctx && !x.g.tbd) { try { x.forecast = HW.forecast(L, x.g, fctx); const pre = HW.forecast(L, Object.assign({}, x.g, { state: 'pre' }), fctx); const c = chanceFrom(pre); x.pregame = c ? { homePct: c.homePct, awayPct: c.awayPct } : null; } catch (e) { x.forecast = null; x.pregame = null; } }
+    /* ESPN's own number and the summary's line, read once, so the percent, its reasons and the projected score all come
+       from the same forecast */
+    const ex = x.g && typeof HW.forecastExtras === 'function' ? HW.forecastExtras(d, x.g) : undefined;
+    if (x.g && fctx && !x.g.tbd) { try { x.forecast = HW.forecast(L, x.g, fctx, ex); const pre = HW.forecast(L, Object.assign({}, x.g, { state: 'pre' }), fctx, ex); const c = chanceFrom(pre); x.pregame = c ? { homePct: c.homePct, awayPct: c.awayPct } : null; } catch (e) { x.forecast = null; x.pregame = null; } }
     /* the model (HW.winChance) with ESPN's own number folded in from the summary; ESPN's play by play trace stays for the chart */
-    if (x.g && fctx && hasWC()) { const ex = typeof HW.forecastExtras === 'function' ? HW.forecastExtras(d, x.g) : undefined; x.wc = wcModel(L, x.g, fctx, ex);
+    if (x.g && fctx && hasWC()) { x.wc = wcModel(L, x.g, fctx, ex);
       const pre = wcModel(L, Object.assign({}, x.g, { state: 'pre' }), fctx, ex); if (pre) x.pregame = { homePct: pre.homePct, awayPct: pre.awayPct }; }
     return finish(PX.game(vm, L, d, x));
   } catch (e) { return fail('game', { league, id: String(id) }, e); }

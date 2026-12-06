@@ -406,6 +406,8 @@ button.sty { background: none; border: 0; padding: 0; color: inherit; font: inhe
 .wc-why { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s0) var(--pad) var(--pad); margin-top: calc(-1 * var(--s1)); }
 .wc-r { display: flex; align-items: flex-start; gap: var(--s2); font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--ink2); }
 .wc-r .logo { margin-top: var(--s-half); }
+.wc-rt { font-weight: var(--w-semi); color: var(--ink); }
+.wc-r.is-against .wc-rt { color: var(--ink2); }
 .wc-foot { padding: var(--s0) var(--pad) var(--pad); font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink3); }
 .wc-side--h { flex-direction: row; }
 
