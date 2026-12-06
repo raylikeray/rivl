@@ -188,3 +188,23 @@ export function gameColors(home, away) {
 
 /** One side of a gameColors() pair as an inline style: style=${sideStyle(pair, 'home')}. */
 export const sideStyle = (pair, side) => (pair && pair[side]) || '';
+
+/* Round 5, stream Y: the team and player page header glow (profile.css .sh--tc). The team colour glows from the upper
+   left; a second glow on the far side takes the team's alternate when it is a real colour (chroma 0.04 or more) and far
+   enough from the first (SIMILAR); a white, black, grey or near-twin alternate falls back to the team colour itself.
+   Returns the inline style (teamStyle plus --team-2nd-l / -d) and the classes: is-bright for a light identity colour,
+   is-2nd-bright for a light second colour (both are mixed in less), is-mono when the second glow is the team colour. */
+export function headGlow(team) {
+  const c = teamColors(team);
+  if (!c) return null;
+  const a = teamColors(team, { useAlt: true });
+  const own = !(a && chroma(a.light.raw) >= 0.04 && distance(a.light.raw, c.light.raw) >= SIMILAR);
+  const s = own ? c : a;
+  return {
+    style: teamStyle(team) + `--team-2nd-l:${s.light.fill};--team-2nd-d:${s.dark.fill};`,
+    cls: (c.light.inkName === 'black' ? ' is-bright' : '') + (s.light.inkName === 'black' ? ' is-2nd-bright' : '') + (own ? ' is-mono' : ''),
+  };
+}
+
+/** The header's inline style: style=${headGlowStyle(team)} (the no-colour vars when the team has none). */
+export const headGlowStyle = (team) => { const g = team ? headGlow(team) : null; return g ? g.style : teamStyle(null); };

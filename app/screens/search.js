@@ -64,7 +64,8 @@ function wire() {
   S.wired = true;
   document.addEventListener('rivl:route', (e) => {
     const r = e.detail && e.detail.route;
-    if (r && r.tab && (S.typed || S.asked)) { clearTimeout(S.timer); S.typed = ''; S.asked = ''; S.chip = 'all'; }
+    /* round 5 Z: a tab can return to a page it was left on (a league page under Leagues), so a switch of tab clears it too */
+    if (r && (r.tab || e.detail.type === 'tab') && (S.typed || S.asked)) { clearTimeout(S.timer); S.typed = ''; S.asked = ''; S.chip = 'all'; }
   });
 }
 

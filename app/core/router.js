@@ -3,7 +3,8 @@
    Routes keep the old app's grammar, so bookmarks, shared links, push links and the manifest shortcuts keep working:
      #today  (also '', #home, #scores, #daily, #daily/<x>)       Today tab root
      #nba | #wnba | #ncaam | #ncaaw  and  #today/<lk>            Today with that league pill
-     #stats  #stats/<lk>  #standings  #record  #record/<lk>       Stats tab root (#stats/<lk>/<stat>: a full leader list)
+     #stats  #stats/<news|injuries|standings|recruits>  #standings  Leagues tab root (the hub; a section's league picker)
+     #stats/<lk>[/<stat>]  #record[/<lk>]                        moved: #league/<lk>/stats[/<stat>], #league/<lk>/standings
      #following                                                   Following tab root
      #watch                                                       Watch tab root
      #search                                                      Search as a page (in the app it opens as a sheet)
@@ -14,7 +15,7 @@
      #unr  #unr/<club|game|player>/<id>                           Unrivaled
      #settings[/<cat>]
      #compare/<lk>/<id>[/<id2> | /<lk2>:<id2>]  #compare/<id>[/<id2>]  Player compare (round 5, stream Q)
-     #league/<nba|wnba|ncaam|ncaaw>[/<section>]  #league/unrivaled (the hub)  #bracket/<nba|nbacup|ncaam|ncaaw>[/<season>]
+     #league/<nba|wnba|ncaam|ncaaw>[/<section>]  #league/<lk>/stats/<stat> (a full leader list)  #league/unrivaled (the hub)  #bracket/<nba|nbacup|ncaam|ncaaw>[/<season>]
      #teams #players (the old app's pickers: Search)  #watch/<clip> (Watch)
    Anything else lands on Today.
 
@@ -38,7 +39,8 @@ const LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw', 'unrivaled'];
 /* round 5 K: the old News addresses and where each now lives (Following's News tab; Stats' News, Injuries, Recruits) */
 const NEWS_HOME = { '': ['following', { tab: 'news' }], foryou: ['following', { tab: 'news' }], latest: ['stats', { view: 'news' }],
   injuries: ['stats', { view: 'injuries' }], recruiting: ['stats', { view: 'recruits' }] };
-const STATS_VIEWS = ['leaders', 'news', 'injuries', 'recruits'];
+const STATS_VIEWS = ['leaders', 'news', 'injuries', 'recruits', 'standings'];   // #stats/<view>: the Leagues hub picking a league for that section (recruits: high school recruits)
+const moved = (r) => Object.assign(r, { moved: true });
 const FOLLOW_TABS = ['games', 'teams', 'players', 'leagues', 'news'];
 
 /* ---------- grammar ---------- */
@@ -52,10 +54,12 @@ export function parse(hash) {
   if (LEAGUES.includes(h)) return R('today', { league: h });
   if ((m = h.match(/^today\/([a-z]+)$/)) && LEAGUES.includes(m[1])) return R('today', { league: m[1] });
   if (h === 'stats') return R('stats');
-  if ((m = h.match(/^stats\/([a-z]+)$/)) && LEAGUES.includes(m[1])) return R('stats', { league: m[1] });
-  if ((m = h.match(/^stats\/([a-z]+)\/([a-zA-Z]+)$/)) && LEAGUES.includes(m[1])) return R('stats', { league: m[1], cat: m[2] });   // a full leader list
+  /* round 5, stream Z: the Stats tab is now Leagues (a hub of league pages). Its old league addresses move to the league
+     page's sections (the address is rewritten in place); Unrivaled's go to its hub. */
+  if ((m = h.match(/^stats\/([a-z]+)$/)) && LEAGUES.includes(m[1])) return moved(m[1] === 'unrivaled' ? R('unrivaled') : R('league', { league: m[1], section: 'stats' }));
+  if ((m = h.match(/^stats\/([a-z]+)\/([a-zA-Z]+)$/)) && LEAGUES.includes(m[1])) return moved(m[1] === 'unrivaled' ? R('unrivaled') : R('league', { league: m[1], section: 'stats', cat: m[2] }));   // a full leader list
   if (h === 'standings') return R('stats', { view: 'standings' });
-  if ((m = h.match(/^record(?:\/([a-z]+))?$/))) return R('stats', { view: 'record', league: LEAGUES.includes(m[1]) ? m[1] : undefined });
+  if ((m = h.match(/^record(?:\/([a-z]+))?$/))) return m[1] && LEAGUES.includes(m[1]) ? moved(m[1] === 'unrivaled' ? R('unrivaled') : R('league', { league: m[1], section: 'standings' })) : moved(R('stats', { view: 'standings' }));
   if ((m = h.match(/^news(?:\/([a-z]+))?$/))) { const to = NEWS_HOME[m[1] || ''] || NEWS_HOME['']; return Object.assign(R(to[0], to[1]), { moved: true }); }
   if ((m = h.match(/^stats\/([a-z]+)$/)) && STATS_VIEWS.includes(m[1])) return R('stats', { view: m[1] });
   if ((m = h.match(/^following\/([a-z]+)$/)) && FOLLOW_TABS.includes(m[1])) return R('following', { tab: m[1] });
@@ -73,7 +77,7 @@ export function parse(hash) {
   if ((m = h.match(/^compare\/(\d+)(?:\/(\d+))?$/))) return R('compare', { id: m[1], id2: m[2] });
   /* round 5, stream U: league pages and brackets (Unrivaled's league page is its hub) */
   if (h === 'league/unrivaled') return R('unrivaled');
-  if ((m = h.match(/^league\/(nba|wnba|ncaam|ncaaw)(?:\/([a-z]+))?$/))) return R('league', { league: m[1], section: m[2] });
+  if ((m = h.match(/^league\/(nba|wnba|ncaam|ncaaw)(?:\/([a-z]+)(?:\/([a-zA-Z]+))?)?$/))) return R('league', { league: m[1], section: m[2], cat: m[2] === 'stats' ? m[3] : undefined });
   if ((m = h.match(/^bracket\/(nba|nbacup|ncaam|ncaaw)(?:\/(\d{4}))?$/))) return R('bracket', { event: m[1], season: m[2] });
   /* the old app's other addresses (bookmarks, shared links, the design switch carrying the hash across): its team and
      player pickers are Search here, a clip address is Watch, a venue page has no screen of its own (Games) */
@@ -93,6 +97,7 @@ export function ownerTab(route) {
   if (route.tab) return route.name;
   if (route.name === 'article') return 'stats';   // round 5 K: league news lives on Stats
   if (route.name === 'recruit') return 'stats';
+  if (route.name === 'league' || route.name === 'bracket') return 'stats';   // round 5, stream Z: league pages live under Leagues
   return 'today';
 }
 
@@ -104,7 +109,6 @@ export function href(route, params) {
     case 'today': return '#' + (p.league ? p.league : 'today');
     case 'stats':
       if (p.view === 'standings') return '#standings';
-      if (p.view === 'record') return '#' + clean(['record', p.league]);
       if (STATS_VIEWS.includes(p.view)) return '#stats/' + p.view;
       return '#' + clean(['stats', p.league, p.league ? p.cat : null]);
     case 'article': return '#' + clean(['article', p.league, p.id]);
@@ -117,14 +121,14 @@ export function href(route, params) {
     case 'unrivaled': return '#' + clean(['unr', p.kind, p.id]);
     case 'settings': return '#' + clean(['settings', p.cat]);
     case 'compare': return '#' + clean(['compare', p.league, p.id, p.id2 ? (p.league2 && p.league2 !== p.league ? p.league2 + ':' : '') + p.id2 : null]);
-    case 'league': return p.league === 'unrivaled' ? '#unr' : '#' + clean(['league', p.league, p.section]);
+    case 'league': return p.league === 'unrivaled' ? '#unr' : '#' + clean(['league', p.league, p.cat ? 'stats' : p.section, p.cat]);
     case 'bracket': return '#' + clean(['bracket', p.event, p.season]);
     default: return '#today';
   }
 }
 
 /** The same page (ignoring the section), for telling a section change from a new page. */
-const pageKey = (r) => r.name + '|' + JSON.stringify({ ...r.params, section: undefined, player: undefined });
+const pageKey = (r) => r.name + '|' + JSON.stringify({ ...r.params, section: undefined, player: undefined, cat: r.params.cat ? 1 : undefined });   // a full list's category tabs swap in place
 
 /* ---------- the host ---------- */
 

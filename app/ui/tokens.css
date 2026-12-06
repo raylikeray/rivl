@@ -15,8 +15,9 @@
 
 @layer tokens {
   :root {
-    /* Type: the phone's system font (SF Pro on iPhone, Roboto on Samsung), as FotMob. */
-    --font-text: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    /* Type: Barlow (Ray's pick, round 5), loaded from Google Fonts in index.html; the phone's system font is the fallback.
+       Barlow's cap height is about 0.70 of its size (Roboto 0.711), so the measured Sofascore px sizes stay as they are. */
+    --font-text: "Barlow", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --font-num: var(--font-text);
 
     --t-large: 2.125rem;  --lh-large: 2.5625rem;  /* 34 / 41  large page title (News, Search) */
@@ -819,5 +820,29 @@
   }
   [data-theme="dark"] {
     --ls-sel: rgb(255 255 255 / .12); --ls-ink-off: rgb(255 255 255 / .82);
+
+
+/* Round 5, stream Y: the team and player header glow (profile.css .sh--tc). A deep dark base, the team colour glowing
+   from the upper left behind the logo and a softer second glow at the upper right, as Sofascore's team page. Strengths
+   are how much colour goes into the base before the glow fades out; a light identity colour (yellow, gold) goes in less
+   so white text stays at 4.5:1 or more. */
+@layer tokens {
+  :root {
+    --sh-base: #0B0C0F; --sh-lift: #17191E;
+    --sh-p1: 80%; --sh-p1-bright: 34%;
+    --sh-p2: 62%; --sh-p2-bright: 38%; --sh-p2-mono: 46%;
+    --sh-r1: 120% 150%; --sh-at1: 2% 40%;
+    --sh-r2: 75% 115%; --sh-at2: 100% 0%;
+  }
+}
+/* Round 5, stream Z: the Leagues tab (screens/stats.js hub) and the league page (screens/league.js). League colours for
+   the header's dark ombre (each league's own brand colour, mixed into the muted base the team headers use), the hub's
+   league rows, and Sofascore's ranked rows. */
+@layer tokens {
+  :root {
+    --lg-nba: #1D428A; --lg-wnba: #FA4616; --lg-ncaam: #005EB8; --lg-ncaaw: #005EB8;
+    --lg-mix: 62%; --lg-mix-end: 18%;
+    --lz-row: 56px; --lz-n: 20px; --lz-dtd: var(--rt-mid); --lz-out: var(--live);
+    --lh-row: 64px; --lh-mark: 40px; --lh-sub-pad: 56px; --lh-star: 44px;
   }
 }

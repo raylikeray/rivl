@@ -124,10 +124,10 @@ with sync_playwright() as pw:
     go(pg, BASE + '?old=1'); pg.evaluate("localStorage.setItem('rivl:design', 'new')")
     CASES = [('#home', 'today'), ('#scores', 'today'), ('#standings', 'stats'), ('#settings', 'settings'), ('#game/nba/401810077', 'game'),
              ('#team/nba/13', 'team'), ('#player/nba/3945274', 'player'), ('#game/nba/401810077/p/1966', 'game'), ('#teams', 'search'), ('#watch/abc123', 'watch'),
-             ('#record/nba', 'stats'), ('#nba', 'today')]
+             ('#record/nba', 'league'), ('#nba', 'today')]
     for h, want in CASES:
         go(pg, BASE + '?fx=1' + h); app_ready(pg); w = where(pg)
-        ok(w['path'] == '/rivl/app/' and w['search'] == '?fx=1' and w['hash'] == h and w['page'] == want, f"stored 'new': {h} -> app/{w['search']}{w['hash']} on {w['page']} (want {want})")
+        ok(w['path'] == '/rivl/app/' and w['search'] == '?fx=1' and (w['hash'] == h or w['hash'] == {'#record/nba': '#league/nba/standings'}.get(h)) and w['page'] == want, f"stored 'new': {h} -> app/{w['search']}{w['hash']} on {w['page']} (want {want})")
     ctx.close()
     # no flash: while app/ is on its way (held 2.5 s here), the old page is hidden and its app never starts. The old page
     # notes what it looks like after 1 s in sessionStorage (the tab keeps it across the redirect).
