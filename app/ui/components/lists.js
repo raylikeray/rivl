@@ -28,10 +28,11 @@ export function g(name, cls = 'gly') {
 export { leagueMark } from './games.js';
 
 /* ---------- the dropdown pill (FotMob's season and "Overall" pills) ---------- */
-/** menuPill({label, value, options:[{key, label}], onPick}): a native picker dressed as FotMob's pill with a chevron. */
+/** menuPill({label, value, options:[{key, label, short}], onPick}): a native picker dressed as FotMob's pill with a chevron;
+    the pill shows the option's short name when it has one ("ACC"), the list the full one. */
 export function menuPill({ label, value, options, onPick = null }) {
   const cur = options.find((o) => o.key === value) || options[0];
-  return html`<label class="mp"><span class="mp-t">${cur ? cur.label : ''}</span>${glyph('chevronDown', { cls: 'gly gly--s' })}
+  return html`<label class="mp"><span class="mp-t">${cur ? cur.short || cur.label : ''}</span>${glyph('chevronDown', { cls: 'gly gly--s' })}
     <select class="mp-s" aria-label=${label} .value=${value} @change=${(e) => onPick && onPick(e.target.value)}>${options.map((o) => html`
       <option value=${o.key} ?disabled=${o.disabled}>${o.label}</option>`)}</select></label>`;
 }

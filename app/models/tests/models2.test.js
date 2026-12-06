@@ -114,8 +114,9 @@ test('standings: FotMob table with zones, legend, views, form only from real res
   const east = s.groups[0].rows; eq(east.length, 15); eq(east[0].rankText, '1'); eq(east[0].zone, 'playoff'); eq(east[0].gbText, '-'); eq(east[0].pctText, '.783');
   ok(east[5].zoneEnd && east[9].zoneEnd && !east[4].zoneEnd, 'lines under 6th and 10th'); eq(east[6].zoneLabel, 'Play-in'); eq(east[12].zone, 'out');
   ok(east.every((r) => r.form.length === 0 && r.formSource === null), 'B5: no chips worked out from the streak'); ok(s.missing.form);
-  const lal = M.stNbaF.groups.flatMap((g) => g.rows).find((r) => r.team.id === '13'); eq(lal.formSource, 'results'); eq(lal.form.length, Math.min(5, team(A.lakers, O).form.length));
-  eq(lal.form[lal.form.length - 1].letter, team(A.lakers, O).form[0].letter, 'newest last');
+  /* the saved Lakers schedule lists fewer finals than the 22 games played: a cut-short schedule gives no chips (M2) */
+  const lal = M.stNbaF.groups.flatMap((g) => g.rows).find((r) => r.team.id === '13'); eq(lal.formSource, null); eq(lal.formState, 'none'); eq(lal.form.length, 0);
+  ok(team(A.lakers, O).form.length < Math.min(5, lal.w + lal.l), 'the fixture schedule is short');
   ok(east[0].homeText && east[0].awayText && east[0].last10Text && east[0].streakText && east[0].diffText, 'full columns');
 });
 
@@ -389,10 +390,11 @@ test('B5: RV.teamForm gives the last five real results, newest last; no schedule
   ok(fin.length >= 3); eq(f.results.length, fin.length); eq(f.results[f.results.length - 1].gameId, String(fin[fin.length - 1].game.id), 'newest last');
   ok(f.results.every((r) => /^\d+-\d+$/.test(r.score)), 'real scores');
   const none = await RV.teamForm('nba', '20'); eq(none.available, false); eq(none.results.length, 0);
-  /* in the table: answers in hand draw chips, an answer on its way draws the loading state, a failed one nothing */
+  /* in the table: answers in hand draw chips, an answer on its way draws the loading state, a failed one nothing.
+     The saved Lakers schedule is cut short (fewer finals than the 22 games played), so its form is not shown as a short one */
   const forms = { 13: { results: f.results }, 20: { available: false }, 8: { loading: true } };
   const m = standings(A.stNba, Object.assign({ view: 'form', forms }, O)); const rows = m.groups.flatMap((g) => g.rows);
-  const lal = rows.find((r) => r.team.id === '13'); eq(lal.form.map((x) => x.letter).join(''), f.results.map((r) => r.letter).join('')); eq(lal.formState, 'ready');
+  const lal = rows.find((r) => r.team.id === '13'); eq(lal.form.length, 0); eq(lal.formState, 'none', 'a cut-short schedule is not a short form');
   const phi = rows.find((r) => r.team.id === '20'); eq(phi.form.length, 0); eq(phi.formState, 'none');
   const det = rows.find((r) => r.team.id === '8'); eq(det.form.length, 0); eq(det.formState, 'loading');
   eq(m.columns.form.map((c) => c.label).join(), '#,Team,Form');
@@ -476,4 +478,47 @@ test('M9: Unrivaled table from real results: W-L, points for and against a game,
 });
 
 
+/* ---------------------------------------------------------------- audit round 2 (r2-stats) */
+/* ESPN's team schedule as it answers (site.api .../teams/{id}/schedule): competitor score is {value, displayValue},
+   status under competitions[0].status.type, a postponed game is "post" with no score, games to come are "pre" */
+function espnSchedule(teamId, finals, extra = []) {
+  const ev = (i, st, us, them, home) => {
+    const side = (id, sc, ha) => Object.assign({ homeAway: ha, team: { id, abbreviation: 'T' + id, displayName: 'Team ' + id, shortDisplayName: 'T' + id } }, sc == null ? {} : { score: { value: sc, displayValue: String(sc) }, winner: false });
+    return { id: '9' + teamId + String(i).padStart(3, '0'), date: new Date(Date.UTC(2026, 9, 21 + i, 0, 30)).toISOString().replace(/:00\.000Z$/, 'Z'), season: { year: 2027, type: 2 },
+      competitions: [{ status: { type: st }, competitors: home ? [side(teamId, us, 'home'), side('99', them, 'away')] : [side('99', them, 'home'), side(teamId, us, 'away')] }] };
+  };
+  const FINAL = { state: 'post', completed: true, name: 'STATUS_FINAL', shortDetail: 'Final' };
+  const evs = finals.map((w, i) => ev(i, FINAL, w === 'W' ? 110 + i : 95, w === 'W' ? 100 : 101 + i, i % 2 === 0));
+  extra.forEach((x, j) => evs.push(ev(finals.length + j, x === 'postponed' ? { state: 'post', completed: false, name: 'STATUS_POSTPONED', shortDetail: 'Postponed' } : { state: 'pre', completed: false, name: 'STATUS_SCHEDULED', shortDetail: 'Sat' }, null, null, true)));
+  return { team: { id: teamId, recordSummary: '' }, events: evs.reverse() };   // ESPN lists oldest first; reversed here so the order is not trusted
+}
+async function liveTeamForm(lk, id, answer) {
+  const HW = window.HW; const was = HW.jSoft;
+  HW.jSoft = async (url, ttl) => (/\/teams\/[^/]+\/schedule/.test(url) ? (typeof answer === 'function' ? answer() : answer) : was(url, ttl));
+  await RV.useFixtures(false);
+  try { return await RV.teamForm(lk, id); } finally { HW.jSoft = was; await RV.useFixtures(true); }
+}
+test('M2: RV.teamForm reads ESPN\'s real team schedule shape: five newest finals, newest last, postponed and future games left out', async () => {
+  const f = await liveTeamForm('nba', '13', espnSchedule('13', ['W', 'L', 'W', 'W', 'L', 'W', 'L'], ['postponed', 'pre', 'pre']));
+  eq(f.available, true); eq(f.results.length, 5); eq(f.results.map((r) => r.letter).join(''), 'WWLWL', 'the last five, oldest first');
+  ok(f.results.every((r) => /^\d+-\d+$/.test(r.score)), 'scores from {value, displayValue}');
+  const duke = await liveTeamForm('ncaam', '150', espnSchedule('150', ['W', 'W', 'L']));
+  eq(duke.results.map((r) => r.letter).join(''), 'WWL', 'fewer than five when fewer were played');
+  const fail = await liveTeamForm('nba', '2', null);
+  eq(fail.available, false); ok(fail.error, 'a schedule that did not answer is an error, not an empty form');
+});
+test('M2: the table shows exactly five for a team that has played five, fewer only if fewer were played; a short schedule is "none"', () => {
+  const five = (n) => ({ available: true, results: Array.from({ length: n }, (_, i) => ({ letter: i % 2 ? 'L' : 'W', won: !(i % 2), score: '1-0' })) });
+  const rows0 = standings(A.stNba, Object.assign({ view: 'form' }, O)).groups.flatMap((g) => g.rows);
+  const [a, b] = rows0.filter((r) => r.w + r.l >= 5).map((r) => r.team.id);
+  const fm = { [a]: five(9), [b]: five(3) }; const m = standings(A.stNba, Object.assign({ view: 'form', forms: fm, formsKey: JSON.stringify(fm) }, O)); const rows = m.groups.flatMap((g) => g.rows);
+  const ra = rows.find((r) => r.team.id === a); eq(ra.form.length, 5); eq(ra.formState, 'ready');
+  const rb = rows.find((r) => r.team.id === b); eq(rb.form.length, 0); eq(rb.formState, 'none');
+  /* a team that has played two games shows two */
+  const st = copy(A.stNba); const g0 = st.groups[0].rows[0]; g0.wins = 1; g0.losses = 1;
+  const m2 = standings(st, Object.assign({ view: 'form', forms: { [g0.team.id]: five(2) } }, O));
+  const r2 = m2.groups.flatMap((g) => g.rows).find((r) => r.team.id === String(g0.team.id)); eq(r2.form.length, 2); eq(r2.formState, 'ready');
+});
+
 run();
+

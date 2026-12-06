@@ -149,8 +149,10 @@ const COLUMNS = {
 const cols = (list) => list.map(([key, label]) => ({ key, label }));
 /* Form: each team's last five real results, newest last (FotMob's order: the newest chip at the right, underlined).
    opts.forms is {teamId: RV.teamForm answer, or ['W', 'L', ...] oldest first}; opts.teams (RV.team answers) also works.
-   A team whose results are not in hand has no chips (formState 'loading' while asked, 'none' when the schedule did not
-   answer): nothing is ever worked out from the streak. */
+   Exactly five chips for a team that has played five or more, fewer only when fewer were played (the standings row's
+   wins plus losses). formState: 'ready' (chips, or none because no game was played), 'loading' while asked, 'none' when
+   the schedule did not answer or answered with fewer finished games than the team has played (a schedule cut short is
+   not shown as a short form). Nothing is ever worked out from the streak. */
 function formOf(teamId, row, opts) {
   let list = null; let state = 'none';
   const f = opts.forms ? opts.forms[teamId] : undefined;
@@ -161,8 +163,10 @@ function formOf(teamId, row, opts) {
     const t = [].concat(opts.teams).find((x) => x && String(x.id) === String(teamId));
     if (t && t.schedule) list = t.schedule.filter((s) => s.result && s.game && s.game.status === 'final').sort((x, y) => Date.parse((x.game.start || {}).iso || 0) - Date.parse((y.game.start || {}).iso || 0)).map((s) => ({ letter: s.result.won ? 'W' : 'L', won: !!s.result.won }));
   }
-  if (list) { const form = list.slice(-5); return { form, known: form.length, source: 'results', state: 'ready' }; }
-  return { form: [], known: 0, source: null, state };
+  const played = row && isNum(row.wins) && isNum(row.losses) ? row.wins + row.losses : null;
+  if (list && played != null && list.length < Math.min(5, played)) return { form: [], known: 0, source: null, state: 'none', played };
+  if (list) { const form = list.slice(-5); return { form, known: form.length, source: 'results', state: 'ready', played }; }
+  return { form: [], known: 0, source: null, state, played };
 }
 const gbText = (v) => (v == null ? null : v === '0' || v === 0 || v === '-' ? '-' : String(v));
 function standingRowModel(r, lk, opts, group) {
@@ -176,7 +180,7 @@ function standingRowModel(r, lk, opts, group) {
     diffText: isNum(r.margin) ? (r.margin > 0 ? '+' : r.margin < 0 ? '-' : '') + Math.abs(r.margin).toFixed(1) : null,
     pfText: oneDec(r.pointsFor), paText: oneDec(r.pointsAgainst), group: group || null,
     seedText: isNum(r.seed) ? String(r.seed) : null, zone: r.zone || null, zoneLabel: r.zone ? ZONE_LABEL[r.zone] || null : null, zoneEnd: false,
-    clinchText: r.clinch ? r.clinch.label || null : null, form: f.form, formKnown: f.known, formSource: f.source, formState: f.state,
+    clinchText: r.clinch ? r.clinch.label || null : null, form: f.form, formKnown: f.known, formSource: f.source, formState: f.state, played: f.played,
     overallText: isNum(r.wins) && isNum(r.losses) ? r.wins + '-' + r.losses : null,
   };
 }

@@ -176,9 +176,12 @@ function formsFor(lk, ids) {
 }
 const idsOf = (groups) => groups.flatMap((g) => (g.rows || []).map((r) => r.team && r.team.id).filter(Boolean));
 
-function tableCard(m, g, { lk, legend = true, title = null }) {
-  return ui.card({ title: title || g.name, mark: ui.leagueMark(lk), aside: m.seasonText ? shortSeason(m.seasonText) : null, flush: true,
-    body: html`${ui.standings({ rows: g.rows, view: S.view, columns: m.columns[S.view], caption: g.name })}${legend && m.legend.length && S.view !== 'form' ? ui.legend(m.legend) : nothing}` });
+function tableCard(m, g, { lk, legend = true, title = null, aside = null }) {
+  /* Form whose every schedule failed: one plain line instead of a column of "Not available" */
+  const noForm = S.view === 'form' && g.rows.length && g.rows.every((r) => r.formState === 'none');
+  return ui.card({ title: title || g.name, mark: ui.leagueMark(lk), aside: aside || (m.seasonText ? shortSeason(m.seasonText) : null), flush: true,
+    body: noForm ? ui.empty('Form not available')
+      : html`${ui.standings({ rows: g.rows, view: S.view, columns: m.columns[S.view], caption: g.name })}${legend && m.legend.length && S.view !== 'form' ? ui.legend(m.legend) : nothing}` });
 }
 
 function standingsLeague(lk, app, { compact = false } = {}) {
@@ -215,7 +218,7 @@ function standingsLeague(lk, app, { compact = false } = {}) {
     const shown = gsel === 'all' ? m.groups : m.groups.filter((g) => g.id === gsel);
     return html`${ui.choicePills(pills, sel, (k) => { S.college[lk] = k; app.update(); }, 'Table')}
       ${ui.toolRow(ui.segmented({ items: VIEWS, selected: S.view, label: 'Table view', onPick: (v) => { S.view = v; app.update(); } }),
-        ui.menuPill({ label: 'Conference', value: gsel, options: [...(S.view === 'form' ? [] : [{ key: 'all', label: 'All conferences' }]), ...m.groups.map((g) => ({ key: g.id, label: g.name }))],
+        ui.menuPill({ label: 'Conference', value: gsel, options: [...(S.view === 'form' ? [] : [{ key: 'all', label: 'All conferences', short: 'All' }]), ...m.groups.map((g) => ({ key: g.id, label: g.name, short: g.abbr || null }))],
           onPick: (v) => { S.group[lk] = v; app.update(); } }))}
       ${shown.filter((g) => g.rows.length).map((g) => key(g.id, tableCard(m, g, { lk })))}`;
   }

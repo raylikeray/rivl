@@ -738,6 +738,13 @@ def games_screens(browser, motion):
         errors_clear(log, t)
         ctx.close()
 
+# test only: RV.teamForm answering the way ESPN's team schedule does (eight finals), except the 76ers (schedule failed)
+# and the Hawks (three finals though they have played more)
+FORM_STUB = r"""(() => { RV.teamForm = async (lk, id) => { await new Promise(r => setTimeout(r, 700));
+  if (id === '20') return { league: lk, teamId: id, results: [], available: false, empty: true, error: { code: 'feed', message: 'The team schedule did not answer.' } };
+  const n = id === '1' ? 3 : 8;
+  return { league: lk, teamId: id, available: true, empty: false, error: null, results: Array.from({ length: n }, (_, i) => ({ gameId: id + '-' + i, letter: (i + +id) % 3 ? 'W' : 'L', won: !!((i + +id) % 3), score: '100-90' })) }; }; return 1; })()"""
+
 
 def stats_fixes(browser, motion):
     """Audit round 1, Stats: Form from real results (B5), poll records (B9), conference order (M11), recruits (M13),
@@ -749,19 +756,41 @@ def stats_fixes(browser, motion):
         log = []
         page = new_page(ctx, log)
         t = '%s [%s]' % (tag, theme)
-        # B5: Form chips are the team's real last results, newest last; a team without results shows none
+        # M2 (round 2): Form, with RV.teamForm answering as ESPN's schedule would: exactly five chips for a team with five or
+        # more finals, "Not available" for a schedule that failed or lists fewer finals than the team has played, grey
+        # chips while asked, and the segmented control keeps its width beside the conference pill (minor 22)
         page.goto(BASE + '#stats/nba')
         settle(page)
+        page.evaluate(FORM_STUB)
         page.click('[data-tab=stats] [role=tab]:has-text("Standings")')
         settle(page)
         page.click('[data-tab=stats] .seg-i:has-text("Form")')
+        page.wait_for_timeout(120)
+        check(page.locator('[data-tab=stats] .fc--wait').count() >= 5, t + ' M2 grey chips while the results load')
         page.wait_for_function("document.querySelectorAll('[data-tab=stats] .fc--wait').length === 0", timeout=8000)
-        want = page.evaluate("RV.teamForm('nba', '13').then(f => f.results.map(r => r.letter).join(''))")
-        got = page.evaluate("""(() => { const a = [...document.querySelectorAll('[data-tab=stats] .st tbody tr')].find(tr => /Lakers/.test(tr.textContent));
-          return a ? [...a.querySelectorAll('.fc')].map(c => c.textContent.trim()).join('') : null; })()""")
-        check(want and got == want, '%s B5 Lakers form is the schedule\'s last results, newest last (%s vs %s)' % (t, got, want))
-        none = page.evaluate("""(() => { const a = [...document.querySelectorAll('[data-tab=stats] .st tbody tr')].find(tr => /76ers/.test(tr.textContent)); return a ? a.querySelectorAll('.fc').length : -1; })()""")
-        check(none == 0, '%s B5 a team without saved results shows no chips (%s)' % (t, none))
+        cells = page.evaluate("""[...document.querySelectorAll('[data-tab=stats] .st tbody tr')].map(tr => [tr.querySelector('.st-name').textContent.trim(), tr.querySelectorAll('.fc').length, (tr.querySelector('.fc-none') || {}).textContent || ''])""")
+        by = {c[0]: c for c in cells}
+        check(by.get('76ers', [0, -1, ''])[1:] == [0, 'Not available'], '%s M2 a schedule that failed says Not available (%s)' % (t, by.get('76ers')))
+        check(by.get('Hawks', [0, -1, ''])[1:] == [0, 'Not available'], '%s M2 a schedule with fewer finals than games played is not a short form (%s)' % (t, by.get('Hawks')))
+        rest = [c for c in cells if c[0] not in ('76ers', 'Hawks')]
+        check(len(rest) >= 20 and all(c[1] == 5 for c in rest), '%s M2 exactly five chips for every other team (%s)' % (t, [c for c in rest if c[1] != 5][:3]))
+        order = page.evaluate("""(() => { const tr = [...document.querySelectorAll('[data-tab=stats] .st tbody tr')].find(x => /Lakers/.test(x.textContent)); return [...tr.querySelectorAll('.fc')].map(c => c.textContent.trim()).join(''); })()""")
+        want = page.evaluate("RV.teamForm('nba', '13').then(f => f.results.slice(-5).map(r => r.letter).join(''))")
+        check(order == want, '%s M2 chips are the last five, newest last (%s vs %s)' % (t, order, want))
+        # every schedule failing: one plain line on the card
+        page.evaluate("(() => { RV.teamForm = async (lk, id) => ({ league: lk, teamId: id, results: [], available: false, empty: true, error: { code: 'feed', message: 'The team schedule did not answer.' } }); return 1; })()")
+        page.goto(BASE + '#stats/ncaaw')
+        settle(page)
+        page.click('[data-tab=stats] .seg-i:has-text("Form")')
+        page.wait_for_timeout(600)
+        check(page.locator('[data-tab=stats] .card .empty:has-text("Form not available")').count() == 1, t + ' M2 Form not available when every schedule fails')
+        segw = page.evaluate("[...document.querySelectorAll('[data-tab=stats] .tools .seg-i')].map(b => b.getBoundingClientRect().width)")
+        check(segw and min(segw) >= 56, '%s minor 22: Form does not squeeze the segmented control (%s)' % (t, segw))
+        page.goto(BASE + '#stats/nba')
+        settle(page)
+        page.evaluate(FORM_STUB)
+        page.click('[data-tab=stats] .seg-i:has-text("Form")')
+        page.wait_for_function("document.querySelectorAll('[data-tab=stats] .fc--wait').length === 0", timeout=8000)
         head = page.evaluate("(() => { const h = document.querySelector('[data-tab=stats] thead .st-form'); return [h.textContent.trim(), getComputedStyle(h).textTransform]; })()")
         check(head == ['Last 5', 'none'], '%s minor 5: the Form head is not in capitals (%s)' % (t, head))
         # minor 4: digits in full ink, the leader's GB is "-"

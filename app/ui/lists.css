@@ -115,3 +115,16 @@ a.sp-c:active { background: var(--row-hi); }
 .inj--out { color: var(--loss); }
 .ans .card-t { font-size: var(--t-lead); font-weight: var(--w-bold); }
 }
+
+@layer components {
+/* ---------- round 2: standings, leaders and recruits ---------- */
+/* Form: the words that stand in for chips (no game yet, schedule did not answer) */
+.fc-none { font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink3); white-space: nowrap; }
+/* M22: the segmented control keeps its width beside the conference pill; the pill gives way first */
+.tools > .segrow { flex: 1 0 auto; min-width: calc(var(--tap) * 4.5); }
+.tools > .mp { flex: 0 1 auto; min-width: 0; }
+/* M9: a standings row opens its team from anywhere on the row; the name link fills its cell */
+.st tbody tr.is-link { cursor: pointer; }
+.st tbody tr.is-link:active { background: var(--row-hi); }
+.st .st-team a { min-height: var(--row-table); }
+}
