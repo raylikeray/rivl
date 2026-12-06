@@ -475,12 +475,14 @@
 @layer tokens {
   :root, [data-theme="light"] {
     --tb-bg: var(--accent-l); --tb-ink: #FFFFFF; --tb-ink-off: rgb(255 255 255 / .86); --tb-field: #FFFFFF; --tb-field-ink: #5F6470; --tb-mag: #262626;
-    --tb-row: 60px; --tb-field-h: 42px; --tb-field-pad: 14px; --tb-mag-s: 22px; --t-tb: 1.0625rem; --tb-tabs-h: 44px;
+    /* sizes measured from Sofascore's own screens (1080 px wide at 2.77 px per CSS px): a 48 px row, a 32 px field with a
+       20 px magnifier 14 px in, a 22 px Settings gear; the bar 60 px tall, 9 px in from the sides, 20 px icons, 11 px labels */
+    --tb-row: 48px; --tb-field-h: 32px; --tb-field-pad: 14px; --tb-mag-s: 20px; --t-tb: 1rem; --tb-tabs-h: 44px; --tb-gear: 22px; --tb-gap: 12px;
     --bb-bg: #FFFFFF; --bb-line: rgb(0 0 0 / .06); --bb-shadow: 0 6px 22px rgb(0 0 0 / .16); --bb-cap: #E6EEFC; --bb-on: var(--accent-l); --bb-off: #5E5E5E;
-    --bb-h: 64px; --bb-in: 12px; --bb-low: 8px; --bb-r: 32px; --bb-cap-in: 5px; --bb-max: 480px; --bb-ico: 26px; --t-fb: 0.75rem; --lh-fb: 0.875rem; --bb-gap: 3px;
-    --bb-sx: .76; --bb-sy: .8; --bb-ico-dy: 13px; --d-fb: 200ms;
+    --bb-h: 60px; --bb-in: 9px; --bb-low: 8px; --bb-r: 30px; --bb-cap-in: 2px; --bb-max: 480px; --bb-ico: 20px; --t-fb: 0.6875rem; --lh-fb: 0.8125rem; --bb-gap: 4px;
+    --bb-sx: .76; --bb-sy: .8; --bb-ico-dy: 14px; --d-fb: 200ms;
     --bb-bg-w: #1D1D1D; --bb-line-w: rgb(255 255 255 / .12); --bb-cap-w: #2C3A5C; --bb-on-w: #FFFFFF; --bb-off-w: #B0B0B0;
-    --bar-h: 80px;
+    --bar-h: 76px;
   }
   [data-theme="dark"] {
     --tb-bg: #0F1B3D; --tb-ink-off: rgb(255 255 255 / .8); --tb-field: #22305A; --tb-field-ink: #C3CBE0; --tb-mag: #FFFFFF;

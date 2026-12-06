@@ -7,14 +7,14 @@
 /* ---------- 1. top band ---------- */
 .topb { background: var(--tb-bg); color: var(--tb-ink); padding-top: env(safe-area-inset-top); }
 .topb-row { display: flex; align-items: center; gap: var(--s1); height: var(--tb-row); padding: var(--s0) var(--s1) var(--s0) var(--s3); }
-.topb-sf { flex: 1; min-width: var(--s0); display: flex; align-items: center; gap: var(--s2); height: var(--tb-field-h); padding: var(--s0) var(--tb-field-pad);
+.topb-sf { flex: 1; min-width: var(--s0); display: flex; align-items: center; gap: var(--tb-gap); height: var(--tb-field-h); padding: var(--s0) var(--tb-field-pad);
   border-radius: var(--r-round); background: var(--tb-field); color: var(--tb-field-ink); position: relative; }
 .topb-sf::after { content: ""; position: absolute; left: var(--s0); right: var(--s0); top: calc((var(--tb-field-h) - var(--tap)) / 2); bottom: calc((var(--tb-field-h) - var(--tap)) / 2); }
 .topb-sf:active { opacity: var(--press); }
 .topb-mag { flex: none; width: var(--tb-mag-s); height: var(--tb-mag-s); color: var(--tb-mag); }
 .topb-ph { min-width: var(--s0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-tb); line-height: var(--lh-body); }
 .topb .ib { color: var(--tb-ink); }
-.topb .ib .gly { width: var(--ico-top); height: var(--ico-top); }
+.topb .ib .gly { width: var(--tb-gear); height: var(--tb-gear); }
 
 /* Games: the band and the day row stay at the top together (the band carries the safe area, so no gap above it) */
 .games-top { padding-top: var(--s0); }
