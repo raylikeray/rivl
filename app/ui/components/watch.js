@@ -70,7 +70,7 @@ export function storyView({ circle, item, index, count, onClose, onPrev, onNext,
     </div>
     <div class="sv-cap">
       <h2 class="sv-t">${item.title}</h2>
-      ${item.gameHref ? html`<a class="wv-game" href=${item.gameHref} @click=${onClose}>${wglyph('game', 'gly gly--s')}<span>Go to game</span>${wglyph('chevron', 'gly gly--s')}</a>` : nothing}
+      ${item.gameHref ? html`<a class="wv-game" href=${item.gameHref}>${wglyph('game', 'gly gly--s')}<span>Go to game</span>${wglyph('chevron', 'gly gly--s')}</a>` : nothing}
     </div>
   </div>`;
 }

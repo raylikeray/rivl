@@ -1146,6 +1146,110 @@ def game_page(browser):
             ctx.close()
 
 
+# ---------- round 2: shell (overlays and Back, scroll, paint cost, contrast, sizes) ----------
+OVL = "(() => ({ hash: location.hash, page: document.documentElement.dataset.page, open: document.querySelectorAll('.ov, .ly').length, ov: (history.state || {}).ov || null, lyOn: document.documentElement.classList.contains('ly-on') }))()"
+
+
+def overlays_back(browser):
+    """B1: every overlay owns a history entry. Back closes it and nothing else (same page, same address); a second Back
+    leaves the page; closing in the page (Done, X) pops the entry; a link inside an overlay closes it and Back from the
+    new page lands on the page under it; Forward over a closed overlay's entry stays on the page."""
+    tag = '[overlays]'
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE + '#today')
+    settle(page)
+    go(page, '#news')
+    sheet = '[data-tab=news] [aria-label="Filter For you"]'
+    # the filter sheet: Back
+    page.click(sheet)
+    page.wait_for_selector('.ov .sheet')
+    page.go_back()
+    page.wait_for_timeout(450)
+    s = page.evaluate(OVL)
+    check(s['open'] == 0 and s['hash'] == '#news' and s['page'] == 'news', tag + ' Back closes the filter sheet and stays on News: %r' % s)
+    page.go_back()
+    settle(page)
+    check(page.evaluate(OVL)['hash'] == '#today', tag + ' the next Back leaves News')
+    page.go_forward()
+    settle(page)
+    # Done pops the entry: the next Back leaves the page
+    page.click(sheet)
+    page.wait_for_selector('.ov .sheet')
+    page.click('.ov .sheet-done')
+    page.wait_for_timeout(450)
+    check(page.evaluate(OVL)['ov'] is None, tag + ' Done closes the sheet and pops its entry')
+    page.go_forward()
+    page.wait_for_timeout(450)
+    s = page.evaluate(OVL)
+    check(s['open'] == 0 and s['hash'] == '#news' and s['ov'] is None, tag + ' Forward over a closed sheet stays on News: %r' % s)
+    page.go_back()
+    settle(page)
+    check(page.evaluate(OVL)['hash'] == '#today', tag + ' after Done, Back leaves News')
+    # a link in the sheet: the sheet closes, Back from the new page returns to News with no sheet
+    go(page, '#news')
+    page.click(sheet)
+    page.wait_for_selector('.ov .sheet')
+    page.click('.ov .sheet-note a')
+    settle(page)
+    page.wait_for_timeout(300)
+    s = page.evaluate(OVL)
+    check(s['open'] == 0 and s['page'] == 'settings', tag + ' a link in the sheet closes it and opens the page: %r' % s)
+    page.go_back()
+    settle(page)
+    s = page.evaluate(OVL)
+    check(s['open'] == 0 and s['hash'] == '#news', tag + ' Back from that page lands on News, sheet closed: %r' % s)
+    # the story viewer from the Games circles: Back, X, Go to game
+    go(page, '#today')
+    circle = page.locator('[data-tab=today] [aria-label=Stories] > *').first
+    circle.click()
+    page.wait_for_selector('.ly .sv')
+    page.go_back()
+    page.wait_for_timeout(300)
+    s = page.evaluate(OVL)
+    check(s['open'] == 0 and not s['lyOn'] and s['hash'] == '#today', tag + ' Back closes the story viewer and stays on Games: %r' % s)
+    check(page.evaluate("[...document.querySelectorAll('video')].every(v => v.paused)"), tag + ' no clip plays after Back')
+    circle.click()
+    page.wait_for_selector('.ly .sv')
+    page.click('.ly .sv-x')
+    page.wait_for_timeout(300)
+    s = page.evaluate(OVL)
+    check(s['open'] == 0 and s['ov'] is None, tag + ' X closes the story viewer and pops its entry: %r' % s)
+    circle.click()
+    page.wait_for_selector('.ly .sv')
+    if page.locator('.ly .wv-game').count():
+        page.click('.ly .wv-game')
+        settle(page)
+        s = page.evaluate(OVL)
+        check(s['open'] == 0 and s['page'] == 'game', tag + ' Go to game closes the viewer and opens the game: %r' % s)
+        page.go_back()
+        settle(page)
+        s = page.evaluate(OVL)
+        check(s['open'] == 0 and s['hash'] == '#today', tag + ' Back from that game lands on Games: %r' % s)
+    # the story viewer from an article's highlight
+    page.goto(BASE + '#article/nba/12345')
+    settle(page)
+    hl = page.locator('[data-child] button.ce').first
+    if hl.count():
+        hl.click()
+        page.wait_for_selector('.ly .sv')
+        page.go_back()
+        page.wait_for_timeout(300)
+        s = page.evaluate(OVL)
+        check(s['open'] == 0 and s['page'] == 'article', tag + ' Back closes the article highlight and stays on the article: %r' % s)
+    # a route change by any other path closes every overlay (none outlives its page)
+    go(page, '#today')
+    circle = page.locator('[data-tab=today] [aria-label=Stories] > *').first
+    circle.click()
+    page.wait_for_selector('.ly .sv')
+    page.evaluate("location.hash = '#stats'")
+    settle(page)
+    check(page.evaluate(OVL)['open'] == 0, tag + ' a route change closes the story viewer')
+    errors_clear(log, tag)
+    ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -1168,6 +1272,7 @@ def main():
         bottom_bar(b)
         bar_ownership(b)
         game_page(b)
+        overlays_back(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

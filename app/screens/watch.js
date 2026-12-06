@@ -146,7 +146,7 @@ export function openStory(circles, index = 0, { app = null, onClose = null } = {
   const item = () => list[ci].items[ii];
   const finish = () => {
     if (done) return; done = true; cancelAnimationFrame(raf); stop(cur); stop(nxt); cur.removeAttribute('src'); nxt.removeAttribute('src');
-    document.removeEventListener('keydown', onKey); layer.close();
+    document.removeEventListener('keydown', onKey); layer.close();   // pops the viewer's history entry when it closes itself
     if (app) app.update(); if (onClose) onClose(); setTimeout(sync, 0);
   };
   const step = (d) => {
@@ -189,7 +189,7 @@ export function openStory(circles, index = 0, { app = null, onClose = null } = {
   const next = (e) => { if (e.detail === 0) step(1); };
   const onKey = (e) => { if (e.key === 'Escape') finish(); else if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1); };
   const paint = () => ui.storyView({ circle: list[ci], item: item(), index: ii, count: list[ci].items.length, onClose: finish, onPrev: prev, onNext: next, onDown, onUp });
-  const layer = openLayer(paint, { label: 'Stories' });
+  const layer = openLayer(paint, { label: 'Stories', onClose: finish });   // Back and route changes close it through finish too
   function show() {
     const it = item(); markSeen(list[ci].key, it.id);
     layer.update();

@@ -199,6 +199,7 @@ function apply(route, tab, dir) {
 
 async function go(route, dir, uaAnimated) {
   const my = ++st.seq;
+  if (layers.length) closeLayers();
   const prev = st.route;
   const prevKey = prev ? scrollKey(prev, st.curN) : null;
   if (prev) { st.scroll.set(prevKey, window.scrollY); saveScroll(); }
@@ -224,6 +225,25 @@ async function go(route, dir, uaAnimated) {
 
 function onPop(e) {
   const hs = history.state;
+  if (skipPops > 0) {
+    // the pop of an overlay that closed itself: the page under it is already showing
+    skipPops -= 1;
+    if (hs && typeof hs.n === 'number') st.n = hs.n;
+    const q = afterPop; afterPop = [];
+    q.forEach((fn) => fn());
+    return;
+  }
+  if (layers.length) {
+    // Back with an overlay open: close it (and any opened over it) and stay on the page
+    closeLayers(hs && hs.ov);
+    if (hs && typeof hs.n === 'number') st.n = hs.n;
+    if (st.route && href(parse(location.hash)) === href(st.route)) return;
+  } else if (hs && hs.ov) {
+    // Forward into the entry of an overlay that has closed: nothing to show there, step back over it
+    skipPops += 1;
+    history.back();
+    return;
+  }
   let dir = 'push';
   if (hs && typeof hs.n === 'number') { dir = hs.n < st.n ? 'pop' : 'push'; st.n = hs.n; }
   else {
@@ -235,15 +255,59 @@ function onPop(e) {
   go(parse(location.hash), dir, !!(e && e.hasUAVisualTransition));
 }
 
+/* ---------- layers (sheets and the story viewer) ----------
+   Every overlay owns one history entry at the same address, pushed when it opens. Back (the browser's, Android's, an
+   iOS swipe) pops that entry and closes the overlay and nothing else. Closing it in the page (X, Done, Escape, the
+   backdrop, a swipe down) pops the entry with history.back(). A navigation while an overlay is open closes it and
+   takes over its entry, so Back from the new page lands on the page under the overlay. Any route change closes every
+   overlay: none outlives its page. */
+const layers = [];   // [{id, close}] newest last; close() tears the overlay down without touching history
+let layerSeq = 0;
+let skipPops = 0;    // pops we caused ourselves (closing an overlay in the page)
+let afterPop = [];   // navigations asked for while such a pop was on its way
+
+function closeLayers(keepId) {
+  while (layers.length && layers[layers.length - 1].id !== keepId) {
+    const l = layers.pop();
+    try { l.close(); } catch (e) { console.error('[rivl] overlay close failed:', e); }
+  }
+}
+
+/** openLayer(close) -> {release()}: register an overlay that is opening. close() is called when Back or a route change
+    closes it (tear down only). Call release() when the overlay closes itself; it pops the overlay's history entry. */
+export function openLayer(close) {
+  const id = ++layerSeq;
+  st.n += 1;
+  try { history.pushState({ ...(history.state || {}), n: st.n, ov: id }, '', location.href); } catch (e) { /* no history: Back leaves the page */ }
+  layers.push({ id, close });
+  return {
+    id,
+    release() {
+      const i = layers.findIndex((l) => l.id === id);
+      if (i < 0) return;
+      layers.splice(i, 1);
+      if ((history.state || {}).ov === id) { skipPops += 1; history.back(); }
+    },
+  };
+}
+export const openLayers = () => layers.length;
+
 /** navigate('#team/nba/13') or navigate(route). opts.replace: rewrite the current entry instead of adding one.
     opts.tab: the tab a child page belongs to (default: the tab in use).
     Uses pushState, so the browser never jumps the page to the top before the scroll is saved. */
 export function navigate(to, opts) {
   const hash = typeof to === 'string' ? (to.startsWith('#') ? to : '#' + to) : href(to);
+  if (skipPops > 0) { afterPop.push(() => navigate(to, opts)); return; }
   const route = parse(hash);
   const tab = route.tab ? undefined : (opts && opts.tab) || st.tab;
+  if (layers.length) {
+    // a link inside an overlay (Go to game, a follow row): close it and let the new page take its entry
+    const onLayer = (history.state || {}).ov != null;
+    closeLayers();
+    if (onLayer) opts = { ...(opts || {}), replace: true };
+  }
   if (opts && opts.replace) {
-    try { history.replaceState({ ...(history.state || {}), n: st.n, tab }, '', hash); } catch (e) { /* ignore */ }
+    try { const { ov, ...keep } = history.state || {}; history.replaceState({ ...keep, n: st.n, tab }, '', hash); } catch (e) { /* ignore */ }
     go(route, 'push', false);
     return;
   }
@@ -302,6 +366,7 @@ export async function start({ main, bar, screens }) {
   loadScroll();
   const hs = history.state;
   st.n = hs && typeof hs.n === 'number' ? hs.n : 0;
+  if (hs && hs.ov) { const { ov, ...rest } = hs; try { history.replaceState(rest, ''); } catch (e) { /* ignore */ } }   // reloaded with an overlay open: it is gone
   const first = parse(location.hash);
   if (!first.tab) st.tab = (hs && hs.tab && TABS.includes(hs.tab)) ? hs.tab : ownerTab(first); // a shared article link opens under News
   app.setState({ n: st.n, tab: first.tab ? undefined : st.tab });
@@ -319,4 +384,4 @@ export async function start({ main, bar, screens }) {
 }
 
 /** For tests: the router's state. */
-export const _state = () => ({ route: st.route, tab: st.tab, n: st.n, tabLast: { ...st.tabLast } });
+export const _state = () => ({ route: st.route, tab: st.tab, n: st.n, tabLast: { ...st.tabLast }, layers: layers.length });
