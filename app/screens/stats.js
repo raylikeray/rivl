@@ -9,6 +9,7 @@
 import { html, nothing, key } from '../core/html.js';
 import { query, refresh } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
+import { pillOf as leaguePill } from '../models/util.js';
 import { statsPills, leadersAll, leaderBoard, standings as standingsModel, recruits as recruitsModel } from '../models/stats.js';
 
 export const title = 'Stats';
@@ -292,12 +293,17 @@ export function view(route, app) {
   else if (S.section === 'standings') body = standingsView(pill, app);
   else if (S.section === 'recruits') body = recruitsView(pill, app);
   else body = pill === 'all' ? leadersAllView(app) : leadersLeagueView(pill, app);
+  /* round 5: no Unrivaled pill. The WNBA pill shows WNBA, then Unrivaled under its own heading */
+  if (pill === 'wnba' && !cat && S.section !== 'recruits') {
+    const u = S.section === 'standings' ? standingsLeague('unrivaled', app) : unrivaledLeaders(app);
+    body = html`${body}<div class="lg-sub" data-league="unrivaled">${ui.leagueMark('unrivaled', 'league')}<h2 class="lg-sub-t">Unrivaled</h2></div>${u}`;
+  }
   return html`<div class="pg pg--stats">
     ${ui.pageHeader({ title: 'Stats', actions: [{ icon: 'find', label: 'Search', href: '#search' }] })}
     ${ui.tabRow(SECTIONS, S.section, { onPick: pickSection, label: 'Stats sections' })}
     <div class="stack">
-      ${S.section === 'recruits' ? nothing : ui.leaguePills(pills, pill, pickLeague)}
-      ${cat && S.section === 'leaders' && pill !== 'all' ? html`<a class="crumb" href=${app.href('stats', { league: pill })}>${ui.glyph('back', { cls: 'gly gly--s' })}All ${pills.find((p) => p.key === pill).name} leaders</a>` : nothing}
+      ${S.section === 'recruits' ? nothing : ui.leaguePills(pills, leaguePill(pill), pickLeague)}
+      ${cat && S.section === 'leaders' && pill !== 'all' ? html`<a class="crumb" href=${app.href('stats', { league: leaguePill(pill) })}>${ui.glyph('back', { cls: 'gly gly--s' })}All ${pill === 'unrivaled' ? 'WNBA and Unrivaled' : pills.find((p) => p.key === pill).name} leaders</a>` : nothing}
       ${body}
     </div></div>`;
 }

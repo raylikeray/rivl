@@ -14,7 +14,7 @@ import { html, key, nothing } from '../core/html.js';
 import { query } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
 import { watch as watchModel } from '../models/watch.js';
-import { leaguePills } from '../models/util.js';
+import { leaguePills, underPill } from '../models/util.js';
 import { openLayer } from '../ui/overlay.js';
 
 export const title = 'Watch';
@@ -102,7 +102,7 @@ export function view(route, app) {
   W.app = app;
   const q = query('watch', { feed: st.feed, limit: st.feed === 'forYou' ? 200 : 60 });   // For you orders the newest 200 (models/watch.js forYouOrder)
   const m = q.data ? watchModel(q.data, { seen: seenAll() }) : null;
-  const items = m ? m.items.filter((i) => st.league === 'all' || i.league === st.league) : [];
+  const items = m ? m.items.filter((i) => underPill(i.league, st.league)) : [];
   if (W.items.length && items[0] && W.items[0] !== items[0] && W.items.map((i) => i.id).join() !== items.map((i) => i.id).join()) { st.active = 0; const el = pager(); if (el) el.scrollTop = 0; }
   W.items = items;
   requestAnimationFrame(sync);

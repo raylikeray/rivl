@@ -343,7 +343,6 @@
     --t-sm: 0.875rem;     --lh-sm: 1.125rem;      /* 14 / 18  (was 13) */
     --t-xs: 0.8125rem;    --lh-xs: 1.0625rem;     /* 13 / 17  (was 12) */
     --t-xxs: 0.75rem;     --lh-xxs: 0.9375rem;    /* 12 / 15  (was 11) */
-    --t-bar: 0.75rem;     --lh-bar: 0.875rem;     /* 12 / 14  (was 11) */
     --fw-live-t: 0.75rem; --fw-live-h: 18px;      /* the Live tag on a followed team tile (was 10 px) */
     --logo-flag: 20px;                            /* league marks on cards (was 16) */
 
@@ -357,6 +356,17 @@
     --lc-mark: 28px; --lc-head: 56px; --t-lc: 1.125rem; --lh-lc: 1.375rem;   /* 18 / 22 league title */
     --lc-tint: 16%; --lc-gap: 18px; --lc-sub-h: 40px; --lc-sub-gap: 8px; --lc-plate-pad: 3px;
     --lm-plate: #FFFFFF; --lm-plate-ink: #0B5CAD;
+    /* item 8, the bottom bar at FotMob's proportions: 64 px of content (28 px icons, 13 px labels) and 10 px of room under
+       it, above the phone's home indicator. --bar-h is the whole bar without the safe area, so every screen that leaves
+       room for the bar (page padding, Watch, the game page) follows. */
+    --bar-in: 64px; --bar-pad: 10px; --bar-h: 74px; --ico-bar: 28px; --bar-gap: 5px; --bar-bold: 3.4;
+    --t-bar: 0.8125rem;   --lh-bar: 1rem;         /* 13 / 16 */
     --nxd-h: 48px; --lm-tx: 0.4375rem; --lm-tx-l: 0.5625rem; --pill-see: 8px;
+  }
+}
+/* Round 5, stream A: a narrow phone (360) gives the names the room the bigger row would take from them */
+@layer tokens {
+  @media (max-width: 374px) {
+    :root { --mr-logo: 28px; --mr-mid: 78px; --mr-pad: 10px; --t-mr: 1rem; --lh-mr: 1.25rem; --t-mr-score: 1.125rem; --t-mr-time: 1rem; }
   }
 }

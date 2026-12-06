@@ -215,3 +215,20 @@ html.ss-on, html.ss-on body { overflow: hidden; }
 .nxd-t { font-size: var(--t-body); line-height: var(--lh-body); color: var(--ink2); }
 .nxd-b { display: inline-flex; align-items: center; gap: var(--s1); min-height: var(--nxd-h); padding: var(--s0) var(--s4) var(--s0) var(--s-20); border-radius: var(--r-round); background: var(--accent); color: var(--card); font-size: var(--t-body); font-weight: var(--w-bold); }
 .nxd-b:active { opacity: var(--press); }
+
+/* ---- Stats under the WNBA pill: Unrivaled under its own heading ---- */
+.lg-sub { display: flex; align-items: center; gap: var(--s-10); padding: var(--s3) var(--pad) var(--s0); }
+.lg-sub-t { font-size: var(--t-sec); line-height: var(--lh-sec); font-weight: var(--w-heavy); }
+
+/* ---- item 8: the bottom bar at FotMob's size. Taller, sitting higher; the selected tab in strong ink with a filled
+   icon, the others grey. The fill is drawn here from the same line icons: the outer shape fills, its inner lines are
+   knocked out in the bar's own colour. ---- */
+.tabbar { --bar-knock: var(--bar); padding-bottom: calc(env(safe-area-inset-bottom) + var(--bar-pad)); }
+.tabbar a { height: var(--bar-in); gap: var(--bar-gap); color: var(--bar-off); font-weight: var(--w-med); }
+.tabbar a[aria-current="page"], .tabbar a[aria-current="page"] .gly { color: var(--bar-on); }
+.tabbar a[aria-current="page"] .tab-label { font-weight: var(--w-bold); }
+.tabbar a[aria-current="page"] :is(circle, rect), .tabbar a[data-tab="following"][aria-current="page"] path { fill: currentColor; }
+.tabbar a[aria-current="page"]:is([data-tab="today"], [data-tab="news"]) path { stroke: var(--bar-knock); }
+.tabbar a[data-tab="watch"][aria-current="page"] .gly-solid { fill: var(--bar-knock); stroke: var(--bar-knock); }
+[data-page="watch"] .tabbar { --bar-knock: var(--video-bg); }
+[data-page="watch"] .tabbar a[aria-current="page"], [data-page="watch"] .tabbar a[aria-current="page"] .gly { color: var(--white); }

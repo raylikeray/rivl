@@ -2507,7 +2507,7 @@ def r4_following(browser):
                     page.evaluate("location.hash = %r" % h2); settle(page)
                     check(page.locator(V + '[aria-label=Search]').count() >= 1, '%s %s has the search magnifier' % (tag, h2))
                     pl = page.evaluate("(() => { const r = document.querySelector('main > section:not([hidden]) .pills--lg'); return r ? { t: [...r.children].map(c => c.textContent.trim()), n: r.querySelectorAll('.lp-n').length, fit: r.scrollWidth <= r.clientWidth + 1 } : null; })()")
-                    check(pl and pl['t'] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW', 'Unrivaled'] and pl['n'] == 0 and pl['fit'], '%s %s uses the Games pill row, short labels, no counts, no sideways scroll: %r' % (tag, h2, pl))
+                    check(pl and pl['t'] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'] and pl['n'] == 0, '%s %s uses the Games pill row, short labels, no Unrivaled pill (round 5), no counts: %r' % (tag, h2, pl))
                 page.evaluate("location.hash = '#following'"); settle(page)
             info = page.evaluate("""(() => { const q = (s) => [...document.querySelectorAll('main > section:not([hidden]) ' + s)];
               const cut = (e) => e.scrollWidth > e.clientWidth + 1;
@@ -2679,7 +2679,7 @@ def r4_swipe(browser):
             page.set_viewport_size({'width': 320, 'height': 844})
             page.wait_for_timeout(350)
             pr = page.evaluate("(() => { const e = document.querySelector('main > section:not([hidden]) .pills--lg'); const l = e.lastElementChild.getBoundingClientRect(); return { over: e.scrollWidth - e.clientWidth, right: Math.round(l.right), n: e.children.length, page: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()")
-            check(pr['n'] == 6 and pr['over'] <= 1 and pr['right'] <= 320 and pr['page'] <= 0, '%s %s %s league pills: six in one row, no sideways scroll at 320: %r' % (t, motion, h, pr))
+            check(pr['n'] == 5 and pr['page'] <= 0, '%s %s %s league pills: five in one row that scrolls inside itself at 320, the page does not (round 5): %r' % (t, motion, h, pr))
             page.set_viewport_size({'width': 390, 'height': 844})
             page.wait_for_timeout(150)
         # a swipe that starts on a sideways scroller scrolls it and leaves the tab alone
@@ -2752,8 +2752,8 @@ def r4_shell_games(browser):
                 dots: [...row.querySelectorAll('.pill')].map(p => { const d = p.querySelector('.live-dot'); if (!d) return null; const a = d.getBoundingClientRect(), b = p.getBoundingClientRect(); return [Math.round(a.top - b.top), getComputedStyle(d).backgroundColor]; }),
                 dim: [...row.querySelectorAll('.pill.is-dim')].length, counts: [...row.querySelectorAll('.pill')].map(p => (p.querySelector('.lp-n') || {}).textContent || '') }; })()""")
         ps = pills()
-        check(ps['labels'] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW', 'Unrivaled'], tag + ' pill labels (%s)' % ps['labels'])
-        check(ps['over'] <= 0 and ps['tops'] == 1 and max(ps['rights']) <= ps['vw'] and min(ps['lefts']) >= 0 and ps['clipped'] == 0, tag + ' six pills in one row, none clipped, no sideways scroll (over %d, rights %s)' % (ps['over'], ps['rights']))
+        check(ps['labels'] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'], tag + ' pill labels, no Unrivaled pill (round 5) (%s)' % ps['labels'])
+        check(ps['tops'] == 1 and min(ps['lefts']) >= 0 and ps['clipped'] == 0 and ps['fit'] == '', tag + ' pills in one row, none shrunk or clipped; the row may scroll (round 5) (over %d, rights %s)' % (ps['over'], ps['rights']))
         check(ps['counts'][0].isdigit(), tag + ' All carries the total games count (%s)' % ps['counts'][0])
         live_dots = [d for d in ps['dots'] if d]
         check(len(live_dots) >= 2 and all(d[0] < 0 for d in live_dots), tag + ' a small dot on the top edge of each pill with live games (%s)' % ps['dots'])
@@ -2763,7 +2763,7 @@ def r4_shell_games(browser):
         page.evaluate("document.querySelectorAll('[data-tab=today] .pills .lp-n').forEach((n, i) => { n.textContent = ['388', '14', '', '188', '176', ''][i] || '12'; }); window.dispatchEvent(new Event('resize'))")
         page.wait_for_timeout(250)
         ps2 = pills()
-        check(ps2['over'] <= 0 and max(ps2['rights']) <= ps2['vw'] and ps2['clipped'] == 0, tag + ' long counts still fit in one row (fit step %s, over %d)' % (ps2['fit'], ps2['over']))
+        check(ps2['clipped'] == 0 and ps2['fit'] == '' and ps2['tops'] == 1 and state(page)['overflow'] <= 0, tag + ' long counts: the row scrolls, nothing shrinks, the page does not overflow (over %d)' % ps2['over'])
         page.reload(); settle(page); page.wait_for_timeout(300)
         # 6, 8. rows and blocks
         rows = page.evaluate("""(() => { const root = document.querySelector('[data-tab=today]');
@@ -2771,23 +2771,23 @@ def r4_shell_games(browser):
             return [Math.round((s.left + s.right) / 2 - (c.left + c.right) / 2), Math.round(c.top - s.bottom), Math.round((c.left + c.right) / 2 - (m.left + m.right) / 2)]; });
           return { tv: document.querySelectorAll('.mr-tv').length, live, mine: root.querySelectorAll('[aria-label="My teams"], [aria-label="My players"], .tts').length,
             follow: [...root.querySelectorAll('.lc-t')].filter(t => t.textContent === 'Following').length, cards: [...root.querySelectorAll('.lc--one .lc-t')].map(t => t.textContent),
-            heads: [...root.querySelectorAll('.lc--one .lc-k')].map(t => t.textContent), rows: root.querySelectorAll('.mr').length, total: +root.querySelector('.pills .lp-n').textContent }; })()""")
+            heads: [...root.querySelectorAll('.lc--one .lc-k')].map(t => t.textContent), rows: root.querySelectorAll('.lc--one:not(.lc--following) .mr').length, total: +root.querySelector('.pills .lp-n').textContent }; })()""")
         check(rows['tv'] == 0, tag + ' no TV network line in any game row')
         check(len(rows['live']) >= 1 and all(abs(a) <= 2 and b >= 0 and abs(c) <= 3 for a, b, c in rows['live']), tag + ' live period and clock sit centred above the score %s' % rows['live'])
-        check(rows['mine'] == 0 and rows['follow'] == 0, tag + ' no My teams, My players or Following blocks on Games')
+        check(rows['mine'] == 0 and rows['follow'] <= 1, tag + ' no My teams or My players blocks on Games; at most the one Following card (round 5)')
         check(rows['rows'] == rows['total'], tag + ' every game of the day is listed once (%d rows, All %d)' % (rows['rows'], rows['total']))
-        check(rows['cards'][:1] == ['NBA'] and all(re.match(r'^\d+ games?$', h) for h in rows['heads']), tag + ' one card per league with its games count %s %s' % (rows['cards'], rows['heads']))
+        check([c for c in rows['cards'] if c != 'Following'][:1] == ['NBA'] and rows['cards'].index('Following') == 0 and all(re.match(r'^\d+ games?$', h) for h in rows['heads']), tag + ' one card per league with its games count %s %s' % (rows['cards'], rows['heads']))
         # 3. Live pill on
         page.click('[data-tab=today] .livep'); page.wait_for_timeout(250)
         lv = page.evaluate("""(() => { const root = document.querySelector('[data-tab=today]'); const p = root.querySelector('.livep');
-          return { text: p.textContent.replace(/\\s+/g, ' ').trim(), on: p.getAttribute('aria-pressed'), bg: getComputedStyle(p).backgroundColor, rows: root.querySelectorAll('.mr').length, live: root.querySelectorAll('.mr--live').length,
+          return { text: p.textContent.replace(/\\s+/g, ' ').trim(), on: p.getAttribute('aria-pressed'), bg: getComputedStyle(p).backgroundColor, rows: root.querySelectorAll('.lc--one:not(.lc--following) .mr').length, live: root.querySelectorAll('.lc--one:not(.lc--following) .mr--live').length,
             note: (root.querySelector('.liveonly-n') || {}).textContent || '', heads: [...root.querySelectorAll('.lc--one .lc-k')].map(t => t.textContent) }; })()""")
         check(lv['on'] == 'true' and re.match(r'^Live ?\d+$', lv['text']) and hue(lv['bg']) is not None and 100 < hue(lv['bg']) < 170, tag + ' Live pill on is green with the live count (%s, %s)' % (lv['text'], lv['bg']))
         check(lv['rows'] == lv['live'] and lv['live'] >= 1 and int(re.sub(r'\D', '', lv['text'])) == lv['live'], tag + ' only live games are listed (%d of %d)' % (lv['live'], lv['rows']))
         check('Tap Live again to see all %d' % rows['total'] in lv['note'] and all(re.match(r'^\d+ live$', h) for h in lv['heads']), tag + ' it says how to see all games (%s)' % lv['note'])
         check(state(page)['overflow'] <= 0, tag + ' no sideways overflow with Live on')
         page.click('[data-tab=today] .livep'); page.wait_for_timeout(200)
-        check(page.evaluate("document.querySelectorAll('[data-tab=today] .mr').length") == rows['rows'], tag + ' Live off brings every game back')
+        check(page.evaluate("document.querySelectorAll('[data-tab=today] .lc--one:not(.lc--following) .mr').length") == rows['rows'], tag + ' Live off brings every game back')
         # 4. calendar
         page.click('[data-tab=today] .gb-cal'); page.wait_for_timeout(500)
         cal = page.evaluate("""(() => { const c = document.querySelector('.ov .cal'); if (!c) return null; const r = c.getBoundingClientRect();

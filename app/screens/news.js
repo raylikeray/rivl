@@ -9,7 +9,7 @@ import { query, define } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
 import { news } from '../models/news.js';
 import { newsFeed, newsArticle } from '../models/newsfeed.js';
-import { leaguePills } from '../models/util.js';
+import { leaguePills, underPill } from '../models/util.js';
 
 define('newsFeed', newsFeed, () => 5 * 60000);
 define('newsArticle', newsArticle, (d) => (d && d.failed ? 60000 : Infinity));
@@ -31,10 +31,10 @@ export function newsModel(data) {
 /* what a list row shows */
 const teamOfRow = (a) => (a.teams || []).find((t) => t.logo) || ((a.tags || []).find((t) => t.kind === 'team' && t.logo)) || null;
 const row = (a) => ({ image: a.image ? a.image.url : null, team: teamOfRow(a), headline: a.headline, source: 'ESPN', when: a.publishedText, href: a.href });
-const byLeague = (list) => (st.league === 'all' ? list : list.filter((a) => a.league === st.league));
+const byLeague = (list) => (st.league === 'all' ? list : list.filter((a) => underPill(a.league, st.league)));
 
 function articleList(list, { trend = false } = {}) {
-  if (!list.length) return ui.empty(st.league === 'unrivaled' ? 'No Unrivaled news yet' : 'No news here yet');
+  if (!list.length) return ui.empty('No news here yet');
   const [first, ...rest] = list;
   /* the big card only for a story with a picture (a short wire post as the hero was an empty grey block) */
   return html`${trend ? html`<div class="nw-st">${ui.trending()}</div>` : nothing}
@@ -43,7 +43,7 @@ function articleList(list, { trend = false } = {}) {
 
 function injuries(m) {
   const items = byLeague(m.injuries.items);
-  if (!items.length) return ui.empty(st.league === 'ncaam' || st.league === 'ncaaw' ? 'College teams file no injury report' : 'No injury news right now');
+  if (!items.length) return ui.empty('No injury news right now');
   const rows = items.slice(0, 60).map((i) => {
     const p = i.players[0]; const t = i.teams[0] || null;
     const team = t ? { logo: t.logo, short: t.label, name: t.label } : null;
@@ -75,18 +75,24 @@ export function view(route, app) {
   const sec = SECTIONS.some((s) => s.key === route.params.section) ? route.params.section : 'latest';
   const q = query('newsFeed');
   const m = q.data && q.data.feeds ? newsModel(q.data) : null;
-  const pills = leaguePills(st.league, 'news').map((p) => ({ key: p.key, label: p.label }));
+  /* round 5: colleges publish no injury reports, so Injuries has no NCAAM or NCAAW pill; a college pill picked on
+     another section falls back to All there (the pick itself is kept for the other sections) */
+  const noCollege = sec === 'injuries';
+  const saved = st.league;
+  if (noCollege && /^ncaa/.test(st.league)) st.league = 'all';
+  const pills = leaguePills(st.league, 'news').filter((p) => !(noCollege && /^ncaa/.test(p.key))).map((p) => ({ key: p.key, label: p.label }));
   let body;
   if (!m) body = q.status === 'error' ? ui.empty('News could not load') : ui.skeleton('list', 6);
   else if (sec === 'latest') body = articleList(byLeague(m.latest));
   else if (sec === 'injuries') body = injuries(m);
   else body = recruiting(m);
+  const shown = st.league; st.league = saved;
   return html`<div class="nw" data-section=${sec}>
     ${ui.pageHeader({ title: 'News', actions: [
       { icon: 'find', label: 'Search', href: '#search' },
     ] })}
     ${ui.tabRow(SECTIONS, sec, { onPick: (k) => app.navigate(k === 'latest' ? '#news' : '#news/' + k, { replace: true }), label: 'News sections' })}
-    <div class="nw-pills">${ui.leaguePills(pills, st.league, (k) => { st.league = k; app.update(); })}</div>
+    <div class="nw-pills">${ui.leaguePills(pills, shown, (k) => { st.league = k; app.update(); })}</div>
     <div class="nw-body" data-key=${MODEL_KEY[sec]}>${body}</div>
   </div>`;
 }
