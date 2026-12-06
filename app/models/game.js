@@ -34,7 +34,7 @@
             timeLed: null or {away, home (whole percents), leader, text}, throughText (live only)}
      lineup: {available, hasCourt, live, rated, foulWarnAt, coaches (null: the feed has none), emptyText, key:{...},
               away, home: {team, source (box|announced|null), startersLabel, rating:{value, text, band} or null,
-                starters:[person + spot:{row (c|f|g), at ("1of2")}], bench:[person], out:[{player, reason, returnText}]}}
+                starters:[person + spot:{slot}], bench:[person], out:[{player, reason, returnText}]}}
               person: {player, minutes, rating (kept for the top performer star; not shown since round 5), fouls, foulWarn,
                 foulNote, onCourt, satAt, star, posTag ("PG"), stats ([{label, text}] PTS REB AST or null before tip),
                 line ("24 MIN · 19 PTS · 4 REB · 2 AST")}; spot: {slot (pg | wl | wr | ll | lr)}
@@ -326,7 +326,7 @@ const SLOTS = ['pg', 'wl', 'wr', 'll', 'lr'];
 function placeFive(players) {
   const pos = (p) => String(p.position || '').toUpperCase().replace(/\s+/g, '');
   const out = new Map(); const taken = new Set();
-  const put = (p, slot) => { out.set(p, { slot, row: slot, at: '' }); taken.add(slot); };
+  const put = (p, slot) => { out.set(p, { slot }); taken.add(slot); };
   players.forEach((p) => { const sl = SLOT_EXACT[pos(p)]; if (sl && pos(p) !== 'C' && !taken.has(sl)) put(p, sl); });
   players.forEach((p) => { if (out.has(p)) return; const sl = (SLOT_KIND[pos(p)] || []).find((x) => !taken.has(x)); if (sl) put(p, sl); });
   players.forEach((p) => { if (out.has(p)) return; const sl = SLOTS.find((x) => !taken.has(x)); if (sl) put(p, sl); });

@@ -551,10 +551,12 @@ test('r4 game: lineup has five placed starters a side, ratings, bench by minutes
     const m = game(copy(RVFIX.vm.game[k]), O); const L = m.lineup;
     ok(L.available && L.hasCourt && L.rated, k + ' court');
     for (const s of ['away', 'home']) {
-      eq(L[s].starters.length, 5); const spots = L[s].starters.map((p) => p.spot.row + p.spot.at); eq(new Set(spots).size, 5, 'five different spots: ' + spots);
+      eq(L[s].starters.length, 5); const spots = L[s].starters.map((p) => p.spot.slot); eq(spots.slice().sort().join(), 'll,lr,pg,wl,wr', 'one player per spot: ' + spots);
+      ok(L[s].starters.every((p) => p.posTag && p.stats && p.stats.map((x) => x.label).join() === 'PTS,REB,AST' && p.stats.every((x) => /^\d+$/.test(x.text))), 'position tag and points, rebounds, assists');
+      ok(/G/.test(L[s].starters.find((p) => p.spot.slot === 'pg').posTag), 'a guard at the top of the key');
       ok(L[s].starters.every((p) => p.rating && /^\d+\.\d$/.test(p.rating.text) && p.rating.value >= 3 && p.rating.value <= 10), 'ratings');
       ok(L[s].rating && L[s].rating.value >= 3 && L[s].rating.value <= 10, 'team rating');
-      ok(L[s].bench.every((p, i, a) => i === 0 || a[i - 1].minutes >= p.minutes), 'bench by minutes'); ok(L[s].bench.every((p) => /^\d+ MIN · \d+ PTS$/.test(p.line)), 'bench line');
+      ok(L[s].bench.every((p, i, a) => i === 0 || a[i - 1].minutes >= p.minutes), 'bench by minutes'); ok(L[s].bench.every((p) => /^\d+ MIN · \d+ PTS · \d+ REB · \d+ AST$/.test(p.line)), 'bench line');
       const ids = new Set([...L[s].starters, ...L[s].bench].map((p) => p.player.id)); ok(L[s].out.every((o) => !ids.has(o.player.id) && o.reason), 'out players are not in the box score');
     }
     eq([...L.away.starters, ...L.away.bench, ...L.home.starters, ...L.home.bench].filter((p) => p.star).length, 1, 'one top performer');

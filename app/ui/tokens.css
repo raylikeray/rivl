@@ -349,7 +349,7 @@
     --t-gscore: clamp(2.5rem, 11.4vw, 3.25rem); --lh-gscore: 3.5rem; --t-gdash: 1.125rem;   /* 41 (360 wide) to 52 score: a 148 - 146 still clears both logos */
     --t-gname: 1.0625rem; --lh-gname: 1.375rem;   /* 17 / 22 team name */
     --t-gtab: 0.9375rem;                      /* 15 game tabs */
-    --pn-w5: 98px; --pn-sv: 24px; --pn-pos: rgb(0 0 0 / .42);   /* court player: width, one stat column, the position tag */
+    --pn-w5: 98px; --pn-w5-in: 128px; --pn-sv: 24px; --pn-pos: rgb(0 0 0 / .42);   /* court player: width, one stat column, the position tag */
     --av-court: clamp(52px, 15.4vw, 62px); --av-bench: 48px; --av-out: 44px;   /* lineup photos: court, bench, out */
   }
 }

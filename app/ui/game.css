@@ -234,6 +234,9 @@
 .pn--ll { --x: 31%; } .pn--lr { --x: 69%; } .pn--wl { --x: 14%; } .pn--wr { --x: 86%; }
 .pn-nm { display: flex; align-items: center; justify-content: center; gap: var(--s1); max-width: var(--full); margin-top: var(--s-half); }
 .pn-ln { min-width: 0; }
+/* the wings stand near the edge and stay narrow (a very long name there takes two lines); the three inner spots have room */
+.pn--pg, .pn--ll, .pn--lr { width: var(--pn-w5-in); }
+.pn--wl .pn-nm, .pn--wr .pn-nm { white-space: normal; overflow-wrap: anywhere; }
 .pn-nm .pn-pos { flex: none; padding: var(--s0) var(--s1); border-radius: var(--r-chip); background: var(--pn-pos); color: var(--white); font-size: var(--t-xxs); line-height: var(--lh-xxs); font-weight: var(--w-heavy); letter-spacing: var(--track-caps); text-shadow: none; }
 .pn-st { display: flex; justify-content: center; gap: var(--s2); text-shadow: var(--ct-text); }
 .pn-sv { display: flex; flex-direction: column; align-items: center; min-width: var(--pn-sv); font-variant-numeric: tabular-nums lining-nums; }
