@@ -7,7 +7,7 @@ import { glyph } from './glyphs.js';
 import { tabRow } from './chrome.js';
 import { logo, bandLogo } from './util.js';
 import { teamStyle, teamColors } from '../../ui/color.js';
-import { cutoutOk } from '../photo.js';
+import { openLayer, dragToClose } from '../overlay.js';
 import { ratingBand } from '../../models/game.js';
 
 /* the small stroked marks Sofascore uses (info, close, trophy): drawn here, on the 24 grid */
@@ -44,13 +44,33 @@ export function sofaHead({ back, name, lead, sub = nothing, tabs = [], selected 
   </header>`;
 }
 
-/** the player's picture on the header: the plain cut-out (no circle), or an initials block */
+/** the player's picture on the header (round 5 V, as Sofascore): a 40 px round headshot on a white circle at the left of
+    the name; a tap opens the large photo full screen (photoViewer). No photo, or one that fails: initials, no viewer. */
 export function headPhoto(player) {
   const n = player.name || {};
-  const ini = n.initials || String(n.full || '').split(/\s+/).map((w) => w[0]).join('').slice(0, 2);
-  const miss = (e) => { e.currentTarget.hidden = true; e.currentTarget.parentElement.classList.add('is-ini'); };
-  return html`<span class=${'sh-ph' + (player.photo ? '' : ' is-ini') + (player.photo && !cutoutOk(player.photo) ? ' is-sq' : '')} aria-hidden="true">
-    ${player.photo ? html`<img src=${player.photo} alt="" width="600" height="436" decoding="async" @error=${miss}>` : nothing}<span class="sh-ini">${ini}</span></span>`;
+  const full = n.full || (typeof player.name === 'string' ? player.name : '');
+  const ini = n.initials || String(full).split(/\s+/).map((w) => w[0]).join('').slice(0, 2);
+  const miss = (e) => { const img = e.currentTarget; img.hidden = true; const b = img.closest('.sh-ph'); b.classList.add('is-ini'); b.disabled = true; };
+  if (!player.photo) return html`<span class="sh-ph sh-ph--c is-ini" aria-hidden="true"><span class="sh-ini">${ini}</span></span>`;
+  return html`<button type="button" class="sh-ph sh-ph--c" aria-label=${'Show photo of ' + full} @click=${(e) => { if (!e.currentTarget.classList.contains('is-ini')) photoViewer(player.photo, full); }}>
+    <img src=${player.photo} alt="" width="40" height="40" decoding="async" @error=${miss}><span class="sh-ini" aria-hidden="true">${ini}</span></button>`;
+}
+
+/** photoViewer(src, name): the large photo full screen on a dimmed backdrop; the X, a tap, a swipe down, Escape or Back
+    closes it (ui/overlay.js openLayer owns the history entry). */
+export function photoViewer(src, name = '') {
+  let ly = null;
+  const onKey = (e) => { if (e.key === 'Escape' && ly) ly.close(); };
+  const close = () => { if (ly) ly.close(); };
+  ly = openLayer(() => html`<div class="pv"><div class="pv-dim" @click=${close}></div>
+    <figure class="pv-f" @click=${close}><img class="pv-img" src=${src} alt=${name} decoding="async"></figure>
+    <button type="button" class="ib pv-x" aria-label="Close photo" @click=${close}>${mark('close')}</button></div>`,
+  { label: name ? 'Photo of ' + name : 'Photo', onClose: () => document.removeEventListener('keydown', onKey) });
+  ly.host.classList.add('ly--pv');
+  document.addEventListener('keydown', onKey);
+  dragToClose(ly.host, { sheet: '.pv-f', dim: '.pv-dim', close });
+  requestAnimationFrame(() => { const x = ly.host.querySelector('.pv-x'); if (x) x.focus({ preventScroll: true }); });
+  return ly;
 }
 export const teamLine = (team) => (team ? html`<a class="sh-sub" href=${team.href || null}>${bandLogo(team, 'xs')}<span>${team.name}</span></a>` : nothing);
 export const scopeLine = (text, flag) => (text ? html`<p class="sh-sub">${flag ? usFlag() : nothing}<span>${text}</span></p>` : nothing);

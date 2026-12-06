@@ -708,3 +708,7 @@
 @layer tokens {
   :root { --sh-tc-ink2: rgb(255 255 255 / .8); }
 }
+/* Round 5, stream V: the player header's round photo and its full-screen viewer */
+@layer tokens {
+  :root { --sh-ph-c: 40px; --sh-ph-c-bg: #FFFFFF; --sh-ph-c-ink: #23232A; --pv-dim: rgb(0 0 0 / .88); --pv-in: 180ms; }
+}

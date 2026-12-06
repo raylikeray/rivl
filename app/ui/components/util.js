@@ -116,7 +116,7 @@ export function bandLogo(team, size = 'head', { bandTeam } = {}) {
     judgeBand(src, band).then((lost) => { if (lost && img.getAttribute('src') === team.logo) { img.dataset.art = 'band-alt'; img.src = alt; } });
   };
   const fail = (e) => { const img = e.currentTarget; if (img.getAttribute('src') !== team.logo) img.src = team.logo; else img.hidden = true; };
-  return html`<span class=${'logo logo--' + size + ' logo--band'} aria-hidden="true"><img class="logo-l" src=${team.logo} alt="" decoding="async" @load=${check} @error=${fail}></span>`;
+  return html`<span class=${'logo logo--' + size + ' logo--onband'} aria-hidden="true"><img class="logo-l" src=${team.logo} alt="" decoding="async" @load=${check} @error=${fail}></span>`;
 }
 
 /** A logo straight on the surface: no box, no ring. Equal slot sizes; the art is contained. darkBand: the logo sits on
