@@ -23,19 +23,23 @@ export const face = (p) => (p ? { name: { full: p.name, first: p.first, last: p.
 const LEAGUE_SHORT = { nba: 'NBA', wnba: 'WNBA', ncaam: "Men's college", ncaaw: "Women's college", unrivaled: 'Unrivaled' };
 const MAIN_LABEL = { pts: 'Points', reb: 'Rebounds', ast: 'Assists' };
 
+/** "2018: Rd 1, Pk 3 (ATL)" reads "2018, No. 3"; anything else is kept as sent. */
+export const draftShort = (t) => { const m = /^(\d{4}): Rd (\d+), Pk (\d+)/.exec(t || ''); return m ? `${m[1]}, No. ${m[3]}` : t; };
+
 function facts(id) {
-  const school = id.collegeText ? ['College', id.collegeText] : id.draftText ? ['Draft', id.draftText] : id.classText ? ['Class', id.classText] : [null, null];
-  const sameCountry = id.countryText && id.hometown && id.hometown.endsWith(id.countryText);
+  const school = id.collegeText ? ['College', id.collegeText] : id.draftText ? ['Draft', draftShort(id.draftText)] : id.classText ? ['Class', id.classText] : [null, null];
+  // "Ljubljana, Slovenia" and "Slovenia": the country says it in one short line, as FotMob's facts do
+  const abroad = id.countryText && id.hometown && id.hometown.endsWith(id.countryText) && id.hometown !== id.countryText;
   return [
     { label: 'Height', value: id.heightText },
     { label: 'Age', value: id.ageText ? id.ageText + ' years' : null, sub: id.bornText },
     { label: 'Position', value: id.position },
     { label: 'Number', value: id.number ? id.number.replace('#', '') : null },
     { label: 'Weight', value: id.weightText },
-    { label: 'Country', value: sameCountry ? null : id.countryText },
+    { label: 'Country', value: id.countryText },
     { label: school[0], value: school[1] },
     { label: 'Experience', value: id.experienceText },
-    { label: 'From', value: id.hometown },
+    { label: 'From', value: abroad ? null : id.hometown },
   ];
 }
 
@@ -82,11 +86,11 @@ function profile(m, ctx) {
   const id = m.identity;
   return html`
     ${ui.card({ body: ui.factsGrid(facts(id)) })}
-    ${m.injury ? injuryCard(m.injury) : nothing}
-    ${gameCard(m)}
     ${seasonCard(m, ctx)}
     ${m.rating && m.rating.overallText ? ui.statCard({ title: 'RIVL rating', items: [{ label: 'Overall', value: m.rating.overallText, pill: true }, ...(m.rating.traits || []).slice(0, 2).map((t) => ({ label: t.label, value: t.percentile != null ? ui.ordinal(t.percentile) : '-', sub: 'percentile' }))], href: ctx.sectionHref('stats') }) : nothing}
     ${lastGames(m, ctx)}
+    ${gameCard(m)}
+    ${m.injury ? injuryCard(m.injury) : nothing}
     ${m.recruit ? ui.card({ title: 'Recruiting', body: ui.listRow({ title: m.recruit.name, sub: [m.recruit.rankText, m.recruit.label].filter(Boolean).join(', '), href: m.recruit.href }) }) : nothing}
     ${m.wnbaHref ? ui.card({ body: ui.listRow({ lead: { team: null }, title: 'WNBA profile', sub: 'Career, game log and news', href: m.wnbaHref }) }) : nothing}
     ${newsCard(m)}`;
