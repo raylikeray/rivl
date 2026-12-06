@@ -13,6 +13,7 @@
      #recruit/<boys|girls>/<year>/<slug>
      #unr  #unr/<club|game|player>/<id>                           Unrivaled
      #settings[/<cat>]
+     #compare/<lk>/<id>[/<id2> | /<lk2>:<id2>]  #compare/<id>[/<id2>]  Player compare (round 5, stream Q)
      #teams #players (the old app's pickers: Search)  #watch/<clip> (Watch)
    Anything else lands on Today.
 
@@ -30,7 +31,7 @@ import * as data from './data.js';
 /* Round 4: Games, Stats, Following, Watch, News. Search left the bar: it opens as a sheet over the page (screens/search.js
    openSearch) and #search stays an address of its own, a child page. */
 export const TABS = ['today', 'stats', 'following', 'watch', 'news'];
-export const CHILDREN = ['game', 'team', 'player', 'recruit', 'unrivaled', 'article', 'settings', 'search'];
+export const CHILDREN = ['game', 'team', 'player', 'recruit', 'unrivaled', 'article', 'settings', 'search', 'compare'];
 const LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw', 'unrivaled'];
 const NEWS = ['foryou', 'latest', 'injuries', 'recruiting'];
 
@@ -61,6 +62,8 @@ export function parse(hash) {
   if (h === 'unr') return R('unrivaled');
   if ((m = h.match(/^unr\/(club|game|player)\/([a-z0-9-]+)$/))) return R('unrivaled', { kind: m[1], id: m[2] });
   if ((m = h.match(/^settings(?:\/([a-z]+))?$/))) return R('settings', { cat: m[1] });
+  if ((m = h.match(/^compare\/([a-z]+)\/(\d+)(?:\/(?:([a-z]+):)?(\d+))?$/)) && LEAGUES.includes(m[1]) && m[1] !== 'unrivaled') return R('compare', { league: m[1], id: m[2], league2: m[3] && LEAGUES.includes(m[3]) ? m[3] : undefined, id2: m[4] });
+  if ((m = h.match(/^compare\/(\d+)(?:\/(\d+))?$/))) return R('compare', { id: m[1], id2: m[2] });
   /* the old app's other addresses (bookmarks, shared links, the design switch carrying the hash across): its team and
      player pickers are Search here, a clip address is Watch, a venue page has no screen of its own (Games) */
   if (h === 'teams' || h === 'players') return R('search');
@@ -102,6 +105,7 @@ export function href(route, params) {
     case 'recruit': return '#' + clean(['recruit', p.gender, p.year, p.slug]);
     case 'unrivaled': return '#' + clean(['unr', p.kind, p.id]);
     case 'settings': return '#' + clean(['settings', p.cat]);
+    case 'compare': return '#' + clean(['compare', p.league, p.id, p.id2 ? (p.league2 && p.league2 !== p.league ? p.league2 + ':' : '') + p.id2 : null]);
     default: return '#today';
   }
 }

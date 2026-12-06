@@ -1,0 +1,89 @@
+/* Round 5, stream Q: Sofascore's player compare screen (screens/compare.js). var() only. */
+
+@layer components {
+
+.pcx { min-height: var(--full); background: var(--ground); }
+
+/* ---------- the slate header ---------- */
+.pcx-h { padding: env(safe-area-inset-top) var(--s3) var(--s3); background: var(--slate-grad); color: var(--cmp-head-ink); }
+.pcx-top { display: flex; align-items: center; justify-content: space-between; min-height: var(--tap); }
+.pcx-back { margin-left: calc(-1 * var(--s1)); }
+.pcx-add { display: inline-flex; align-items: center; gap: var(--s1); min-height: var(--cmp-add-h); position: relative; padding: var(--s0) var(--s3); margin-right: var(--s0); border-radius: var(--r-chip);
+  background: var(--cmp-add); color: var(--cmp-add-ink); font-size: var(--t-tab); line-height: var(--lh-tab); font-weight: var(--w-semi); }
+.pcx-cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.pcx-col { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-6); min-width: 0; }
+.pcx-face { align-self: center; display: grid; place-items: center; height: var(--cmp-face); margin-bottom: var(--s1); }
+.pcx-face .av { width: var(--cmp-face); height: var(--cmp-face); }
+.pcx-add::before, .pcx-sel::before { content: ""; position: absolute; inset: calc((var(--cmp-fld-h) - var(--tap)) / 2) var(--s0); }
+.pcx-add::before { inset: calc((var(--cmp-add-h) - var(--tap)) / 2) var(--s0); }
+.pcx-noface { display: grid; place-items: center; width: var(--cmp-face); height: var(--cmp-face); border-radius: var(--r-round); background: var(--cmp-noface); color: var(--cmp-head-ink); }
+.pcx-fld { display: flex; align-items: center; gap: var(--s1); min-height: var(--cmp-fld-h); padding: var(--s0) var(--s2); border-radius: var(--r-chip);
+  background: var(--cmp-fld); color: var(--cmp-fld-ink); font-size: var(--t-tab); line-height: var(--lh-tab); font-weight: var(--w-med); text-align: left; position: relative; }
+.pcx-fld-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pcx-fld.is-empty, .pcx-fld.is-off { background: var(--cmp-fld-off); color: var(--cmp-fld-off-ink); }
+.pcx-fld.is-empty .pcx-fld-t { font-weight: var(--w-reg); }
+.pcx-name::before { content: ""; position: absolute; inset: calc((var(--cmp-fld-h) - var(--tap)) / 2) var(--s0); }
+.pcx-ico { width: var(--cmp-ico); height: var(--cmp-ico); flex: none; }
+.pcx-sel { padding-right: var(--s2); }
+.pcx-sel > .gly { pointer-events: none; }
+.pcx-season { flex: 1; min-width: 0; min-height: var(--cmp-fld-h); appearance: none; border: 0; background: transparent; color: inherit; font: inherit; }
+.pcx-rs { color: var(--ink2); }
+.pcx-fld.pcx-rs.is-off { color: var(--cmp-fld-off-ink); }
+
+/* ---------- the cards ---------- */
+.pcx-body { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2) var(--cmp-card-x) var(--s6); }
+.pcx-card { padding: var(--s0); border-radius: var(--cmp-card-r); overflow: hidden; }
+.pcx-card > .pcx-r { padding: var(--s0) var(--cmp-card-x); }
+.pcx-ct { display: flex; align-items: center; justify-content: center; gap: var(--s1); width: var(--full); min-height: var(--tap); margin: var(--s0);
+  padding-top: var(--s2); font-size: var(--t-lead); line-height: var(--lh-lead); font-weight: var(--w-bold); color: var(--ink); text-align: center; }
+.pcx-r { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: var(--cmp-row-h); border-top: var(--hair) solid var(--line); }
+.pcx-ct + .pcx-r, .pcx-card > .pcx-r:first-child, .pcx-teams + .pcx-r { border-top: 0; }
+.pcx-l { padding: var(--s0) var(--s2); font-size: var(--t-tab); line-height: var(--lh-tab); color: var(--ink); text-align: center; }
+.pcx-v { justify-self: start; display: inline-flex; align-items: center; min-height: var(--cmp-best-h); padding: var(--s0) var(--cmp-best-x); border-radius: var(--r-round);
+  font-size: var(--t-tab); line-height: var(--lh-tab); font-weight: var(--w-semi); color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pcx-r > .pcx-v:last-child, .pcx-r > .pcx-rt:last-child { justify-self: end; }
+.pcx-v.is-best { background: var(--cmp-best); color: var(--cmp-best-ink); }
+.pcx-rt { justify-self: start; display: inline-grid; place-items: center; min-width: var(--cmp-rt-w); height: var(--cmp-rt-h); padding: var(--s0) var(--s1); border-radius: var(--r-chip);
+  font-size: var(--t-tab); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
+.pcx-rt--top { background: var(--rt-top); color: var(--rt-top-ink); } .pcx-rt--great { background: var(--rt-great); color: var(--rt-great-ink); }
+.pcx-rt--good { background: var(--rt-good); color: var(--rt-good-ink); } .pcx-rt--fair { background: var(--rt-fair); color: var(--rt-fair-ink); }
+.pcx-rt--mid { background: var(--rt-mid); color: var(--rt-mid-ink); } .pcx-rt--low { background: var(--rt-low); color: var(--rt-low-ink); }
+.pcx-teams { display: grid; grid-template-columns: 1fr 1fr; padding: var(--s3) var(--s0) var(--s1); }
+.pcx-tm { display: flex; flex-direction: column; align-items: center; gap: var(--s1); min-width: 0; text-align: center; }
+.pcx-tn { font-size: var(--t-tab); line-height: var(--lh-tab); font-weight: var(--w-med); color: var(--ink); }
+.pcx-tm.is-off .pcx-tn { color: var(--ink2); }
+.pcx-note { margin: var(--s2) var(--s0) var(--s3); font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--ink2); text-align: center; }
+
+/* ---------- Season Shotmap ---------- */
+.pcx-tog { cursor: pointer; }
+.pcx-seg .segrow { padding: var(--s0); }
+.pcx-seg .seg-i { text-transform: uppercase; font-size: var(--t-sm); }
+.pcx-seg { padding: var(--s0) var(--cmp-card-x); }
+.shm-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); margin-top: var(--s3); padding: var(--s0) var(--cmp-card-x); }
+.shm-c { margin: var(--s0); }
+.shm-svg { display: block; width: var(--full); height: auto; border-radius: var(--r-chip); }
+.shm-floor { fill: var(--shm-floor); }
+.shm-ln { fill: none; stroke: var(--shm-line); stroke-width: .35; }
+.shm-ln circle:last-child { fill: none; }
+.shm-heat circle { fill: url(#shmHeat); }
+.shm-s1 { stop-color: var(--shm-hot1); stop-opacity: var(--shm-hot1-o); }
+.shm-s2 { stop-color: var(--shm-hot2); stop-opacity: var(--shm-hot2-o); }
+.shm-s3 { stop-color: var(--shm-hot3); }
+
+/* ---------- the "Search player" sheet ---------- */
+.ov--cmp .ov-sheet { height: calc(var(--full) - var(--s6)); max-height: none; display: flex; flex-direction: column; }
+.pcx-sheet { display: flex; flex-direction: column; min-height: 0; flex: 1; padding: var(--s0) var(--s4); background: var(--card); border-radius: var(--r-sheet) var(--r-sheet) var(--r-0) var(--r-0); color: var(--ink); }
+.pcx-sheet > .sheet-grab { margin-bottom: var(--s3); }
+.pcx-sf { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap); padding: var(--s0) var(--s3); border-radius: var(--r-chip); background: var(--seg-track); color: var(--ink2); }
+.pcx-sin { flex: 1; min-width: 0; min-height: var(--tap); border: 0; background: transparent; color: var(--ink); font-size: var(--t-lead); }
+.pcx-sin::placeholder { color: var(--ink3); }
+.pcx-sbody { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: calc(var(--s5) + env(safe-area-inset-bottom)); }
+.pcx-sh { margin: var(--s4) var(--s0) var(--s1); font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-semi); color: var(--ink2); }
+.pcx-sr { display: flex; align-items: center; }
+.pcx-sp { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s3); min-height: var(--cmp-srow); text-align: left; color: var(--ink); }
+.pcx-sp-t { display: flex; flex-direction: column; min-width: 0; }
+.pcx-sp-n { font-size: var(--t-tab); line-height: var(--lh-tab); font-weight: var(--w-med); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pcx-sp-s { display: flex; align-items: center; gap: var(--s1); font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--ink2); }
+.pcx-rm { color: var(--ink2); }
+.pcx-none { padding: var(--s4) var(--s0); color: var(--ink2); font-size: var(--t-body); text-align: center; }
+}

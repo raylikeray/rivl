@@ -140,13 +140,19 @@ function meetings(a, b) {
 }
 const CMP_ROWS = ['pts', 'reb', 'ast', 'stl', 'blk', 'fg', 'tp', 'ft', 'gp'];
 const CMP_SHORT = { pts: 'PTS', reb: 'REB', ast: 'AST', stl: 'STL', blk: 'BLK', fg: 'FG%', tp: '3P%', ft: 'FT%', gp: 'GP' };
+/* two players: the full compare screen (round 5, stream Q, #compare) */
+function fullCompare(list) {
+  const g = (list || []).map((x) => x && x.go).filter((x) => x && x.to === 'player');
+  if (list.length !== 2 || g.length !== 2 || !/^\d+$/.test(String(g[0].id)) || !/^\d+$/.test(String(g[1].id)) || g.some((x) => !['nba', 'wnba', 'ncaam', 'ncaaw'].includes(x.league))) return null;
+  return html`<div class="cmp-m" data-compare-link>${ui.listRow({ title: 'Compare in full', sub: 'Season by season, every stat side by side', href: shell.href('compare', { league: g[0].league, id: g[0].id, league2: g[1].league, id2: g[1].id }) })}</div>`;
+}
 function compare(card) {
   const A = card.data; const teams = A.what === 'teams';
   const sides = (A.sides || []).map((x) => (teams ? { team: x.team, href: goHref(x.go) } : { player: { name: x.player.name, photo: x.player.photo, jersey: x.player.jersey }, team: x.team, href: goHref(x.go) }));
   if (sides.length < 2) return ui.answerCard(card);
   const rows = (A.rows || []).filter((r) => teams || CMP_ROWS.includes(r.key)).map((r) => ({ label: r.label, short: CMP_SHORT[r.key] || r.label, values: r.values }));
   return ui.compareCard({ what: A.what, title: card.title, sides, rows, split: compareSplit(S.typed), basisText: A.basisText, line: card.line, note: card.note, sourceText: card.sourceText,
-    extra: teams && sides.length === 2 ? meetings(sides[0], sides[1]) : null });
+    extra: teams && sides.length === 2 ? meetings(sides[0], sides[1]) : fullCompare(A.sides) });
 }
 
 function results(m, local) {
