@@ -3158,8 +3158,8 @@ def r5_d(browser):
               const pills = q('.fw-pills .pill'); const circ = q('.fw-circles')[0]; const bar = q('.fw-bar')[0];
               return { pills: pills.map(e => e.textContent.trim()), sel: pills.filter(e => e.getAttribute('aria-selected') === 'true').map(e => e.textContent.trim()), pillH: pills.length ? rc(pills[0]).height : 0,
                 above: pills.length && circ ? rc(pills[0]).bottom <= rc(circ).top + 1 : true, under: pills.length && bar ? rc(pills[0]).top >= rc(bar).bottom - 1 : false,
-                days: q('.fw-day-h').map(e => e.textContent.trim()), leagues: q('.fw-day').map(d => [...d.querySelectorAll('.fw-lg-h > span:last-child')].map(e => e.textContent.trim())),
-                rows: q('.fw-days a.sr').length, marks: q('.fw-lg-h .logo').length, tiles: q('.fw-grid .fw-tile:not(.fw-tile--add) .fw-tile-n').map(e => e.textContent.trim()),
+                days: q('.fw-day-h').map(e => e.textContent.trim()), leagues: q('.fw-day').map(d => [...d.querySelectorAll('.fw-lg .lc-t')].map(e => e.textContent.trim())),
+                rows: q('.fw-days a.sr').length, marks: q('.fw-lg .lc-mark .logo').length, tiles: q('.fw-grid .fw-tile:not(.fw-tile--add) .fw-tile-n').map(e => e.textContent.trim()),
                 overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()"""
             F = page.evaluate(FW)
             check(F['pills'] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'] and F['sel'] == ['All'] and F['above'] and F['under'] and F['pillH'] >= 28, '%s Following: league pills under the tab row, above the circles, no Unrivaled pill (%s)' % (t, F['pills']))
@@ -3695,7 +3695,7 @@ def r5_following_tabs(browser):
             check(abs(at - 44) <= 3 and not page.locator(V + '.fw-today').is_visible(), '%s the Today pill scrolls back to today and goes (%s)' % (tag, at))
             # pills filter the tab in view
             page.click(V + '.fw-pills .pill >> text=NCAAM'); page.wait_for_timeout(400)
-            lgs = page.evaluate("[...new Set([...document.querySelectorAll('main > section:not([hidden]) .fw-lg-h > span:last-child')].map(e => e.textContent.trim()))]")
+            lgs = page.evaluate("[...new Set([...document.querySelectorAll('main > section:not([hidden]) .fw-lg .lc-t')].map(e => e.textContent.trim()))]")   # round 5 J: the Games card header
             check(lgs == ["Men's college"], '%s NCAAM pill: Games holds men\'s college games only (%s)' % (tag, lgs))
             page.click(V + '.fw-pills .pill >> text=All'); page.wait_for_timeout(300)
             # swipe: Games -> Teams -> Players -> Leagues and back
