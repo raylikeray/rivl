@@ -3970,9 +3970,14 @@ def r5_plays(browser):
 
         # ?fx=real: the live capture
         page.goto(BASE.replace('fx=1', 'fx=real') + '#game/nba/401909453/plays'); settle(page)
-        page.wait_for_selector('[data-child]:not([hidden]) .pbp-list .pl', timeout=8000)
+        page.wait_for_selector('[data-child]:not([hidden]) .pbp-seg', timeout=8000)
         X = page.evaluate(PBP_READ)
-        check(X['on'] == X['labels'][-1] and X['rows'] and all(r['outside'] for r in X['rows']), t + ' fx=real: latest period picked, plays drawn (%s, %d)' % (X['on'], len(X['rows'])))
+        none = page.evaluate("(document.querySelector('[data-child]:not([hidden]) .pbp-none') || {}).textContent || null")
+        check(X['labels'] == ['Q1', 'Q2', 'Q3', 'Q4'] and X['on'] == 'Q4', t + ' fx=real: every period played (live in Q4) is offered, Q4 picked (%s, %s)' % (X['labels'], X['on']))
+        check(X['rows'] or none == 'No plays in Q4 yet', t + ' fx=real: a period whose plays are not in yet says so (%s)' % none)   # the capture kept 11 Q1 plays
+        page.click('[data-child]:not([hidden]) .pbp-seg .seg-i:has-text("Q1")'); page.wait_for_timeout(150)
+        X = page.evaluate(PBP_READ)
+        check(X['on'] == 'Q1' and X['rows'] and all(r['outside'] for r in X['rows']), t + ' fx=real: Q1 plays drawn (%d)' % len(X['rows']))
         check(all(re.match(r'^[A-Z]{2,4} \d+ - \d+$', r['score'] or '') and r['pts'] in ('1', '2', '3') for r in X['rows'] if r['title']), t + ' fx=real: scoring plays with score line and points %s' % [(r['title'], r['score']) for r in X['rows'] if r['title']])
         tr = page.evaluate(TEXT_RULES)
         check(not tr['small'] and not tr['dash'] and not tr['betting'] and X['overflow'] <= 0, t + ' fx=real: text rules (%s)' % tr)

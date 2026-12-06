@@ -262,6 +262,7 @@
 .pbp-seg .seg-i { font-size: var(--t-pbp-seg); font-weight: var(--w-bold); color: var(--ink); }
 .pbp-seg .seg-i[aria-checked="true"] { background: var(--sw-on); color: var(--sw-on-ink); box-shadow: none; }
 .pbp-list { display: flex; flex-direction: column; gap: var(--pbp-gap); margin: var(--s0); padding: var(--pbp-gap) var(--pbp-edge) var(--pbp-gap) var(--s0); list-style: none; overflow-anchor: none; }
+.pbp-none { margin: var(--pbp-gap) var(--pbp-edge) var(--s0) var(--pbp-col); padding: var(--pbp-pad-y) var(--pbp-pad-x); border-radius: var(--r-card); background: var(--card); font-size: var(--t-pbp); line-height: var(--lh-pbp); color: var(--ink2); }
 .pl { display: flex; align-items: center; }
 .pl-l { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: var(--pbp-col); font-size: var(--t-pbp-c); line-height: var(--lh-pbp-c); color: var(--ink2); font-variant-numeric: tabular-nums; }
 .pl-p { color: var(--ink); font-weight: var(--w-bold); }

@@ -113,8 +113,12 @@ function box(m, app, focus) {
 const seenPlays = new Map();   // game id -> ids already drawn, so only plays that arrive on a refresh animate in
 function plays(m, app, id) {
   const P = m.plays;
-  const pers = P.periods.slice().sort((a, b) => a.period - b.period);
-  const latest = P.periods[0];
+  /* every period the line score says has been played, even one whose plays have not come in yet */
+  const ls = m.periods ? m.periods.labels.slice(0, -1) : [];
+  const byN = new Map(P.periods.map((q) => [q.period, q]));
+  ls.forEach((label, i) => { if (!byN.has(i + 1)) byN.set(i + 1, { period: i + 1, label, plays: [] }); });
+  const pers = [...byN.values()].sort((a, b) => a.period - b.period);
+  const latest = pers[pers.length - 1];
   const pick = S.period[id] && pers.find((p) => String(p.period) === S.period[id]);
   const cur = pick || latest;
   const seen = seenPlays.get(id); const fresh = new Set();
@@ -123,7 +127,8 @@ function plays(m, app, id) {
   if (fresh.size) keepPlace();
   return html`<div class="pbp"><div class="pbp-bar"><div class="seg pbp-seg" role="radiogroup" aria-label="Period">${pers.map((q) => html`<button type="button" role="radio" class="seg-i"
       aria-checked=${q === cur ? 'true' : 'false'} @click=${() => { S.period[id] = String(q.period); app.update(); }}>${q.label}</button>`)}</div></div>
-    <ol class="pbp-list" aria-label=${cur.label + ' plays, newest first'}>${cur.plays.map((x) => key(x.id, ui.playRow(x, { fresh: fresh.has(x.id) })))}</ol></div>`;
+    ${cur.plays.length ? html`<ol class="pbp-list" aria-label=${cur.label + ' plays, newest first'}>${cur.plays.map((x) => key(x.id, ui.playRow(x, { fresh: fresh.has(x.id) })))}</ol>`
+      : html`<p class="pbp-none">No plays in ${cur.label} yet</p>`}</div>`;
 }
 /* before the redraw that adds plays at the top: note the first card on screen and its place; right after the redraw (a
    microtask, before paint) scroll by however far it moved, so nothing the person reads jumps */
