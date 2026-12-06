@@ -1960,6 +1960,17 @@ def r3_data(browser):
     titles = page.evaluate("[...document.querySelectorAll('[data-tab=stats] .card .card-t')].map(e => e.textContent.trim())")
     check(titles[:3] == ['Points', 'Rebounds', 'Assists'], t + ' (b) loading leader cards say Points, Rebounds, Assists (%s)' % titles)
     page.evaluate("RV.leaders = window.__lw")
+    # (c) Top players read each player's own season line (RV.player, as the player page and Search do)
+    page.evaluate("""(() => { window.__pv = RV.player; RV.player = async (lk, id) => { const v = await window.__pv(lk, id); const f = 10 + (+id % 97) / 10;
+      return Object.assign({}, v, { seasonAverages: { season: '2026-27', stats: [{ key: 'gp', value: 10, text: '10' }, { key: 'pts', value: f, text: f.toFixed(1) }] } }); }; return 1; })()""")
+    go(page, '#team/ncaam/150')
+    page.wait_for_selector('[data-child] .tp-b', timeout=10000)
+    page.wait_for_timeout(1500)
+    tp = page.evaluate("""(() => { const c = [...document.querySelectorAll('[data-child] .tp')].find(x => /Points/.test(x.textContent)); if (!c) return null;
+      return [c.querySelector('.tp-b')].concat([...c.querySelectorAll('.tp-row')]).map(a => [a.getAttribute('href'), (a.querySelector('.tp-v, .tp-row-v') || {}).textContent]); })()""")
+    page.evaluate("RV.player = window.__pv")
+    bad = [x for x in (tp or []) if not x[0] or x[1] != '%.1f' % (10 + (int(x[0].rsplit('/', 1)[1]) % 97) / 10)]
+    check(tp and not bad, t + ' (c) Top players show each player\'s own season line (%s)' % (bad or tp))
 #R3MORE
     errors_clear(log, t)
     ctx.close()

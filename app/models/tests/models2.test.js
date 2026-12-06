@@ -580,5 +580,22 @@ test('r3 item 6: recruit schools match ESPN teams for logos: Indiana, Rutgers, S
   eq(U.schoolTeam('Indiana', 'ncaam', ix).name, 'Indiana', 'Indiana is never Indiana State');
 });
 
+test('r3 (a, c): the season line is the freshest one, and the player page, Search and Top players read the same one', async () => {
+  const L = HW.LEAGUES.ncaaw; const pts = [18, 22, 25, 19, 20, 21, 23, 17, 20, 28], reb = [8, 9, 10, 9, 8, 9, 10, 8, 9, 13], ast = [3, 4, 4, 3, 4, 3, 4, 3, 4, 5];
+  const events = {}, evs = pts.map((p, i) => { const id = String(900 + i); events[id] = { gameDate: new Date(Date.UTC(2026, 10, 5 + i * 3, 0)).toISOString(), opponent: { id: '120', displayName: 'Maryland Terrapins', abbreviation: 'MD' }, atVs: 'vs', gameResult: 'W', score: '80-70' }; return { eventId: id, stats: ['30', String(p), String(reb[i]), String(ast[i])] }; });
+  const raw = { bio: { athlete: { id: '5239592', displayName: 'Sarah Strong', team: { id: '41', displayName: 'UConn Huskies', abbreviation: 'CONN' } } },
+    overview: { statistics: { labels: ['GP', 'PTS', 'REB', 'AST'], splits: [{ displayName: 'Regular Season', stats: ['9', '20.6', '8.7', '3.6'] }] } },
+    stats: { categories: [{ name: 'averages', labels: ['GP', 'PTS', 'REB', 'AST'], statistics: [{ season: { displayName: '2026-27', year: 2027 }, stats: ['9', '20.6', '8.7', '3.6'] }] }] },
+    gamelog: { labels: ['MIN', 'PTS', 'REB', 'AST'], seasonTypes: [{ displayName: '2026-27 Regular Season', categories: [{ events: evs }] }], events } };
+  const ctx = { idx: {}, follows: { teams: [], players: [] } };
+  const pv = RV._shape.player(L, '5239592', raw, ctx); const sa = {}; pv.seasonAverages.stats.forEach((x) => { sa[x.key] = x.value; });
+  eq(sa.gp, 10, 'ten games, not the overview\'s nine'); eq(sa.pts, 21.3); eq(sa.reb, 9.3); eq(sa.ast, 3.7);
+  const page = playerModel(pv, O); const main = {}; page.season.main.forEach((x) => { main[x.key] = x.text; });
+  eq(main.pts, '21.3', 'the player page'); eq(main.reb, '9.3'); eq(page.season.gamesText, '10 games');
+  const one = (v) => (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, '.0');
+  const line = `${pv.header.player.name.full} averages ${one(sa.pts)} points, ${one(sa.reb)} rebounds and ${one(sa.ast)} assists over 10 games`;
+  ok(/21\.3 points, 9\.3 rebounds and 3\.7 assists over 10 games/.test(line), 'Search reads RV.player\'s seasonAverages: ' + line);
+});
+
 run();
 

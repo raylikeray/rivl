@@ -864,6 +864,13 @@ shape.player = function (L, id, raw, ctx) {
     logRows.push({ gameId: String(e.eventId), when: when(ev.gameDate), seasonType: str(stp.displayName), opponent: opp, isHome: !/^(@|at)$/i.test(String(ev.atVs || '').trim()), result: str(ev.gameResult), score: str(ev.score), stats: cellsFrom(gl.labels, e.stats) }); })); });
   logRows.sort((x, y) => Date.parse((y.when || {}).iso || 0) - Date.parse((x.when || {}).iso || 0));
   const reg = logRows.filter(r => !/post|play/i.test(r.seasonType || ''));
+  /* r3 (a): the season line is the freshest one: when this season's game log has more games than the overview counted
+     (ESPN's overview runs a game behind), the averages are worked out from the log. Every screen reads this one line
+     (player page, Search, the team's Top players), so they always agree. */
+  if (seasonAverages) { const gpS = seasonAverages.stats.find(x => x.key === 'gp'); const have = gpS && isFinite(+gpS.value) ? +gpS.value : null; const lab = String(seasonAverages.season || '');
+    const mine = reg.filter(r => r.stats && (!lab || !r.seasonType || String(r.seasonType).includes(lab)));
+    if (have != null && mine.length > have) { const fresh = Object.assign(averageRows(mine), { gp: mine.length });
+      seasonAverages.stats = seasonAverages.stats.map(x => (fresh[x.key] != null && x.key in fresh ? statObj(x.key, fresh[x.key]) : x)); seasonAverages.fromLog = true; } }
   const cut = (key, label, rows) => { const s = averageRows(rows); return s ? { key, label, games: rows.length, stats: s } : null; };
   const splitRows = [cut('home', 'Home', reg.filter(r => r.isHome)), cut('away', 'Away', reg.filter(r => !r.isHome)), cut('wins', 'In wins', reg.filter(r => r.result === 'W')), cut('losses', 'In losses', reg.filter(r => r.result === 'L')), cut('last5', 'Last 5', reg.slice(0, 5)), cut('last10', 'Last 10', reg.slice(0, 10))].filter(Boolean);
   /* career, season by season, per game and totals side by side */
