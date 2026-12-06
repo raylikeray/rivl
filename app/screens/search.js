@@ -4,9 +4,9 @@
    The typed text lives here and on the history entry (app.setState). Leaving Search for another tab clears it;
    opening a result and coming Back keeps it. Data: query('search', text) (core/data.js loads next/search.js). */
 import { html, nothing, key } from '../core/html.js';
-import { query } from '../core/data.js';
+import { query, peek } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
-import { search as searchModel, recentSearches, rememberSearch } from '../models/search.js';
+import { search as searchModel, recentSearches, rememberSearch, suggestions } from '../models/search.js';
 
 export const title = 'Search';
 
@@ -87,12 +87,17 @@ function results(m, app) {
       ${m.suggestions.length ? ui.chips(m.suggestions, run, 'Try') : nothing}` : nothing}`;
 }
 
+/* the empty field: recent searches, then things to ask (minor 11: the empty state offered nothing new). Followed teams'
+   names come from the Games answer already in the cache (peek: no request from here). */
 function recent(app) {
   const r = recentSearches(recentList());
-  if (!r.items.length) return nothing;
-  return html`${ui.secTitle('Recent searches', { action: { label: 'Clear', href: '#search' } })}
+  const t = peek('today', {}); const names = {};
+  ((t && t.myTeams) || []).forEach((m) => { if (m.team) names[m.team.league + ':' + m.team.id] = m.team; });
+  const ask = suggestions(window.RV && window.RV.follows ? window.RV.follows.all() : null, names);
+  return html`${r.items.length ? html`${ui.secTitle('Recent searches', { action: { label: 'Clear', href: '#search' } })}
     ${ui.card({ flush: true, body: r.items.map((it) => key(it.query, html`<button type="button" class="lr rs" @click=${() => setQuery(app, it.query, { now: true })}>
-      ${ui.glyph('history', { cls: 'gly rs-i' })}<span class="lr-text"><span class="lr-title">${it.label}</span></span></button>`)) })}`;
+      ${ui.glyph('history', { cls: 'gly rs-i' })}<span class="lr-text"><span class="lr-title">${it.label}</span></span></button>`)) })}` : nothing}
+    ${ui.secTitle('Suggestions')}<div class="s-sug">${ui.chips(ask, (c) => setQuery(app, c.query, { now: true }), 'Suggestions')}</div>`;
 }
 
 export function view(route, app) {

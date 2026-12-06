@@ -73,14 +73,19 @@ function followIndex(f) {
   ((f && f.players) || []).forEach((p) => { order['player:' + (p.league || p.lk) + ':' + p.id] = i++; });
   return order;
 }
+/* ESPN's logo address for a team id, the engine's rule (college by id; a pro team is always in the team index) */
+const teamLogo = (lk, id) => (/^ncaa/.test(lk) && /^\d+$/.test(String(id)) ? 'https://a.espncdn.com/i/teamlogos/ncaa/500/' + id + '.png' : null);
+/* The feed tags a college team twice (the team, "UConn Huskies", and the school, "University of Connecticut", same
+   teamId): one tag per team and per player, the team's own name first (M6: Categories listed UConn Women twice). */
 function tagsOf(a, lk, tIdx, fIdx) {
-  const tags = [];
-  (a.categories || []).forEach((c) => {
+  const tags = []; const seen = new Set();
+  const cats = (a.categories || []).slice().sort((p, q) => (p.type === 'team' && q.type === 'team' ? (p.sportId ? 1 : 0) - (q.sportId ? 1 : 0) : 0));
+  cats.forEach((c) => {
     if (c.type === 'team') {
-      const id = String(c.teamId || (c.team && c.team.id) || ''); if (!id) return; const t = tIdx[lk + ':' + id]; const tm = t ? teamOf(t, lk) : null;
-      tags.push({ kind: 'team', id, league: lk, label: tm ? tm.name : clean(c.description), logo: tm ? tm.logo : null, href: href.team(lk, id), followed: ('team:' + lk + ':' + id) in fIdx });
+      const id = String(c.teamId || (c.team && c.team.id) || ''); if (!id || seen.has('t' + id)) return; seen.add('t' + id); const t = tIdx[lk + ':' + id]; const tm = t ? teamOf(t, lk) : null;
+      tags.push({ kind: 'team', id, league: lk, label: tm ? tm.name : clean(c.description), logo: (tm && tm.logo) || teamLogo(lk, id), href: href.team(lk, id), followed: ('team:' + lk + ':' + id) in fIdx });
     } else if (c.type === 'athlete') {
-      const id = String(c.athleteId || (c.athlete && c.athlete.id) || ''); if (!id) return;
+      const id = String(c.athleteId || (c.athlete && c.athlete.id) || ''); if (!id || seen.has('p' + id)) return; seen.add('p' + id);
       tags.push({ kind: 'player', id, league: lk, label: clean(c.description), logo: null, photo: headshot(lk, id), href: href.player(lk, id), followed: ('player:' + lk + ':' + id) in fIdx });
     }
   });
@@ -89,8 +94,70 @@ function tagsOf(a, lk, tIdx, fIdx) {
 }
 function gameOf(a, lk) {
   const c = (a.categories || []).find((x) => x.type === 'event' || x.type === 'game');
-  const id = c ? String(c.eventId || (c.event && c.event.id) || '') : '';
+  let id = c ? String(c.eventId || (c.event && c.event.id) || '') : '';
+  /* a recap's own address names its game (".../recap?gameId=401921848", ".../recap/_/gameId/401921848") */
+  if (!id) { const m = /gameId[=/](\d{6,})/.exec((a.links && a.links.web && a.links.web.href) || ''); if (m) id = m[1]; }
   return id ? { id, href: href.game(lk, id) } : null;
+}
+/** gameForArticle(article, games): the game a story is about when the feed tags none (an ESPN story, "Sarah Strong
+    delivers as UConn fends off Maryland's late rally", carries the UConn tag only). games: game rows (RV shape) from
+    RV.today for the day the story came out and the day before. The game: one of the story's teams played in it, it had
+    started before the story came out, and the story names the other team (any of its names) or is a recap.
+    -> {id, href, league, opponent (RV team)} or null. */
+export function gameForArticle(a, games) {
+  if (!a || !Array.isArray(games)) return null;
+  const ids = new Set(a.tags.filter((t) => t.kind === 'team').map((t) => String(t.id))); if (!ids.size) return null;
+  const words = ' ' + [a.headline, a.description].filter(Boolean).join(' ').toLowerCase() + ' ';
+  const pub = Date.parse(a.published || '') || Infinity;
+  const names = (t) => [t.name, t.short, t.location, t.nickname, t.abbr, t.displayName && t.displayName.replace(/ (Men|Women)$/, '')].filter((x) => x && x.length > 2).map((x) => x.toLowerCase());
+  const hits = games.filter((g) => g && g.home && g.away && (g.status === 'final' || g.status === 'live') && (ids.has(String(g.home.id)) || ids.has(String(g.away.id))))
+    .filter((g) => { const st = Date.parse((g.start && g.start.iso) || ''); return !isFinite(st) || st <= pub; })
+    .filter((g) => { const opp = ids.has(String(g.home.id)) ? g.away : g.home; return a.type === 'Recap' || names(opp).some((n) => new RegExp('[^a-z0-9]' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[^a-z0-9]').test(words)); })
+    .sort((p, q) => Date.parse((q.start && q.start.iso) || 0) - Date.parse((p.start && p.start.iso) || 0));
+  const g = hits[0]; if (!g) return null; const opp = ids.has(String(g.home.id)) ? g.away : g.home;
+  return { id: String(g.id), href: href.game(g.league || a.league, g.id), league: g.league || a.league, opponent: opp };
+}
+const H12 = 12 * 3600e3;
+/* a tag's words to look for in a story: "Maryland Terrapins" -> ["maryland terrapins", "maryland"] */
+const nameWords = (l) => { const t = String(l || '').toLowerCase().trim(); if (!t) return []; const p = t.split(' '); return p.length > 1 ? [t, p.slice(0, -1).join(' ')] : [t]; };
+/** forYouFeed(model, {off, now, league}): For you (M4). Stories about followed teams and players first, newest first,
+    each once (one story per game: a recap gives way to a story on the same team from the same day); then, as the
+    fallback, the leagues' own stories (no recaps of games without a followed team, no short wire posts) from the
+    leagues the person follows, newest first; with no follows, every league's. trending is the first story when it is
+    no older than 12 hours, else null (then there is no Trending title).
+    off: the follow keys switched off in the filter sheet ('team:nba:13'). -> {trending, items:[article] (trending first)} */
+export function forYouFeed(m, { off = [], now = null, league = 'all' } = {}) {
+  const t0 = now == null ? Date.now() : now; const offs = new Set(off);
+  const inLeague = (a) => league === 'all' || a.league === league;
+  const teamsOf = (a) => a.tags.filter((t) => t.kind === 'team').map((t) => t.league + ':' + t.id);
+  const mine = m.latest.filter((a) => inLeague(a) && a.tags.some((t) => t.followed && !offs.has(t.kind + ':' + t.league + ':' + t.id)));
+  const follows = m.follows || null;
+  const lks = new Set(); if (follows) { (follows.teams || []).forEach((t) => lks.add(t.league)); (follows.players || []).forEach((p) => lks.add(p.league || p.lk)); }
+  const rest = m.latest.filter((a) => inLeague(a) && !a.wire && a.type !== 'Recap' && (!lks.size || lks.has(a.league)));
+  const out = []; const ids = new Set(); const games = new Set(); const dayTeam = new Map();
+  const dayOfMs = (ms) => new Date(ms - 6 * 3600e3).toISOString().slice(0, 10);
+  const take = (a, recapCheck) => {
+    if (ids.has(a.id) || (a.game && games.has(a.game.id))) return;
+    if (recapCheck) {
+      const k = teamsOf(a).map((x) => x + '@' + dayOfMs(a.sortMs));
+      /* a recap gives way to a story from the same day on the same game: the story tags or names the recap's other team */
+      if (a.type === 'Recap') {
+        const others = a.tags.filter((t) => t.kind === 'team');
+        const covered = k.some((x) => (dayTeam.get(x) || []).some((b) => { const words = ((b.headline || '') + ' ' + (b.description || '')).toLowerCase();
+          return others.some((t) => !b.tags.some((u) => u.kind === 'team' && u.id === t.id) && nameWords(t.label).some((w) => words.includes(w))); }));
+        if (covered) return;
+      }
+      k.forEach((x) => { if (!dayTeam.has(x)) dayTeam.set(x, []); dayTeam.get(x).push(a); });
+    }
+    ids.add(a.id); if (a.game) games.add(a.game.id); out.push(a);
+  };
+  /* stories before recaps, so a recap of a game a story already covers is the one left out */
+  mine.slice().sort((p, q) => (p.type === 'Recap') - (q.type === 'Recap') || q.sortMs - p.sortMs).forEach((a) => take(a, true));
+  out.sort((p, q) => q.sortMs - p.sortMs);
+  const n = out.length; rest.forEach((a) => take(a, false));
+  const tail = out.splice(n).sort((p, q) => q.sortMs - p.sortMs); out.push(...tail);
+  const trending = out[0] && t0 - out[0].sortMs <= H12 ? out[0] : null;
+  return { trending, items: out, mineCount: n };
 }
 function articleOf(a, lk, x) {
   const id = String(a.id || a.dataSourceIdentifier);
@@ -203,7 +270,7 @@ function newsModel(input, opts) {
   return {
     sections: [['forYou', 'For you'], ['latest', 'Latest'], ['injuries', 'Injuries'], ['recruiting', 'Recruiting']].map(([key, label]) => ({ key, label, selected: key === sel, count: counts[key] })),
     pills: leaguePills(LEAGUE_ORDER.includes(sel) ? sel : 'all', 'news').map((p) => Object.assign(p, { href: null, count: p.key === 'all' ? latest.length : (byLeague[p.key] || []).length })),
-    forYou, latest, byLeague, wire, injuries: { items }, recruiting: { changes, articles: recArticles },
+    forYou, latest, byLeague, wire, injuries: { items }, recruiting: { changes, articles: recArticles }, follows: input.follows || null,
     article: (id) => all.find((a) => a.id === String(id)) || null,
     empty: !all.length && !items.length && !changes.length, missing,
   };

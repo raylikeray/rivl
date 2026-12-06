@@ -7,12 +7,21 @@
      dateSwitch: {selected, items:[{key: yesterday|today|tomorrow, ymd, label, sub, selected}], picker:{value, min, max}},
      pills: [{key, label, count, countText, live, liveText, hasGames, hasLive, dimmed, failed, selected}]   (All first, then league order)
      liveStrip: [row] every live game of the selected pill (by start)
-     followedPlayers: [{player, team, league, state (live|final|upcoming), href, statusText, opponentText, lineText,
-                        resultText, timeText, tvText, gameHref}]                    (live, then upcoming by tip, then final)
+     followedPlayers: [{player, team, league, state (live|final|upcoming|last|idle), href, statusText, opponentText, lineText,
+                        resultText, timeText, tvText, gameHref, dateText and lastText (last: "Dec 3: 28 PTS, 15 REB")}]
+                        every followed player, always: live, then upcoming by tip, then final on this day, then the
+                        rest with their last game (newest first, dated), then those with no game yet
      followedPlayersElsewhere: count of followed players not playing on this day
-     groups: [{key ('following' or a league key), label, gender, count, countText, liveCount, liveText, note, games:[row]}]
+     groups: [{key ('following' or a league key), label, gender, count, countText, liveCount, liveText, note, games:[row],
+               sections}]
                'following' first (games with a followed team), then leagues in RV order; inside: live, upcoming by
                start (time TBD last), finals, then postponed and cancelled. A followed game is not repeated in its league.
+               sections (college cards with BUSY games or more, else null), FotMob's competitions inside a day:
+               [{key ('top25', 'conf:<ESPN conference id>', 'other'), label ("Top 25", "SEC", "Other games"), count,
+               countText, liveCount, games, open (shown open at first)}]: Top 25 first (either team ranked), then the
+               conferences of followed teams, then SEC, Big Ten, Big 12, ACC, Big East, then the rest by name, then games
+               with no conference. A game sits in the home team's conference (else the road team's). On a night with
+               more than BUSY_SHUT games only Top 25, followed, the five big conferences and any with a live game start open.
      myTeams: [{team, record, state, stateText, game (row or null), lastText}]   (live, then by next tip)
      injuries: null or [{player, team, statusText, detail, returnText}]         (from opts.injuries: RV.injuries())
      topScorers, topRecruits, counts, empty, updatedText, missing
@@ -64,9 +73,17 @@ function playerRow(mp, ymd, ref) {
       return Object.assign(base, { state: 'upcoming', game: row, gameHref: row.href, statusText: row.statusText, opponentText: vsText(isHome, isHome ? row.away : row.home), lineText: null, resultText: null, timeText: row.timeText, tvText: row.tvText || mp.next.channel || null, sortMs: row.sortMs });
     }
   }
-  return null;
+  /* not playing on this day: the last game, dated, so a line from another night is never read as this one's (M12) */
+  if (mp.last && (mp.last.text || mp.last.line)) {
+    const r = mp.last.result || {}; const opp = teamOf(mp.last.opponent, mp.league); const d = mp.last.when ? (mp.last.when.ymd && !mp.last.when.iso ? dayOf(mp.last.when.ymd, ref) : whenOf(mp.last.when, ref)) : null;
+    const dateText = d ? (d.relative === 'Yesterday' ? 'Yesterday' : d.short) : null;
+    const line = clean(mp.last.text) || lineOf(mp.last.line);
+    return Object.assign(base, { state: 'last', game: null, gameHref: mp.last.gameId ? href.game(mp.league, mp.last.gameId) : null, statusText: 'Last game', dateText, opponentText: vsText(mp.last.isHome, opp), lineText: line,
+      lastText: [dateText, line].filter(Boolean).join(': '), resultText: r.text || null, won: r.won === true, timeText: null, tvText: null, sortMs: d && d.ymd ? -Date.parse(d.ymd + 'T12:00:00Z') : 0 });
+  }
+  return Object.assign(base, { state: 'idle', game: null, gameHref: null, statusText: 'No games yet', opponentText: null, lineText: null, lastText: 'No games yet', resultText: null, timeText: null, tvText: null, sortMs: 0 });
 }
-const PLAYER_STAGE = { live: 0, upcoming: 1, final: 2 };
+const PLAYER_STAGE = { live: 0, upcoming: 1, final: 2, last: 3, idle: 4 };
 
 function todayModel(t, opts) {
   opts = opts || {};
@@ -111,6 +128,10 @@ function todayModel(t, opts) {
   const include = (lk) => sel === 'all' || lk === sel;
   const following = []; const leagues = [];
   const lgs = (t.leagues || []).slice().sort((a, b) => leagueRank(a.league) - leagueRank(b.league));
+  /* conferences of followed teams (from their games on any league card and from My teams) lead a college card's sections */
+  const folConf = new Set();
+  lgs.forEach((L) => (L.games || []).forEach((g) => [g.home, g.away].forEach((x) => { if (x && x.followed && x.conferenceId) folConf.add(String(x.conferenceId)); })));
+  (t.myTeams || []).forEach((m) => { const c = m.team && (m.team.conferenceId || (m.next && [m.next.home, m.next.away].map((x) => x && x.id === m.team.id && x.conferenceId).find(Boolean))); if (c) folConf.add(String(c)); });
   for (const L of lgs) {
     if (!include(L.league)) continue;
     const rows = (L.games || []).map((g) => gameRow(g, ref)).filter(Boolean);
@@ -118,7 +139,7 @@ function todayModel(t, opts) {
     const mine = rows.filter((r) => r.followed || (r.home && r.home.followed) || (r.away && r.away.followed));
     following.push(...mine);
     const rest = rows.filter((r) => !mine.includes(r)).sort(byStage);
-    leagues.push(group(L.league, L.label, L.gender, rest, L.inSeason === false || !rows.length ? clean(L.note) : null, L.failed));
+    leagues.push(group(L.league, L.label, L.gender, rest, L.inSeason === false || !rows.length ? clean(L.note) : null, L.failed, { followed: folConf }));
   }
   if (following.length) out.groups.push(group('following', 'Following', null, following.sort(byStage), null, false));
   out.liveStrip = out.groups.concat(leagues).flatMap((g) => g.games).filter((r) => r.isLive).sort(byStage);
@@ -126,7 +147,7 @@ function todayModel(t, opts) {
 
   /* followed players: who plays on this day */
   const pr = []; let elsewhere = 0;
-  for (const mp of t.myPlayers || []) { const r = playerRow(mp, ymd, ref); if (r) pr.push(r); else elsewhere++; }
+  for (const mp of t.myPlayers || []) { const r = playerRow(mp, ymd, ref); pr.push(r); if (r.state === 'last' || r.state === 'idle') elsewhere++; }
   out.followedPlayers = pr.sort((a, b) => (PLAYER_STAGE[a.state] - PLAYER_STAGE[b.state]) || (a.sortMs - b.sortMs) || String(a.player && a.player.name).localeCompare(String(b.player && b.player.name)));
   out.followedPlayersElsewhere = elsewhere;
 
@@ -160,9 +181,33 @@ function todayModel(t, opts) {
   out.empty = !out.counts.games && !out.followedPlayers.length;
   return out;
 }
-function group(key, label, gender, games, note, failed) {
+function group(key, label, gender, games, note, failed, conf) {
   const live = games.filter((g) => g.isLive).length;
-  return { key, label, gender: gender || null, count: games.length, countText: plural(games.length, 'game'), liveCount: live, liveText: live ? live + ' live' : null, note: note || null, failed: !!failed, games };
+  return { key, label, gender: gender || null, count: games.length, countText: plural(games.length, 'game'), liveCount: live, liveText: live ? live + ' live' : null, note: note || null, failed: !!failed, games,
+    sections: conf && /^ncaa/.test(key) && games.length >= BUSY ? sectionsOf(games, conf) : null };
+}
+
+/* ESPN's Division I conference ids (the scoreboard's groups list), as FotMob would print a competition */
+export const CONFERENCES = { 1: 'America East', 2: 'ACC', 3: 'Atlantic 10', 4: 'Big East', 5: 'Big Sky', 6: 'Big South', 7: 'Big Ten', 8: 'Big 12', 9: 'Big West', 10: 'Coastal Athletic',
+  11: 'Conference USA', 12: 'Ivy League', 13: 'MAAC', 14: 'MAC', 16: 'MEAC', 18: 'Missouri Valley', 19: 'Northeast', 20: 'Ohio Valley', 21: 'Pac-12', 22: 'Patriot League', 23: 'SEC',
+  24: 'SoCon', 25: 'Southland', 26: 'SWAC', 27: 'Sun Belt', 29: 'West Coast', 30: 'United Athletic', 44: 'Mountain West', 45: 'Horizon League', 46: 'ASUN', 49: 'Summit League', 62: 'American' };
+const MAJOR = ['23', '7', '8', '2', '4'];
+export const BUSY = 10; export const BUSY_SHUT = 24;
+function sectionsOf(games, conf) {
+  const top = games.filter((g) => (g.home && g.home.rank) || (g.away && g.away.rank));
+  const by = new Map();
+  games.filter((g) => !top.includes(g)).forEach((g) => {
+    const id = (g.home && CONFERENCES[g.home.conferenceId] && g.home.conferenceId) || (g.away && CONFERENCES[g.away.conferenceId] && g.away.conferenceId) || null;
+    const k = id ? 'conf:' + id : 'other'; if (!by.has(k)) by.set(k, []); by.get(k).push(g);
+  });
+  const fol = conf.followed || new Set();
+  const rank = (k) => { const id = k.slice(5); return k === 'other' ? 3 : fol.has(id) ? 0 : MAJOR.includes(id) ? 1 + MAJOR.indexOf(id) / 10 : 2; };
+  const keys = [...by.keys()].sort((a, b) => rank(a) - rank(b) || String(CONFERENCES[a.slice(5)] || '').localeCompare(String(CONFERENCES[b.slice(5)] || '')));
+  const busy = games.length > BUSY_SHUT;
+  const sec = (key, label, list, open) => { const live = list.filter((g) => g.isLive).length; return { key, label, count: list.length, countText: plural(list.length, 'game'), liveCount: live, games: list.sort(byStage), open }; };
+  const out = top.length ? [sec('top25', 'Top 25', top, true)] : [];
+  keys.forEach((k) => { const id = k.slice(5); out.push(sec(k, k === 'other' ? 'Other games' : CONFERENCES[id], by.get(k), !busy || rank(k) < 2 || by.get(k).some((g) => g.isLive))); });
+  return out;
 }
 
 export const today = memo(todayModel);

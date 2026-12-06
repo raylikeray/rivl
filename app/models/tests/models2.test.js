@@ -5,13 +5,13 @@
 import { test, eq, ok, run } from '../../tests/harness.js';
 import { statsPills, leadersAll, leaderBoard, standings, recruits } from '../stats.js';
 import { search, recentSearches, rememberSearch } from '../search.js';
-import { watch, storyCircles } from '../watch.js';
-import { news, ago } from '../news.js';
+import { watch, storyCircles, subjectTeam, clipItem, forYouOrder } from '../watch.js';
+import { news, ago, forYouFeed, gameForArticle } from '../news.js';
 import { settings } from '../settings.js';
 import { today } from '../today.js';
 import { team, unrivaledTeam } from '../team.js';
 import { unrivaledPlayer } from '../player.js';
-import { BETTING } from '../util.js';
+import { BETTING, basketballDay as basketballDayOf } from '../util.js';
 
 const RV = window.RV;
 await RV.useFixtures(true);
@@ -214,8 +214,56 @@ test('search: recent searches, newest first, no repeats, at most 8', () => {
 
 test('watch: feed items with title, team, game link, duration, orientation, seen', () => {
   const w = M.watch; eq(w.feeds.find((f) => f.selected).key, 'forYou'); ok(w.items.length > 10);
-  const i = w.items[0]; ok(i.title); eq(i.durationText, '0:23'); eq(i.orientation, 'upright'); eq(i.gameHref, '#game/nba/401910081'); eq(i.team.name, 'Los Angeles Lakers', 'the followed team in the clip'); eq(i.seen, true); eq(w.items[1].seen, false);
+  const i = w.items.find((x) => x.id === A.watch.clips[0].id); ok(i && i.title); eq(i.durationText, '0:23'); eq(i.orientation, 'upright'); eq(i.gameHref, '#game/nba/401910081'); eq(i.team.name, 'Los Angeles Lakers', 'the followed team in the clip'); eq(i.seen, true); eq(w.items.filter((x) => x.seen).length, 1);
   ok(i.clip && i.clip.sources.length, 'the clip for the player');
+});
+
+/* B3 (Dec 5 audit): the real feed records (data/feed.json, Dec 3 to 6), exactly as the nightly job writes them. The feed
+   tags both teams, home first; the chip must name the team the clip is about. */
+const FEED = [
+  { id: '50697225', lk: 'ncaaw', e: '401913805', t: "UAlbany's Alexia Bujold calls game with buzzer-beating triple", a: ['5459207'], tm: ['2561', '399'], w: -0.839, pk: 'three', cl: 1, gw: 1 },
+  { id: '50385825', lk: 'nba', e: '401909935', t: "Klay Thompson's last-second triple gives Heat win in OT", a: ['6475'], tm: ['12', '14'], w: -0.871, pk: 'three', cl: 1, gw: 1 },
+  { id: '50672598', lk: 'nba', e: '401910084', t: 'Bones Hyland hits a game-winning dagger for the Timberwolves', a: ['4592492'], tm: ['12', '16'], w: -0.439, pk: 'jumper', cl: 1, gw: 1 },
+  { id: '50695208', lk: 'ncaam', e: '401919051', t: 'Gavin Sykes sinks a deep 3 to give TCU the win over Notre Dame', a: ['5196921'], tm: ['87', '2628'], w: -0.302, pk: 'three', cl: 1, gw: 1 },
+  { id: '50689849', lk: 'nba', e: '401909451', t: 'Dylan Harper fights off defender for and-1', a: ['5037871'], tm: ['6', '24'], w: -0.027, pk: 'layup' },
+  { id: '50689511', lk: 'nba', e: '401909451', t: 'Daniel Gafford goes up to finish for the Mavs', a: ['4278049'], tm: ['6', '24'], w: 0.015, pk: 'dunk' },
+  { id: 'x1', lk: 'ncaaw', e: '401920171', t: 'Kayanna Cox hits the basket vs. McNeese Cowgirls', a: ['5238308'], tm: ['2377', '2916'] },
+  { id: 'x2', lk: 'ncaaw', e: '401919084', t: 'Meegan Fahy drills shot vs. IU Indianapolis Jaguars', a: ['5242668'], tm: ['85', '2870'] },
+  { id: 'x3', lk: 'ncaam', e: '401918981', t: 'Mathieu Grujicic nails the 3-point shot vs. East Carolina Pirates', a: ['5290629'], tm: ['151', '2515'], w: 0.001 },
+  { id: '50695188', lk: 'ncaaw', e: '401913805', t: 'UAlbany Great Danes vs. Siena Saints: Game Highlights', k: 'reel', tm: ['2561', '399'] },
+  { id: 'x4', lk: 'nba', e: '401909451', t: 'Cooper Flagg rises for the finish inside', a: ['5041939'], tm: ['6', '24'], w: 0 },
+];
+/* RV's team models for those ids (next/vm.js teamModel: name, short, nickname, location, abbr) */
+const TM = { 12: ['LA Clippers', 'Clippers', 'Clippers', 'LA', 'LAC'], 14: ['Miami Heat', 'Heat', 'Heat', 'Miami', 'MIA'], 16: ['Minnesota Timberwolves', 'Timberwolves', 'Timberwolves', 'Minnesota', 'MIN'],
+  6: ['Dallas Mavericks', 'Mavericks', 'Mavericks', 'Dallas', 'DAL'], 24: ['San Antonio Spurs', 'Spurs', 'Spurs', 'San Antonio', 'SA'], 2561: ['Siena Saints', 'Siena', 'Saints', 'Siena', 'SIE'],
+  399: ['UAlbany Great Danes', 'UAlbany', 'Great Danes', 'UAlbany', 'UALB'], 87: ['Notre Dame Fighting Irish', 'Notre Dame', 'Fighting Irish', 'Notre Dame', 'ND'], 2628: ['TCU Horned Frogs', 'TCU', 'Horned Frogs', 'TCU', 'TCU'],
+  2377: ['McNeese Cowgirls', 'McNeese', 'Cowgirls', 'McNeese', 'MCN'], 2916: ['UT Rio Grande Valley Vaqueros', 'UTRGV', 'Vaqueros', 'UT Rio Grande Valley', 'RGV'], 85: ['IU Indianapolis Jaguars', 'IU Indy', 'Jaguars', 'IU Indianapolis', 'IUIN'],
+  2870: ['Robert Morris Colonials', 'Robert Morris', 'Colonials', 'Robert Morris', 'RMU'], 151: ['East Carolina Pirates', 'East Carolina', 'Pirates', 'East Carolina', 'ECU'], 2515: ['Stephen F. Austin Lumberjacks', 'SFA', 'Lumberjacks', 'Stephen F. Austin', 'SFA'] };
+/* clipFromFeed's shape (next/vm.js), with PX.watch's teams */
+const asClip = (r, followed = []) => ({ id: 'v' + r.id, kind: r.k === 'reel' ? 'reel' : r.k ? 'talk' : 'play', title: r.t, league: r.lk, gameId: r.e, teamIds: r.tm, playerIds: r.a || [], swing: r.w == null ? null : r.w, clutch: !!r.cl, gameWinner: !!r.gw,
+  at: { iso: new Date(NOW - 3600e3).toISOString() }, duration: 20, sources: [], players: [],
+  teams: r.tm.map((id) => ({ id, league: r.lk, name: TM[id][0], displayName: TM[id][0], short: TM[id][1], nickname: TM[id][2], location: TM[id][3], abbr: TM[id][4], followed: followed.includes(id) })) });
+test('watch B3: the chip names the team the clip is about, never the opponent (real feed records)', () => {
+  const want = { 50697225: 'UAlbany Great Danes', 50385825: 'Miami Heat', 50672598: 'Minnesota Timberwolves', 50695208: 'TCU Horned Frogs', 50689849: 'San Antonio Spurs', 50689511: 'Dallas Mavericks',
+    x1: 'UT Rio Grande Valley Vaqueros', x2: 'Robert Morris Colonials', x3: 'Stephen F. Austin Lumberjacks', 50695188: 'Siena Saints', x4: null };
+  FEED.forEach((r) => { const it = clipItem(asClip(r), basketballDayOf(NOW)); eq(it.team ? it.team.name : null, want[r.id], r.t); });
+  /* following the opponent changes nothing for a play, but a reel goes to the followed side */
+  eq(clipItem(asClip(FEED[1], ['12']), null).team.name, 'Miami Heat', 'a followed opponent never takes the chip');
+  eq(clipItem(asClip(FEED[1], ['12']), null).followed, false, 'the Heat winner is not a followed Clippers clip');
+  eq(clipItem(asClip(FEED[9], ['399']), null).team.name, 'UAlbany Great Danes', 'a reel names the followed side');
+  /* the fixture feed: every two-team play with a real swing names the side the swing favours */
+  A.watch.clips.filter((c) => c.kind === 'play' && (c.teamIds || []).length === 2 && Math.abs(c.swing || 0) >= 0.003 && c.teams.length === 2).forEach((c) => {
+    const t = subjectTeam(c, c.teams); ok(t, c.title); });
+});
+test('watch M5: For you is three days at most, no repeats, followed first, then big games, newest first', () => {
+  const mk = (id, title, hrs, o = {}) => Object.assign({ id, title, sortMs: NOW - hrs * 3600e3, gameId: o.g || 'g' + id, followed: !!o.f, big: !!o.b }, o);
+  const l = forYouOrder([mk('a', 'Small school three', 1), mk('b', 'Lakers dunk', 5, { f: true }), mk('c', 'Old clip', 24 * 38), mk('d', 'Pro game winner', 2, { b: true }),
+    mk('e', 'Lakers dunk', 6, { f: true, g: 'gz' }), mk('b', 'Lakers dunk', 5, { f: true }), mk('f', 'Duke three', 30, { f: true }), mk('g', 'Ranked game', 0.5, { b: true })], NOW);
+  eq(l.map((i) => i.id).join(), 'b,e,f,g,d,a');
+  eq(forYouOrder([mk('s1', 'Francesca Schiro sinks it from downtown', 1, { g: 'x' }), mk('s2', 'Francesca Schiro sinks it from downtown', 2, { g: 'x' })], NOW).length, 1, 'the same play title in one game shows once');
+  const w = M.watch; ok(w.items.every((i) => NOW - i.sortMs <= 3 * 864e5 + 6e4), 'nothing older than three days');
+  const r = w.items.map((i) => (i.followed ? 0 : i.big ? 1 : 2)); for (let i = 1; i < r.length; i++) ok(r[i - 1] <= r[i], 'followed, then big, then the rest');
+  eq(new Set(w.items.map((i) => i.id)).size, w.items.length, 'no clip twice');
 });
 
 test('story circles: followed teams and players first, then a circle per league; seen state', () => {
@@ -243,6 +291,45 @@ test('news: Latest, For you by follow order, betting left out, wire items, injur
   eq(ago(new Date(NOW - 30 * 6e4).toISOString(), NOW), '30 minutes ago'); eq(ago(new Date(NOW - 20 * 6e4).toISOString(), NOW + 0), '20 minutes ago');
 });
 
+/* The ESPN women's college news list as it came on Dec 5 (shapes copied: a college team is tagged twice, as the team
+   and as the school, same teamId; recaps carry an event and a gameId address; the UConn story carries neither). */
+const wcbb = (id, type, headline, hrs, cats, web) => ({ id, type, headline, description: headline, published: new Date(NOW - hrs * 3600e3).toISOString(), premium: false, images: [], categories: cats,
+  links: { web: { href: web || 'https://www.espn.com/womens-college-basketball/story/_/id/' + id }, api: { self: { href: 'https://content.core.api.espn.com/v1/sports/news/' + id } } } });
+const lg = { type: 'league', description: "NCAA Women's Basketball", leagueId: 54 };
+const tm = (id, d, school) => [{ type: 'team', description: d, teamId: id }, { type: 'team', description: school, teamId: id, sportId: 3170 }];
+const WFEED = { articles: [
+  wcbb(50697663, 'HeadlineNews', "Sarah Strong delivers in 'winning time' as UConn fends off Maryland's late rally", 2, [lg, ...tm(41, 'UConn Huskies', 'University of Connecticut'), { type: 'athlete', description: 'Sarah Strong', athleteId: 5239592 }, { type: 'topic', description: 'espnw' }]),
+  wcbb(50697700, 'Recap', 'No. 1 UConn holds off Maryland 80-73', 2.5, [lg, ...tm(41, 'UConn Huskies', 'University of Connecticut'), ...tm(120, 'Maryland Terrapins', 'University of Maryland'), { type: 'event', eventId: 401921900 }], 'http://www.espn.com/ncw/recap?gameId=401921900'),
+  wcbb(50697597, 'Recap', 'Watkins and Hall each score 20 to lead No. 4 USC to an 82-63 victory over No. 16 Washington', 3, [lg, ...tm(264, 'Washington Huskies', 'University of Washington'), ...tm(30, 'USC Trojans', 'University of Southern California')], 'http://www.espn.com/ncw/recap?gameId=401921850'),
+  wcbb(50697001, 'Recap', 'Utah Tech beats Weber State 70-61', 1, [lg, ...tm(3101, 'Utah Tech Trailblazers', 'Utah Tech University'), ...tm(2692, 'Weber State Wildcats', 'Weber State University')], 'http://www.espn.com/ncw/recap?gameId=401921777'),
+  wcbb(50697002, 'Story', 'The ten freshmen changing the women\'s game this winter', 20, [lg]),
+  wcbb(50697003, 'Story', 'Staley on the long season ahead', 30, [lg, ...tm(2579, 'South Carolina Gamecocks', 'University of South Carolina')]),
+] };
+test('news M4: For you is followed first and newest first, one story per game, Trending only within 12 hours, no unfollowed recaps', () => {
+  const fol = { teams: [{ league: 'ncaaw', id: '41' }, { league: 'ncaaw', id: '30' }, { league: 'ncaaw', id: '2579' }], players: [] };
+  const n = news({ feeds: { ncaaw: WFEED }, follows: fol, teams: [] }, O);
+  const f = forYouFeed(n, { now: NOW });
+  eq(f.items.map((a) => a.id).join(), '50697663,50697597,50697003,50697002', 'UConn story, USC recap, Staley story, then the league\'s own story; the UConn recap and the Utah Tech recap left out');
+  eq(f.mineCount, 3); eq(f.trending.id, '50697663');
+  eq(forYouFeed(n, { now: NOW + 13 * 3600e3 }).trending, null, 'nothing within 12 hours: no Trending');
+  eq(forYouFeed(n, { now: NOW, off: ['team:ncaaw:41'] }).items[0].id, '50697597', 'a follow switched off in the filter is left out');
+  const none = forYouFeed(news({ feeds: { ncaaw: WFEED }, follows: { teams: [], players: [] }, teams: [] }, O), { now: NOW });
+  ok(!none.items.some((a) => a.type === 'Recap'), 'no follows: top stories, never small-school recaps');
+});
+test('news M6: Categories once per team with a logo, the game from a recap address, the game a story is about', () => {
+  const n = news({ feeds: { ncaaw: WFEED }, follows: { teams: [], players: [] }, teams: [] }, O);
+  const s = n.article('50697663'); const teams = s.tags.filter((t) => t.kind === 'team');
+  eq(teams.length, 1, 'UConn once, not twice'); eq(teams[0].label, 'UConn Huskies'); eq(teams[0].logo, 'https://a.espncdn.com/i/teamlogos/ncaa/500/41.png');
+  eq(s.tags.filter((t) => t.kind === 'player').length, 1); eq(s.tags[s.tags.length - 1].kind, 'league');
+  eq(n.article('50697597').game.id, '401921850', 'the recap address names the game'); eq(n.article('50697700').game.id, '401921900');
+  const row = (id, home, away, status, hrs) => ({ id, league: 'ncaaw', status, start: { iso: new Date(NOW - hrs * 3600e3).toISOString() },
+    home: { id: home[0], name: home[1], short: home[2], location: home[2], nickname: home[3] }, away: { id: away[0], name: away[1], short: away[2], location: away[2], nickname: away[3] } });
+  const games = [row('401921900', ['41', 'UConn Huskies', 'UConn', 'Huskies'], ['120', 'Maryland Terrapins', 'Maryland', 'Terrapins'], 'final', 5),
+    row('401921901', ['41', 'UConn Huskies', 'UConn', 'Huskies'], ['99', 'Other School', 'Other', 'Owls'], 'pre', -20), row('401921902', ['2', 'Auburn Tigers', 'Auburn', 'Tigers'], ['120', 'Maryland Terrapins', 'Maryland', 'Terrapins'], 'final', 5)];
+  const g = gameForArticle(s, games); eq(g.id, '401921900'); eq(g.opponent.name, 'Maryland Terrapins'); eq(g.href, '#game/ncaaw/401921900');
+  eq(gameForArticle(n.article('50697003'), games), null, 'a story about no game has none');
+});
+
 test('settings: theme, default league, follows with remove, alerts, clip quality', () => {
   const s = M.settings.sections; eq(s.map((x) => x.key).join(), 'look,league,following,alerts,video,scores,about');
   eq(s[0].choices.find((c) => c.selected).key, 'dark'); eq(s[1].choices.find((c) => c.selected).label, "Women's college");
@@ -252,6 +339,15 @@ test('settings: theme, default league, follows with remove, alerts, clip quality
   eq(settings({}, {}).sections.find((x) => x.key === 'alerts'), undefined);
 });
 function deepRemove(r) { eq(r.kind, 'team'); eq(r.league, 'nba'); eq(r.id, '13'); }
+test('settings minor 10: every followed player\'s team in one style (the short name), whatever the follow stored', () => {
+  const players = [{ lk: 'nba', id: '1', name: 'Chet Holmgren', team: 'OKC' }, { lk: 'nba', id: '2', name: 'Cooper Flagg', team: 'Mavericks' }, { lk: 'ncaam', id: '3', name: 'Cameron Boozer', team: 'DUKE' }, { lk: 'nba', id: '4', name: 'Luka Doncic', team: 'LAL', teamId: '13' }];
+  const duke = { id: '150', league: 'ncaam', name: 'Duke Blue Devils', short: 'Duke', abbr: 'DUKE', gender: 'Men', displayName: 'Duke Men' };
+  const f = settings({ follows: { teams: [], players } }, { teams: [...teamsForTags, duke] }).sections.find((x) => x.key === 'following');
+  const byName = Object.fromEntries(f.players.map((p) => [p.name, p.teamText]));
+  eq(byName['Chet Holmgren'], 'Thunder'); eq(byName['Luka Doncic'], 'Lakers'); eq(byName['Cameron Boozer'], 'Duke');
+  ok(byName['Cooper Flagg'] === 'Mavericks', byName['Cooper Flagg']);
+  eq(settings({ follows: { teams: [], players: [{ lk: 'ncaam', id: '3', name: 'X', team: 'DUKE' }] } }, {}).sections[2].players[0].teamText, 'Duke', 'no team list: the stored letters tidied');
+});
 
 test('Unrivaled as a league on Games: its own pill, its own card, links to its pages', () => {
   const p = M.todayU.pills; eq(p.map((x) => x.key).join(), 'all,nba,wnba,ncaam,ncaaw,unrivaled');

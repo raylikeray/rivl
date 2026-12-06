@@ -115,7 +115,7 @@ def slate_ok(v):
 for q in ['who plays tonight', 'who is playing tonight', 'games tonight', 'what games are on today', "tonight's games"]:
     case(S, f'R27 "{q}": tonight\'s games in every league, followed teams first', q, slate_ok)
 case(S, '"NBA games tonight": only the NBA', 'NBA games tonight', lambda v: req(K(v) == 'slate' and all(l['league'] == 'nba' for l in A(v)['leagues']) and all(g['league'] == 'nba' for g in A(v)['mine']), str([l['league'] for l in A(v)['leagues']])))
-case(S, 'the slate names each league in words', 'who plays tonight', lambda v: req(all(l['label'] in ('NBA', 'WNBA', "Men's College", "Women's College", 'Unrivaled') for l in A(v)['leagues']), str([l['label'] for l in A(v)['leagues']])))
+case(S, 'the slate names each league in words', 'who plays tonight', lambda v: req(all(l['label'] in ('NBA', 'WNBA', "Men's college", "Women's college", 'Unrivaled') for l in A(v)['leagues']), str([l['label'] for l in A(v)['leagues']])))
 case(S, 'a player lookup gives the player', 'luka', lambda v: req(K(v) == 'player' and A(v)['player']['name']['full'] == 'Luka Doncic', K(v)))
 case(S, 'R29 "top scorer NBA": the leader list', 'top scorer NBA', lambda v: req(K(v) == 'leaders' and A(v)['league'] == 'nba' and 'leads the NBA' in line(v) and len(A(v)['rows']) == 10, line(v)))
 case(S, 'R29 "top scorer women\'s college": the women\'s college list', "top scorer women's college", lambda v: req(K(v) == 'leaders' and A(v)['league'] == 'ncaaw', line(v)))
@@ -235,6 +235,19 @@ case(B, '"Giannis Antetokumpo" (misspelt): Giannis, and says so', 'Giannis Antet
 case(B, '"Paige Bueckers": her WNBA card', 'Paige Bueckers', lambda v: req(K(v) == 'player' and A(v)['league'] == 'wnba', K(v)))
 case(B, '"Lakers without Luka tonight": the chance with and without', 'Lakers without Luka tonight', lambda v: req(K(v) in ('whatIf', 'score', 'nextGame'), K(v)))
 case(B, '"Duke without Cameron Boozer tonight": with and without, from the game page\'s number', 'Duke without Cameron Boozer tonight', lambda v: req(K(v) == 'whatIf' and A(v)['go']['to'] == 'game' and page_pct(A(v)['team']['id']) is not None and (A(v)['withoutPct'] if A(v)['listedOut'] else A(v)['withPct']) == page_pct(A(v)['team']['id']), str({k: A(v).get(k) for k in ('withPct', 'withoutPct', 'listedOut')}) + ' | page ' + str(PAGE) + ' | ' + K(v)))
+# M7 (Dec 5 audit): win chance questions in plain words answer with the team's game and the game page's own number
+def chance_ok(v, tid=None):
+    a = A(v); t = a.get('team') or {}; g = a.get('game') or {}
+    req(K(v) in ('score', 'nextGame') and g and a['go']['to'] == 'game', 'kind %s' % K(v))
+    req(chance_is_page(v, t['id']), line(v) + ' | page ' + str(PAGE))
+    req(not v.get('teams'), 'no other teams listed: ' + also(v))
+    return True
+for q in ['lakers chances tonight', 'Lakers chance tonight', 'what are the Lakers chances', 'can the Lakers win tonight', 'will the Lakers win', 'lakers win probability', 'Lakers odds tonight', 'who wins the lakers game', 'who will win the Lakers game', 'Lakers prediction']:
+    case(B, '"%s": the live Lakers game with the game page\'s win chance, no Mercyhurst' % q, q, lambda v: chance_ok(v) and req(A(v)['team']['id'] == '13' and A(v)['game']['status'] == 'live', A(v)['team']['name']))
+for q in ['who wins duke game', 'Duke chances tonight', 'will Duke win', 'is Duke favored tonight', 'duke win probability']:
+    case(B, '"%s": tonight\'s Duke men\'s game (the one playing) with the win chance' % q, q, lambda v: chance_ok(v) and req(A(v)['team']['id'] == '150' and A(v)['team']['gender'] == 'Men', A(v)['team']['name']))
+for q in ['will uconn win', 'UConn chances', 'who wins the UConn game']:
+    case(B, '"%s": UConn\'s game now or next (the programme playing soonest), with the win chance' % q, q, lambda v: req(K(v) in ('score', 'nextGame') and A(v)['team']['short'] == 'UConn' and A(v)['game'] and A(v)['go']['to'] == 'game' and (chance_is_page(v, A(v)['team']['id']) or not PAGE), line(v) + ' | page ' + str(PAGE)))
 case(B, '"women": never a dead end, the women\'s places to go', 'women', lambda v: req(K(v) == 'none' and 'WNBA standings' in [s['label'] for s in A(v)['suggestions']], K(v)))
 
 # ===================== run =====================

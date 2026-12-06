@@ -833,6 +833,92 @@ def stats_fixes(browser, motion):
         settle(page)
         check(peek < 70, '%s M8 the second leader card only peeks (%dpx), so no photo sliver' % (t, peek))
         errors_clear(log, t + ' stats fixes')
+
+
+BUSY_JS = r"""
+/* test only: a busy women's college night (40 more games over six conferences, three ranked) on the default fixture */
+(function () {
+  var T = RVFIX.vm.today.default; var L = T.leagues.find(function (l) { return l.league === 'ncaaw'; }); var g0 = L.games[0];
+  var confs = ['2', '23', '4', '45', '1', '7', null]; var names = ['Siena', 'Albany', 'Marist', 'Iona', 'Rider', 'Canisius', 'Niagara', 'Quinnipiac', 'Fairfield', 'Manhattan'];
+  for (var i = 0; i < 40; i++) { var g = JSON.parse(JSON.stringify(g0)); g.id = '9900' + i; g.followed = false; g.status = 'pre';
+    [g.home, g.away].forEach(function (x, k) { x.id = '77' + i + k; x.followed = false; x.short = names[(i + k * 3) % names.length]; x.name = x.short + ' Saints'; x.displayName = x.short + ' Women'; x.rank = i < 3 && k ? 8 + i : null; x.conferenceId = confs[i % confs.length]; });
+    L.games.push(g); }
+  T.pills.forEach(function (p) { if (p.key === 'ncaaw' || p.key === 'all') p.gameCount += 40; });
+})();
+"""
+
+
+def feeds_fixes(browser, motion):
+    """Round 1 audit fixes on Games, Watch, News and Search (M3, M5, M7, M12, minor 7, 9, 11): a busy college night
+    grouped Top 25 then conferences, the selected pill in view, no Men/Women inside a gendered card, every followed
+    player shown, a past date from the calendar, wide clips letterboxed, a win chance question in plain words."""
+    for w, theme in [(360, 'light'), (430, 'dark')]:
+        t = '[%s feeds %d %s]' % (motion, w, theme)
+        ctx = browser.new_context(viewport={'width': w, 'height': 760}, reduced_motion=motion)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        def busy(route):
+            r = route.fetch()
+            route.fulfill(response=r, body=r.text() + '\n' + BUSY_JS)
+        page.route('**/next/fixtures/today.js', busy)
+        page.goto(BASE + '#today/ncaaw')
+        settle(page)
+        page.wait_for_selector('[data-tab=today] .lc-sec')
+        pill = page.evaluate("""(() => { const r = document.querySelector('[data-tab=today] .pills'), on = r.querySelector('[aria-selected=true]');
+          const a = on.getBoundingClientRect(), b = r.getBoundingClientRect(); return { inView: a.left >= b.left - 1 && a.right <= b.right + 1, text: on.textContent }; })()""")
+        check(pill['inView'], t + ' the selected pill is fully in view (%s)' % pill)
+        secs = page.evaluate("[...document.querySelectorAll('[data-tab=today] .lc-sh')].map(b => [b.querySelector('.lc-st').textContent, b.querySelector('.lc-sn').textContent, b.getAttribute('aria-expanded')])")
+        check(secs and secs[0][0] == 'Top 25' and secs[0][1] == '3 games', t + ' Top 25 first with its count (%s)' % secs[:2])
+        check([x[0] for x in secs][1:3] == ['SEC', 'Big Ten'], t + ' then the big conferences (%s)' % [x[0] for x in secs])
+        check(secs[-1][0] == 'Other games', t + ' games with no conference last')
+        shut = [x for x in secs if x[2] == 'false']
+        check(shut, t + ' small conferences start closed on a busy night')
+        if shut:
+            n0 = page.locator('[data-tab=today] .lc .mr').count()
+            page.click('[data-tab=today] .lc-sh:has-text("%s")' % shut[0][0])
+            page.wait_for_timeout(150)
+            check(page.locator('[data-tab=today] .lc .mr').count() > n0, t + ' a closed conference opens on a tap')
+        recs = page.evaluate("[...document.querySelectorAll('[data-tab=today] section.lc')].map(s => [s.getAttribute('aria-label'), [...s.querySelectorAll('.mr-rec')].some(e => /Women|Men/.test(e.textContent))])")
+        check(any(r[0] == "Women's college" and not r[1] for r in recs), t + ' no Men or Women inside the women\'s card (%s)' % recs)
+        check(any(r[0] == 'Following' and r[1] for r in recs), t + ' Following keeps Men or Women (%s)' % recs)
+        tr = page.evaluate(TEXT_RULES)
+        check(not tr['small'] and not tr['dash'], t + ' busy night: no text under 11 px, no em dash (%s)' % tr)
+        # M12: every followed player on Games, the ones not playing with a dated last game
+        page.click('[data-tab=today] .pills .pill:has-text("All")')
+        settle(page)
+        pcs = page.evaluate("[...document.querySelectorAll('[data-tab=today] [aria-label=\"My players\"] .pc')].map(a => a.getAttribute('aria-label'))")
+        check(len(pcs) == 3, t + ' My players shows every followed player (%s)' % pcs)
+        check(any(re.search(r'(Yesterday|[A-Z][a-z]{2} \d+): \d+ PTS', x or '') for x in pcs), t + ' a player not playing today shows a dated last game (%s)' % pcs)
+        tiles = page.evaluate("[...document.querySelectorAll('[data-tab=today] .tt-sub')].map(e => e.scrollWidth <= e.clientWidth + 1)")
+        check(tiles and all(tiles), t + ' My teams times fit their tiles (minor 7)')
+        names = page.evaluate("[...document.querySelectorAll('[data-tab=today] .sty-name')].map(e => e.textContent)")
+        check('Duke Men' in names, t + ' a college story circle says Men or Women (%s)' % names)
+        # calendar: a past date
+        page.evaluate("(() => { const i = document.querySelector('[data-tab=today] .gb-pick'); const d = new Date(Date.now() - 20 * 864e5).toISOString().slice(0, 10); i.value = d; i.dispatchEvent(new Event('change', { bubbles: true })); })()")
+        settle(page)
+        page.wait_for_timeout(300)
+        sel = page.evaluate("document.querySelector('[data-tab=today] .dr [aria-selected=true]').textContent.trim()")
+        check(sel not in ('Today', 'Yesterday', 'Tomorrow') and page.locator('[data-tab=today] .lc, [data-tab=today] .empty').count() > 0, t + ' the calendar opens a past date (%s)' % sel)
+        check(state(page)['overflow'] <= 0, t + ' no sideways scroll on Games')
+        errors_clear(log, t + ' games')
+        # M5: posters letterboxed, chips name a team
+        go(page, '#watch')
+        page.wait_for_selector('[data-tab=watch] .wv')
+        fit = page.evaluate("[...document.querySelectorAll('[data-tab=watch] .wv-poster')].slice(0, 3).map(i => getComputedStyle(i).objectFit)")
+        check(fit and all(f == 'contain' for f in fit), t + ' Watch posters show the whole picture (%s)' % fit)
+        check(page.evaluate("[...document.querySelectorAll('[data-tab=watch] video')].every(v => !v.hasAttribute('poster'))"), t + ' no video poster (it would take the cover crop)')
+        # M7: a win chance question in plain words
+        go(page, '#search')
+        page.fill('[data-tab=search] input', 'lakers chances tonight')
+        page.wait_for_selector('[data-tab=search] .ac, [data-tab=search] .card', timeout=8000)
+        page.wait_for_timeout(1200)
+        txt = page.evaluate("document.querySelector('[data-tab=search] .stack').textContent")
+        check('chance to win' in txt and 'Lakers' in txt and 'Mercyhurst' not in txt, t + ' "lakers chances tonight" answers with the Lakers win chance')
+        page.fill('[data-tab=search] input', '')
+        page.wait_for_timeout(400)
+        check(page.locator('[data-tab=search] .chips .pill').count() >= 6, t + ' the empty Search offers suggestions (minor 11)')
+        errors_clear(log, t + ' watch and search')
         ctx.close()
 
 
@@ -852,6 +938,8 @@ def main():
             news_watch(b, motion)
 
             games_screens(b, motion)
+
+            feeds_fixes(b, motion)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

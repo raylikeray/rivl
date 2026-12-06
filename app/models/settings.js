@@ -27,7 +27,16 @@ export function settings(state, opts) {
     teams.push({ league: lk, leagueLabel: LEAGUE_LABEL[lk] || null, id: String(id), name: t ? t.name : null, logo: t ? t.logo : null, color: t ? t.color : null, href: href.team(lk, id), remove: { kind: 'team', league: lk, id: String(id) } });
   }));
   if (teams.some((t) => !t.name)) missing.teamNames = 'Follows store team ids only; pass RV team objects as opts.teams to name them (a row without one shows its league).';
-  const players = (F.players || []).map((p) => { const lk = p.lk || p.league; return { league: lk, leagueLabel: LEAGUE_LABEL[lk] || null, id: String(p.id), name: p.name || null, teamText: p.team || p.teamAbbr || null, photo: p.img || p.photo || null, color: p.color || null, href: href.player(lk, p.id), remove: { kind: 'player', league: lk, id: String(p.id) } }; })
+  /* a player's team in one style, the team's short name ("Thunder", "Mavericks", "Duke"), whatever the follow stored
+     (an abbreviation, "OKC", "DUKE", or a name): minor 10 */
+  const byAbbr = {}; (opts.teams || []).forEach((t) => { if (t && t.abbr && t.league) byAbbr[t.league + ':' + String(t.abbr).toUpperCase()] = t; });
+  const teamText = (p, lk) => {
+    const t = (p.teamId && idx[lk + ':' + p.teamId]) || byAbbr[lk + ':' + String(p.team || p.teamAbbr || '').toUpperCase()] || null;
+    if (t) { const m = teamOf(t, lk); return m.short || m.name; }
+    const raw = p.teamName || p.team || p.teamAbbr || null;
+    return raw && raw === raw.toUpperCase() && raw.length > 3 ? raw.charAt(0) + raw.slice(1).toLowerCase() : raw;
+  };
+  const players = (F.players || []).map((p) => { const lk = p.lk || p.league; return { league: lk, leagueLabel: LEAGUE_LABEL[lk] || null, id: String(p.id), name: p.name || null, teamText: teamText(p, lk), photo: p.img || p.photo || null, color: p.color || null, href: href.player(lk, p.id), remove: { kind: 'player', league: lk, id: String(p.id) } }; })
     .sort((a, b) => leagueRank(a.league) - leagueRank(b.league));
   const clubIdx = {}; (opts.clubs || []).forEach((c) => { if (c && c.team) clubIdx[c.team.name] = c.team; });
   const clubs = (F.clubs || []).map((name) => { const t = clubIdx[name]; return { league: 'unrivaled', leagueLabel: 'Unrivaled', id: t ? t.id : null, name, logo: t ? t.logo : null, color: t ? t.color : null, href: t ? href.team('unrivaled', t.id) : null, remove: { kind: 'club', league: 'unrivaled', id: name } }; });

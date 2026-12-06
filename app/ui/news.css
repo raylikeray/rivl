@@ -75,7 +75,7 @@
   .wp:focus-visible { outline-offset: calc(-1 * var(--focus-w)); }
   .wv { position: relative; height: var(--full); overflow: hidden; scroll-snap-align: start; scroll-snap-stop: always; background: var(--video-bg); }
   .wv-poster, .wv-slot, .wv-slot .vid { position: absolute; inset: var(--s0); width: var(--full); height: var(--full); }
-  .wv-poster { object-fit: cover; }
+  .wv-poster { object-fit: contain; }   /* a poster is the broadcast frame: the whole picture, letterboxed (M5) */
   .wv--wide .wv-poster, .vid.is-wide, .sv-slot.is-wide .vid { object-fit: contain; }
   .vid { object-fit: cover; background: transparent; display: block; }
   .wv-slot .vid, .sv-slot .vid { position: absolute; inset: var(--s0); width: var(--full); height: var(--full); }
@@ -112,7 +112,7 @@
   html.ly-on, html.ly-on body { overflow: hidden; }
   .sv { position: absolute; inset: var(--s0); touch-action: none; }
   .sv-stage, .sv-poster, .sv-slot { position: absolute; inset: var(--s0); width: var(--full); height: var(--full); }
-  .sv-poster { object-fit: cover; }
+  .sv-poster { object-fit: contain; }
   .sv-stage::before { content: ""; position: absolute; inset: var(--s0) var(--s0) auto; height: 25%; background: var(--wv-scrim-t); z-index: 1; }
   .sv-stage::after { content: ""; position: absolute; inset: auto var(--s0) var(--s0); height: 35%; background: var(--wv-scrim-b); z-index: 1; }
   .sv-bars { position: absolute; z-index: 3; inset: calc(env(safe-area-inset-top) + var(--s2)) var(--s2) auto; display: flex; gap: var(--s1); }
