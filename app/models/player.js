@@ -314,8 +314,8 @@ export const traits = memo(function traitsModel(L, opts) {
    quickCard(model) takes the player model (player() above) and returns what the bottom sheet shows:
      {id, league, href, name, first, last, player (the model's player, for the photo), team, metaText ('F, #8, POR' parts),
       bodyText ('6\'8", 228 lb, 25 yrs' parts), seasonText ('2026-27 season'), stats:[{key, label, text}] (PTS REB AST FG%),
-      about:[{label, text}] (pros: College, Birthplace, Draft, Experience; college: Class, Hometown, High school,
-      Conference; only what the feed has), table:{columns:[label], rows:[{season, current, cells:[text]}]} (up to 5 seasons,
+      about:[{label, text}] (an even grid: four, else two, from College or Country, Birthplace, Draft, Experience,
+      Born, Height and weight; college: Class, Hometown, High school, Conference first; only what the feed has), table:{columns:[label], rows:[{season, current, cells:[text]}]} (up to 5 seasons,
       newest first: GP MIN PTS REB AST)}
    Nothing is filled in: a fact or a number the feed lacks is left out. */
 const QC_STATS = ['pts', 'reb', 'ast', 'fgPct'];
@@ -327,10 +327,16 @@ export const quickCard = memo(function quickCardModel(m) {
   const fact = (k) => { const f = (id.facts || []).find((x) => x.key === k); return f ? f.text : null; };
   const pos = id.player && id.player.position && id.player.position.length <= 3 ? id.player.position : id.position;
   const teamShort = id.team ? (college ? id.team.short || id.team.name : id.team.abbr || id.team.short) : null;
-  const about = (college
-    ? [['Class', id.classText], ['Hometown', id.hometown], ['High school', fact('highSchool')], ['Conference', fact('conference')]]
-    : [['College', id.collegeText], ['Birthplace', id.hometown], ['Draft', id.draftText ? String(id.draftText).replace(/\s*\([A-Z]+\)$/, '').replace(/\bPk\b/, 'Pick') : null], ['Experience', id.experienceText]])
-    .filter((x) => x[1]).map(([label, text]) => ({ label, text }));
+  /* About: an even grid, four facts when the feed has four (round 5). In order of use; what the hero already says
+     (height, weight, age) comes last, only to fill the grid. Three facts show as two, never a lone third cell. */
+  const hw = [id.heightText, id.weightText].filter(Boolean).join(', ') || null;
+  const draft = id.draftText ? String(id.draftText).replace(/\s*\([A-Z]+\)$/, '').replace(/\bPk\b/, 'Pick') : null;
+  const all = (college
+    ? [['Class', id.classText], ['Hometown', id.hometown], ['High school', fact('highSchool')], ['Conference', fact('conference')], ['Born', id.bornText], ['Height, weight', hw]]
+    : [[id.collegeText ? 'College' : 'Country', id.collegeText || id.countryText], ['Birthplace', id.hometown], ['Draft', draft], ['Experience', id.experienceText], ['Born', id.bornText],
+      [id.collegeText ? 'Country' : null, id.collegeText ? id.countryText : null], ['Height, weight', hw]])
+    .filter((x) => x[0] && x[1]).map(([label, text]) => ({ label, text }));
+  const about = all.slice(0, all.length >= 4 ? 4 : all.length >= 2 ? 2 : all.length);
   const by = {}; m.season.averages.forEach((a) => { by[a.key] = a.text; });
   const cols = m.career.columns.map((c) => c.key);
   const rows = m.career.seasons.map((s) => ({ season: s.season, teamText: s.teamText, cells: QC_COLS.map(([k]) => { const i = cols.indexOf(k); return i < 0 ? null : s.cells[i]; }) }));

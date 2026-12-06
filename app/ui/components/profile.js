@@ -88,7 +88,7 @@ export function seasonTable({ caption, columns, rows, total = null }) {
 export const squadRow = ({ player, team, title, sub = null, number = null, badge = null, href = null }) => {
   const body = html`${avatar(player, team, 'm')}<span class="sq-t"><span class="sq-n">${title}</span>${sub || badge ? html`<span class="sq-s">${badge ? html`<span class="sq-b">${badge}</span>` : nothing}${sub}</span>` : nothing}</span>
     ${number ? html`<span class="sq-no">${number}</span>` : nothing}`;
-  return href ? html`<a class="sq" href=${href}>${body}</a>` : html`<div class="sq">${body}</div>`;
+  return href ? html`<a class="sq" href=${href} .rvSeed=${team ? { team, number } : null}>${body}</a>` : html`<div class="sq">${body}</div>`;
 };
 
 /** injuryRow({player, team, status, severity, detail, note, href}): status word coloured by how serious it is. */

@@ -78,7 +78,7 @@ export function statRow({ rank = null, player, team, title, sub = null, value, t
     ${extra ? html`<span class="sr-extra">${extra}</span>` : nothing}
     ${top && team && team.color ? html`<span class="sr-v is-top tc" style=${teamStyle(team)}>${value}</span>` : html`<span class=${'sr-v' + (top ? ' is-top' : '')}>${value}</span>`}`;
   const c = 'sr' + (lined ? ' sr--list' : '') + (compact ? ' sr--top' : '');
-  return href ? html`<a class=${c} href=${href}>${body}</a>` : html`<div class=${c}>${body}</div>`;
+  return href ? html`<a class=${c} href=${href} .rvSeed=${team ? { team } : null}>${body}</a>` : html`<div class=${c}>${body}</div>`;
 }
 
 /** seeAll(href|onClick): FotMob's centred accent "See all" line at a card's foot. */
