@@ -4721,16 +4721,17 @@ EXTRAS = """(() => { const d = document.querySelector('[data-child]:not([hidden]
     hh: hh && { rows: [...hh.querySelectorAll('.gxh-l .sr')].map(txt), wins: [...hh.querySelectorAll('.gxh-s b')].map(txt), hrefs: [...hh.querySelectorAll('.gxh-l .sr')].map((a) => a.getAttribute('href')) },
     mp: mp && [...mp.querySelectorAll('.gxm-col')].map((c) => [...c.querySelectorAll('.gxm')].map((r) => ({ n: txt(r.querySelector('.gxm-n')), l: txt(r.querySelector('.gxm-l')), k: r.querySelector('.gxm-x').className, bg: css(r.querySelector('.gxm-x'), 'backgroundColor'), h: r.getBoundingClientRect().height }))),
     pg: pg && { n: txt(pg.querySelector('.gxp-n')), r: txt(pg.querySelector('.rat')), band: (pg.querySelector('.rat') || {}).className, l: txt(pg.querySelector('.gxp-l')), img: !!pg.querySelector('.av img') },
-    ev: ev && { rows: [...ev.querySelectorAll('.gxe-r')].map((r) => [txt(r.querySelector('dt')), txt(r.querySelector('dd'))]), cal: ev.querySelector('.gxe-cal') ? ev.querySelector('.gxe-cal').getBoundingClientRect().height : null },
+    ev: ev && { rows: [...ev.querySelectorAll('.evi-r .evi-t')].map(txt), cal: ev.querySelector('.evi-cal') ? ev.querySelector('.evi-cal').getBoundingClientRect().height : null },
     cardT: css(d.querySelector('.stack .card-t'), 'fontSize'),
     all: txt(d.querySelector('.stack')), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
 })()"""
-BOX_RT = """(() => { const d = document.querySelector('[data-child]:not([hidden])'); const t = d.querySelector('.tb table'); if (!t) return null;
-  const heads = [...t.querySelector('.tb-h').querySelectorAll('th')].map((h) => h.textContent.trim());
-  const body = t.tBodies[0]; const rows = [...body.querySelectorAll('tr.tb-r:not(.is-dnp)')];
-  const rt = rows.map((r) => { const b = r.querySelector('td .rat'); return b ? [parseFloat(b.textContent), b.className] : null; });
-  const sortBtn = !!t.querySelector('.tb-h .tb-sort'); const tap = [...t.querySelectorAll('.tb-h .tb-sort')].every((b) => b.getBoundingClientRect().height >= 44);
-  return { heads, rt, sortBtn, tap, sorted: (t.querySelector('th.is-sort') || {}).textContent || null, aria: (t.querySelector('th.is-sort') || {}).ariaSort || (t.querySelector('th.is-sort') ? t.querySelector('th.is-sort').getAttribute('aria-sort') : null) };
+BOX_RT = """(() => { const d = document.querySelector('[data-child]:not([hidden])'); const t = d.querySelector('.bx-t'); if (!t) return null;
+  const heads = [...t.tHead.querySelectorAll('th')].map((h) => h.textContent.trim());
+  const rows = [...t.tBodies[0].querySelectorAll('tr')];
+  const rt = rows.map((r) => r.querySelector('td .rat')).filter((b) => b && !b.classList.contains('rat--none')).map((b) => [parseFloat(b.textContent), b.className]);
+  const sortBtn = !!t.querySelector('thead .bx-so'); const tap = [...t.querySelectorAll('thead .bx-so')].every((b) => b.getBoundingClientRect().height >= 44);
+  const g = window.RVFIX && RVFIX.vm.game[location.hash.split('/').slice(1, 3).join('/')]; const want = g ? ['away', 'home'].reduce((n, s) => n + g.box[s].players.filter((p) => p.stats && p.stats.min >= 6).length, 0) : null;
+  return { heads, rt, want, sortBtn, tap, sorted: (t.querySelector('th.is-sort') || {}).textContent || null, aria: t.querySelector('th.is-sort') ? t.querySelector('th.is-sort').getAttribute('aria-sort') : null };
 })()"""
 
 
@@ -4764,24 +4765,24 @@ def r5_game_extras(browser):
         check([r['n'] for r in mp[0]] == ['A. Reaves', 'Q. Grimes'] and all('gxm-x--doubt' in r['k'] for r in mp[0]) and len(mp[1]) == 4 and all('gxm-x--out' in r['k'] for r in mp[1]) and mp[1][0]['l'] == 'Out · Left Toe' and mp[0][0]['bg'] != mp[1][0]['bg'] and all(r['h'] >= 44 for c in mp for r in c),
               t + ' missing players: day-to-day orange cross, out red cross, status and reason (%s)' % mp)
         check('Injuries' not in E['titles'] and 'Game info' not in E['titles'] and E['pg'] is None, t + ' Missing players and Event info replace Injuries and Game info; no player of the game before the final (%s)' % E['titles'])
-        check(E['ev'] and ['Arena', 'State Farm Arena'] in E['ev']['rows'] and ['City', 'Atlanta, GA'] in E['ev']['rows'] and E['ev']['rows'][0] == ['Competition', 'NBA'] and E['ev']['cal'] is None,
+        check(E['ev'] and 'State Farm Arena' in E['ev']['rows'] and 'Atlanta, GA' in E['ev']['rows'] and E['ev']['rows'][0] == 'Basketball, USA, NBA' and re.match(r'^\d\d/\d\d/\d{4} \u2022 \d', E['ev']['rows'][1]) and E['ev']['cal'] is None,
               t + ' event info: competition, date, arena, city, attendance; no calendar for a game already on (%s)' % E['ev'])
         check(not re.search(r'\b(odds|spread|moneyline|over/under|bet|betting)\b', E['all'], re.I) and '—' not in E['all'] and E['overflow'] <= 0, t + ' no betting words, no em dash, no sideways scroll')
         page.screenshot(path='%s/summary-live-390-%s.png' % (shots, theme), full_page=True)
         # box score: the rating column first, every head sorts
         go(page, '#game/nba/401910201/box')
         B = page.evaluate(BOX_RT)
-        check(B and B['heads'][:2] == ['Starters', 'RT'] and all(r and band.search(r[1]) for r in B['rt']) and B['sortBtn'] and B['tap'], t + ' box score: RT column with a coloured rating box per player, sortable heads, 44 px (%s)' % (B and B['heads'][:4]))
-        page.click('[data-child]:not([hidden]) .tb-h .tb-sort >> text=RT')
+        check(B and B['heads'][1] == 'SR' and B['heads'][0].startswith('Legend') and len(B['rt']) == B['want'] and all(r and band.search(r[1]) for r in B['rt']) and B['sortBtn'] and B['tap'], t + ' box score: SR column first, a coloured rating box for every player with 6 minutes or more, sortable heads, 44 px (%s)' % (B and [B['heads'][:4], len(B['rt']), B['want']]))
+        page.click('[data-child]:not([hidden]) .bx-t thead .bx-so >> text=SR')
         page.wait_for_timeout(200)
         B2 = page.evaluate(BOX_RT)
         v = [r[0] for r in B2['rt']]
-        check(v == sorted(v, reverse=True) and B2['sorted'] == 'RT' and B2['aria'] == 'descending', t + ' box score: RT sorts high to low (%s)' % v)
-        page.click('[data-child]:not([hidden]) .tb-h .tb-sort >> text=RT')
+        check(v == sorted(v, reverse=True) and B2['sorted'] == 'SR' and B2['aria'] == 'descending', t + ' box score: SR sorts high to low (%s)' % v)
+        page.click('[data-child]:not([hidden]) .bx-t thead .bx-so >> text=SR')
         page.wait_for_timeout(200)
         v = [r[0] for r in page.evaluate(BOX_RT)['rt']]
-        check(v == sorted(v), t + ' box score: RT again sorts low to high (%s)' % v)
-        page.click('[data-child]:not([hidden]) .tb-h .tb-sort >> text=RT')
+        check(v == sorted(v), t + ' box score: SR again sorts low to high (%s)' % v)
+        page.click('[data-child]:not([hidden]) .bx-t thead .bx-so >> text=SR')
         page.screenshot(path='%s/box-390-%s.png' % (shots, theme), full_page=True)
         # lineup: the rating box on every court photo and bench row, the court itself unchanged
         go(page, '#game/nba/401910201/lineup')
@@ -4795,7 +4796,7 @@ def r5_game_extras(browser):
         F = page.evaluate(EXTRAS)
         check(F['pg'] and F['pg']['n'] == 'Luka Doncic' and F['pg']['r'] == '10.0' and 'rat--top' in F['pg']['band'] and 'rat--l' in F['pg']['band'] and F['pg']['l'] == '39 MIN · 32 PTS · 8 REB · 10 AST' and F['pg']['img'],
               t + ' final: player of the game with headshot, rating box and stat line (%s)' % F['pg'])
-        check(F['tf'] is None and F['hh'] and len(F['hh']['rows']) == 1 and F['hh']['wins'] == [] and F['ev'] and ['Attendance', '15,561'] in F['ev']['rows'] and F['ev']['cal'] is None,
+        check(F['tf'] is None and F['hh'] and len(F['hh']['rows']) == 1 and F['hh']['wins'] == [] and F['ev'] and 'Attendance 15,561' in F['ev']['rows'] and F['ev']['cal'] is None,
               t + ' final: team form hidden without results, head to head lists the game still to come, event info with attendance (%s)' % [F['tf'], F['hh'], F['ev']])
         page.screenshot(path='%s/summary-final-390-%s.png' % (shots, theme), full_page=True)
         # before tip: Add to calendar downloads a real .ics
@@ -4804,7 +4805,7 @@ def r5_game_extras(browser):
         check(P['ev'] and P['ev']['cal'] and P['ev']['cal'] >= 44 and P['mp'] and [r['n'] for r in P['mp'][1]] == ['K. Irving'] and P['hh'] is None and P['pg'] is None,
               t + ' preview: event info with Add to calendar (44 px), Kyrie Irving missing, no head to head without meetings (%s)' % [P['ev'], P['mp']])
         with page.expect_download() as dl:
-            page.click('[data-child]:not([hidden]) .gxe-cal')
+            page.click('[data-child]:not([hidden]) .evi-cal')
         f = dl.value
         body = open(f.path(), newline='').read()
         ds = re.search(r'DTSTART:(\d{8})T013000Z', body); de = re.search(r'DTEND:(\d{8})T040000Z', body)
@@ -4817,13 +4818,13 @@ def r5_game_extras(browser):
         page.wait_for_selector('[data-child]:not([hidden]) .card', timeout=10000)
         page.wait_for_timeout(800)
         R = page.evaluate(EXTRAS)
-        check(R['ev'] and ['Arena', 'Moda Center'] in R['ev']['rows'] and ['City', 'Portland, OR'] in R['ev']['rows'] and R['pg'] is None and not re.search(r'\b(odds|spread|moneyline|bet|betting)\b', R['all'], re.I) and '—' not in R['all'],
+        check(R['ev'] and 'Moda Center' in R['ev']['rows'] and 'Portland, OR' in R['ev']['rows'] and R['pg'] is None and not re.search(r'\b(odds|spread|moneyline|bet|betting)\b', R['all'], re.I) and '—' not in R['all'],
               t + ' real: event info from the summary (Moda Center, Portland), no betting words (%s)' % (R['ev'],))
         check(R['mp'] is None or all(r['l'] for c in R['mp'] for r in c), t + ' real: missing players from ESPN injuries, each with a status (%s)' % (R['mp'],))
         page.screenshot(path='%s/real-summary-390-%s.png' % (shots, theme), full_page=True)
         go(page, '#game/nba/401909453/box')
         RB = page.evaluate(BOX_RT)
-        check(RB and RB['heads'][1] == 'RT' and all(r and band.search(r[1]) for r in RB['rt']), t + ' real: every player who played has a game rating box (%s)' % (RB and RB['rt'][:3]))
+        check(RB and RB['heads'][1] == 'SR' and RB['rt'] and all(r and band.search(r[1]) for r in RB['rt']), t + ' real: every player with 6 minutes or more has a game rating box (%s)' % (RB and RB['rt'][:3]))
         errors_clear([x for x in log if '404' not in x], t + ' real')
         ctx.close()
 
