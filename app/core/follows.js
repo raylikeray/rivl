@@ -1,0 +1,121 @@
+/* The only writer of follows. Same keys and shapes as the old app, so both apps see the same picks:
+     hw:favs           {nba: ['13', ...], wnba: [...], ncaam: [...], ncaaw: [...]}   (team ids as strings, in the order kept)
+     hw:v5:players     [{lk, id, name, short, team, teamId, img, color}]             (a snapshot taken the day it was made)
+     hw:v5:unrfav      ['Club name', ...]                                             (Unrivaled clubs, by name)
+   Writes go through HW.store (the engine's storage, which flags a browser that will not keep anything), then the iOS
+   cookie carry is saved and `rivl:follow` is dispatched on document, as the old app does. */
+
+const mem = {};
+const store = {
+  get(k, d) {
+    const H = window.HW;
+    if (H && H.store) return H.store.get(k, d);
+    try { const v = localStorage.getItem('hw:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return k in mem ? mem[k] : d; }
+  },
+  set(k, v) {
+    const H = window.HW;
+    if (H && H.store) return H.store.set(k, v);
+    try { localStorage.setItem('hw:' + k, JSON.stringify(v)); return true; } catch (e) { mem[k] = v; return false; }
+  },
+};
+const LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw'];
+
+function changed(detail) {
+  try { if (window.HW && window.HW.carry) window.HW.carry.save(); } catch (e) { /* cookie carry is best effort */ }
+  document.dispatchEvent(new CustomEvent('rivl:follow', { detail: detail || {} }));
+}
+
+/* ---------- teams ---------- */
+/** All followed team ids by league. With nothing saved yet the engine's defaults apply (HW.favs.all does the same). */
+export function teams() {
+  const H = window.HW;
+  if (H && H.favs) return H.favs.all();
+  const u = store.get('favs', null);
+  if (u) return u;
+  const o = {};
+  LEAGUES.forEach((k) => { o[k] = []; });
+  return o;
+}
+export const hasTeam = (lk, id) => (teams()[lk] || []).includes(String(id));
+export function toggleTeam(lk, id) {
+  const a = teams();
+  id = String(id);
+  const list = a[lk] || [];
+  a[lk] = list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+  store.set('favs', a);
+  const on = a[lk].includes(id);
+  changed({ kind: 'team', lk, id, on });
+  return on;
+}
+export function reorderTeams(lk, ids) {
+  const a = teams();
+  const cur = a[lk] || [];
+  const want = ids.map(String).filter((id) => cur.includes(id));
+  a[lk] = [...want, ...cur.filter((id) => !want.includes(id))];
+  store.set('favs', a);
+  changed({ kind: 'team', lk, reorder: true });
+}
+
+/* ---------- players ---------- */
+export const players = () => store.get('v5:players', []) || [];
+export const hasPlayer = (lk, id) => players().some((p) => p.lk === lk && p.id === String(id));
+
+/** A follow snapshot from an RV player model (and its team model, when known). */
+export function snapshot(lk, player, team) {
+  const n = (player && player.name) || {};
+  return {
+    lk,
+    id: String(player.id),
+    name: n.full || '',
+    short: n.short || n.full || '',
+    team: (team && (team.short || team.abbr)) || '',
+    teamId: team && team.id != null ? String(team.id) : '',
+    img: player.photo || '',
+    color: (team && team.color) || '',
+  };
+}
+export function togglePlayer(p) {
+  const a = players();
+  const i = a.findIndex((x) => x.lk === p.lk && x.id === String(p.id));
+  if (i >= 0) a.splice(i, 1); else a.push({ ...p, id: String(p.id) });
+  store.set('v5:players', a);
+  changed({ kind: 'player', lk: p.lk, id: String(p.id), on: i < 0 });
+  return i < 0;
+}
+export function reorderPlayers(lk, ids) {
+  const a = players();
+  const mine = a.filter((p) => p.lk === lk);
+  const byId = Object.fromEntries(mine.map((p) => [p.id, p]));
+  const want = ids.map(String).filter((id) => byId[id]).map((id) => byId[id]);
+  const rest = mine.filter((p) => !ids.map(String).includes(p.id));
+  const ordered = [...want, ...rest];
+  let i = 0;
+  store.set('v5:players', a.map((p) => (p.lk === lk ? ordered[i++] : p)));
+  changed({ kind: 'player', lk, reorder: true });
+}
+/** Bring a snapshot up to date (a trade, a new photo). Empty values never overwrite. */
+export function updatePlayer(lk, id, patch) {
+  const a = players();
+  const i = a.findIndex((x) => x.lk === lk && x.id === String(id));
+  if (i < 0) return false;
+  const cur = a[i];
+  const next = { ...cur };
+  let diff = false;
+  Object.entries(patch).forEach(([k, v]) => { if (v != null && v !== '' && v !== cur[k]) { next[k] = v; diff = true; } });
+  if (diff) { a[i] = next; store.set('v5:players', a); }
+  return diff;
+}
+
+/* ---------- Unrivaled clubs ---------- */
+export const clubs = () => store.get('v5:unrfav', []) || [];
+export const hasClub = (name) => clubs().includes(name);
+export function toggleClub(name) {
+  const f = clubs();
+  const on = !f.includes(name);
+  store.set('v5:unrfav', on ? [...f, name] : f.filter((x) => x !== name));
+  changed({ kind: 'club', name, on });
+  return on;
+}
+
+/** True when the browser refused the last write (private browsing on iOS): the UI should say so. */
+export const broken = () => !!(window.HW && window.HW.store && window.HW.store.broken());

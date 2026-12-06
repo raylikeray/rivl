@@ -1,0 +1,109 @@
+// Chrome: top bars, large page title, tab rows, date row, league pills, segmented control, pills, Follow buttons,
+// search field, bottom bar. FotMob's measures (spec.md).
+import { html, nothing, key } from '../../core/html.js';
+import { glyph, calendarGlyph } from './glyphs.js';
+
+/** A bare icon control with a 44 px hit area. icon: a glyph name. */
+export function iconButton({ icon: name, label, href = null, onClick = null, day = null }) {
+  const g = day != null ? calendarGlyph(day) : glyph(name);
+  return href
+    ? html`<a class="ib" href=${href} aria-label=${label}>${g}</a>`
+    : html`<button class="ib" type="button" aria-label=${label} @click=${onClick}>${g}</button>`;
+}
+
+/** navBar({back, title, actions, trailing}): the 44 px row on a band or on white. Title shows when given (collapsed).
+    back: an address, or a function (the app's back(), so Back returns through history). */
+export function navBar({ back = null, title = null, actions = [], trailing = nothing }) {
+  const b = typeof back === 'function'
+    ? html`<button type="button" class="ib nav-back back" aria-label="Back" @click=${back}>${glyph('back')}</button>`
+    : back ? html`<a class="ib nav-back back" href=${back} aria-label="Back">${glyph('back')}</a>` : html`<span class="nav-sp"></span>`;
+  return html`<div class="nav">
+    ${b}
+    ${title ? html`<span class="nav-title">${title}</span>` : html`<span class="nav-fill"></span>`}
+    <span class="nav-act">${actions.map((a) => iconButton(a))}${trailing}</span></div>`;
+}
+
+/** gamesBar({day, onCalendar, title, picker}): the Games top bar. Wordmark left (the screen's h1 says the title to screen
+    readers); settings, search and calendar right (FotMob Matches). picker: an html result laid over the calendar icon
+    (a native date input), so a tap opens the phone's own date picker. */
+export function gamesBar({ day = 5, onCalendar = null, settingsHref = '#settings', searchHref = '#search', title = null, picker = null }) {
+  return html`<header class="gb">
+    <span class="gb-mark" aria-hidden="true">RIVL</span>${title ? html`<h1 class="vh">${title}</h1>` : nothing}
+    <span class="nav-act">
+      ${iconButton({ icon: 'gear', label: 'Settings', href: settingsHref })}
+      ${iconButton({ icon: 'find', label: 'Search', href: searchHref })}
+      ${picker ? html`<span class="ib gb-cal">${calendarGlyph(day)}${picker}</span>` : iconButton({ day, label: 'Pick a date', onClick: onCalendar })}
+    </span></header>`;
+}
+
+/** pageHeader({title, actions}): FotMob's large title (News, Stats, Watch, Search). Icons sit in the row above it. */
+export function pageHeader({ title, actions = [] }) {
+  return html`<header class="ph">
+    <div class="ph-top"><span class="nav-act">${actions.map((a) => iconButton(a))}</span></div>
+    <h1 class="ph-title">${title}</h1></header>`;
+}
+
+/** tabRow(tabs, selected, {onPick, onBand}): text tabs with a 3 px underline under the selected label. */
+export function tabRow(tabs, selected, { onPick = null, onBand = false, label = 'Sections', cls = '' } = {}) {
+  return html`<div class=${'tabs' + (onBand ? ' tabs--band' : '') + (cls ? ' ' + cls : '')} role="tablist" aria-label=${label}>${tabs.filter((t) => t.available !== false).map((t) => key(t.key, html`
+    <button type="button" role="tab" class="tab" aria-selected=${t.key === selected ? 'true' : 'false'}
+      @click=${onPick ? () => onPick(t.key) : null}><span class="tab-l">${t.label}</span></button>`))}</div>`;
+}
+
+/** dateRow({days:[{key,label,href}], selected, onPick}): Yesterday / Today / Tomorrow with dates either side. Days with an
+    href are links (so each day has an address); the selected day scrolls into the middle. */
+export function dateRow({ days, selected, onPick = null }) {
+  if (!days.some((d) => d.href)) return tabRow(days, selected, { onPick, label: 'Day', cls: 'dr' });
+  return html`<div class="tabs dr" role="tablist" aria-label="Day">${days.map((d) => key(d.key, html`
+    <a role="tab" class="tab" href=${d.href} aria-selected=${d.key === selected ? 'true' : 'false'} aria-label=${d.long || d.label}
+      @click=${onPick ? (e) => { e.preventDefault(); onPick(d.key); } : null}><span class="tab-l">${d.label}</span></a>`))}</div>`;
+}
+
+/** leaguePills(pills, selected, onPick): All, NBA, WNBA, Men's, Women's, Unrivaled. FotMob's selection pills. */
+export function leaguePills(pills, selected, onPick = null) {
+  return html`<div class="pills" role="tablist" aria-label="Leagues">${pills.map((p) => key(p.key, html`
+    <button type="button" role="tab" class=${'pill' + (p.dimmed ? ' is-dim' : '')} aria-selected=${p.key === selected ? 'true' : 'false'}
+      aria-label=${`${p.label}, ${p.gameCount ? p.gameCount + (p.gameCount === 1 ? ' game' : ' games') : 'no games'}${p.liveCount ? ', ' + p.liveCount + ' live' : ''}`}
+      @click=${onPick ? () => onPick(p.key) : null}>
+      ${p.hasLive ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing}<span>${p.label}</span>${p.gameCount ? html`<span class="lp-n">${p.gameCount}</span>` : nothing}
+    </button>`))}</div>`;
+}
+
+/** segmented({items:[{key,label}], selected, onPick, menu}): Short / Full / Form, with an optional menu pill beside it. */
+export function segmented({ items, selected, onPick = null, menu = null, label = 'View' }) {
+  return html`<div class="segrow">
+    <div class="seg" role="radiogroup" aria-label=${label}>${items.map((i) => html`<button type="button" role="radio" class="seg-i"
+      aria-checked=${i.key === selected ? 'true' : 'false'} @click=${onPick ? () => onPick(i.key) : null}>${i.label}</button>`)}</div>
+    ${menu ? html`<button type="button" class="seg-menu" @click=${menu.onClick}>${menu.label}${glyph('chevronDown', { cls: 'gly gly--s' })}</button>` : nothing}
+  </div>`;
+}
+
+/** hideAll({open, onToggle, note}): FotMob's Show all / Hide all pill under the league cards. */
+export function hideAll({ open = true, onToggle = null, note = null }) {
+  return html`<div class="hide">
+    <button type="button" class="hide-p" aria-expanded=${open ? 'true' : 'false'} @click=${onToggle}>${open ? 'Hide all' : 'Show all'}${glyph(open ? 'chevronUp' : 'chevronDown', { cls: 'gly gly--s' })}</button>
+    ${note ? html`<p class="hide-note">${note}</p>` : nothing}</div>`;
+}
+
+/** followButton({following, onToggle, name, kind}): kind 'band' (outlined on a band), 'list' (grey pill, accent text),
+    'cat' (news categories: ink Following, outlined Follow). */
+export function followButton({ following = false, onToggle = null, name = '', kind = 'band' }) {
+  return html`<button class=${'fb fb--' + kind + (following ? ' is-on' : '')} type="button" aria-pressed=${following ? 'true' : 'false'}
+    aria-label=${(following ? 'Following ' : 'Follow ') + name} @click=${onToggle}>${following ? 'Following' : 'Follow'}</button>`;
+}
+
+/** bottomBar(active): Games, News, Stats, Watch, Search. Filled icons, grey when off. Matches the shell's markup. */
+const TABS = [['today', 'Games', 'games'], ['news', 'News', 'news'], ['stats', 'Stats', 'stats'], ['watch', 'Watch', 'watch'], ['search', 'Search', 'search']];
+export function bottomBar(active = 'today') {
+  return html`<nav class="tabbar" aria-label="Sections">${TABS.map(([t, label, g]) => html`
+    <a href=${'#' + t} data-tab=${t} aria-current=${t === active ? 'page' : null}>${glyph(g)}<span class="tab-label">${label}</span></a>`)}</nav>`;
+}
+
+/** searchField({value, onInput, onClear, placeholder, onCancel}) */
+export function searchField({ value = '', onInput = null, onClear = null, onCancel = null, placeholder = 'Search' }) {
+  return html`<div class="sf"><label class="sf-box">${glyph('search', { cls: 'gly gly--s' })}
+    <input class="sf-in" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false"
+      aria-label="Search" placeholder=${placeholder} .value=${value} @input=${onInput}>
+    ${value ? html`<button class="sf-x" type="button" aria-label="Clear search" @click=${onClear}><svg class="gly" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20ZM8.7 7.3 7.3 8.7 10.6 12l-3.3 3.3 1.4 1.4 3.3-3.3 3.3 3.3 1.4-1.4-3.3-3.3 3.3-3.3-1.4-1.4-3.3 3.3Z"></path></svg></button>` : nothing}
+  </label>${onCancel ? html`<button class="sf-cancel" type="button" @click=${onCancel}>Cancel</button>` : nothing}</div>`;
+}

@@ -1,0 +1,693 @@
+"""Flow test for the new app shell (app/index.html) in headless Chrome, on RV fixtures (?fx=1).
+
+  python3 tools/test_app.py [-v]
+
+Serves a temp folder holding a link named rivl to this repo on RV_PORT (default 8894), so the app runs at
+/rivl/app/ exactly as on the site. Checks:
+  - every route opened as a deep link: the right section is shown, the right tab is lit, nothing else is visible
+  - zero console errors, zero page errors, zero failed requests, no network outside the local server
+  - no horizontal overflow at 360, 390 and 430 px wide
+  - rapid taps between tabs end on the last tab tapped, with one section visible
+  - Back from a child page returns to the tab root at the same scroll position
+  - the in-app Back on a deep link goes to the tab root
+  - tab roots stay alive (same DOM node) and each tab returns to where it was left
+  - tapping the active tab scrolls to the top and fires rivl:retap; at a child page it goes to the tab root
+  - the same flows with reduced motion (no view transitions)
+Exit code 1 on any failure."""
+import base64, functools, http.server, os, re, sys, tempfile, threading
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PORT = int(os.environ.get('RV_PORT', '8894'))
+VERBOSE = '-v' in sys.argv
+PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=')
+
+ROUTES = [
+    # hash, expected screen name, expected tab, is a tab root
+    ('', 'today', 'today', True),
+    ('#today', 'today', 'today', True),
+    ('#home', 'today', 'today', True),
+    ('#scores', 'today', 'today', True),
+    ('#nba', 'today', 'today', True),
+    ('#ncaaw', 'today', 'today', True),
+    ('#stats', 'stats', 'stats', True),
+    ('#stats/wnba', 'stats', 'stats', True),
+    ('#standings', 'stats', 'stats', True),
+    ('#record', 'stats', 'stats', True),
+    ('#today/unrivaled', 'today', 'today', True),
+    ('#stats/unrivaled', 'stats', 'stats', True),
+    ('#stats/nba/reb', 'stats', 'stats', True),
+    ('#stats/unrivaled/ast', 'stats', 'stats', True),
+    ('#news', 'news', 'news', True),
+    ('#news/injuries', 'news', 'news', True),
+    ('#news/latest', 'news', 'news', True),
+    ('#news/recruiting', 'news', 'news', True),
+    ('#article/nba/12345', 'article', 'news', False),
+    ('#article/nba/990101', 'article', 'news', False),
+    ('#article/nba/50446131', 'article', 'news', False),
+    ('#watch', 'watch', 'watch', True),
+    ('#search', 'search', 'search', True),
+    ('#game/nba/401910201', 'game', 'today', False),
+    ('#game/nba/401909952/p/3945274', 'game', 'today', False),
+    ('#game/nba/401910203/box', 'game', 'today', False),
+    ('#game/nba/401910201/shots', 'game', 'today', False),
+    ('#game/nba/401909952/plays', 'game', 'today', False),
+    ('#game/nba/401909952/stats', 'game', 'today', False),
+    ('#game/nba/401909952/meetings', 'game', 'today', False),
+    ('#game/nba/401910203/meetings', 'game', 'today', False),
+    ('#today/nba', 'today', 'today', True),
+    ('#team/nba/13', 'team', 'today', False),
+    ('#team/ncaaw/2579/roster', 'team', 'today', False),
+    ('#player/nba/3945274', 'player', 'today', False),
+    ('#player/ncaaw/5315599/gamelog', 'player', 'today', False),
+    ('#team/nba/13/games', 'team', 'today', False),
+    ('#team/nba/13/standings', 'team', 'today', False),
+    ('#team/nba/13/stats', 'team', 'today', False),
+    ('#team/ncaam/2385', 'team', 'today', False),
+    ('#player/nba/4278104', 'player', 'today', False),
+    ('#player/nba/3934672/career', 'player', 'today', False),
+    ('#player/nba/3945274/stats', 'player', 'today', False),
+    ('#player/nba/3945274/videos', 'player', 'today', False),
+    ('#recruit/girls/2028/sydney-douglas', 'recruit', 'today', False),
+    ('#recruit/girls/2027/jezelle-gg-banks', 'recruit', 'today', False),
+    ('#unr/player/osz1lblmgodi', 'unrivaled', 'today', False),
+    ('#unr', 'unrivaled', 'today', False),
+    ('#unr/club/breeze', 'unrivaled', 'today', False),
+    ('#settings', 'settings', 'today', False),
+    ('#settings/follows', 'settings', 'today', False),
+    ('#no/such/route', 'today', 'today', True),
+]
+WIDTHS = [360, 390, 430]
+
+fails = []
+
+
+def check(cond, msg):
+    if not cond:
+        fails.append(msg)
+        print('FAIL ' + msg)
+    elif VERBOSE:
+        print('ok   ' + msg)
+    return cond
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
+def serve():
+    d = tempfile.mkdtemp(prefix='rvapp-')
+    os.symlink(ROOT, os.path.join(d, 'rivl'))
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', PORT), functools.partial(Quiet, directory=d))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+BASE = 'http://127.0.0.1:%d/rivl/app/index.html?fx=1' % PORT
+
+STATE = """() => {
+  const vis = [...document.querySelectorAll('#main > section')].filter(s => !s.hidden);
+  const cur = [...document.querySelectorAll('#tabbar [aria-current=page]')].map(a => a.dataset.tab);
+  return {
+    hash: location.hash, page: document.documentElement.dataset.page, ready: document.documentElement.dataset.ready,
+    visible: vis.map(s => s.dataset.tab || 'child'), current: cur, y: Math.round(scrollY),
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    nav: document.documentElement.dataset.nav || null,
+  };
+}"""
+
+
+def new_page(ctx, log):
+    page = ctx.new_page()
+    page.on('console', lambda m: log.append('console %s: %s' % (m.type, m.text)) if m.type == 'error' else None)
+    page.on('pageerror', lambda e: log.append('pageerror: %s' % e))
+    page.on('requestfailed', lambda r: log.append('requestfailed: %s %s' % (r.url, r.failure)))
+
+    def external(route):
+        req = route.request
+        if req.resource_type == 'image':
+            return route.fulfill(status=200, content_type='image/png', body=PNG)
+        if req.resource_type == 'media':   # clips in Watch and stories: an empty answer (the player moves on to the next source)
+            return route.fulfill(status=200, content_type='video/mp4', body=b'')
+        log.append('external request in fixture mode: ' + req.url)
+        return route.abort()
+    page.route(lambda url: not url.startswith('http://127.0.0.1:%d/' % PORT) and not url.startswith('data:'), external)
+    return page
+
+
+def settle(page):
+    page.wait_for_function("document.documentElement.dataset.ready === '1' && !document.documentElement.dataset.nav", timeout=15000)
+    page.wait_for_timeout(120)
+
+
+def state(page):
+    return page.evaluate(STATE)
+
+
+def errors_clear(log, where):
+    check(not log, '%s: no console or page errors%s' % (where, (': ' + ' | '.join(log[:5])) if log else ''))
+    del log[:]
+
+
+def deep_links(browser, motion):
+    for w in WIDTHS:
+        ctx = browser.new_context(viewport={'width': w, 'height': 760}, reduced_motion=motion)
+        log = []
+        page = new_page(ctx, log)
+        for h, name, tab, root in ROUTES:
+            page.goto('about:blank')
+            page.goto(BASE + h)
+            settle(page)
+            s = state(page)
+            where = '[%s %d] %s' % (motion, w, h or '(none)')
+            check(s['page'] == name, '%s: screen is %s (got %s)' % (where, name, s['page']))
+            check(s['visible'] == ([tab] if root else ['child']), '%s: one section visible (%s)' % (where, s['visible']))
+            check(s['current'] == [tab], '%s: tab %s lit (got %s)' % (where, tab, s['current']))
+            check(s['overflow'] <= 0, '%s: no horizontal overflow (%d px)' % (where, s['overflow']))
+            errors_clear(log, where)
+        ctx.close()
+
+
+def flows(browser, motion):
+    tag = '[%s]' % motion
+    ctx = browser.new_context(viewport={'width': 390, 'height': 420}, reduced_motion=motion)
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE + '#today')
+    settle(page)
+    page.wait_for_selector('[data-tab=today] [data-game]')
+
+    # tab roots are kept alive: mark the Today root and its content
+    page.evaluate("document.querySelector('[data-tab=today]').__mark = 1; document.querySelector('[data-tab=today] h1').__mark = 2")
+
+    # rapid taps between tabs, no waiting
+    seq = ['stats', 'watch', 'search', 'today', 'search', 'stats', 'today', 'watch', 'stats', 'search', 'today', 'watch', 'search', 'stats']
+    for t in seq:
+        page.click('#tabbar [data-tab=%s]' % t, no_wait_after=True)
+    settle(page)
+    page.wait_for_timeout(400)
+    s = state(page)
+    check(s['hash'] == '#' + seq[-1], '%s rapid taps end on the last tab (%s)' % (tag, s['hash']))
+    check(s['visible'] == [seq[-1]] and s['current'] == [seq[-1]], '%s rapid taps: one section visible and lit (%s %s)' % (tag, s['visible'], s['current']))
+    errors_clear(log, tag + ' rapid taps')
+
+    # the Today root is the same node, content kept
+    page.click('#tabbar [data-tab=today]')
+    settle(page)
+    kept = page.evaluate("document.querySelector('[data-tab=today]').__mark === 1 && document.querySelector('[data-tab=today] h1').__mark === 2")
+    check(kept, tag + ' the Today root and its content stay alive across tab switches')
+
+    # Back from a child returns to the scroll position
+    page.evaluate("scrollTo(0, 260)")
+    page.wait_for_timeout(100)
+    y0 = page.evaluate('Math.round(scrollY)')
+    check(y0 > 0, '%s Today scrolls at this height (y=%d)' % (tag, y0))
+    # on screen means below the pinned top bar and day row too (a link under them would make the click scroll first)
+    link = page.evaluate("(() => { const bar = document.querySelector('[data-tab=today] .games-top'); const top = bar ? bar.getBoundingClientRect().bottom : 0; const a = [...document.querySelectorAll('[data-tab=today] [data-game]')].find(a => { const r = a.getBoundingClientRect(); return r.top > top && r.bottom < innerHeight && r.left >= 0 && r.right <= innerWidth; }); if (a) a.dataset.pick = '1'; return a ? a.getAttribute('href') : null; })()")
+    check(link is not None, tag + ' a game link is on screen')
+    if link:
+        page.click('[data-tab=today] [data-pick]')
+        settle(page)
+        s = state(page)
+        check(s['hash'] == link and s['visible'] == ['child'], '%s game opens in the child slot (%s)' % (tag, s))
+        check(s['y'] == 0, '%s a new page starts at the top (y=%d)' % (tag, s['y']))
+        check(s['current'] == ['today'], '%s the game keeps Today lit' % tag)
+        page.go_back()
+        settle(page)
+        s = state(page)
+        check(s['visible'] == ['today'], '%s Back returns to Today' % tag)
+        check(abs(s['y'] - y0) <= 2, '%s Back restores the scroll (%d vs %d)' % (tag, s['y'], y0))
+
+        # forward again, then the in-app Back button
+        page.go_forward()
+        settle(page)
+        check(state(page)['hash'] == link, tag + ' Forward returns to the game')
+        page.click('[data-child] .back:visible')
+        settle(page)
+        s = state(page)
+        check(s['visible'] == ['today'] and abs(s['y'] - y0) <= 2, '%s in-app Back returns to Today at its place (%s)' % (tag, s))
+
+        # each tab returns to where it was left
+        page.click('[data-tab=today] [data-game][href="%s"] >> nth=0' % link)
+        settle(page)
+        page.click('#tabbar [data-tab=stats]')
+        settle(page)
+        check(state(page)['visible'] == ['stats'], tag + ' Stats shown')
+        page.click('#tabbar [data-tab=today]')
+        settle(page)
+        s = state(page)
+        check(s['hash'] == link and s['visible'] == ['child'], '%s Today returns to the game it was left on (%s)' % (tag, s['hash']))
+        check(s['current'] == ['today'], tag + ' still lit as Today')
+
+        # tapping the active tab at a child page goes to the tab root
+        page.click('#tabbar [data-tab=today]')
+        settle(page)
+        check(state(page)['visible'] == ['today'], tag + ' retap at a child page goes to the tab root')
+
+    # retap at the root: top and rivl:retap
+    page.evaluate("window.__retap = 0; document.addEventListener('rivl:retap', () => window.__retap++); scrollTo(0, 200)")
+    page.wait_for_timeout(100)
+    page.click('#tabbar [data-tab=today]')
+    page.wait_for_function('scrollY === 0', timeout=3000)
+    check(page.evaluate('window.__retap') == 1, tag + ' retap fires rivl:retap once')
+
+    # deep link straight into a child, in-app Back goes to the tab root (not out of the app)
+    page.goto('about:blank')
+    page.goto(BASE + '#team/nba/13')
+    settle(page)
+    page.click('[data-child] .back:visible')
+    settle(page)
+    s = state(page)
+    check(s['visible'] == ['today'] and s['hash'] == '#today', '%s Back on a deep link goes to the tab root (%s)' % (tag, s))
+
+    # section change inside a page keeps the page
+    page.goto(BASE + '#team/nba/13')
+    settle(page)
+    page.evaluate("document.querySelector('[data-child] h1').__mark = 3")
+    page.evaluate("location.hash = '#team/nba/13/roster'")
+    settle(page)
+    check(page.evaluate("document.querySelector('[data-child] h1').__mark === 3"), tag + ' a section change patches the same page')
+
+    # rapid child navigations and Backs
+    for h in ['#game/nba/401910201', '#team/nba/13', '#player/nba/3945274', '#stats', '#game/nba/401909952']:
+        page.evaluate("location.hash = %r" % h)
+    for _ in range(3):
+        page.go_back(wait_until='commit')
+    settle(page)
+    page.wait_for_timeout(300)
+    s = state(page)
+    check(len(s['visible']) == 1, '%s rapid navigation and Back leave one section visible (%s)' % (tag, s))
+    check(s['overflow'] <= 0, tag + ' no overflow after rapid navigation')
+    errors_clear(log, tag + ' flows')
+    ctx.close()
+
+
+def stats_search_settings(browser, motion):
+    """Stats (pills, See all, category tabs, standings views and names that never run into the numbers), Search (the
+    field clears when leaving for another tab; Back from a result keeps the results) and Settings (theme choice)."""
+    tag = '[%s]' % motion
+    ctx = browser.new_context(viewport={'width': 360, 'height': 700}, reduced_motion=motion)
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE + '#stats')
+    settle(page)
+    page.wait_for_selector('[data-tab=stats] .tp')
+    check(page.evaluate("document.querySelectorAll('[data-tab=stats] .tp-s').length") >= 4, tag + ' Stats All shows a Top players card per league')
+    page.click('[data-tab=stats] .pill:has-text("NBA")')
+    settle(page)
+    check(state(page)['hash'] == '#stats/nba', '%s the NBA pill opens #stats/nba (%s)' % (tag, state(page)['hash']))
+    page.wait_for_selector('[data-tab=stats] .sr')
+    page.click('[data-tab=stats] .card-ha >> nth=0')
+    settle(page)
+    check(state(page)['hash'] == '#stats/nba/pts', '%s a category card opens its full list (%s)' % (tag, state(page)['hash']))
+    page.click('[data-tab=stats] [role=tab]:has-text("Rebounds")')
+    settle(page)
+    page.wait_for_timeout(300)
+    check(state(page)['hash'] == '#stats/nba/reb', '%s the category tabs switch the list (%s)' % (tag, state(page)['hash']))
+    check(page.evaluate("document.querySelectorAll('[data-tab=stats] .sr--list').length") >= 10, tag + ' the full list shows every qualified player')
+    page.click('[data-tab=stats] .tab:has-text("Standings")')
+    settle(page)
+    page.wait_for_selector('[data-tab=stats] .st')
+    for view in ['Short', 'Full', 'Form']:
+        page.click('[data-tab=stats] .seg-i:has-text("%s")' % view)
+        page.wait_for_timeout(200)
+        bad = page.evaluate("""[...document.querySelectorAll('[data-tab=stats] .st tbody tr')].filter(tr => {
+            const n = tr.querySelector('.st-name'), c = tr.querySelector('td.st-n, td.st-form .form'); if (!n || !c) return false;
+            return n.getBoundingClientRect().right > c.getBoundingClientRect().left - 4; }).length""")
+        check(bad == 0, '%s %s standings: no team name runs into the numbers at 360 (%d rows)' % (tag, view, bad))
+    errors_clear(log, tag + ' stats')
+
+    page.click('#tabbar [data-tab=search]')
+    settle(page)
+    page.fill('[data-tab=search] .sf-in', 'luka doncic')
+    page.wait_for_selector('[data-tab=search] .sg a.sr')
+    page.click('[data-tab=search] .sg a.sr >> nth=0')
+    settle(page)
+    check(state(page)['visible'] == ['child'], tag + ' a search result opens its page')
+    page.go_back()
+    settle(page)
+    kept = page.evaluate("document.querySelector('[data-tab=search] .sf-in').value === 'luka doncic' && !!document.querySelector('[data-tab=search] .sg a.sr')")
+    check(kept, tag + ' Back from a result keeps the query and the results')
+    page.click('#tabbar [data-tab=stats]')
+    settle(page)
+    page.click('#tabbar [data-tab=search]')
+    settle(page)
+    cleared = page.evaluate("document.querySelector('[data-tab=search] .sf-in').value === '' && !document.querySelector('[data-tab=search] .sg')")
+    check(cleared, tag + ' leaving Search for another tab clears the field')
+    errors_clear(log, tag + ' search')
+
+    page.goto(BASE + '#settings')
+    settle(page)
+    page.wait_for_selector('[data-child] .set')
+    page.click('[data-child] .ck:has-text("Dark")')
+    page.wait_for_timeout(200)
+    check(page.evaluate("document.documentElement.dataset.theme") == 'dark', tag + ' Settings: Dark turns the app dark')
+    page.click('[data-child] .ck:has-text("Light")')
+    page.click('[data-child] .seg-i:has-text("B")')
+    page.wait_for_timeout(200)
+    check(page.evaluate("document.documentElement.classList.contains('hdr-b')"), tag + ' Settings: header option B applies')
+    page.click('[data-child] .seg-i:has-text("A")')
+    errors_clear(log, tag + ' settings')
+
+
+def profiles(browser, motion):
+    """Team, player, recruit and Unrivaled pages: header, tabs, Follow, faces without photos."""
+    tag = '[%s profiles]' % motion
+    ctx = browser.new_context(viewport={'width': 390, 'height': 760}, reduced_motion=motion)
+    log = []
+    page = new_page(ctx, log)
+
+    # team page: header with name and record line, five text tabs, the overview cards
+    page.goto(BASE + '#team/nba/13')
+    settle(page)
+    page.wait_for_selector('[data-child] .band-name')
+    tabs = page.evaluate("[...document.querySelectorAll('[data-child] .band .tab')].map(t => t.textContent.trim())")
+    check(tabs == ['Overview', 'Games', 'Standings', 'Roster', 'Stats'], '%s team tabs (%s)' % (tag, tabs))
+    check('17-5' in page.inner_text('[data-child] .band-sub'), tag + ' team line carries the record')
+    titles = page.evaluate("[...document.querySelectorAll('[data-child] .card-t')].map(t => t.textContent.trim())")
+    for want in ['Team form', 'Top players', 'Injuries']:
+        check(want in titles, '%s team overview has %s (%s)' % (tag, want, titles))
+    check(any(t.startswith('Live now') or t.startswith('Next game') for t in titles), tag + ' team overview has the next or live game')
+
+    # Follow: FotMob's pill, Follow then Following, kept in storage
+    fb = '[data-child] .band-ab .fb'
+    first = page.inner_text(fb).strip()
+    page.click(fb)
+    page.wait_for_timeout(150)
+    second = page.inner_text(fb).strip()
+    check({first, second} == {'Follow', 'Following'}, '%s Follow toggles (%s then %s)' % (tag, first, second))
+    check(page.get_attribute(fb, 'aria-pressed') == ('true' if second == 'Following' else 'false'), tag + ' Follow aria-pressed matches')
+    page.click(fb)
+    page.wait_for_timeout(150)
+    check(page.inner_text(fb).strip() == first, tag + ' Follow toggles back')
+
+    # a tab tap changes the section in place (same header node, address updated, no new history entry)
+    page.evaluate("document.querySelector('[data-child] .band-name').__mark = 7; window.__len = history.length")
+    page.click('[data-child] .band .tab:has-text(\"Roster\")')
+    settle(page)
+    check(page.evaluate("location.hash") == '#team/nba/13/roster', tag + ' Roster tab sets the address')
+    check(page.evaluate("document.querySelector('[data-child] .band-name').__mark === 7"), tag + ' tab change keeps the header')
+    check(page.evaluate("history.length === window.__len"), tag + ' tab change adds no history entry')
+    groups = page.evaluate("[...document.querySelectorAll('[data-child] .card-t')].map(t => t.textContent.trim())")
+    check('Guards' in groups and 'Centers' in groups, '%s roster grouped by position (%s)' % (tag, groups))
+    check(page.locator('[data-child] .sq').count() == 17, tag + ' long roster: every player listed')
+
+    # standings tab highlights the team; games tab lists results and upcoming games
+    page.click('[data-child] .band .tab:has-text(\"Standings\")')
+    settle(page)
+    page.wait_for_selector('[data-child] .st tr.is-hi')
+    check('Lakers' in page.inner_text('[data-child] .st tr.is-hi'), tag + ' standings highlight the team')
+    page.click('[data-child] .band .tab:has-text(\"Games\")')
+    settle(page)
+    t = page.evaluate("[...document.querySelectorAll('[data-child] .card-t')].map(t => t.textContent.trim())")
+    check('Results' in t and 'Upcoming games' in t, '%s team games cards (%s)' % (tag, t))
+
+    # a team with no logo, no colour and no photos: no broken image anywhere
+    page.goto(BASE + '#team/ncaam/2385/roster')
+    settle(page)
+    page.wait_for_timeout(300)
+    broken = page.evaluate("[...document.querySelectorAll('[data-child] img')].filter(i => !i.hidden && i.complete && i.naturalWidth === 0).length")
+    check(broken == 0, '%s no broken images on a team with no art (%d)' % (tag, broken))
+    ini = page.evaluate("[...document.querySelectorAll('[data-child] .face-ini')].map(e => e.textContent).slice(0, 3)")
+    check(len(ini) > 0 and all(2 <= len(x) <= 3 for x in ini), '%s faces without photos show initials (%s)' % (tag, ini))
+
+    # player page: tabs, facts grid with age and birth date, season card, last games
+    page.goto(BASE + '#player/nba/3945274')
+    settle(page)
+    page.wait_for_selector('[data-child] .facts')
+    tabs = page.evaluate("[...document.querySelectorAll('[data-child] .band .tab')].map(t => t.textContent.trim())")
+    check(tabs == ['Profile', 'Games', 'Stats', 'Career', 'Videos'], '%s player tabs with Videos (%s)' % (tag, tabs))
+    facts = page.inner_text('[data-child] .facts')
+    check('27 years' in facts and '1999' in facts, '%s age with birth date (%s)' % (tag, facts.replace(chr(10), ' ')))
+    check(page.locator('[data-child] .sc').count() >= 1, tag + ' season card')
+    check(page.locator('[data-child] .gl tbody tr').count() == 5, tag + ' last 5 games')
+
+    # a player with no clips has no Videos tab; an injured player shows the injury card
+    page.goto(BASE + '#player/nba/3934672')
+    settle(page)
+    tabs = page.evaluate("[...document.querySelectorAll('[data-child] .band .tab')].map(t => t.textContent.trim())")
+    check('Videos' not in tabs, '%s no Videos tab without clips (%s)' % (tag, tabs))
+    page.goto(BASE + '#player/nba/4278104')
+    settle(page)
+    t = page.evaluate("[...document.querySelectorAll('[data-child] .card-t')].map(t => t.textContent.trim())")
+    check('Injury' in t, '%s injured player shows the injury card (%s)' % (tag, t))
+
+    # women's college player with no photo: initials in the header, never an image
+    page.goto(BASE + '#player/ncaaw/5315599')
+    settle(page)
+    check(page.inner_text('[data-child] .band-av .face-ini').strip() == 'KP', tag + ' no photo: initials in the header')
+    check(page.locator('[data-child] .band-av img').count() == 0, tag + ' no photo: no image element')
+    check('Women' in page.inner_text('[data-child] .band-chip'), tag + " women's college team named with Women")
+
+    # recruit: commitment with the school, Rankings tab
+    page.goto(BASE + '#recruit/girls/2027/jezelle-gg-banks')
+    settle(page)
+    check('South Carolina' in page.inner_text('[data-child] .cm'), tag + ' recruit commitment card names the school')
+    check('Class of 2027' in page.inner_text('[data-child] .band-chip'), tag + ' recruit chip carries the class')
+    page.click('[data-child] .band .tab:has-text(\"Rankings\")')
+    settle(page)
+    check(page.locator('[data-child] .row-me').count() == 1, tag + ' recruit Rankings marks the recruit on the board')
+
+    # Unrivaled club reuses the team page
+    page.goto(BASE + '#unr/club/breeze')
+    settle(page)
+    check(page.inner_text('[data-child] .band-name').strip() == 'Breeze', tag + ' Unrivaled club uses the team header')
+    page.click('[data-child] .band .tab:has-text(\"Roster\")')
+    settle(page)
+    check(page.locator('[data-child] .sq').count() > 0, tag + ' Unrivaled roster tab (local state)')
+
+    # no betting words, no em dashes on any of these pages
+    for h in ['#team/nba/13', '#player/nba/3945274', '#recruit/girls/2028/sydney-douglas', '#unr/club/breeze']:
+        page.goto(BASE + h)
+        settle(page)
+        txt = page.inner_text('[data-child]')
+        check('\u2014' not in txt, '%s %s: no em dash' % (tag, h))
+        check(not re.search(r'\b(spread|odds|over/under|moneyline)\b', txt, re.I), '%s %s: no betting words' % (tag, h))
+    errors_clear(log, tag)
+
+def news_watch(browser, motion):
+    """News sections, the For you filter sheet, the article reader (full story and the Read on ESPN fallback), the
+    Watch pager (swipe to the next clip) and the story viewer (next, previous, close)."""
+    tag = '[%s news/watch]' % motion
+    ctx = browser.new_context(viewport={'width': 390, 'height': 760}, reduced_motion=motion)
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE + '#news')
+    settle(page)
+    page.wait_for_selector('[data-tab=news] .na-hero')
+    check(page.locator('[data-tab=news] .tab[aria-selected=true]').inner_text() == 'For you', tag + ' For you is the first section')
+    check(page.locator('[data-tab=news] .st-t').first.inner_text() == 'Trending', tag + ' For you opens with Trending')
+    page.click('[data-tab=news] .tab >> text=Latest')
+    settle(page)
+    check(state(page)['hash'] == '#news/latest', tag + ' Latest has its own address')
+    n_all = page.locator('[data-tab=news] .na-row').count()
+    page.click('[data-tab=news] .pills .pill >> text=WNBA')
+    page.wait_for_timeout(200)
+    n_w = page.locator('[data-tab=news] .na-row, [data-tab=news] .na-hero').count()
+    check(0 < n_w < n_all, '%s the WNBA pill narrows Latest (%d of %d)' % (tag, n_w, n_all))
+    page.click('[data-tab=news] .pills .pill >> text=All')
+    page.click('[data-tab=news] .tab >> text=Injuries')
+    settle(page)
+    check(page.locator('[data-tab=news] .ir').count() > 0, tag + ' Injuries shows report rows')
+    page.click('[data-tab=news] .tab >> text=Recruiting')
+    settle(page)
+    check(page.locator('[data-tab=news] .tr').count() > 0, tag + ' Recruiting shows commitment cards')
+    page.click('[data-tab=news] .tab >> text=For you')
+    settle(page)
+    page.click('[data-tab=news] [aria-label="Filter For you"]')
+    page.wait_for_selector('.ov .sheet')
+    rows = page.locator('.ov .chk').count()
+    check(rows > 0, '%s the filter sheet lists the follows (%d)' % (tag, rows))
+    page.locator('.ov .chk').first.click()
+    check(page.locator('.ov .chk').first.get_attribute('aria-checked') == 'false', tag + ' a follow switches off in the filter')
+    page.locator('.ov .chk').first.click()
+    page.keyboard.press('Escape')
+    page.wait_for_selector('.ov', state='detached')
+    errors_clear(log, tag + ' news')
+
+    # the reader: full story from the content answer, game card, Categories, Related news
+    page.click('[data-tab=news] .na-hero')
+    settle(page)
+    page.wait_for_selector('[data-child] .art-p >> nth=2')
+    check(state(page)['current'] == ['news'], tag + ' an article keeps News lit')
+    check(page.locator('[data-child] .ge').count() == 1, tag + ' the recap shows its game card')
+    check(page.locator('[data-child] .cat').count() >= 3, tag + ' Categories rows')
+    check(page.locator('[data-child] .rel .na-row').count() >= 1, tag + ' Related news')
+    page.click('[data-child] .art-nav [aria-label=Back]')
+    settle(page)
+    check(state(page)['visible'] == ['news'], tag + ' Back returns to News')
+    page.goto(BASE + '#article/nba/50446131')
+    settle(page)
+    page.wait_for_selector('[data-child] .art-more')
+    check('espn.com' in (page.get_attribute('[data-child] .art-more', 'href') or ''), tag + ' no story text: the description and Read on ESPN')
+    errors_clear(log, tag + ' article')
+
+    # Watch: one clip a screen, a swipe moves the player to the next clip
+    page.goto(BASE + '#watch')
+    settle(page)
+    page.wait_for_selector('[data-tab=watch] .wv-slot video')
+    first = page.evaluate("document.querySelector('[data-tab=watch] video').closest('.wv').dataset.i")
+    page.evaluate("(() => { const p = document.querySelector('[data-tab=watch] .wp'); p.scrollTop = p.clientHeight; })()")
+    page.wait_for_function("(() => { const v = document.querySelector('[data-tab=watch] .wv.is-on video'); return v && v.closest('.wv').dataset.i === '1'; })()", timeout=4000)
+    check(first == '0', tag + ' Watch starts on the first clip and moves to the next one on a swipe')
+    ov = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+    check(ov <= 0, tag + ' Watch has no sideways scroll')
+    page.click('#tabbar [data-tab=news]')
+    settle(page)
+    check(page.evaluate("[...document.querySelectorAll('video')].every(v => v.paused)"), tag + ' leaving Watch pauses the clip')
+
+    # the story viewer, as Games opens it
+    page.evaluate("""(async () => { const w = await import('./screens/watch.js'); const m = await import('./models/watch.js');
+      const c = m.storyCircles(await RV.stories(), { watch: await RV.watch({ feed: 'top' }) }); window.__sv = w.openStory(c.circles, 0, {}); })()""")
+    page.wait_for_selector('.ly .sv')
+    bars = page.locator('.ly .sv-bar').count()
+    page.click('.ly .sv-next')
+    check(page.locator('.ly .sv-bar.is-done').count() == 1 or bars == 1, tag + ' a tap on the right moves to the next clip')
+    page.click('.ly .sv-prev')
+    check(page.locator('.ly .sv-bar.is-done').count() == 0, tag + ' a tap on the left goes back')
+    page.keyboard.press('Escape')
+    page.wait_for_selector('.ly', state='detached')
+    check(not page.evaluate("document.documentElement.classList.contains('ly-on')"), tag + ' the story viewer closes')
+    errors_clear(log, tag + ' watch')
+    ctx.close()
+
+TEXT_RULES = r"""(() => {
+  const out = { small: [], dash: false, betting: [] };
+  const root = document.querySelector('main');
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const n = walker.currentNode; const el = n.parentElement; const t = n.textContent.trim();
+    if (!t || !el || el.closest('[hidden], .vh, svg')) continue;
+    const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
+    if (parseFloat(getComputedStyle(el).fontSize) < 11) out.small.push(t.slice(0, 20));
+    if (t.includes('\u2014')) out.dash = true;
+    if (/\b(spread|over\/under|moneyline|odds|o\/u)\b/i.test(t)) out.betting.push(t.slice(0, 40));
+  }
+  return out;
+})()"""
+
+# states the fixtures do not have, made from fixture answers in the page: overtime, postponed, no win chance
+INJECT = """(() => {
+  const G = window.RVFIX.vm.game; const c = (x) => JSON.parse(JSON.stringify(x));
+  const ot = c(G['nba/401909952']); ot.id = ot.header.id = 'ot1'; ot.header.statusText = 'Final/OT';
+  ot.lineScore.periods.push('OT'); ot.lineScore.away.push(9); ot.lineScore.home.push(7); G['nba/ot1'] = ot;
+  const pp = c(G['nba/401910203']); pp.id = pp.header.id = 'pp1'; pp.header.status = 'postponed'; pp.header.statusText = 'Postponed'; pp.header.winChance = null; pp.winChance = null; G['nba/pp1'] = pp;
+  const nw = c(G['nba/401910203']); nw.id = nw.header.id = 'nw1'; nw.header.winChance = null; nw.winChance = null; nw.winChanceReasons = []; G['nba/nw1'] = nw;
+})()"""
+
+
+def go(page, h):
+    page.evaluate('location.hash = %r' % h)
+    settle(page)
+    page.wait_for_timeout(250)
+
+
+def games_screens(browser, motion):
+    tag = '[%s games]' % motion
+    for theme in ['light', 'dark']:
+        ctx = browser.new_context(viewport={'width': 390, 'height': 800}, reduced_motion=motion)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE + '#today')
+        settle(page)
+        page.wait_for_selector('[data-tab=today] .mr[data-game]')
+        t = '%s [%s]' % (tag, theme)
+        if page.locator('[data-tab=today] button.sty').count():
+            page.click('[data-tab=today] button.sty >> nth=0')
+            page.wait_for_timeout(400)
+            check(page.evaluate("!!document.querySelector('[aria-modal=true]')"), t + ' a story circle opens the story viewer')
+            page.keyboard.press('Escape')
+            page.wait_for_timeout(300)
+            if page.evaluate("!!document.querySelector('[aria-modal=true]')"):
+                page.click('[aria-modal=true] [aria-label=Close]')
+                page.wait_for_timeout(300)
+            check(not page.evaluate("!!document.querySelector('[aria-modal=true]')"), t + ' the story viewer closes')
+        else:
+            check(False, t + ' Games shows story circles in the fixtures')
+        row = page.evaluate("""(() => { const r = document.querySelector('[data-tab=today] .lc .mr[data-game="401910201"]');
+          return r && { first: r.querySelector('.mr-t .mr-n').textContent.trim(), recs: [...r.querySelectorAll('.mr-rec')].map(e => e.textContent.trim()),
+            midFirst: r.querySelector('.mr-mid').firstElementChild.className, left: !!r.querySelector('.mr-l') }; })()""")
+        check(row is not None, t + ' the live game is on Games')
+        if row:
+            check(row['first'] == 'Lakers', t + ' away team first in a row (%s)' % row['first'])
+            check(row['midFirst'].startswith('mr-st') and not row['left'], t + ' status sits above the score in the centre column, no left column')
+        marks = page.evaluate("[...document.querySelectorAll('[data-tab=today] .lc-mark img')].map(i => i.getAttribute('src'))")
+        check(marks and all(('/leagues/' in m or 'misc_logos' in m) for m in marks), t + ' league cards use league logos (%s)' % marks[:3])
+        tr = page.evaluate(TEXT_RULES)
+        check(not tr['small'] and not tr['dash'] and not tr['betting'], t + ' Games: no text under 11 px, no em dash, no betting words (%s)' % tr)
+        page.click('[data-tab=today] .hide-p')
+        page.wait_for_timeout(150)
+        check(page.evaluate("document.querySelectorAll('[data-tab=today] .lc-b').length") == 0, t + ' Hide all closes every league card')
+        page.click('[data-tab=today] .hide-p')
+        page.wait_for_timeout(150)
+        check(page.evaluate("document.querySelectorAll('[data-tab=today] .lc-b').length") > 0, t + ' Show all opens them again')
+        page.click('[data-tab=today] .dr [role=tab]:has-text("Yesterday")')
+        settle(page)
+        page.wait_for_timeout(300)
+        check(page.evaluate("document.querySelector('[data-tab=today] .dr [aria-selected=true]').textContent.trim()") == 'Yesterday', t + ' the day row picks Yesterday')
+        page.click('[data-tab=today] .dr [role=tab]:has-text("Today")')
+        settle(page)
+        page.click('[data-tab=today] .pills .pill:has-text("NBA")')
+        settle(page)
+        check(state(page)['hash'] == '#today/nba', t + ' the NBA pill shows NBA (%s)' % state(page)['hash'])
+        go(page, '#today')
+
+        # the game page: same records as Games, tabs, states
+        go(page, '#game/nba/401910201')
+        recs = page.evaluate("[...document.querySelectorAll('[data-child] .mh-rec')].map(e => e.textContent.trim())")
+        check(row is not None and recs == row['recs'], t + ' game header records match Games for the same game (%s vs %s)' % (recs, row and row['recs']))
+        names = page.evaluate("[...document.querySelectorAll('[data-child] .mh-name')].map(e => e.textContent.trim())")
+        check(names == ['Lakers', 'Hawks'], t + ' game header: away left, home right (%s)' % names)
+        check(page.evaluate("!!document.querySelector('[data-child] .wc .wc-why li')"), t + ' live: Who will win with reasons')
+        check(page.evaluate("!!document.querySelector('[data-child] .gf svg path')"), t + ' live: game flow drawn')
+        page.click('[data-child] .mh .tab:has-text("Box score")')
+        settle(page)
+        check(state(page)['hash'] == '#game/nba/401910201/box' and page.evaluate("!!document.querySelector('[data-child] .tb table')"), t + ' Box score tab')
+        for sec, sel in [('shots', '.shc circle'), ('plays', '.pl'), ('stats', '.srow'), ('meetings', '.h2-g')]:
+            go(page, '#game/nba/401909952/' + sec)
+            check(page.evaluate("!!document.querySelector('[data-child] %s')" % sel), '%s final: %s tab draws (%s)' % (t, sec, sel))
+            tr = page.evaluate(TEXT_RULES)
+            check(not tr['small'] and not tr['dash'] and not tr['betting'], '%s %s: text rules (%s)' % (t, sec, tr))
+        go(page, '#game/nba/401910203')
+        tabs = page.evaluate("[...document.querySelectorAll('[data-child] .mh .tab')].map(e => e.textContent.trim())")
+        check(tabs == ['Preview', 'Head to head'], t + ' pregame tabs (%s)' % tabs)
+        check(page.evaluate("!!document.querySelector('[data-child] .mh-time')"), t + ' pregame: tip time in the header')
+        page.evaluate(INJECT)
+        go(page, '#game/nba/ot1')
+        st = page.evaluate("document.querySelector('[data-child] .mh-st').textContent.trim()")
+        check(st == 'Final/OT', t + ' overtime final status (%s)' % st)
+        check(page.evaluate("[...document.querySelectorAll('[data-child] .ls thead th')].some(e => e.textContent.trim() === 'OT')"), t + ' overtime column in scoring by period')
+        go(page, '#game/nba/pp1')
+        check(page.evaluate("document.querySelector('[data-child] .mh-off').textContent.trim()") == 'Postponed', t + ' postponed header')
+        check(not page.evaluate("!!document.querySelector('[data-child] .wc')"), t + ' postponed: no win chance')
+        go(page, '#game/nba/nw1')
+        check(not page.evaluate("!!document.querySelector('[data-child] .wc')") and page.evaluate("!!document.querySelector('[data-child] .card')"), t + ' no win chance: page draws without the card')
+        check(state(page)['overflow'] <= 0, t + ' no sideways scroll')
+        errors_clear(log, t)
+        ctx.close()
+
+
+def main():
+    srv = serve()
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        for motion in ['no-preference', 'reduce']:
+            deep_links(b, motion)
+            flows(b, motion)
+            stats_search_settings(b, motion)
+
+
+            profiles(b, motion)
+
+            news_watch(b, motion)
+
+            games_screens(b, motion)
+        b.close()
+    srv.shutdown()
+    print('FAILED %d' % len(fails) if fails else 'all passed')
+    sys.exit(1 if fails else 0)
+
+
+main()

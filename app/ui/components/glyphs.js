@@ -1,0 +1,56 @@
+// FotMob-style glyphs on a 24 grid: solid shapes with knocked-out detail (even-odd fill, so no mask and no second
+// colour). Bottom bar icons are always filled, grey when off and ink when on, as FotMob's are. Nav icons (bell, share,
+// sliders, gear, history) are drawn as 1.8 strokes, as FotMob's top bar draws them.
+import { html } from '../../core/html.js';
+
+const FILL = {
+  // A court seen from above: rounded board, half-court line, centre circle and both keys cut out.
+  games: 'M4 4.5h16a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1-2.5 2.5H4A2.5 2.5 0 0 1 1.5 17V7A2.5 2.5 0 0 1 4 4.5Z'
+    + 'M11.2 6.3H4a.7.7 0 0 0-.7.7v2.6h3.2a.8.8 0 0 1 .8.8v3.8a.8.8 0 0 1-.8.8H3.3V17c0 .4.3.7.7.7h7.2v-2.6a3.1 3.1 0 0 1 0-6.2Z'
+    + 'M12.8 6.3v2.6a3.1 3.1 0 0 1 0 6.2v2.6H20a.7.7 0 0 0 .7-.7v-2.6h-3.2a.8.8 0 0 1-.8-.8v-3.8a.8.8 0 0 1 .8-.8h3.2V7a.7.7 0 0 0-.7-.7Z'
+    + 'M11.2 10.5a1.5 1.5 0 0 0 0 3ZM12.8 10.5v3a1.5 1.5 0 0 0 0-3Z',
+  // Folded newspaper: page with a photo block and text lines knocked out.
+  news: 'M5 3h12.5A1.5 1.5 0 0 1 19 4.5V19a2 2 0 0 0 2-2V8h1.5v9a3.5 3.5 0 0 1-3.5 3.5H5A1.5 1.5 0 0 1 3.5 19V4.5A1.5 1.5 0 0 1 5 3Z'
+    + 'M6.5 6.2h4.6v4.6H6.5ZM12.8 6.4h3.4v1.5h-3.4ZM12.8 9.2h3.4v1.5h-3.4ZM6.5 12.6h9.7v1.5H6.5ZM6.5 15.6h9.7v1.5H6.5Z',
+  // Three bars on a base.
+  stats: 'M3.5 21h17v-1.6h-17ZM4.5 11.8a1.3 1.3 0 0 1 1.3-1.3h1.9A1.3 1.3 0 0 1 9 11.8v6.4H4.5ZM9.75 5.3A1.3 1.3 0 0 1 11.05 4h1.9a1.3 1.3 0 0 1 1.3 1.3v12.9h-4.5ZM15 8.8a1.3 1.3 0 0 1 1.3-1.3h1.9a1.3 1.3 0 0 1 1.3 1.3v9.4H15Z',
+  // Screen with the play triangle knocked out.
+  watch: 'M5 4h14a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3ZM10 8.6v6.8a.6.6 0 0 0 .9.5l5.4-3.4a.6.6 0 0 0 0-1l-5.4-3.4a.6.6 0 0 0-.9.5Z',
+  // Heavy magnifier.
+  search: 'M10.5 2.5a8 8 0 0 1 6.4 12.8l4.6 4.6a1.3 1.3 0 0 1-1.8 1.8l-4.6-4.6A8 8 0 1 1 10.5 2.5ZM10.5 5.2a5.3 5.3 0 1 0 0 10.6 5.3 5.3 0 0 0 0-10.6Z',
+  // Trending: a pulse line knocked out of a disc.
+  trend: 'M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20ZM4.8 12.9h3.6l1.6-3.6 3 6.7 2.2-4.3h4v-1.6h-5l-1.2 2.4-3-6.7-2.6 5.5H4.8Z',
+  check: 'M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20ZM16.6 8.3l-6 6.1-3.1-3.1-1.2 1.2 4.3 4.3 7.2-7.3Z',
+  chevronDown: 'M5.6 8.6 12 15l6.4-6.4-1.2-1.2L12 12.6 6.8 7.4Z',
+  chevronUp: 'M5.6 15.4 12 9l6.4 6.4-1.2 1.2L12 11.4l-5.2 5.2Z',
+  chevronRight: 'M8.6 5.6 15 12l-6.4 6.4-1.2-1.2 5.2-5.2-5.2-5.2Z',
+  back: 'M15.6 3.4 7 12l8.6 8.6 1.4-1.4L9.8 12 17 4.8Z',
+  play: 'M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20ZM10 7.8v8.4l6.6-4.2Z',
+  // FotMob's Following star.
+  star: 'M12 2.6l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.3l-5.9 3.2 1.3-6.5L2.5 9.4l6.6-.8Z',
+};
+
+const STROKE = {
+  bell: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.8h-15ZM10 20.5a2 2 0 0 0 4 0',
+  share: 'M12 3v12M8 6.5 12 3l4 3.5M8.5 10H6.5v10.5h11V10h-2',
+  sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+  gear: 'M12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6ZM10.6 3h2.8l.5 2.4 1.6.9 2.3-.8 1.4 2.4-1.8 1.6v1.9l1.8 1.6-1.4 2.4-2.3-.8-1.6.9-.5 2.4h-2.8l-.5-2.4-1.6-.9-2.3.8-1.4-2.4 1.8-1.6v-1.9L4.8 7.9l1.4-2.4 2.3.8 1.6-.9Z',
+  history: 'M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.2h3.2M12 8v4.3l2.8 1.7',
+  find: 'M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13ZM15.2 15.2 20 20',
+};
+
+/** glyph(name, {label, cls}) */
+export function glyph(name, { label = null, cls = 'gly' } = {}) {
+  const d = FILL[name];
+  const s = STROKE[name];
+  const a = label ? { role: 'img', label } : { role: null, label: null };
+  return d
+    ? html`<svg class=${cls} viewBox="0 0 24 24" role=${a.role} aria-label=${a.label} aria-hidden=${label ? null : 'true'}><path fill-rule="evenodd" d=${d}></path></svg>`
+    : html`<svg class=${cls + ' gly--line'} viewBox="0 0 24 24" role=${a.role} aria-label=${a.label} aria-hidden=${label ? null : 'true'}><path d=${s}></path></svg>`;
+}
+
+/** The calendar with today's day number in it, as FotMob's top bar draws it. */
+export function calendarGlyph(day) {
+  return html`<svg class="gly gly--line" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1ZM4 9.5h16M8 3.5v3M16 3.5v3"></path>
+    <text class="gly-day" x="12" y="18.6" text-anchor="middle">${day}</text></svg>`;
+}

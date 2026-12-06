@@ -1,0 +1,200 @@
+/* Player screen model.
+
+   player(answer, opts) takes RV.player(league, id) and returns:
+
+   {
+     id, league, href,
+     identity: {player, name, first, last, number ("#77"), position ("Guard"), heightText (6'6"), weightText ("230 lb"),
+                ageText ("27"), bornText, hometown, school: {label ("College" or "Draft" or "Class"), text}, collegeText,
+                draftText, classText, experienceText, countryText, team, teamColor, altColor, leagueLabel, genderLabel,
+                photo, hasPhoto, photoGuessed, status, followed, facts:[{key, label, text}] (the facts grid, fixed order)},
+     injury: null or {statusText, detail, comment, reportedText, severity},
+     injuries: [same] (the list form; one entry today),
+     season: {label ("2026-27"), main:[{key, label, text, rankText}] (PTS REB AST, then FG% 3P% FT%),
+              averages:[{key, label, long, text}] (every column, in RV order), ranksLabel},
+     rating: null or {overallText, scale, position, summary, traits:[{key, label, percentile, text}]},
+     live: null or game row, next: null or {game row, opponentText, dayText, timeText, tvText, text},
+     lastGames: [log row] (5, newest first),
+     gameLog: {columns:[{key, label}], rows:[{gameId, href, dayText, opponent, opponentText, isHome, resultText, won,
+               scoreText, cells:[text]}]} (newest first),
+     splits: {columns, rows:[{key, label, gamesText, cells}], byOpponent:[{key, label, team, gamesText, cells}] (most games first)},
+     career: {columns, seasons:[{season, team, cells}] (newest first), totals:{columns, seasons:[...]}, overall:{cells, totalsCells}},
+     awards: null, recruit: null or {href, name, rankText, cls}, shotChart: {available} (points: playerShots(RV.playerShots(...))), videos:[clip], news:[item],
+     sections, updatedText, empty, error, missing
+   }
+
+   opts: {now (ms), recruits (rows from RV.recruits() or RV.recruit(), any number of answers) } */
+import { memo, gameRow, teamOf, playerOf, whenOf, basketballDay, statText, heightText, weightText, positionWord, injuryWord, injurySeverity, dateOnly, clean, isNum, href, ordinal } from './util.js';
+
+const MAIN = ['pts', 'reb', 'ast', 'fgPct', 'tpPct', 'ftPct'];
+const FACTS = ['height', 'weight', 'age', 'born', 'birthplace', 'country', 'college', 'draft', 'class', 'experience', 'highSchool', 'shoots', 'debut', 'fullName'];
+const FACT_LABEL = { birthplace: 'From', highSchool: 'High school', fullName: 'Full name' };
+
+const slugOf = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+function cellsOf(columns, stats) { return (columns || []).map((c) => (stats ? statText(stats[c.key], c.unit) : null)); }
+const cols = (c) => (c || []).map((x) => ({ key: x.key, label: x.label, long: x.long, unit: x.unit }));
+
+function logRow(r, lk, columns, ref) {
+  const w = whenOf(r.when, ref); const opp = teamOf(r.opponent, lk);
+  const res = typeof r.result === 'string' ? r.result : r.result && r.result.won != null ? (r.result.won ? 'W' : 'L') : null;
+  return {
+    gameId: r.gameId, href: r.gameId && /^\d+$/.test(r.gameId) ? href.game(lk, r.gameId) : null, dayText: w ? w.short : null, day: w ? w.day : null, sortMs: w && w.ms != null ? w.ms : 0,
+    opponent: opp, opponentText: opp ? (r.isHome === false ? '@ ' : 'vs ') + (opp.abbr || opp.short) : null, isHome: r.isHome !== false,
+    resultText: res && r.score ? res + ' ' + r.score : res, won: res === 'W', scoreText: r.score || null,
+    cells: cellsOf(columns, r.stats), line: lineText(r.stats),
+  };
+}
+function lineText(s) { if (!s) return null; const p = [['pts', 'PTS'], ['reb', 'REB'], ['ast', 'AST']].filter(([k]) => s[k] != null).map(([k, l]) => statText(s[k], 'num') + ' ' + l); return p.length ? p.join(', ') : null; }
+
+function findRecruit(name, recruits) {
+  if (!recruits) return null;
+  const rows = []; const add = (x) => { if (!x) return; if (Array.isArray(x)) x.forEach(add); else if (x.rows) add(x.rows); else if (x.recruit) add(x.recruit); else if (x.name && x.cls) rows.push(x); };
+  add(recruits);
+  const want = slugOf(name); const nm = (x) => (x.name && typeof x.name === 'object' ? x.name.full : x.name);
+  const r = rows.find((x) => slugOf(nm(x)) === want);
+  return r ? { href: href.recruit(r.gender || 'boys', r.cls, r.slug), name: nm(r), rankText: r.rank ? 'No. ' + r.rank : null, cls: r.cls || null, label: (r.genderLabel || '') + ' ' + (r.cls || '') } : null;
+}
+
+function playerModel(p, opts) {
+  opts = opts || {};
+  const ref = basketballDay(opts.now);
+  const missing = {
+    awards: 'Awards are answered only by Search (Wikidata); RV.player carries none (parity S).',
+    contract: 'Not shown in the current app (parity n/a).',
+  };
+  if (!p || !p.header || !p.header.player) return { id: p ? p.id : null, league: p ? p.league : null, identity: null, empty: true, error: (p && p.error) || null, missing: Object.assign(missing, { all: 'No player answer.' }) };
+  const lk = p.league; const H = p.header;
+  const who = playerOf(H.player, lk); const team = teamOf(H.team, lk);
+  const bio = {}; (p.bio || []).forEach((b) => { bio[b.key] = b.value; });
+
+  const facts = FACTS.filter((k) => bio[k] != null).map((k) => {
+    const b = (p.bio || []).find((x) => x.key === k);
+    const text = k === 'height' ? heightText(bio[k]) : k === 'weight' ? weightText(bio[k]) : String(bio[k]);
+    return { key: k, label: FACT_LABEL[k] || b.label, text };
+  });
+  const school = bio.college ? { label: 'College', text: bio.college } : bio.draft ? { label: 'Draft', text: bio.draft } : bio.class ? { label: 'Class', text: bio.class } : null;
+
+  const inj = H.injury ? {
+    statusText: injuryWord(H.injury.status), detail: clean(H.injury.detail), comment: clean(H.injury.comment),
+    reportedText: H.injury.date ? dateOnly(H.injury.date, ref) : null, returnText: H.injury.returnDate ? 'Back ' + dateOnly(H.injury.returnDate, ref) : null, severity: injurySeverity(H.injury.status),
+  } : null;
+
+  const sa = p.seasonAverages || { stats: [] };
+  const byKey = {}; (sa.stats || []).forEach((s) => { byKey[s.key] = s; });
+  const rankBy = {}; (p.seasonRanks || []).forEach((s) => { rankBy[s.key] = s.rankText || null; });
+  const season = {
+    label: sa.season || null, ranksLabel: p.seasonRanksLabel || null,
+    gamesText: byKey.gp && isNum(byKey.gp.value) ? byKey.gp.value + ' games' : null,
+    main: MAIN.filter((k) => byKey[k] && byKey[k].value != null).map((k) => ({ key: k, label: byKey[k].label, long: byKey[k].long, text: byKey[k].text || statText(byKey[k].value, byKey[k].unit), rankText: rankBy[k] || null })),
+    averages: (sa.stats || []).map((s) => ({ key: s.key, label: s.label, long: s.long, text: s.text || statText(s.value, s.unit) })),
+  };
+
+  const glCols = cols(p.gameLog && p.gameLog.columns);
+  const gameLog = { columns: glCols, rows: ((p.gameLog && p.gameLog.rows) || []).map((r) => logRow(r, lk, glCols, ref)).sort((a, b) => b.sortMs - a.sortMs) };
+  const lastGames = (p.lastGames || []).map((r) => logRow(r, lk, glCols, ref)).sort((a, b) => b.sortMs - a.sortMs);
+
+  const spCols = cols(p.splits && p.splits.columns);
+  const splits = {
+    columns: spCols,
+    rows: ((p.splits && p.splits.rows) || []).map((r) => ({ key: r.key, label: r.label, gamesText: isNum(r.games) ? String(r.games) : null, cells: cellsOf(spCols, r.stats) })),
+    byOpponent: ((p.splits && p.splits.byOpponent) || []).map((r) => ({ key: r.key, label: r.team ? teamOf(r.team, lk).name : r.label, team: teamOf(r.team, lk), games: r.games || 0, gamesText: isNum(r.games) ? String(r.games) : null, cells: cellsOf(spCols, r.stats) }))
+      .sort((a, b) => b.games - a.games || String(a.label).localeCompare(String(b.label))),
+  };
+
+  const C = p.career || {}; const pc = cols(C.perGameColumns), tc = cols(C.totalsColumns);
+  const seasons = (C.seasons || []).slice().sort((a, b) => (b.year || 0) - (a.year || 0) || String(b.season).localeCompare(String(a.season)));
+  const career = {
+    columns: pc, totalsColumns: tc,
+    seasons: seasons.map((s) => ({ season: s.season, team: teamOf(s.team, lk), teamText: s.team ? s.team.abbr || s.team.short : null, cells: cellsOf(pc, s.perGame), totalsCells: cellsOf(tc, s.totals) })),
+    overall: C.overall ? { label: 'Career', cells: cellsOf(pc, C.overall.perGame), totalsCells: cellsOf(tc, C.overall.totals) } : null,
+  };
+
+  const live = p.live ? gameRow(p.live, ref) : null;
+  let next = null;
+  if (p.next && p.next.game) {
+    const row = gameRow(p.next.game, ref);
+    const isHome = p.next.isHome != null ? p.next.isHome : row.home && team && row.home.id === team.id;
+    const opp = isHome ? row.away : row.home;
+    next = Object.assign(row, { opponentText: opp ? (isHome ? 'vs ' : '@ ') + opp.name : null, tvText: row.tvText || p.next.channel || null, text: [row.start ? row.start.text : null, opp ? (isHome ? 'vs ' : '@ ') + opp.short : null].filter(Boolean).join(' ') });
+  } else missing.next = live ? 'Playing now (see live).' : 'No upcoming game on the schedule.';
+
+  const recruit = findRecruit(who.name, opts.recruits);
+  if (!recruit) missing.recruit = opts.recruits ? 'No recruit board entry with this name.' : 'Recruit boards hold the 2027 and 2028 classes only; pass RV.recruits() answers as opts.recruits to match.';
+  if (!p.rating) missing.rating = 'No RIVL rating for this player (college and WNBA players outside data/leaders.json).';
+  if (!who.photo) missing.photo = 'ESPN has no picture of this player; draw initials.';
+
+  const R = p.rating;
+  return {
+    id: p.id, league: lk, href: href.player(lk, p.id),
+    identity: {
+      player: who, name: who.name, first: who.first, last: who.last, initials: who.initials, number: who.number,
+      position: positionWord(H.player && H.player.position, H.positionLabel || bio.position), heightText: heightText(bio.height), weightText: weightText(bio.weight),
+      ageText: bio.age != null ? String(bio.age) : null, bornText: bio.born || null, hometown: bio.birthplace || null, countryText: bio.country || null,
+      school, collegeText: bio.college || null, draftText: bio.draft || null, classText: bio.class || null, experienceText: bio.experience || null,
+      team, teamColor: team ? team.color : null, altColor: team ? team.altColor : null, leagueLabel: team ? team.leagueLabel : null, genderLabel: team ? team.genderLabel : null,
+      photo: who.photo, hasPhoto: who.hasPhoto, photoGuessed: who.photoGuessed, status: H.status || null, followed: who.followed, facts,
+    },
+    injury: inj, injuries: inj ? [inj] : [],
+    season,
+    rating: R ? { overall: R.overall, overallText: isNum(R.overall) ? String(R.overall) : null, scale: R.scale || null, position: R.position || null, summary: clean(R.summary), early: !!R.early, traits: (R.traits || []).map((t) => ({ key: t.key, label: t.label, percentile: t.percentile, text: isNum(t.percentile) ? ordinal(t.percentile) + ' percentile' : null })) } : null,
+    live, next, lastGames, gameLog, splits, career,
+    awards: null, recruit,
+    shotChart: { available: !!(p.shotChart && p.shotChart.available), gamesText: p.shotChart && p.shotChart.games ? p.shotChart.games.length + ' games' : null },
+    videos: (p.videos || []).map((c) => ({ id: c.id, title: clean(c.title), poster: c.poster || null, dayText: c.at ? dateOnly(c.at, ref) : null, clip: c })).filter((v) => v.title),
+    news: (p.news || []).map((n) => ({ id: n.id, headline: clean(n.headline), description: clean(n.description), image: n.image || null, dayText: n.published ? dateOnly(n.published, ref) : null })).filter((n) => n.headline),
+    sections: (p.sections || []).map((s) => ({ key: s.key, label: s.label, available: !!s.available })),
+    updatedText: p.updatedAt ? p.updatedAt.text : null, empty: !!p.empty, error: p.error || null, missing,
+  };
+}
+
+export const player = memo(playerModel);
+
+/** playerShots(answer) takes RV.playerShots(league, id) (the lazy call for the player's shot chart) and returns
+    null or {court:{width, depth, hoop}, points:[{x, y, made, three, gameId, distanceText, resultText}], madeText ("8-15"),
+    pctText, games:[{gameId, dayText, opponentText, text}] (newest first), zones:[{zone, label, text, pctText}]} */
+export const playerShots = memo(function playerShotsModel(s, opts) {
+  if (!s || !Array.isArray(s.list) || !s.list.length) return null;
+  const ref = basketballDay(opts && opts.now);
+  const made = s.list.filter((x) => x.made).length;
+  return {
+    trusted: s.trusted !== false, court: { width: 50, depth: 47, hoop: s.hoop || { x: 25, y: 5.25 } },
+    points: s.list.map((x) => ({ x: x.x, y: x.y, made: !!x.made, three: !!x.three, gameId: x.gameId || null, distanceText: isNum(x.distance) ? Math.round(x.distance) + ' ft' : null, resultText: x.made ? 'Made' : 'Missed' })),
+    madeText: made + '-' + s.list.length, pctText: s.list.length ? (Math.round((made / s.list.length) * 1000) / 10).toFixed(1) + '%' : null,
+    games: (s.games || []).map((g) => { const w = whenOf(g.when, ref); const opp = teamOf(g.opponent, s.league); const n = (g.shots || []).length || (isNum(g.shots) ? g.shots : 0); return { gameId: g.gameId, dayText: w ? w.short : null, sortMs: w && w.ms != null ? w.ms : 0, opponentText: opp ? (g.isHome === false ? '@ ' : 'vs ') + (opp.abbr || opp.short) : null, text: n ? n + ' shots' : null }; }).sort((a, b) => b.sortMs - a.sortMs),
+    zones: (s.zones || []).map((z) => ({ zone: z.zone, label: z.label, text: z.made + '-' + z.attempts, pctText: isNum(z.pct) ? z.pct.toFixed(1) + '%' : null })),
+  };
+});
+
+/** unrivaledPlayer(answer, opts) takes RV.unrivaled({player}) and returns the player model's shape for an Unrivaled
+    player. Unrivaled's data has last season's averages, a game log and a RIVL rating; no bio beyond height and position,
+    no injuries, no news. `wnbaHref` opens the same player's WNBA page (the source links her ESPN id). */
+const ULOG = [['min', 'MIN', 'num'], ['pts', 'PTS', 'num'], ['reb', 'REB', 'num'], ['ast', 'AST', 'num'], ['fg', 'FG', 'made-att'], ['tp', '3PT', 'made-att']];
+export const unrivaledPlayer = memo(function unrivaledPlayerModel(u, opts) {
+  const p = u && u.player;
+  const missing = { bio: 'Unrivaled lists height and position only (no age, college or hometown).', injuries: 'Unrivaled publishes no injury report.', news: 'No Unrivaled news feed.', career: 'One Unrivaled season in the data.', boxScores: 'Unrivaled box scores: not in the source (parity X); the log comes from the season file.' };
+  if (!p) return { id: null, league: 'unrivaled', identity: null, empty: true, error: (u && u.error) || null, missing: Object.assign(missing, { all: 'No player in this answer: ask RV.unrivaled({player}).' }) };
+  const who = playerOf(p, 'unrivaled'); const team = teamOf(p.club, 'unrivaled');
+  const stats = (p.lastSeason && p.lastSeason.stats) || [];
+  const byKey = {}; stats.forEach((s) => { byKey[s.key] = s; });
+  const columns = ULOG.map(([key, label, unit]) => ({ key, label, unit }));
+  const rows = (p.log || []).map((r) => { const isHome = r.home && team && r.home.id === team.id; const opp = teamOf(isHome ? r.away : r.home, 'unrivaled');
+    return { gameId: null, href: null, dayText: r.dateText || null, opponent: opp, opponentText: opp ? (isHome ? 'vs ' : '@ ') + opp.name : null, isHome, resultText: null, won: null, scoreText: null, cells: columns.map((c) => statText(r.stats && r.stats[c.key], c.unit)), line: [['pts', 'PTS'], ['reb', 'REB'], ['ast', 'AST']].filter(([k]) => r.stats && r.stats[k] != null).map(([k, l]) => statText(r.stats[k], 'num') + ' ' + l).join(', ') || null }; });
+  missing.results = 'The Unrivaled game log has the date, both clubs and her numbers, not the score or a game id.';
+  const facts = [['height', 'Height', heightText(p.height)], ['position', 'Position', p.positionLabel || positionWord(p.position)]].filter(([, , v]) => v).map(([key, label, text]) => ({ key, label, text }));
+  return {
+    id: p.id, league: 'unrivaled', href: who.href, wnbaHref: p.espnId ? href.player('wnba', p.espnId) : null,
+    identity: { player: who, name: who.name, first: who.first, last: who.last, initials: who.initials, number: null, position: p.positionLabel || positionWord(p.position), heightText: heightText(p.height), weightText: null, ageText: null, bornText: null, hometown: null, countryText: null,
+      school: null, collegeText: null, draftText: null, classText: null, experienceText: null, team, teamColor: team ? team.color : null, altColor: null, leagueLabel: 'Unrivaled', genderLabel: null,
+      photo: who.photo, hasPhoto: who.hasPhoto, photoGuessed: false, status: null, followed: who.followed || !!(team && team.followed), facts },
+    injury: null, injuries: [],
+    season: { label: p.lastSeason ? p.lastSeason.label : null, ranksLabel: null, gamesText: byKey.gp && isNum(byKey.gp.value) ? byKey.gp.value + ' games' : null,
+      main: MAIN.filter((k) => byKey[k] && byKey[k].value != null).map((k) => ({ key: k, label: byKey[k].label, long: byKey[k].long, text: byKey[k].text || statText(byKey[k].value, byKey[k].unit), rankText: null })),
+      averages: stats.map((s) => ({ key: s.key, label: s.label, long: s.long, text: s.text || statText(s.value, s.unit) })) },
+    rating: isNum(p.rating) ? { overall: p.rating, overallText: String(p.rating), scale: '40 to 99', position: null, summary: clean(u.note), early: false, traits: [] } : null,
+    live: null, next: null, lastGames: rows.slice(0, 5), gameLog: { columns, rows }, splits: { columns: [], rows: [], byOpponent: [] }, career: { columns: [], totalsColumns: [], seasons: [], overall: null },
+    awards: null, recruit: null, shotChart: { available: false, gamesText: null }, videos: [], news: [],
+    sections: [{ key: 'overview', label: 'Overview', available: true }, { key: 'gameLog', label: 'Game log', available: rows.length > 0 }],
+    updatedText: u.updatedAt ? u.updatedAt.text : null, empty: false, error: u.error || null, missing,
+  };
+});

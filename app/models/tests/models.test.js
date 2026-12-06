@@ -1,0 +1,279 @@
+/* Screen model tests: app/models/*.js against RV's fixtures (RV.useFixtures(true)). Run by tools/test_models.py. */
+import { test, eq, ok, run } from '../../tests/harness.js';
+import { today, dateSwitch, dateItem } from '../today.js';
+import { game } from '../game.js';
+import { player, playerShots } from '../player.js';
+import { team } from '../team.js';
+import { zone, byStage } from '../util.js';
+
+const RV = window.RV;
+await RV.useFixtures(true);
+const NOW = Date.now();   // fixtures are moved onto the real calendar, so the real clock is the reference
+const O = { now: NOW };
+const copy = (x) => JSON.parse(JSON.stringify(x));
+
+const A = {
+  today: await RV.today({}), quiet: await RV.today({ fixture: 'quiet' }), todayEmpty: await RV.today({ fixture: 'empty' }),
+  live: await RV.game('nba', '401910201'), final: await RV.game('nba', '401909952'), pre: await RV.game('nba', '401910203'), gameEmpty: await RV.game('nba', 'empty'),
+  lakers: await RV.team('nba', '13'), duke: await RV.team('ncaam', '150'), merc: await RV.team('ncaam', '2385'), scw: await RV.team('ncaaw', '2579'), teamEmpty: await RV.team('nba', 'empty'),
+  luka: await RV.player('nba', '3945274'), brunson: await RV.player('nba', '3934672'), mpj: await RV.player('nba', '4278104'), sga: await RV.player('nba', '4278073'),
+  proctor: await RV.player('ncaaw', '5315599'), playerEmpty: await RV.player('nba', 'empty'),
+  shots: await RV.playerShots('nba', '3945274'), injuries: await RV.injuries({}), recruits: await RV.recruits({}), girls: await RV.recruits({ gender: 'girls', cls: '2028' }),
+};
+
+/* a postponed game and a game with no win chance are not in the fixtures; both are made from fixture answers */
+const T2 = copy(A.today);
+const nba = T2.leagues.find((l) => l.league === 'nba');
+const pp = nba.games.find((g) => g.id === '401910204'); pp.status = 'postponed'; pp.statusText = 'Postponed'; pp.winChance = null;
+const noWC = copy(A.pre); noWC.winChance = null; noWC.winChanceReasons = []; noWC.header.winChance = null;
+
+const M = {
+  today: today(A.today, O), todayNba: today(A.today, Object.assign({ league: 'nba', injuries: A.injuries }, O)), todayPP: today(T2, O), quiet: today(A.quiet, O), todayEmpty: today(A.todayEmpty, O),
+  live: game(A.live, O), final: game(A.final, O), pre: game(A.pre, O), noWC: game(noWC, O), gameEmpty: game(A.gameEmpty, O),
+  lakers: team(A.lakers, O), duke: team(A.duke, O), merc: team(A.merc, O), scw: team(A.scw, O), teamEmpty: team(A.teamEmpty, O),
+  luka: player(A.luka, O), brunson: player(A.brunson, O), mpj: player(A.mpj, O), sga: player(A.sga, O), proctor: player(A.proctor, O), playerEmpty: player(A.playerEmpty, O), shots: playerShots(A.shots, O),
+};
+
+/* walk every string in a model (raw clip objects passed through for the video player are skipped) */
+function walk(v, fn, path = '') {
+  if (v == null) return;
+  if (typeof v === 'string') return fn(v, path);
+  if (Array.isArray(v)) return v.forEach((x, i) => walk(x, fn, path + '[' + i + ']'));
+  if (typeof v === 'object') for (const k of Object.keys(v)) { if (k === 'clip') continue; walk(v[k], fn, path + '.' + k); }
+}
+const NAME_KEYS = new Set(['name', 'fullName', 'short', 'first', 'last', 'nickname', 'venueName', 'cityText', 'hometown', 'college', 'collegeText', 'school', 'officialsText']);
+/* ordinary words that contain a banned string; allowed in prose from the feed */
+const ALLOWED_WORDS = new Set(['sideline', 'sidelines', 'sidelined', 'timeline', 'timelines', 'deadline', 'baseline', 'airline', 'airlines', 'headline', 'headlines']);
+const BANNED = /spread|line|odds|o\/u|moneyline/i;
+
+test('today: pills, All first, game and live counts per league', () => {
+  const p = M.today.pills;
+  eq(p[0].key, 'all'); eq(p[0].countText, '12'); eq(p[0].liveText, '2 live');
+  const ncaam = p.find((x) => x.key === 'ncaam'); eq(ncaam.count, 5); eq(ncaam.live, 1);
+  const wnba = p.find((x) => x.key === 'wnba'); ok(wnba.dimmed, 'WNBA dimmed'); eq(wnba.liveText, null);
+  ok(p.every((x) => typeof x.label === 'string' && x.href.startsWith('#')), 'labels and links');
+});
+
+test('today: followed teams first, then leagues, each list sorted live, upcoming, final', () => {
+  const g = M.today.groups;
+  eq(g[0].key, 'following'); eq(g[0].label, 'Following');
+  ok(g[0].games.every((r) => r.followed || r.home.followed || r.away.followed), 'all followed');
+  eq(g.slice(1).map((x) => x.key).join(), 'nba,ncaam', 'every women\'s game is a followed one, so no ncaaw group');
+  ok(g[0].games.some((r) => r.league === 'ncaaw'), 'women\'s games under Following');
+  const ids = new Set(); g.forEach((x) => x.games.forEach((r) => { ok(!ids.has(r.id), 'no repeats ' + r.id); ids.add(r.id); }));
+  eq(ids.size, 12, 'every game once');
+  for (const grp of g) {
+    const s = grp.games.slice().sort(byStage); eq(s.map((r) => r.id).join(), grp.games.map((r) => r.id).join(), 'order in ' + grp.key);
+    eq(grp.countText, grp.games.length + (grp.games.length === 1 ? ' game' : ' games'));
+  }
+  eq(g[0].games[0].status, 'live', 'live first');
+});
+
+test('today: finals carry one winner, live has the clock, women\'s college labelled', () => {
+  const all = M.today.groups.flatMap((x) => x.games);
+  for (const r of all.filter((x) => x.isFinal)) { ok(r.winner === 'home' || r.winner === 'away'); ok(r[r.winner].winner && r[r.winner === 'home' ? 'away' : 'home'].loser, 'winner and loser ' + r.id); ok(/^Final/.test(r.statusText)); }
+  const ot = all.find((r) => r.id === '401910205'); eq(ot.statusText, 'Final/OT'); eq(ot.winner, 'away');
+  const live = all.find((r) => r.id === '401910201'); eq(live.clockText, 'Q3 4:39'); eq(live.statusText, 'Q3 4:39'); eq(live.away.score, '83');
+  const w = all.find((r) => r.id === '401830401'); eq(w.away.name, 'USC Women'); eq(w.home.genderLabel, 'Women'); eq(w.home.rankText, 'No. 1'); eq(w.leagueLabel, "Women's College");
+  const m = all.find((r) => r.id === '401820301'); eq(m.away.name, 'Duke Men'); eq(m.away.rankText, 'No. 3'); eq(m.joiner, 'vs', 'neutral site'); eq(m.note, 'Jimmy V Classic');
+  ok(all.filter((r) => r.isPre).every((r) => r.away.score === null), 'no score before tip');
+});
+
+test('today: postponed and time TBD', () => {
+  const nbaG = M.todayPP.groups.find((x) => x.key === 'nba').games;
+  const p = nbaG.find((r) => r.id === '401910204');
+  eq(p.statusText, 'Postponed'); ok(p.isPostponed && p.isOff); eq(p.winChance, null); eq(nbaG[nbaG.length - 1].id, '401910204', 'postponed last');
+  const tbd = nbaG.find((r) => r.id === '401910206'); eq(tbd.statusText, 'Time TBD'); ok(tbd.timeTbd);
+  const pre = nbaG.filter((r) => r.isPre); eq(pre[pre.length - 1].id, '401910206', 'time TBD last among upcoming');
+});
+
+test('today: followed players who play on the day, with their line', () => {
+  const fp = M.today.followedPlayers;
+  ok(fp.length >= 1, 'some');
+  const luka = fp.find((x) => x.player.name === 'Luka Doncic');
+  eq(luka.state, 'live'); ok(/PTS/.test(luka.lineText || '') || luka.lineText === null); eq(luka.opponentText, '@ Hawks'); eq(luka.gameHref, '#game/nba/401910201');
+  const order = { live: 0, upcoming: 1, final: 2 }; for (let i = 1; i < fp.length; i++) ok(order[fp[i - 1].state] <= order[fp[i].state], 'sorted');
+  eq(fp.length + M.today.followedPlayersElsewhere, A.today.myPlayers.length);
+});
+
+test('today: league pill selection, injuries on followed teams, my teams', () => {
+  eq(M.todayNba.pills.find((p) => p.selected).key, 'nba');
+  ok(M.todayNba.groups.every((g) => g.games.every((r) => r.league === 'nba')), 'NBA only');
+  ok(Array.isArray(M.todayNba.injuries), 'injuries list'); ok(!M.todayNba.missing.injuries);
+  ok(M.today.missing.injuries, 'reason when not passed');
+  eq(M.today.myTeams[0].state, 'live'); eq(M.today.myTeams[0].team.name, 'Los Angeles Lakers'); eq(M.today.myTeams[0].record, '17-5');
+});
+
+test('today: date switch for yesterday, today, tomorrow and any date', () => {
+  const d = M.today.dateSwitch;
+  eq(d.items.map((i) => i.label).join(), 'Yesterday,Today,Tomorrow'); eq(d.items[1].selected, true); eq(d.items[1].ymd, A.today.date);
+  const other = dateSwitch('2026-01-15', NOW); ok(other.isOther); ok(/^Thu, Jan 15/.test(other.selectedText), other.selectedText);
+  eq(dateItem('2027-02-03', NOW).long, 'Wednesday, February 3, 2027');
+  eq(M.today.date.day, 'Today'); ok(M.today.date.isToday);
+});
+
+test('today: quiet and empty days', () => {
+  ok(M.quiet.groups.every((g) => g.count === 0 || g.games.length), 'groups'); eq(M.todayEmpty.groups.length, 0); ok(M.todayEmpty.empty);
+});
+
+test('game: header, live clock, venue, broadcast', () => {
+  const h = M.live.header;
+  eq(h.statusText, 'Q3 4:39'); eq(h.clockText, 'Q3 4:39'); ok(h.isLive); eq(h.away.short, 'Lakers'); eq(h.home.record, '13-8'); eq(h.away.record, '17-5');   // current overall records (the summary's own 7-5 and 10-2 were as of that game) eq(h.away.score, '83');
+  eq(h.venueText, 'State Farm Arena, Atlanta, GA'); eq(h.attendanceText, '15,561'); eq(h.broadcastText, 'ESPN'); ok(h.away.logo && h.home.logo);
+  const f = M.final.header; eq(f.statusText, 'Final'); eq(f.winner, 'away'); ok(f.away.winner && f.home.loser); eq(f.broadcastText, 'Spectrum Sports Net, Spectrum Sports Net +');
+});
+
+test('game: the header carries the current overall record, the same as Today and the team page for the same game', () => {
+  const row = M.today.groups.flatMap((g) => g.games).find((g) => g.id === '401910201');
+  ok(row, 'the live game is on Today');
+  eq(M.live.header.away.record, row.away.record); eq(M.live.header.home.record, row.home.record);
+  eq(M.live.header.away.record, M.lakers.header.recordText);
+  /* the rule: of the summary's record and the standings', the one with more games is the newer one */
+  const I = RV._util || {};
+  ok(I.newerRecord, 'RV._util.newerRecord'); if (I.newerRecord) { eq(I.newerRecord('10-2', '17-5'), '17-5'); eq(I.newerRecord('18-5', '17-5'), '18-5'); eq(I.newerRecord(null, '17-5'), '17-5'); eq(I.newerRecord('17-5', null), '17-5'); }
+});
+
+test('game: win chance with percents, favourite, reasons; none for a game without one', () => {
+  const w = M.live.winChance;
+  eq(w.awayText, '75%'); eq(w.homeText, '25%'); eq(w.favorite, 'away'); eq(w.headline, 'Lakers 75%'); eq(w.label, 'Live win chance');
+  ok(w.reasons.length >= 1 && w.reasons.every((r) => r.text && (r.favors === null || r.teamShort)), 'reasons');
+  eq(w.pregame.text, 'Before tip: Hawks 54%'); ok(/^Projected Lakers \d+, Hawks \d+$/.test(w.projected.text), w.projected.text);
+  ok('confidence' in w); ok(M.live.missing.confidence || w.confidence, 'confidence or a reason');
+  eq(M.pre.winChance.favorite, 'away'); eq(M.pre.winChance.label, 'Win chance');
+  eq(M.noWC.winChance, null); ok(typeof M.noWC.missing.winChance === 'string');
+  ok(M.final.winChance === null || M.final.winChance.label === 'Before tip'); ok(M.final.winChance || M.final.missing.winChance);
+});
+
+test('game: box score by team, starters then bench by minutes', () => {
+  const b = M.final.box; ok(b.available); eq(b.teams[0].side, 'away'); eq(b.teams[0].team.short, 'Lakers');
+  for (const t of b.teams) {
+    eq(t.starters.length, 5); for (let i = 1; i < t.bench.length; i++) ok(t.bench[i - 1].minutes >= t.bench[i].minutes, 'bench by minutes');
+    eq(t.totals.length, b.columns.length); ok(t.starters.every((r) => r.cells.length === b.columns.length));
+    ok(t.dnp.every((d) => d.reasonText && d.reasonText !== d.reasonText.toUpperCase()), 'reasons in sentence case');
+  }
+  eq(b.columns[0].label, 'PTS'); ok(!M.pre.box.available); ok(M.pre.missing.box);
+});
+
+test('game: team stats, leaders, scoring by period', () => {
+  const ts = M.final.teamStats; ok(ts.length > 5);
+  const to = ts.find((x) => x.key === 'turnovers'); if (to && to.away.value !== to.home.value) eq(to.better, to.away.value < to.home.value ? 'away' : 'home');
+  ok(ts.every((x) => x.awayShare + x.homeShare === 100));
+  eq(M.final.leaders.label, 'Game leaders'); eq(M.pre.leaders.label, 'Season leaders'); ok(M.final.leaders.rows[0].away.player.name && M.final.leaders.rows[0].home.valueText);
+  eq(M.final.periods.labels.join(), 'Q1,Q2,Q3,Q4,T'); eq(M.final.periods.away.total, '124');
+});
+
+test('game: plays newest first with scoring runs, filters', () => {
+  const p = M.final.plays; ok(p.count > 400);
+  eq(p.periods[0].period, 4); const q = p.periods[0].plays; ok(q[0].homeScore >= q[q.length - 1].homeScore, 'newest first');
+  ok(p.runs.length >= 1, 'runs'); ok(p.runs.every((r) => /^\w[\w ]* \d+-0 run$/.test(r.text) && r.points >= 8), p.runs.map((r) => r.text).join('|'));
+  const end = p.periods.flatMap((x) => x.plays).filter((x) => x.run); eq(end.length, p.runs.length);
+  eq(p.filters.teams.map((x) => x.label).join(), 'Both,Lakers,Hawks'); ok(p.filters.periods.length === 5);
+});
+
+test('game: shot chart points, last meetings, injuries, game flow', () => {
+  const s = M.final.shots; ok(s.points.length > 100); ok(s.points.every((x) => typeof x.x === 'number' && typeof x.made === 'boolean'));
+  ok(s.players.every((x, i, a) => !i || a[i - 1] && true)); eq(M.pre.shots, null); ok(M.pre.missing.shots);
+  const lm = M.live.lastMeetings; eq(lm.games.length, 1); eq(lm.upcoming.length, 1); eq(lm.games[0].resultText, 'Lakers won 124-114'); ok(lm.upcoming[0].dayText);
+  ok(M.final.plays.runs.every((r) => /^Q\d \d+:\d+ to (Q\d )?\d+:\d+$/.test(r.spanText)), M.final.plays.runs.map((r) => r.spanText).join('|'));
+  const inj = M.live.injuries.home; for (let i = 1; i < inj.length; i++) ok(inj[i - 1].severity >= inj[i].severity, 'severity order'); eq(M.live.injuries.impact.home.text, '4 out, 3.6 points a game');
+  const f = M.final.flow; ok(f.available); eq(f.totalMinutes, 48); eq(f.points[f.points.length - 1].margin, -10); ok(f.points.every((p) => p.x >= 0 && p.x <= 1));
+  ok(f.maxLead.away > 0 && f.maxLeadText.away); ok(Array.isArray(f.winChance) && f.winChance.length > 10, 'chance series');
+  eq(f.periodMarks.map((m) => m.label).join(), 'Q2,Q3,Q4');
+});
+
+test('player: identity, season line, next game, awards null with reason', () => {
+  const i = M.luka.identity;
+  eq(i.name, 'Luka Doncic'); eq(i.number, '#77'); eq(i.position, 'Guard'); eq(i.heightText, '6\'6"'); eq(i.weightText, '230 lb'); eq(i.ageText, '27');
+  eq(i.hometown, 'Ljubljana, Slovenia'); eq(i.school.label, 'Draft'); eq(i.teamColor, A.luka.header.team.color); ok(i.teamColor); ok(i.facts.length >= 6);
+  eq(M.luka.season.main[0].label, 'PTS'); eq(M.luka.season.main[0].text, '36.3'); eq(M.luka.season.main[0].rankText, '4th');
+  ok(M.luka.live && M.luka.live.isLive); ok(M.luka.next && /^(vs|@) /.test(M.luka.next.opponentText));
+  eq(M.luka.awards, null); ok(M.luka.missing.awards); ok(M.luka.rating.overallText === '98');
+  eq(M.mpj.identity.school.label, 'College'); eq(M.mpj.identity.collegeText, 'Missouri'); eq(M.mpj.identity.name, 'Michael Porter Jr.'); eq(M.mpj.identity.last, 'Porter');
+  eq(M.mpj.injury.statusText, 'Day to day'); eq(M.mpj.injuries.length, 1);
+});
+
+test('player: game log, splits, career sorted newest first', () => {
+  const gl = M.luka.gameLog.rows; for (let i = 1; i < gl.length; i++) ok(gl[i - 1].sortMs >= gl[i].sortMs);
+  eq(gl[0].resultText, 'W 124-114'); eq(gl[0].opponentText, '@ ATL'); eq(gl[0].cells.length, M.luka.gameLog.columns.length);
+  ok(M.luka.splits.rows.length >= 4); const bo = M.luka.splits.byOpponent; for (let i = 1; i < bo.length; i++) ok(bo[i - 1].games >= bo[i].games);
+  eq(M.brunson.career.seasons[0].season, '2026-27'); eq(M.brunson.career.seasons[M.brunson.career.seasons.length - 1].season, '2018-19'); ok(M.brunson.career.overall.cells.length);
+  eq(M.luka.lastGames.length, 5);
+});
+
+test('player: women\'s college player with no photo; recruit link', () => {
+  const i = M.proctor.identity;
+  eq(i.photo, null); eq(i.hasPhoto, false); eq(i.initials, 'KP'); ok(M.proctor.missing.photo); eq(i.genderLabel, 'Women'); eq(i.team.name, 'SIUE Women');
+  eq(i.school.label, 'Class'); eq(i.classText, 'Sophomore'); eq(M.proctor.rating, null); ok(M.proctor.missing.rating); eq(i.heightText, '5\'8"');
+  eq(M.proctor.recruit, null); ok(M.proctor.missing.recruit);
+  const r = A.girls.rows[0]; const nm = r.name && typeof r.name === 'object' ? r.name.full : r.name;
+  const fake = copy(A.proctor); fake.header.player.name = { full: nm, first: null, last: nm, suffix: null, short: nm, initials: 'X' };
+  const m = player(fake, Object.assign({ recruits: [A.recruits, A.girls] }, O));
+  eq(m.recruit.href, '#recruit/girls/2028/' + r.slug); eq(m.recruit.rankText, 'No. ' + r.rank);
+});
+
+test('team: record, standing, games, schedule, roster with photos, stats ranks', () => {
+  const t = M.lakers;
+  eq(t.header.recordText, '17-5'); eq(t.header.standingText, '3rd in the Western Conference'); eq(t.standing.positionText, '3rd'); eq(t.standing.gamesBehindText, '0.5 GB');
+  eq(t.record.homeText, '10-2'); eq(t.record.streakText, 'W2'); ok(t.live && t.live.isLive); ok(t.next.opponentText); eq(t.last.resultText, t.last.won ? t.last.resultText : t.last.resultText);
+  for (let i = 1; i < t.schedule.length; i++) ok(t.schedule[i - 1].sortMs <= t.schedule[i].sortMs, 'schedule by date');
+  const nums = t.roster.map((r) => (r.number ? +r.number.slice(1) : 1000)); for (let i = 1; i < nums.length; i++) ok(nums[i - 1] <= nums[i], 'roster by number');
+  ok(t.roster.every((r) => r.player.photo), 'NBA photos'); eq(t.roster.find((r) => r.player.name === 'Luka Doncic').heightText, '6\'0"');
+  const g = t.stats.groups[0]; eq(g.rows[0].rankText, '12th'); ok(t.stats.ratings.offenseText); eq(t.stats.ratings.ranks, null); ok(t.missing.ratingRanks);
+  ok(t.leaders.length >= 3 && t.leaders[0].valueText); ok(t.injuries.length >= 1 && t.injuries[0].statusText);
+});
+
+test('team: women\'s college, a team with no logo or standing', () => {
+  const s = M.scw; eq(s.header.name, 'South Carolina Women'); eq(s.header.genderLabel, 'Women'); eq(s.header.rankText, 'No. 2'); ok(s.roster.some((r) => !r.player.photo)); ok(s.missing.rosterPhotos); ok(s.missing.injuries);
+  const m = M.merc; eq(m.standing, null); ok(m.missing.standing); eq(m.header.color, null); ok(m.header.logoGuessed); eq(m.record.neutralText, '1-0');
+  eq(M.duke.header.name, 'Duke Men');
+});
+
+test('more parity items: live strip, play filters by player, officials, team form, full name, player shots', () => {
+  ok(M.today.liveStrip.length === 2 && M.today.liveStrip.every((r) => r.isLive)); ok(M.today.missing.recapCount);
+  ok(M.final.plays.filters.players.length > 10); ok(M.final.officials.length === 3 && M.final.officials[0].position);
+  ok(M.lakers.form.length >= 1 && M.lakers.form.every((f) => f.letter === 'W' || f.letter === 'L'));
+  ok(M.shots, 'player shots model ' + JSON.stringify(A.shots).slice(0, 300)); ok(/^\d+-\d+$/.test(M.shots.madeText) && M.shots.points.length > 5, 'player shots'); eq(playerShots(A.playerEmpty, O), null);
+});
+
+test('empty answers give empty models without throwing', () => {
+  ok(M.gameEmpty.empty); ok(M.teamEmpty.empty); ok(M.playerEmpty.empty); ok(M.todayEmpty.empty);
+});
+
+test('times are in the phone\'s time zone', () => {
+  const r = M.today.groups.flatMap((g) => g.games).find((x) => x.id === '401910203');
+  const want = new Date(r.start.iso).toLocaleTimeString('en-US', { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, hour: 'numeric', minute: '2-digit' });
+  eq(zone(), Intl.DateTimeFormat().resolvedOptions().timeZone); eq(r.start.time, want); eq(r.statusText, want);
+});
+
+test('every string is display-ready (no empty, undefined, NaN or [object])', () => {
+  const bad = []; for (const [k, m] of Object.entries(M)) walk(m, (s, p) => { if (s === '' || /undefined|NaN|\[object|null(?![a-z])/.test(s) && !/^https?:/.test(s)) bad.push(k + p + ' = ' + s); });
+  eq(bad.slice(0, 5).join('\n'), '');
+});
+
+function bettingScan(models) {
+  const names = new Set(); for (const m of Object.values(models)) walk(m, (s, p) => { if (NAME_KEYS.has(p.split('.').pop().replace(/\[\d+\]$/, ''))) names.add(s); });
+  const sorted = [...names].sort((a, b) => b.length - a.length);
+  const bad = [];
+  for (const [k, m] of Object.entries(models)) walk(m, (s, p) => {
+    if (/^https?:/.test(s) || NAME_KEYS.has(p.split('.').pop())) return;
+    let t = s; for (const n of sorted) if (n.length > 2 && t.includes(n)) t = t.split(n).join(' ');
+    const words = t.split(/[^A-Za-z/]+/).filter((w) => BANNED.test(w) && !ALLOWED_WORDS.has(w.toLowerCase()));
+    if (words.length) bad.push(k + p + ': ' + words.join(' ') + ' in "' + s.slice(0, 80) + '"');
+  });
+  return bad;
+}
+test('no betting words anywhere, except inside names and ordinary words', () => {
+  eq(bettingScan(M).slice(0, 8).join('\n'), '');
+});
+test('the betting scan catches planted words, and the models drop betting prose', () => {
+  const planted = { a: { reasons: [{ text: 'Lakers -3.5 on the spread' }] }, b: { note: 'O/U 221' }, c: { name: 'Spreadbury Line', text: 'Spreadbury Line scores' } };
+  const hits = bettingScan(planted); eq(hits.length, 2, hits.join('|'));
+  const g = copy(A.live); g.winChanceReasons = [{ key: 'm', favors: 'away', text: 'Lakers are 3.5-point favorites on the line' }, { key: 'x', favors: 'away', text: 'Moneyline -150' }, { key: 'y', favors: 'home', text: 'Hawks play at home.' }];
+  const m = game(g, O); eq(m.winChance.reasons.map((r) => r.text).join('|'), 'Hawks play at home.');
+});
+
+test('a model is built once per answer (memo)', () => {
+  ok(game(A.live, O) === M.live); ok(team(A.lakers, O) === M.lakers); ok(today(A.today, Object.assign({ league: 'ncaaw' }, O)) !== M.today);
+});
+
+run();

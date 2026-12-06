@@ -1,0 +1,27 @@
+/* Kit page layout only (app/kit.html). Tokens through var(), nothing raw. */
+@layer components {
+  .kit body { background: var(--ground); }
+  .kit-cols { display: flex; align-items: flex-start; gap: var(--s6); padding: var(--s6); overflow-x: auto; }
+  .kit-cols.is-one { padding: var(--s0); }
+  .kit-col { flex: none; width: var(--kit-w); background: var(--ground); color: var(--ink); display: flex; flex-direction: column; gap: var(--s6); padding-bottom: var(--s7); }
+  .kit-label { padding: var(--s4) var(--pad) var(--s1); font-size: var(--t-sm); color: var(--ink2); }
+  .kit-h { padding: var(--s0) var(--pad); font-size: var(--t-sec); font-weight: var(--w-bold); }
+  .kit-block { display: flex; flex-direction: column; gap: var(--s3); }
+  .kit-screen { background: var(--ground); display: flex; flex-direction: column; }
+  .kit-screen.news { background: var(--ground-news); }
+  .kit-news { display: flex; flex-direction: column; gap: var(--s5); padding: var(--s4) var(--s0) var(--s5); }
+  .kit-gap { height: var(--s4); }
+  .kit-onwhite { background: var(--card); }
+  .kit-onband { display: flex; gap: var(--s3); padding: var(--s3) var(--pad); }
+  .kit-row { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; padding: var(--s0) var(--pad); }
+  .kit-sw { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s2); padding: var(--s0) var(--pad); }
+  .kit-sw > div { display: flex; flex-direction: column; gap: var(--s1); font-size: var(--t-xs); color: var(--ink2); }
+  .kit-sw i { display: block; height: var(--s7); border-radius: var(--r-chip); box-shadow: inset 0 0 0 var(--hair) var(--line); }
+  .sw-ground { background: var(--ground); } .sw-card { background: var(--card); } .sw-card-head { background: var(--card-head); }
+  .sw-ink { background: var(--ink); } .sw-ink2 { background: var(--ink2); } .sw-ink3 { background: var(--ink3); }
+  .sw-line { background: var(--line); } .sw-row-hi { background: var(--row-hi); } .sw-seg-track { background: var(--seg-track); }
+  .sw-hide { background: var(--hide); } .sw-accent { background: var(--accent); } .sw-live { background: var(--live); }
+  .sw-win { background: var(--win); } .sw-loss { background: var(--loss); } .sw-zone-top { background: var(--zone-top); } .sw-zone-mid { background: var(--zone-mid); }
+  .kit-type { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s0) var(--pad); }
+  .kit-type .ph-title { padding: var(--s0); }
+}

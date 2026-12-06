@@ -1,0 +1,171 @@
+/* Game page (#game/<lk>/<id>[/p/<pid>|/<section>]): FotMob's match page for basketball.
+   Calm header (away left, home right, big score or tip time, status, current records), text tabs: Summary, Box score,
+   Plays, Shots, Team stats, Head to head once the game is on; Preview and Head to head before tip (and for a game that
+   is postponed or canceled). Win chance in FotMob's "Who will win" card with its reasons in plain words, never a line.
+   Every string comes from the game model (app/models/game.js). */
+import { html, key, nothing } from '../core/html.js';
+import { query } from '../core/data.js';
+import * as ui from '../ui/components/index.js';
+import { game as gameModel } from '../models/game.js';
+
+export const title = 'Game';
+
+const S = { side: {}, period: 'all', scoring: false };
+
+const LIVE_TABS = [['summary', 'Summary'], ['box', 'Box score'], ['plays', 'Plays'], ['shots', 'Shots'], ['stats', 'Team stats'], ['meetings', 'Head to head']];
+const PRE_TABS = [['preview', 'Preview'], ['meetings', 'Head to head']];
+
+function tabsFor(m) {
+  if (!m.isLive && !m.isFinal) return PRE_TABS.map(([k, label]) => ({ key: k, label }));
+  const has = { box: m.box.available, plays: m.plays.count > 0, shots: !!m.shots, stats: m.teamStats.length > 0 };
+  return LIVE_TABS.filter(([k]) => has[k] !== false).map(([k, label]) => ({ key: k, label }));
+}
+
+/* ---------- cards ---------- */
+function chanceCard(m) {
+  const w = m.winChance; if (!w) return nothing;
+  const h = m.header;
+  const reasons = (w.reasons || []).map((r) => ({ text: r.text, team: r.favors === 'home' ? h.home : r.favors === 'away' ? h.away : null }));
+  const foot = [w.pregame ? w.pregame.text : null, w.projected ? w.projected.text : null, w.confidenceText].filter(Boolean).join('. ') || null;
+  return ui.whoWillWin({ home: h.home, away: h.away, chance: w, title: w.final ? 'Before tip' : 'Who will win?', basis: w.live ? 'Live' : null, reasons, foot });
+}
+
+function leadersCard(m) {
+  if (!m.leaders.rows.length) return nothing;
+  return ui.card({ title: m.leaders.label, body: ui.leaderRows({ rows: m.leaders.rows, away: m.header.away, home: m.header.home }) });
+}
+
+function injuriesCard(m) {
+  const h = m.header; const inj = m.injuries;
+  if (!inj.away.length && !inj.home.length) return nothing;
+  const part = (side) => {
+    const list = inj[side]; const imp = inj.impact[side]; const t = h[side];
+    return html`<div class="inj-h">${ui.logo(t, 'xs')}<span>${t.short}</span>${imp && imp.text ? html`<span class="lr-sub">${imp.text}</span>` : nothing}</div>
+      ${list.length ? list.map((i) => key(i.player.id, ui.matchInjuryRow(i, t))) : ui.listRow({ title: 'No one listed' })}`;
+  };
+  return ui.card({ title: 'Injuries', body: html`${part('away')}${part('home')}` });
+}
+
+function infoCard(m) {
+  const h = m.header;
+  return ui.card({ title: 'Game info', body: ui.infoRows([
+    { label: 'Tip', value: h.startText }, { label: 'Arena', value: h.venueText }, { label: 'Attendance', value: h.attendanceText },
+    { label: 'TV', value: h.broadcastText }, { label: 'Officials', value: m.officialsText },
+  ]) });
+}
+
+function highlightsCard(m) {
+  if (!m.highlights.length) return nothing;
+  return ui.card({ title: 'Highlights', href: '#watch', body: html`<div class="hls">${m.highlights.map((c) => key(c.id, html`<a class="hl" href="#watch">
+    <span class="hl-img">${c.poster ? html`<img src=${c.poster} alt="" loading="lazy" decoding="async" @error=${(e) => { e.currentTarget.hidden = true; }}>` : nothing}${c.durationText ? html`<span class="hl-d">${c.durationText}</span>` : nothing}</span>
+    <span class="hl-t">${c.title}</span></a>`))}</div>` });
+}
+
+function matchupCard(m) {
+  if (!m.matchup || !m.matchup.length) return nothing;
+  const rows = m.matchup.map((r) => ({ key: r.key, label: r.label, away: { text: r.away }, home: { text: r.home }, better: r.better }));
+  return ui.card({ title: 'Season so far', body: ui.statRows({ rows, away: m.header.away, home: m.header.home }) });
+}
+
+function flowCard(m) {
+  if (!m.flow.available) return nothing;
+  return ui.card({ title: 'Game flow', body: ui.gameFlow({ flow: m.flow, away: m.header.away, home: m.header.home }) });
+}
+
+/* ---------- sections ---------- */
+function summary(m) {
+  const scoring = m.periods ? ui.card({ title: 'Scoring', flush: true, body: ui.lineScore(m.periods) }) : nothing;
+  /* live: the chance leads, as FotMob's live match facts; final: the highlights and the box first, the old chance later */
+  return m.isFinal
+    ? html`${highlightsCard(m)}${scoring}${leadersCard(m)}${flowCard(m)}${chanceCard(m)}${injuriesCard(m)}${infoCard(m)}`
+    : html`${chanceCard(m)}${scoring}${flowCard(m)}${leadersCard(m)}${highlightsCard(m)}${injuriesCard(m)}${infoCard(m)}`;
+}
+
+function preview(m) {
+  const off = m.isOff;
+  return html`${off ? ui.card({ body: ui.empty(m.header.statusText + (m.header.note ? '. ' + m.header.note : '')) }) : nothing}
+    ${off ? nothing : chanceCard(m)}${matchupCard(m)}${leadersCard(m)}${injuriesCard(m)}${infoCard(m)}`;
+}
+
+function sidePick(m, app, which) {
+  const sel = S.side[which] || 'away';
+  return { sel, toggle: ui.sideToggle({ away: m.header.away, home: m.header.home, selected: sel, onPick: (k) => { S.side[which] = k; app.update(); } }) };
+}
+
+function box(m, app, focus) {
+  const { sel, toggle } = sidePick(m, app, 'box');
+  const T = m.box.teams.find((t) => t.side === sel); const cols = m.box.columns;
+  const rowOf = (r) => ({ name: r.player.short || r.player.name, sub: r.player.position, cells: Object.fromEntries(cols.map((c, i) => [c.key, r.cells[i]])), focus: focus && r.player.id === focus });
+  const sections = [{ label: 'Starters', rows: T.starters.map(rowOf) }, { label: 'Bench', rows: [...T.bench.map(rowOf), ...T.dnp.map((d) => ({ name: d.player.short || d.player.name, reason: d.reasonText }))] }].filter((s) => s.rows.length);
+  return ui.card({ flush: true, body: html`${toggle}${ui.statTable({ caption: `${T.team.name} box score`, columns: cols, sort: 'pts', sections,
+    totals: { name: 'Totals', cells: Object.fromEntries(cols.map((c, i) => [c.key, T.totals[i]])) } })}${m.box.source ? html`<p class="wc-foot">${m.box.source}</p>` : nothing}` });
+}
+
+function plays(m, app) {
+  const P = m.plays; const h = m.header;
+  const per = P.periods.filter((p) => S.period === 'all' || String(p.period) === S.period);
+  const pills = [...P.filters.periods.map((f) => ({ key: f.key, label: f.label }))];
+  return html`<div class="pills" role="tablist" aria-label="Period">${pills.map((f) => html`<button type="button" role="tab" class="pill" aria-selected=${S.period === f.key ? 'true' : 'false'}
+      @click=${() => { S.period = f.key; app.update(); }}>${f.label}</button>`)}<button type="button" class="pill" aria-pressed=${S.scoring ? 'true' : 'false'} aria-selected=${S.scoring ? 'true' : 'false'}
+      @click=${() => { S.scoring = !S.scoring; app.update(); }}>Scoring only</button></div>
+    ${per.map((p) => key(p.period, ui.card({ title: p.label, flush: true, body: html`${p.plays.filter((x) => !S.scoring || x.scoring).map((x) => key(x.id, ui.playRow(x, { away: h.away, home: h.home })))}` })))}`;
+}
+
+function shots(m, app) {
+  const { sel, toggle } = sidePick(m, app, 'shots');
+  const t = m.header[sel]; const pts = m.shots.points.filter((p) => p.side === sel);
+  const zones = m.shots.zones[sel] || [];
+  const players = m.shots.players.filter((p) => p.side === sel);
+  return html`${ui.card({ flush: true, body: html`${toggle}${ui.shotChart({ shots: pts, team: t, label: `${t.short} shots` })}` })}
+    ${zones.length ? ui.card({ title: 'By zone', body: html`<div class="zones">${zones.map((z) => html`<div class="zone"><span>${z.label}</span><span class="zone-n">${z.text}</span><span class="zone-p">${z.pctText || '-'}</span></div>`)}</div>` }) : nothing}
+    ${players.length ? ui.card({ title: 'Shooting', body: html`${players.map((p) => key(p.player.id, ui.listRow({ lead: { player: p.player, team: t }, title: p.player.name, sub: p.threesText ? p.threesText + ' from three' : null, trail: p.text, href: p.player.href })))}` }) : nothing}`;
+}
+
+function teamStats(m) {
+  const rows = m.teamStats.filter((r) => r.away.text != null || r.home.text != null);
+  const h = m.header;
+  return ui.card({ title: 'Team stats', aside: html`<span class="ts-k">${ui.logo(h.away, 'xs')}${ui.logo(h.home, 'xs')}</span>`, body: ui.statRows({ rows, away: h.away, home: h.home }) });
+}
+
+function headToHead(m) {
+  const L = m.lastMeetings; const h = m.header;
+  if (!L || (!L.games.length && !L.upcoming.length)) return ui.card({ title: 'Head to head', body: ui.empty('No meetings this season yet') });
+  const conv = (g) => {
+    const sc = g.scoreText ? g.scoreText.split('-').map(Number) : null;
+    const winner = sc ? (sc[0] > sc[1] ? 'away' : sc[1] > sc[0] ? 'home' : null) : null;
+    return { id: g.id, href: g.href, dayText: g.dayText, away: g.away, home: g.home, awayScore: sc ? sc[0] : null, homeScore: sc ? sc[1] : null, winner, current: g.current, timeText: ((/\d{1,2}:\d{2}\s*[AP]M/i.exec(g.resultText || '') || [])[0]) || null,
+      winnerId: winner ? g[winner].id : null };
+  };
+  const games = L.games.map(conv); const upcoming = L.upcoming.map(conv);
+  const wins = (t) => games.filter((g) => g.winnerId && g.winnerId === t.id).length;
+  const tag = /regular/i.test(L.title || '') ? 'Regular season' : /playoff|post/i.test(L.title || '') ? 'Playoffs' : null;
+  return html`${ui.h2h({ away: h.away, home: h.home, awayWins: wins(h.away), homeWins: wins(h.home), games, upcoming, tag })}
+    ${L.summaryText ? html`<p class="hide-note">${L.summaryText}</p>` : nothing}`;
+}
+
+function headerSkeleton(app) {
+  return html`<header class="mh">${ui.navBar({ back: () => app.back() })}<div class="mh-row mh-row--sk">${ui.skeleton('match', 1)}</div></header>`;
+}
+
+export function view(route, app) {
+  const { league, id } = route.params;
+  const q = query('game', league, id);
+  const m = q.data && !q.data.empty ? gameModel(q.data) : null;
+  if (!m || !m.header) {
+    return html`<div class="gp">${headerSkeleton(app)}<div class="stack">${q.status === 'loading' ? ui.card({ body: ui.skeleton('list', 4) })
+      : ui.card({ body: ui.empty('This game could not be found') })}</div></div>`;
+  }
+  const tabs = tabsFor(m);
+  const want = route.params.player ? 'box' : route.params.section === 'team' ? 'stats' : route.params.section;
+  const sel = tabs.some((t) => t.key === want) ? want : tabs[0].key;
+  const h = m.header;
+  const body = sel === 'summary' ? summary(m) : sel === 'preview' ? preview(m) : sel === 'box' ? box(m, app, route.params.player)
+    : sel === 'plays' ? plays(m, app) : sel === 'shots' ? shots(m, app) : sel === 'stats' ? teamStats(m) : headToHead(m);
+  return html`<div class="gp">
+    ${ui.matchHeader({ game: h, sections: tabs, selected: sel, back: () => app.back(), note: h.note || h.seriesText,
+      line: m.lastMeetings && m.lastMeetings.summaryText && (m.isLive || m.isFinal) ? m.lastMeetings.summaryText : null,
+      onPick: (k) => app.navigate(app.href('game', { league, id, section: k }), { replace: true }) })}
+    <h1 class="vh">${h.away.name} at ${h.home.name}</h1>
+    <div class="stack">${body}</div>
+  </div>`;
+}
