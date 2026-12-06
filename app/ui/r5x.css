@@ -84,3 +84,10 @@ html[data-page]:not([data-page="today"]):not([data-page="stats"]):not([data-page
 /* ---------- 6. Watch: no search band (Ray); the clips and their feed row run to the top ---------- */
 .wp-wrap > .wp { inset: var(--s0); }
 .wp-wrap > .wt { top: var(--s0); padding-top: env(safe-area-inset-top); }
+
+/* ---------- 7. Following: the whole header (band, tabs, pills) sticks; it slides up out of view on the way down and
+   back on any scroll up (core/reveal.js). The tab row no longer sticks on its own inside it. ---------- */
+:root .fw-head { position: sticky; top: var(--s0); z-index: var(--z-sticky); background: var(--ground); transition: transform var(--d-reveal) var(--ease-out); }
+:root .fw-head.is-hid { transform: translateY(calc(-1 * var(--full))); }
+:root .fw-head .fw-bar { position: static; }
+@media (prefers-reduced-motion: reduce) { :root .fw-head { transition: none; } }
