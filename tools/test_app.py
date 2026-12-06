@@ -1247,8 +1247,8 @@ def bottom_bar(browser):
                 page.wait_for_timeout(450)   # round 5 K: the page's own scrolls right after it opens (a kept place, Following's jump to today) leave the bar full
                 for where in ['top', 'middle', 'bottom']:
                     y_was = page.evaluate('scrollY')
-                    if where != 'top':
-                        page.evaluate("scrollTo(0, %s)" % ('document.documentElement.scrollHeight / 2' if where == 'middle' else 'document.documentElement.scrollHeight'))
+                    if where != 'top':   # a wheel first: the bar answers the person's own scrolling only (round 5 K)
+                        page.evaluate("window.dispatchEvent(new WheelEvent('wheel')); scrollTo(0, %s)" % ('document.documentElement.scrollHeight / 2' if where == 'middle' else 'document.documentElement.scrollHeight'))
                         page.wait_for_timeout(120)
                     moved = page.evaluate('scrollY') - y_was
                     b = page.evaluate(BAR)
@@ -1870,7 +1870,7 @@ def tap_targets(browser):
         for sel in ['main > section:not([hidden]) .topb .topb-sf', 'main > section:not([hidden]) .topb .ib', '#tabbar a']:
             got = page.evaluate('%s(%r)' % (BOX, sel))
             check(got and all(hh >= 43.5 and ww >= 43.5 for _, hh, ww in got), '%s %s: 44 by 44 px or more %s' % (tag, sel, got))
-        page.wait_for_timeout(500); page.evaluate("scrollTo(0, 50)"); page.wait_for_timeout(60); page.evaluate("scrollTo(0, 400)"); page.wait_for_timeout(400)
+        page.wait_for_timeout(500); page.evaluate("window.dispatchEvent(new WheelEvent('wheel')); scrollTo(0, 50)"); page.wait_for_timeout(60); page.evaluate("window.dispatchEvent(new WheelEvent('wheel')); scrollTo(0, 400)"); page.wait_for_timeout(400)
         got = page.evaluate('%s(%r)' % (BOX, '#tabbar a'))
         check(page.evaluate("document.documentElement.dataset.bar") == 's' and got and all(hh >= 43.5 and ww >= 43.5 for _, hh, ww in got), '%s the shrunk bar: every tab still 44 by 44 px %s' % (tag, got))
         go(page, '#settings')   # round 5 (stream H): a sheet's Done, on Settings' Open Games on (Following's Edit sheet is gone)
