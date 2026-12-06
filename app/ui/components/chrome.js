@@ -120,11 +120,11 @@ export function followButton({ following = false, onToggle = null, name = '', ki
     Matches the shell's markup (app/index.html). */
 const BAR_ICON = {
   today: svg`<circle cx="12" cy="12" r="9"></circle><path d="M12 3v18M3 12h18M5.6 5.6c3.1 3.2 3.1 9.6 0 12.8M18.4 5.6c-3.1 3.2-3.1 9.6 0 12.8"></path>`,
-  stats: svg`<path class="gly-bold" d="M5.5 20v-8M12 20V4.5M18.5 20v-5.5"></path>`,
+  stats: svg`<path d="M5.25 4.5h13.5v6a6.75 6.75 0 0 1-13.5 0z"></path><path d="M5.25 6.75h-1.5a1.5 1.5 0 0 0-1.5 1.5V9a3 3 0 0 0 3 3h.3M18.75 6.75h1.5a1.5 1.5 0 0 1 1.5 1.5V9a3 3 0 0 1-3 3h-.3M12 17.25v3M8.25 20.25h7.5"></path>`,   // round 5, stream Z: Leagues (a trophy)
   following: svg`<path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"></path>`,
   watch: svg`<rect x="3" y="5" width="18" height="14" rx="3.5"></rect><path class="gly-solid" d="M10 9.2v5.6l4.8-2.8z"></path>`,
 };
-const TABS = [['today', 'Games'], ['stats', 'Stats'], ['following', 'Following'], ['watch', 'Watch']];   // round 5 K: no News tab
+const TABS = [['today', 'Games'], ['stats', 'Leagues'], ['following', 'Following'], ['watch', 'Watch']];   // round 5 K: no News tab
 export function bottomBar(active = 'today') {
   return html`<nav class="tabbar" aria-label="Sections">${TABS.map(([t, label]) => html`
     <a href=${'#' + t} data-tab=${t} aria-current=${t === active ? 'page' : null}><svg class="gly gly--line" viewBox="0 0 24 24" aria-hidden="true">${BAR_ICON[t]}</svg><span class="tab-label">${label}</span></a>`)}</nav>`;

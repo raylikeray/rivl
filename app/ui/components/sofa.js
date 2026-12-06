@@ -27,7 +27,7 @@ export const starFollow = ({ on = false, name = '', onToggle }) => html`<button 
 
 /** sofaHead({back, name, lead, sub, tabs, selected, onPick, following, onFollow, compareHref, kind})
     lead: the picture (player cut-out or initials block, team logo); sub: the line under the name. */
-export function sofaHead({ back, name, lead, sub = nothing, tabs = [], selected = null, onPick = null, following = false, onFollow = null, compareHref = null, kind = 'player', noFollow = false, team = null }) {
+export function sofaHead({ back, name, lead, sub = nothing, tabs = [], selected = null, onPick = null, following = false, onFollow = null, compareHref = null, kind = 'player', noFollow = false, team = null, noBell = false }) {
   const b = typeof back === 'function'
     ? html`<button type="button" class="ib nav-back back" aria-label="Back" @click=${back}>${glyph('back')}</button>`
     : html`<a class="ib nav-back back" href=${back || '#today'} aria-label="Back">${glyph('back')}</a>`;
@@ -37,7 +37,7 @@ export function sofaHead({ back, name, lead, sub = nothing, tabs = [], selected 
   return html`<header class=${'sh sh--' + kind + (g ? ' tc sh--tc' + g.cls : '')} style=${headGlowStyle(team)}>
     <div class="nav sh-nav">${b}<span class="nav-fill"></span><span class="nav-act">
       ${compareHref ? html`<a class="ib" href=${compareHref} aria-label="Compare">${mark('compare')}</a>` : nothing}
-      <button class="ib" type="button" aria-label="Notifications">${glyph('bell')}</button>
+      ${noBell ? nothing : html`<button class="ib" type="button" aria-label="Notifications">${glyph('bell')}</button>`}
       ${noFollow ? nothing : starFollow({ on: following, name, onToggle: onFollow })}</span></div>
     <div class="sh-id">${lead}<div class="sh-tx"><h1 class=${'sh-name' + size}>${name}</h1>${sub}</div></div>
     ${tabs.length ? tabRow(tabs, selected, { onPick, onBand: true, cls: 'sh-tabs' }) : nothing}
