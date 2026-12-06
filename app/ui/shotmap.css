@@ -11,7 +11,7 @@
 .shm-edge { fill: none; stroke: var(--shm-edge); stroke-width: var(--court-w); vector-effect: non-scaling-stroke; }
 .shm-ln :is(rect, circle, path) { fill: none; stroke: var(--shm-line); stroke-width: var(--court-w); vector-effect: non-scaling-stroke; }
 .shm-hoop :is(line, circle) { fill: none; stroke: var(--shm-line); stroke-width: var(--hoop-w); vector-effect: non-scaling-stroke; }
-.shm-h1 { fill: var(--shm-h1); fill-opacity: .8; } .shm-h2 { fill: var(--shm-h2); fill-opacity: .85; } .shm-h3 { fill: var(--shm-h3); fill-opacity: .9; }
+.shm-h1 { fill: var(--shm-h1); fill-opacity: .95; } .shm-h2 { fill: var(--shm-h2); } .shm-h3 { fill: var(--shm-h3); }
 .shm-h4 { fill: var(--shm-h4); } .shm-h5 { fill: var(--shm-h5); } .shm-h6 { fill: var(--shm-h6); }
 .shm-div { align-self: stretch; height: var(--hair); margin: var(--s4) calc(var(--s3) * -1); background: var(--line); }
 
@@ -19,7 +19,7 @@
 .shz { display: grid; grid-template-columns: var(--tap) minmax(0, var(--shm-w)) var(--tap); align-items: center; justify-content: center; width: var(--full); }
 .shz-ic { display: flex; flex-direction: column; align-items: center; gap: var(--s3); }
 .shz-b { display: grid; place-items: center; width: var(--tap); height: var(--tap); color: var(--shz-off-ink); }
-.shz-g { width: var(--shz-ic); height: var(--shz-ic); padding: var(--s1); border-radius: var(--r-round); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.shz-g { width: var(--shz-ic); height: var(--shz-ic); padding: var(--s1); border-radius: var(--r-round); fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 .shz-b[aria-checked="true"] .shz-g { background: var(--shz-on); color: var(--shz-on-ink); }
 .shz-court { display: block; width: var(--full); padding: var(--s0); }
 .shz-svg { display: block; width: var(--full); height: auto; }

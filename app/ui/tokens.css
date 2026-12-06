@@ -692,7 +692,7 @@
    on the brightest blue. The tip green is deepened to 5.1:1 on white (dark: 7.9:1 on the dark card). */
 @layer tokens {
   :root {
-    --shm-w: 252px; --shz-ic: 22px; --shz-key-w: 12px; --shz-key-h: 144px; --shz-stroke: 1px;
+    --shm-w: 252px; --shz-ic: 28px; --shz-key-w: 12px; --shz-key-h: 144px; --shz-stroke: 1px;
     --shm-floor: #F7D395; --shm-line: #242234; --shm-edge: #242234;
     --shm-h1: #FFD739; --shm-h2: #FFB51E; --shm-h3: #FF9005; --shm-h4: #F25C0C; --shm-h5: #D9230B; --shm-h6: #8E0B05;
     --shz-0: #2E3354; --shz-1: #0F1221; --shz-2: #161739; --shz-3: #1B2469; --shz-4: #25319A; --shz-5: #2D3DC5; --shz-6: #3A4BF7;

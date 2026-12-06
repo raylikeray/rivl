@@ -36,7 +36,7 @@ export function heatCourt(shots, { mode = 'total', label = 'Shots', lk = 'nba' }
       <defs><filter id=${id} x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="0.9"></feGaussianBlur></filter>
         <clipPath id=${id + 'c'}><rect x="0" y="0" width="50" height="47"></rect></clipPath></defs>
       <rect class="shm-floor" x="0" y="0" width="50" height="47"></rect>
-      <g class="shm-heat" filter=${'url(#' + id + ')'} clip-path=${'url(#' + id + 'c)'}>${spots.map((p) => svg`<circle class=${'shm-h' + p.level} cx=${p.x} cy=${p.Y} r="1.9"></circle>`)}</g>
+      <g class="shm-heat" filter=${'url(#' + id + ')'} clip-path=${'url(#' + id + 'c)'}>${spots.map((p) => svg`<circle class=${'shm-h' + p.level} cx=${p.x} cy=${p.Y} r="2.2"></circle>`)}</g>
       ${lines(lk)}<rect class="shm-edge" x="0" y="0" width="50" height="47"></rect>
     </svg></figure>`;
 }
@@ -100,7 +100,7 @@ export function shotmapBody({ lk = 'nba', shots, mode = 'total', onMode, values 
     <div class="shm-div"></div>
     ${zoneCourt({ lk, shots, league, values, onValues, label })}
     <p class="shm-cap">The colors represent the players shooting average compared to the league average by each area.</p>
-    ${neutral ? html`<p class="shm-note" data-neutral>League averages need more games loaded${league ? ' (' + league.shots + ' shots from ' + league.games + (league.games === 1 ? ' game' : ' games') + ' so far)' : ''}, so the zones are not shaded yet.</p>` : nothing}
+    ${neutral ? html`<p class="shm-note" data-neutral>Not enough games loaded for league averages yet${league ? ' (' + league.shots + ' shots from ' + league.games + (league.games === 1 ? ' game' : ' games') + ')' : ''}, so the zones are not shaded.</p>` : nothing}
     <p class="shm-tip">Tap image or icons to swap values</p>
     ${note ? html`<p class="shm-note" data-from>${note}</p>` : nothing}
   </div>`;
