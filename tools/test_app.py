@@ -730,6 +730,103 @@ def games_screens(browser, motion):
         ctx.close()
 
 
+def stats_fixes(browser, motion):
+    """Audit round 1, Stats: Form from real results (B5), poll records (B9), conference order (M11), recruits (M13),
+    the Unrivaled hub (M9), standings digits and GB (minor 4), no all-caps heads (5), leader photos (M8)."""
+    tag = '[%s]' % motion
+    for theme in ['light', 'dark']:
+        ctx = browser.new_context(viewport={'width': 390, 'height': 760}, reduced_motion=motion)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        t = '%s [%s]' % (tag, theme)
+        # B5: Form chips are the team's real last results, newest last; a team without results shows none
+        page.goto(BASE + '#stats/nba')
+        settle(page)
+        page.click('[data-tab=stats] [role=tab]:has-text("Standings")')
+        settle(page)
+        page.click('[data-tab=stats] .seg-i:has-text("Form")')
+        page.wait_for_function("document.querySelectorAll('[data-tab=stats] .fc--wait').length === 0", timeout=8000)
+        want = page.evaluate("RV.teamForm('nba', '13').then(f => f.results.map(r => r.letter).join(''))")
+        got = page.evaluate("""(() => { const a = [...document.querySelectorAll('[data-tab=stats] .st tbody tr')].find(tr => /Lakers/.test(tr.textContent));
+          return a ? [...a.querySelectorAll('.fc')].map(c => c.textContent.trim()).join('') : null; })()""")
+        check(want and got == want, '%s B5 Lakers form is the schedule\'s last results, newest last (%s vs %s)' % (t, got, want))
+        none = page.evaluate("""(() => { const a = [...document.querySelectorAll('[data-tab=stats] .st tbody tr')].find(tr => /76ers/.test(tr.textContent)); return a ? a.querySelectorAll('.fc').length : -1; })()""")
+        check(none == 0, '%s B5 a team without saved results shows no chips (%s)' % (t, none))
+        head = page.evaluate("(() => { const h = document.querySelector('[data-tab=stats] thead .st-form'); return [h.textContent.trim(), getComputedStyle(h).textTransform]; })()")
+        check(head == ['Last 5', 'none'], '%s minor 5: the Form head is not in capitals (%s)' % (t, head))
+        # minor 4: digits in full ink, the leader's GB is "-"
+        page.click('[data-tab=stats] .seg-i:has-text("Short")')
+        settle(page)
+        ink = page.evaluate("""(() => { const r = document.querySelector('[data-tab=stats] .st tbody tr'); return [getComputedStyle(r.querySelector('td.st-w')).color, getComputedStyle(r.querySelector('.st-name')).color, r.querySelector('td.st-gb').textContent.trim()]; })()""")
+        check(ink[0] == ink[1] and ink[2] == '-', '%s minor 4: standings digits in the name\'s ink, leader GB "-" (%s)' % (t, ink))
+        # M11: college tables ranked by conference record, overall beside it
+        page.click('[data-tab=stats] .pill:has-text("Men\'s college")')
+        settle(page)
+        heads = page.evaluate("[...document.querySelector('[data-tab=stats] .st thead tr').querySelectorAll('th')].map(th => th.textContent.trim())")
+        check(heads[2:4] == ['Conf', 'Overall'], '%s M11 college Short heads Conf then Overall (%s)' % (t, heads))
+        # B9: a poll row's record is the team's current record (the standings', which Games and the team page print)
+        page.click('[data-tab=stats] .pill:has-text("Women\'s college")')
+        settle(page)
+        page.click('[data-tab=stats] .pill:has-text("AP Top 25")')
+        settle(page)
+        bad = page.evaluate("""(async () => { const st = await RV.standings('ncaaw'); const cur = {}; st.groups.forEach(g => g.rows.forEach(r => { cur[r.team.id] = r.wins + '-' + r.losses; }));
+          const out = []; for (const a of document.querySelectorAll('[data-tab=stats] .card .lr')) { const id = (a.getAttribute('href') || '').split('/').pop(); const sub = (a.querySelector('.lr-sub') || {}).textContent || '';
+            if (cur[id] && !sub.startsWith(cur[id]) && !(+sub.split('-')[0] + +sub.split('-')[1].split(',')[0] > +cur[id].split('-')[0] + +cur[id].split('-')[1])) out.push(id + ' ' + sub + ' vs ' + cur[id]); } return out; })()""")
+        check(not bad, '%s B9 poll records match the current records: %s' % (t, bad[:3]))
+        # M13: Recruits shows Boys / Girls and the class, no league pills; each name links to that person
+        page.click('[data-tab=stats] [role=tab]:has-text("Recruits")')
+        settle(page)
+        check(page.locator('[data-tab=stats] .pill:has-text("WNBA")').count() == 0, t + ' M13 no league pills on Recruits')
+        rows = page.evaluate("[...document.querySelectorAll('[data-tab=stats] a.sr')].map(a => [a.querySelector('.sr-name').textContent.trim(), a.getAttribute('href')])")
+        slug = lambda n: '-'.join(''.join(ch if ch.isalnum() else ' ' for ch in n.lower()).split())
+        off = [r for r in rows if not r[1].endswith('/' + slug(r[0]))]
+        check(rows and not off, '%s M13 every recruit links by the name shown (%s)' % (t, off[:3]))
+        page.click('[data-tab=stats] a.sr >> nth=4')
+        settle(page)
+        check(rows[4][0] in page.inner_text('[data-child] .band-name'), '%s M13 the fifth recruit opens that person (%s)' % (t, rows[4][0]))
+        page.go_back()
+        settle(page)
+        # M9: the Unrivaled hub
+        page.goto(BASE + '#unr')
+        settle(page)
+        tabs = page.evaluate("[...document.querySelectorAll('[data-child] [role=tab]')].map(x => x.textContent.trim())")
+        check(tabs == ['Overview', 'Schedule', 'Table', 'Clubs', 'Players'], '%s M9 hub tabs (%s)' % (t, tabs))
+        check(not page.locator('[data-child]:has-text("win chance")').count() and not page.locator('[data-child]:has-text("Ratings")').count(), t + ' M9 no promise of ratings or win chance')
+        for name, sel, least in [('Schedule', '[data-child] .mr', 20), ('Clubs', '[data-child] .card .lr', 40), ('Players', '[data-child] a.sr', 40)]:
+            page.click('[data-child] [role=tab]:has-text("%s")' % name)
+            settle(page)
+            n = page.locator(sel).count()
+            check(n >= least, '%s M9 %s lists %d (at least %d)' % (t, name, n, least))
+        # M8: college leaders in a circle crop; the next card peeks without its photo
+        page.goto(BASE + '#stats')
+        settle(page)
+        page.click('[data-tab=stats] [role=tab]:has-text("Leaders")')
+        settle(page)
+        page.wait_for_selector('[data-tab=stats] .tp')
+        kinds = page.evaluate("[...document.querySelectorAll('[data-tab=stats] .card')].filter(c => c.querySelector('.tp')).map(c => [c.querySelector('.card-t').textContent.trim(), !!c.querySelector('.tp-photo'), !!c.querySelector('.tp-disc')])")
+        check(any(k[0] == 'NBA' and k[1] for k in kinds) and all(k[2] and not k[1] for k in kinds if 'college' in k[0]), '%s M8 cut-outs for the NBA, circles for college (%s)' % (t, kinds))
+        peek = page.evaluate("(() => { const s = document.querySelector('[data-tab=stats] .tp-s'); const c = s.querySelectorAll('.tp')[1]; return s.getBoundingClientRect().right - c.getBoundingClientRect().left; })()")
+        alls = page.evaluate("[...document.querySelectorAll('[data-tab=stats] .tp-all')].map(a => a.getAttribute('href'))")
+        check(alls and all(re.match(r'^#stats/(nba|wnba|ncaam|ncaaw|unrivaled)/(pts|reb|ast)$', h) for h in alls), '%s every See all opens its own full list (%s)' % (t, [h for h in alls if not re.match(r'^#stats/\w+/(pts|reb|ast)$', h)][:3]))
+        # a season or mode the feed has no list for says so instead of a blank page
+        page.goto(BASE + '#stats/nba')
+        settle(page)
+        page.click('[data-tab=stats] .seg-i:has-text("Totals")')
+        settle(page)
+        page.select_option('[data-tab=stats] select[aria-label=Season]', index=1)
+        page.wait_for_timeout(1200)
+        check(page.locator('[data-tab=stats] .card .empty').count() >= 1, t + ' a past season without totals says so')
+        page.click('[data-tab=stats] .seg-i:has-text("Per game")')
+        page.wait_for_timeout(1200)
+        check(page.locator('[data-tab=stats] .card .sr').count() >= 1, t + ' the past season per game lists players')
+        page.select_option('[data-tab=stats] select[aria-label=Season]', index=0)
+        settle(page)
+        check(peek < 70, '%s M8 the second leader card only peeks (%dpx), so no photo sliver' % (t, peek))
+        errors_clear(log, t + ' stats fixes')
+        ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -738,6 +835,7 @@ def main():
             deep_links(b, motion)
             flows(b, motion)
             stats_search_settings(b, motion)
+            stats_fixes(b, motion)
 
 
             profiles(b, motion)

@@ -9,6 +9,7 @@
 // /basketball/recruits/year/2027/, ahmed-nur-2027.html for /basketball/recruits/ahmed-nur-2027/.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { commitOf } from './recruit-parse.mjs';
 
 const UA = 'RIVL personal app (non-commercial, used with PrepRanks permission)';
 const SITE = 'https://www.prepranks.com'; // where prepranks.com redirects; asking it directly saves one redirect per page
@@ -67,6 +68,8 @@ const markStars = html => html.replace(RUN, run => ` [[STARS ${starsOf(run)}]] `
 const clean = s => ent(String(s || '').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const num = v => (v == null || v === '' || isNaN(+v) ? null : +v);
+// a picture given by the site's own path ("/images/recruits/x.jpg") is kept as a full address on the site
+const absUrl = u => (!u ? null : /^https?:\/\//.test(u) ? u : u.startsWith('/') ? SITE + u : null);
 const title = x => x.replace(/\b\w/g, c => c.toUpperCase());
 const MONTHS = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
 const isoMonth = s => { const m = String(s || '').match(/^(\w{3})\w* (\d{4})$/); return m && MONTHS[m[1]] ? `${m[2]}-${String(MONTHS[m[1]]).padStart(2, '0')}` : null; };
@@ -112,7 +115,7 @@ function fromList(html, sport, year) {
       flip: /FLIP WATCH/.test(t),
       tier: m(/\b(ELITE)\b/),
       score: num(m(/PR (\d+(?:\.\d+)?)\s*$/)),
-      img: (img.match(/src="([^"]+)"/) || [])[1] || null
+      img: absUrl((img.match(/src="([^"]+)"/) || [])[1] || null)
     });
   }
   if (out.length && !out.some(r => r.rank)) out.forEach(r => { r.rank = r.listPos; });
@@ -131,9 +134,9 @@ function detail(html, base) {
     const r = t.match(new RegExp('(?:^| )' + name + ' (#\\s*\\d+|—) (?:\\[\\[STARS (\\d)\\]\\] )?([\\d.]+|—)'));
     if (r) svc[name] = { rank: r[1] === '—' ? null : +r[1].replace(/\D/g, ''), stars: r[2] ? +r[2] : null, rating: r[3] === '—' ? null : +r[3] };
   }
-  const cm = t.match(/● (Committed|Signed|Enrolled) (FLIP WATCH )?(.+?) since (\w+ \d{4})/);
-  const status = cm ? cm[1] : m(/(Uncommitted)(?= Top schools| Composite)/) || base.status;
-  const commitTo = cm ? title(cm[3].trim()) : base.commitTo || null;
+  const cm = commitOf(t);
+  const status = cm ? cm.status : m(/(Uncommitted)(?= Top schools| Composite)/) || base.status;
+  const commitTo = cm ? title(cm.school) : base.commitTo || null;
   const logo = commitTo ? ((html.match(new RegExp('<img[^>]+alt="' + esc(commitTo) + '"[^>]*>', 'i')) || [''])[0].match(/src="([^"]+)"/) || [])[1] || null : null;
   // School, then the badges (tier, MVI, RISK, FLIP WATCH), then REGION.
   const seg = m(/ SCHOOL (.+?) (?:REGION [A-Z]{2}\b|PR SCORE)/) || '';
@@ -155,9 +158,9 @@ function detail(html, base) {
     stars: num(m(/National Consensus #\s*\d+(?: · \S+ #\s*\d+)? \[\[STARS (\d)\]\]/)),
     status,
     top: (m(/Top schools: (.+?) Composite/) || '').split(' · ').map(x => x.trim()).filter(Boolean),
-    commitTo, commitSince: cm ? cm[4] : null, commitMonth: cm ? isoMonth(cm[4]) : null, commitLogo: logo,
-    flip: cm ? !!cm[2] : !!base.flip,
-    svc, img: src || base.img
+    commitTo, commitSince: cm ? cm.since : null, commitMonth: cm ? isoMonth(cm.since) : null, commitLogo: logo,
+    flip: cm ? cm.flip : !!base.flip,
+    svc, img: absUrl(src) || base.img
   };
 }
 

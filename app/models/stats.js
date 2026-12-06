@@ -140,21 +140,29 @@ function leaderBoardModel(answer, opts) {
 const ZONE_LABEL = { playoff: 'Playoffs', 'play-in': 'Play-in', out: null };
 const COLUMNS = {
   short: [['rank', '#'], ['team', 'Team'], ['w', 'W'], ['l', 'L'], ['pct', 'PCT'], ['gb', 'GB']],
+  /* college: ranked by conference record (ESPN's order), the overall record beside it */
+  collegeShort: [['rank', '#'], ['team', 'Team'], ['conference', 'Conf'], ['overall', 'Overall'], ['streak', 'Strk']],
+  collegeFull: [['rank', '#'], ['team', 'Team'], ['conference', 'Conf'], ['overall', 'Overall'], ['pct', 'PCT'], ['home', 'Home'], ['away', 'Away'], ['last10', 'L10'], ['streak', 'Strk'], ['diff', 'Diff']],
   full: [['rank', '#'], ['team', 'Team'], ['w', 'W'], ['l', 'L'], ['pct', 'PCT'], ['gb', 'GB'], ['home', 'Home'], ['away', 'Away'], ['conference', 'Conf'], ['last10', 'L10'], ['streak', 'Strk'], ['diff', 'Diff']],
   form: [['rank', '#'], ['team', 'Team'], ['form', 'Form']],
 };
 const cols = (list) => list.map(([key, label]) => ({ key, label }));
+/* Form: each team's last five real results, newest last (FotMob's order: the newest chip at the right, underlined).
+   opts.forms is {teamId: RV.teamForm answer, or ['W', 'L', ...] oldest first}; opts.teams (RV.team answers) also works.
+   A team whose results are not in hand has no chips (formState 'loading' while asked, 'none' when the schedule did not
+   answer): nothing is ever worked out from the streak. */
 function formOf(teamId, row, opts) {
-  let list = null;
-  if (opts.forms && opts.forms[teamId]) list = opts.forms[teamId];
-  else if (opts.teams) { const t = [].concat(opts.teams).find((x) => x && String(x.id) === String(teamId)); if (t && t.schedule) list = t.schedule.filter((s) => s.result && s.game && s.game.status === 'final').sort((x, y) => Date.parse((y.game.start || {}).iso || 0) - Date.parse((x.game.start || {}).iso || 0)).map((s) => (s.result.won ? 'W' : 'L')); }
-  if (list) { const f = list.slice(0, 5).map((l) => ({ letter: l, won: l === 'W' })); while (f.length < 5) f.push(null); return { form: f, known: f.filter(Boolean).length, source: 'results' }; }
-  /* from the streak: the last n results are the streak's letter, and the one before it is the other letter */
-  const s = row.streak; const out = [null, null, null, null, null];
-  if (!s || !isNum(s.count) || !s.count) return { form: out, known: 0, source: null };
-  const other = s.type === 'W' ? 'L' : 'W'; const played = (row.wins || 0) + (row.losses || 0);
-  for (let i = 0; i < 5 && i < played; i++) { if (i < s.count) out[i] = { letter: s.type, won: s.type === 'W' }; else if (i === s.count) out[i] = { letter: other, won: other === 'W' }; }
-  return { form: out, known: out.filter(Boolean).length, source: 'streak' };
+  let list = null; let state = 'none';
+  const f = opts.forms ? opts.forms[teamId] : undefined;
+  if (Array.isArray(f)) { list = f.map((l) => ({ letter: l, won: l === 'W' })); }
+  else if (f && f.loading) state = 'loading';
+  else if (f && Array.isArray(f.results) && f.available !== false) list = f.results.map((r) => ({ letter: r.letter, won: !!r.won, scoreText: r.score || null, gameId: r.gameId || null, opponent: r.opponent || null }));
+  else if (opts.teams) {
+    const t = [].concat(opts.teams).find((x) => x && String(x.id) === String(teamId));
+    if (t && t.schedule) list = t.schedule.filter((s) => s.result && s.game && s.game.status === 'final').sort((x, y) => Date.parse((x.game.start || {}).iso || 0) - Date.parse((y.game.start || {}).iso || 0)).map((s) => ({ letter: s.result.won ? 'W' : 'L', won: !!s.result.won }));
+  }
+  if (list) { const form = list.slice(-5); return { form, known: form.length, source: 'results', state: 'ready' }; }
+  return { form: [], known: 0, source: null, state };
 }
 const gbText = (v) => (v == null ? null : v === '0' || v === 0 || v === '-' ? '-' : String(v));
 function standingRowModel(r, lk, opts, group) {
@@ -168,7 +176,8 @@ function standingRowModel(r, lk, opts, group) {
     diffText: isNum(r.margin) ? (r.margin > 0 ? '+' : r.margin < 0 ? '-' : '') + Math.abs(r.margin).toFixed(1) : null,
     pfText: oneDec(r.pointsFor), paText: oneDec(r.pointsAgainst), group: group || null,
     seedText: isNum(r.seed) ? String(r.seed) : null, zone: r.zone || null, zoneLabel: r.zone ? ZONE_LABEL[r.zone] || null : null, zoneEnd: false,
-    clinchText: r.clinch ? r.clinch.label || null : null, form: f.form, formKnown: f.known, formSource: f.source,
+    clinchText: r.clinch ? r.clinch.label || null : null, form: f.form, formKnown: f.known, formSource: f.source, formState: f.state,
+    overallText: isNum(r.wins) && isNum(r.losses) ? r.wins + '-' + r.losses : null,
   };
 }
 function pollOf(rk, lk, key) {
@@ -177,27 +186,39 @@ function pollOf(rk, lk, key) {
     key, label: key === 'ap' ? 'AP Top 25' : 'Coaches Poll', weekText: rk.week || null,
     rows: rk.rows.slice().sort((a, b) => a.rank - b.rank).map((r) => {
       const team = teamOf(r.team, lk); const moved = isNum(r.previous) && r.previous > 0 ? r.previous - r.rank : null;
+      const pollRec = r.pollRecord !== undefined ? recordText(r.pollRecord) : null;
       return { rank: r.rank, rankText: String(r.rank), team, href: team ? team.href : null, recordText: recordText(r.record),
+        pollRecordText: pollRec && pollRec !== recordText(r.record) ? pollRec + ' at poll time' : null,
         trend: moved > 0 ? 'up' : moved < 0 ? 'down' : null, trendText: moved ? (moved > 0 ? '+' : '-') + Math.abs(moved) : null,
         previousText: isNum(r.previous) && r.previous > 0 ? 'Last week ' + r.previous : r.previous === 0 || r.previous == null ? null : null,
         pointsText: isNum(r.points) ? r.points.toLocaleString('en-US') + ' pts' : null, firstVotesText: isNum(r.firstPlaceVotes) && r.firstPlaceVotes ? '(' + r.firstPlaceVotes + ')' : null };
     }),
   };
 }
+/** Unrivaled's last five results per club, from its own finished games (oldest first) */
+function unrivaledForms(u) {
+  const out = {};
+  (u.games || []).filter((g) => g.status === 'final' && g.home && g.away && isNum(g.home.score) && isNum(g.away.score)).forEach((g) => {
+    [['home', 'away'], ['away', 'home']].forEach(([a, b]) => { const id = g[a].id; if (!id) return; (out[id] = out[id] || []).push(g[a].score > g[b].score ? 'W' : 'L'); });
+  });
+  return out;
+}
 function standingsModel(answer, opts) {
   opts = opts || {}; const missing = {};
   const views = (v) => ['short', 'full', 'form'].map((k) => ({ key: k, label: k[0].toUpperCase() + k.slice(1), selected: k === (v || 'short') }));
   /* Unrivaled: one table from RV.unrivaled() */
   if (answer && answer.clubs) {
-    const u = answer; const base = { league: 'unrivaled', label: 'Unrivaled', href: href.stats('unrivaled'), seasonText: u.season ? u.season + ' season' : null, views: views(opts.view), columns: { short: cols(COLUMNS.short), full: cols(COLUMNS.short.concat([['streak', 'Strk'], ['diff', 'Diff']])), form: cols(COLUMNS.form) }, legend: [], rankings: { polls: [], ap: null, coaches: null } };
+    const u = answer; const base = { league: 'unrivaled', label: 'Unrivaled', href: href.stats('unrivaled'), seasonText: u.season ? u.season + ' season' : null, views: views(opts.view), columns: { short: cols(COLUMNS.short), full: cols(COLUMNS.short.concat([['pf', 'PF'], ['pa', 'PA'], ['diff', 'Diff'], ['streak', 'Strk']])), form: cols(COLUMNS.form) }, legend: [], rankings: { polls: [], ap: null, coaches: null } };
     if (!u.standings) {
       missing.table = u.preseason ? 'The Unrivaled season has not started, so there is no table yet; the clubs are listed in RIVL power order.' : 'No Unrivaled table in the data.';
       const clubs = (u.clubs || []).slice().sort((a, b) => (a.rank || 99) - (b.rank || 99)).map((c) => ({ rank: c.rank, rankText: isNum(c.rank) ? String(c.rank) : null, team: teamOf(c.team, 'unrivaled'), href: href.team('unrivaled', c.team.id), recordText: recordText(c.record), followed: !!c.team.followed }));
       return Object.assign(base, { groups: [], clubs, groupList: [], empty: !clubs.length, error: u.error || null, missing });
     }
-    const rows = u.standings.map((r) => standingRowModel(Object.assign({}, r, { margin: isNum(r.pointsFor) && isNum(r.pointsAgainst) ? r.pointsFor - r.pointsAgainst : null }), 'unrivaled', opts, 'Unrivaled'))
+    const uForms = Object.assign(unrivaledForms(u), opts.forms || {});
+    const rows = u.standings.map((r) => { const gp = (r.wins || 0) + (r.losses || 0); return standingRowModel(Object.assign({}, r, { margin: isNum(r.pointsFor) && isNum(r.pointsAgainst) && gp ? Math.round((r.pointsFor - r.pointsAgainst) / gp * 10) / 10 : null }), 'unrivaled', Object.assign({}, opts, { forms: uForms }), 'Unrivaled'); })
       .sort((a, b) => a.rank - b.rank);
-    rows.forEach((r) => { r.pfText = null; r.paText = null; });
+    rows.forEach((r) => { const raw = u.standings.find((x) => x.team && r.team && x.team.id === r.team.id) || {}; const gp = (raw.wins || 0) + (raw.losses || 0);
+      r.pfText = gp && isNum(raw.pointsFor) ? oneDec(raw.pointsFor / gp) : null; r.paText = gp && isNum(raw.pointsAgainst) ? oneDec(raw.pointsAgainst / gp) : null; });
     missing.splits = 'Unrivaled plays at one arena per night; the data has no home, away, conference or last 10 records.';
     return Object.assign(base, { groups: [{ id: 'unrivaled', name: 'Unrivaled', followed: rows.some((r) => r.followed), rows }], clubs: [], groupList: [], empty: !rows.length, error: u.error || null, missing });
   }
@@ -212,7 +233,7 @@ function standingsModel(answer, opts) {
   /* followed conferences first for college (FotMob opens on your team's group); pro leagues keep the feed's order */
   if (college) groups.sort((a, b) => (b.followed - a.followed) || String(a.name).localeCompare(String(b.name)));
   const legend = (s.playoffLines || []).length ? [{ zone: 'playoff', label: 'Playoffs' }].concat(s.playoffLines[1] ? [{ zone: 'play-in', label: 'Play-in' }] : []) : [];
-  if (groups.some((g) => g.rows.some((r) => r.formSource !== 'results'))) missing.form = 'The standings feed has each team\'s streak and last 10 only; the last five results come from opts.forms or opts.teams (RV.team answers). Without them the form is filled from the streak as far as it is certain.';
+  if (groups.some((g) => g.rows.some((r) => r.formSource !== 'results'))) missing.form = 'The last five results come from RV.teamForm (opts.forms); a team without them shows no chips.';
   if (college && groups.some((g) => g.rows.every((r) => r.conferenceText === '0-0'))) missing.conferencePlay = 'Conference play has not started for some conferences (every conference record is 0-0).';
   /* every poll RV carries (s.polls): the AP Top 25 and the Coaches Poll for college */
   const polls = (s.polls && s.polls.length ? s.polls : s.rankings ? [s.rankings] : []);
@@ -223,7 +244,8 @@ function standingsModel(answer, opts) {
   if (!college) missing.rankings = 'Pro leagues have no poll.';
   return {
     league: lk, label: LEAGUE_LABEL[lk], href: href.stats(lk), seasonText: s.season ? s.season + ' season' : null, views: views(opts.view),
-    columns: { short: cols(COLUMNS.short), full: cols(college ? COLUMNS.full.filter(([k]) => k !== 'gb' || true) : COLUMNS.full), form: cols(COLUMNS.form) },
+    columns: { short: cols(college ? COLUMNS.collegeShort : COLUMNS.short), full: cols(college ? COLUMNS.collegeFull : COLUMNS.full), form: cols(COLUMNS.form) },
+    rankedBy: college ? 'conference' : 'overall',
     groups, groupList: (s.groupList || []).map((g) => ({ id: g.id, name: g.name, followed: !!g.followed, selected: g.id === s.selectedGroup })),
     legend, rankings: { polls: [ap, coaches].filter(Boolean), ap, coaches }, clubs: [],
     updatedText: s.updatedAt ? s.updatedAt.text : null, empty: !groups.length, error: s.error || null, missing,
@@ -231,6 +253,13 @@ function standingsModel(answer, opts) {
 }
 
 /* ---------------------------------------------------------------- recruits */
+/* one way to name a school everywhere on Recruits: ESPN's location ("UConn", "Michigan State", "Ohio State"); a school ESPN
+   does not list keeps the source's name without its nickname when the nickname is known */
+function schoolText(team, fallback) {
+  if (team && team.location) return team.location;
+  if (team && team.name && team.nickname && team.name.endsWith(' ' + team.nickname)) return team.name.slice(0, -team.nickname.length - 1);
+  return (team && (team.short || team.name)) || fallback || null;
+}
 function recruitModelRow(r, ref) {
   const name = r.name && typeof r.name === 'object' ? r.name.full : r.name;
   const c = r.committedTo; const ct = c && c.team ? teamOf(c.team) : null;
@@ -242,8 +271,8 @@ function recruitModelRow(r, ref) {
     heightText: heightText(r.height), weightText: weightText(r.weight), school: r.school || null, hometown: r.hometown || null, club: r.club || null,
     stars: isNum(r.stars) && r.stars > 0 ? r.stars : null, starsText: isNum(r.stars) && r.stars > 0 ? plural(r.stars, 'star') : null,
     status: r.committed ? 'committed' : 'uncommitted', statusText: r.committed ? 'Committed' : 'Uncommitted',
-    commitment: c ? { name: ct ? ct.short || ct.name : c.name, fullName: c.name, logo: c.logo || (ct && ct.logo) || null, team: ct, href: ct ? ct.href : null, flip: !!r.flip, dayText: r.committedOn ? dateOnly(r.committedOn, ref) : null } : null,
-    schools: r.committed ? [] : (r.offers || []).map((o) => { const t = o.team ? teamOf(o.team) : null; return { name: t ? t.short || o.name : o.name, logo: t ? t.logo : null, href: t ? t.href : null }; }),
+    commitment: c ? { name: schoolText(c.team, c.name), fullName: c.name, logo: c.logo || (ct && ct.logo) || null, team: ct, href: ct ? ct.href : null, flip: !!r.flip, dayText: r.committedOn ? dateOnly(r.committedOn, ref) : null } : null,
+    schools: r.committed ? [] : (r.offers || []).map((o) => { const t = o.team ? teamOf(o.team) : null; return { name: schoolText(o.team, o.name), logo: t ? t.logo : null, href: t ? t.href : null }; }),
     schoolsKind: r.committed ? null : r.offersKind === 'top schools' ? 'Top schools' : r.offersKind || null,
     href: r.slug && r.gender && r.cls ? href.recruit(r.gender, r.cls, r.slug) : null,
   };
