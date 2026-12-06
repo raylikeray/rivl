@@ -302,7 +302,8 @@ function flowOf(g, h) {
    So a player who has done nothing yet is a 6.0, a 20 point game with good shooting lands near 8, and a 10 takes a game
    score of about 24. When a league's box score has no offensive and defensive rebound split, every rebound counts 0.4.
    A player with no minutes has no rating. The team rating is its players' ratings weighted by minutes.
-   Colour scale: 9.0 and up blue, 7.0 to 8.9 green, 5.5 to 6.9 orange, under 5.5 red. */
+   Colour scale, Sofascore's six steps (round 5): 9.0 and up blue (top), 8.0 to 8.9 teal (great), 7.0 to 7.9 green (good),
+   6.5 to 6.9 yellow (fair), 6.0 to 6.4 orange (mid), under 6.0 red (low). The colours are the --rt-* tokens. */
 const FOUL_WARN = { nba: 5, wnba: 5, unrivaled: 5, ncaam: 4, ncaaw: 4 };
 export function gameRating(st) {
   if (!st || !isNum(st.min) || st.min <= 0) return null;
@@ -312,7 +313,7 @@ export function gameRating(st) {
   const gs = n(st.pts) + 0.4 * fg[0] - 0.7 * fg[1] - 0.4 * (ft[1] - ft[0]) + boards + n(st.stl) + 0.7 * n(st.ast) + 0.7 * n(st.blk) - 0.4 * n(st.pf) - n(st.to);
   return Math.round(Math.max(3, Math.min(10, 6 + gs * 0.17)) * 10) / 10;
 }
-export const ratingBand = (v) => (v == null ? null : v >= 9 ? 'top' : v >= 7 ? 'good' : v >= 5.5 ? 'mid' : 'low');
+export const ratingBand = (v) => (v == null ? null : v >= 9 ? 'top' : v >= 8 ? 'great' : v >= 7 ? 'good' : v >= 6.5 ? 'fair' : v >= 6 ? 'mid' : 'low');
 const ratingOut = (v) => (v == null ? null : { value: v, text: v.toFixed(1), band: ratingBand(v) });
 
 /* Where the five stand on their half (round 5, Ray's layout): the point guard at the top of the key (slot pg), the
