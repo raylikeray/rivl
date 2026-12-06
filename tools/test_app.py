@@ -3854,7 +3854,7 @@ def r5_standings(browser):
         font: rows[0] ? parseFloat(getComputedStyle(rows[0]).fontSize) : 0, body: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--t-body')) * 16,
         rowH: rows.length ? Math.min(...rows.map(r => r.getBoundingClientRect().height)) : 0, upd: q('.sb-upd').map(e => e.textContent.trim()), rules: q('.sb-rules').length,
         low: rows.concat(q('.sb-h')).flatMap(r => [...r.querySelectorAll('span')].filter(e => e.children.length === 0 && e.textContent.trim())).filter(e => ratio(getComputedStyle(e).color, bgOf(e)) < 4.5).map(e => e.textContent.trim()).slice(0, 4),
-        cut: q('.sb-nm').filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent), over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()"""
+        cut: q('.sb-nm, .sb-rk').filter(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().height > parseFloat(getComputedStyle(e).lineHeight) * 1.5).map(e => e.textContent), over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()"""
     for theme in ['light', 'dark']:
         tag = '[r5 standings 390 %s]' % theme
         ctx = browser.new_context(viewport={'width': 390, 'height': 844}, color_scheme=theme)

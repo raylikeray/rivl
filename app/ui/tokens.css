@@ -475,7 +475,7 @@
   :root, [data-theme="light"] {
     --sb-strip: #FFFFFF; --sb-strip-shadow: 0 2px 4px rgb(0 0 0 / .06); --sb-pill: #EEF0F3; --sb-pill-ink: #222226; --sb-pill-on: #222226; --sb-pill-on-ink: #FFFFFF;
     --sb-card: #FFFFFF; --sb-shadow: 0 1px 6px rgb(0 0 0 / .08); --sb-r: 16px; --sb-pill-h: 40px; --sb-pill-x: 16px; --sb-gap: 8px;
-    --sb-row: 48px; --sb-head: 40px; --sb-rk: 22px; --sb-col: 44px; --sb-col-w: 56px; --sb-line: 2px; --sb-tick: 6px; --sb-dot: 8px; --sb-ico: 20px;
+    --sb-row: 48px; --sb-head: 40px; --sb-rk: 26px; --sb-col: 44px; --sb-col-w: 56px; --sb-line: 2px; --sb-tick: 6px; --sb-dot: 8px; --sb-ico: 20px;
     --sb-z-playoff: #2E9E4A; --sb-z-playin: #5CCB6E;
     --sb-hi-away: #C6EDCF; --sb-hi-home: #CDD2F6; --sb-hi-mine: #C6EDCF;
   }
