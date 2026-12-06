@@ -1,6 +1,6 @@
 // Chrome: top bars, large page title, tab rows, date row, league pills, segmented control, pills, Follow buttons,
 // search field, bottom bar. FotMob's measures (spec.md).
-import { html, nothing, key } from '../../core/html.js';
+import { html, svg, nothing, key } from '../../core/html.js';
 import { glyph, calendarGlyph } from './glyphs.js';
 import { installSwipe } from '../../core/swipe.js';
 
@@ -26,17 +26,29 @@ export function navBar({ back = null, title = null, actions = [], trailing = not
     <span class="nav-act">${actions.map((a) => iconButton(a))}${trailing}</span></div>`;
 }
 
-/** gamesBar({day, onCalendar, title, picker}): the Games top bar. Wordmark left (the screen's h1 says the title to screen
-    readers); settings, search and calendar right (FotMob Matches). picker: an html result laid over the calendar icon
-    (a native date input), so a tap opens the phone's own date picker. */
-export function gamesBar({ day = 5, onCalendar = null, settingsHref = '#settings', searchHref = '#search', title = null, picker = null }) {
+/** gamesBar({title, live, onCalendar, settingsHref, searchHref}): the Games top bar (round 4). The RIVL wordmark left (the
+    screen's h1 says the title to screen readers); then the Live pill, calendar, search and settings.
+    live: {on, count, onToggle} or null. Off it is grey and says Live; on it is green and carries the live count. */
+const WORDMARK = 'M0 0H88.8A11.2 11.2 0 0 1 100 11.2V50.5A11.2 11.2 0 0 1 88.8 61.7H62.3L0 25.61ZM0 47.02L100 104.96V123.41H0ZM108 0H132V123.41H108ZM140 0H164.5L168.0 96L171.5 0H196L192 123.41H144ZM204 0H228V99.41H250V123.41H204Z';
+export function gamesBar({ title = null, live = null, onCalendar = null, settingsHref = '#settings', searchHref = '#search' } = {}) {
   return html`<header class="gb">
-    <span class="gb-mark" aria-hidden="true">RIVL</span>${title ? html`<h1 class="vh">${title}</h1>` : nothing}
+    <svg class="gb-wm" viewBox="0 0 250 123.41" role="img" aria-label="RIVL"><path d=${WORDMARK}></path></svg>${title ? html`<h1 class="vh">${title}</h1>` : nothing}
     <span class="nav-act">
-      ${iconButton({ icon: 'gear', label: 'Settings', href: settingsHref })}
+      ${live ? html`<button type="button" class=${'livep' + (live.on ? ' is-on' : '')} aria-pressed=${live.on ? 'true' : 'false'}
+        aria-label=${live.on ? `Live games only, on${live.count ? ', ' + live.count + ' live' : ''}` : 'Show live games only'} @click=${live.onToggle}>
+        <span class="livep-d" aria-hidden="true"></span>Live${live.on && live.count ? html`<span class="livep-n">${live.count}</span>` : nothing}</button>` : nothing}
+      <button class="ib gb-cal" type="button" aria-label="Pick a date" @click=${onCalendar}>${calendarGlyph()}</button>
       ${iconButton({ icon: 'find', label: 'Search', href: searchHref })}
-      ${picker ? html`<span class="ib gb-cal">${calendarGlyph(day)}${picker}</span>` : iconButton({ day, label: 'Pick a date', onClick: onCalendar })}
+      ${iconButton({ icon: 'cog', label: 'Settings', href: settingsHref })}
     </span></header>`;
+}
+
+/** dayTabs({items:[{key, label, sub, selected, long}], onPick}): Yesterday, Today, Tomorrow with the date under each, and
+    a fourth label for a day picked in the calendar (models/today.js dayTabs). */
+export function dayTabs({ items, onPick = null }) {
+  return html`<div class="days" role="tablist" aria-label="Day">${items.map((d) => key(d.key, html`
+    <button type="button" role="tab" class="day" data-day=${d.key} aria-selected=${d.selected ? 'true' : 'false'} aria-label=${d.label + ', ' + d.long}
+      @click=${onPick ? () => onPick(d.key) : null}><span class="day-l">${d.label}</span><span class="day-s">${d.sub}</span></button>`))}</div>`;
 }
 
 /** pageHeader({title, actions}): FotMob's large title (News, Stats, Watch, Search). Icons sit in the row above it. */
@@ -96,11 +108,19 @@ export function followButton({ following = false, onToggle = null, name = '', ki
     aria-label=${(following ? 'Following ' : 'Follow ') + name} @click=${onToggle}>${following ? 'Following' : 'Follow'}</button>`;
 }
 
-/** bottomBar(active): Games, News, Stats, Watch, Search. Filled icons, grey when off. Matches the shell's markup. */
-const TABS = [['today', 'Games', 'games'], ['news', 'News', 'news'], ['stats', 'Stats', 'stats'], ['watch', 'Watch', 'watch'], ['search', 'Search', 'search']];
+/** bottomBar(active): Games, Stats, Following, Watch, News (round 4). Line icons; the selected one in the accent.
+    Matches the shell's markup (app/index.html). */
+const BAR_ICON = {
+  today: svg`<circle cx="12" cy="12" r="9"></circle><path d="M12 3v18M3 12h18M5.6 5.6c3.1 3.2 3.1 9.6 0 12.8M18.4 5.6c-3.1 3.2-3.1 9.6 0 12.8"></path>`,
+  stats: svg`<path class="gly-bold" d="M5.5 20v-8M12 20V4.5M18.5 20v-5.5"></path>`,
+  following: svg`<path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"></path>`,
+  watch: svg`<rect x="3" y="5" width="18" height="14" rx="3.5"></rect><path class="gly-solid" d="M10 9.2v5.6l4.8-2.8z"></path>`,
+  news: svg`<rect x="4" y="4" width="16" height="16" rx="2.5"></rect><path d="M8 9h8M8 12.5h8M8 16h5"></path>`,
+};
+const TABS = [['today', 'Games'], ['stats', 'Stats'], ['following', 'Following'], ['watch', 'Watch'], ['news', 'News']];
 export function bottomBar(active = 'today') {
-  return html`<nav class="tabbar" aria-label="Sections">${TABS.map(([t, label, g]) => html`
-    <a href=${'#' + t} data-tab=${t} aria-current=${t === active ? 'page' : null}>${glyph(g)}<span class="tab-label">${label}</span></a>`)}</nav>`;
+  return html`<nav class="tabbar" aria-label="Sections">${TABS.map(([t, label]) => html`
+    <a href=${'#' + t} data-tab=${t} aria-current=${t === active ? 'page' : null}><svg class="gly gly--line" viewBox="0 0 24 24" aria-hidden="true">${BAR_ICON[t]}</svg><span class="tab-label">${label}</span></a>`)}</nav>`;
 }
 
 /** searchField({value, onInput, onClear, placeholder, onCancel}) */

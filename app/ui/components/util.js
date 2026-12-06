@@ -71,7 +71,11 @@ const readArt = (e) => {
 export function logo(team, size = 's', { onTeam = false, dim = false, darkBand = false } = {}) {
   if (!team) return html`<span class=${'logo logo--' + size} aria-hidden="true"></span>`;
   const src = onTeam ? logoOnTeam(team) : team.logo;
-  const dark = onTeam && !darkBand ? null : darkLogoOf(team);
+  /* Round 4, one rule for every logo on a page surface: dark mode shows the same full-colour logo as light mode, never
+     ESPN's all-white dark-page art. A mark that would vanish on dark (read from its pixels, artOf above) stands on a
+     light chip (components.css, img[data-art="dark"]). Only a logo on its own team colour (onTeam) still picks its art
+     by the ink of that colour. */
+  const dark = null;
   // A failed dark-page or on-colour logo falls back to the light art once, then hides.
   const fallback = (e) => {
     const img = e.currentTarget;

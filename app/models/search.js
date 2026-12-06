@@ -142,3 +142,13 @@ export function suggestions(follows, teams) {
   ((follows && follows.teams) || []).slice(0, 2).forEach((f) => { const t = teams && teams[f.league + ':' + f.id]; const n = t && (t.displayName || t.short || t.name); if (n) out.push({ label: n + ' chances tonight', query: n + ' chances tonight' }); });
   return out.concat(ASK.map(([label, query]) => ({ label, query })));
 }
+
+/** The chips over Search (round 4): All, Teams, Players, Games, Leagues. */
+export const CHIPS = [{ key: 'all', label: 'All' }, { key: 'teams', label: 'Teams' }, { key: 'players', label: 'Players' }, { key: 'games', label: 'Games' }, { key: 'leagues', label: 'Leagues' }];
+/** filterGroups(groups, chip) -> {groups, label}: every group under All (injuries and recruits too), else the one group
+    the chip names. label: the chip's word, for "No players for ...". */
+export function filterGroups(groups, chip) {
+  const c = CHIPS.find((x) => x.key === chip) || CHIPS[0];
+  const list = Array.isArray(groups) ? groups : [];
+  return { groups: c.key === 'all' ? list : list.filter((g) => g.key === c.key), label: c.label };
+}

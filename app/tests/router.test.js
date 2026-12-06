@@ -18,6 +18,7 @@ const CASES = [
   ['#record', 'stats', { view: 'record' }, '#record'],
   ['#record/wnba', 'stats', { view: 'record', league: 'wnba' }, '#record/wnba'],
   ['#watch', 'watch', {}, '#watch'],
+  ['#following', 'following', {}, '#following'],
   ['#search', 'search', {}, '#search'],
   ['#game/nba/401910201', 'game', { league: 'nba', id: '401910201' }, '#game/nba/401910201'],
   ['#game/nba/401910201/p/3945274', 'game', { league: 'nba', id: '401910201', player: '3945274' }, '#game/nba/401910201/p/3945274'],

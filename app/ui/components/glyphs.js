@@ -37,6 +37,14 @@ const STROKE = {
   gear: 'M12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6ZM10.6 3h2.8l.5 2.4 1.6.9 2.3-.8 1.4 2.4-1.8 1.6v1.9l1.8 1.6-1.4 2.4-2.3-.8-1.6.9-.5 2.4h-2.8l-.5-2.4-1.6-.9-2.3.8-1.4-2.4 1.8-1.6v-1.9L4.8 7.9l1.4-2.4 2.3.8 1.6-.9Z',
   history: 'M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.2h3.2M12 8v4.3l2.8 1.7',
   find: 'M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13ZM15.2 15.2 20 20',
+  /* round 4 (shell): the back arrow and X of the search sheet, the month arrows, the clock of the empty Live state, and
+     the gear redrawn: eight even teeth around a clean ring, computed, not traced */
+  arrowBack: 'M20 12H5M11 6l-6 6 6 6',
+  close: 'M6 6l12 12M18 6 6 18',
+  left: 'M15 6l-6 6 6 6',
+  right: 'M9 6l6 6-6 6',
+  clock: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM12 7v5l3.2 2',
+  cog: 'M10.13 2.79h3.74l.83 2.64.03.02 2.46-1.28 2.64 2.64-1.28 2.46.02.03 2.64.83v3.74l-2.64.83-.02.03 1.28 2.46-2.64 2.64-2.46-1.28-.03.02-.83 2.64h-3.74l-.83-2.64-.03-.02-2.46 1.28-2.64-2.64 1.28-2.46-.02-.03-2.64-.83v-3.74l2.64-.83.02-.03-1.28-2.46 2.64-2.64 2.46 1.28.03-.02ZM12 8.9a3.1 3.1 0 1 0 0 6.2 3.1 3.1 0 0 0 0-6.2Z',
 };
 
 /** glyph(name, {label, cls}) */
@@ -53,5 +61,5 @@ export function glyph(name, { label = null, cls = 'gly' } = {}) {
 /* minor 18: the day number drew at 8.5 px inside a 24 px icon, too small to read; the icon is a plain calendar (FotMob's)
    and the selected day is in the day row under it. day is kept in the signature for callers. */
 export function calendarGlyph(day) {
-  return html`<svg class="gly gly--line" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1ZM4 9.5h16M8 3.5v3M16 3.5v3M8 13h2M11 13h2M14 13h2M8 16.5h2M11 16.5h2"></path></svg>`;
+  return html`<svg class="gly gly--line" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h12a2.5 2.5 0 0 1 2.5 2.5V18a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 18V7.5A2.5 2.5 0 0 1 6 5ZM3.5 10h17M8 3.5v3M16 3.5v3"></path></svg>`;
 }
