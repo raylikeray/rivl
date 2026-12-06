@@ -4,8 +4,9 @@
      #today  (also '', #home, #scores, #daily, #daily/<x>)       Today tab root
      #nba | #wnba | #ncaam | #ncaaw  and  #today/<lk>            Today with that league pill
      #stats  #stats/<lk>  #standings  #record  #record/<lk>       Stats tab root (#stats/<lk>/<stat>: a full leader list)
+     #following                                                   Following tab root
      #watch                                                       Watch tab root
-     #search                                                      Search tab root
+     #search                                                      Search as a page (in the app it opens as a sheet)
      #game/<lk>/<id>[/p/<pid>|/<section>]                         child pages: they belong to the tab they were opened from
      #team/<lk>/<id>[/<section>]
      #player/<lk>/<id>[/<section>]
@@ -15,7 +16,7 @@
      #teams #players (the old app's pickers: Search)  #watch/<clip> (Watch)
    Anything else lands on Today.
 
-   Behaviour: the four tab roots stay alive in the DOM (hidden when not shown), so a tab keeps its place, images and
+   Behaviour: the five tab roots stay alive in the DOM (hidden when not shown), so a tab keeps its place, images and
    state. Child pages draw into one child slot. Scroll is restored per tab root and per history entry (Back lands where you
    were). Tapping the active tab at its root scrolls to the top and dispatches `rivl:retap`; at a child page it goes to the
    tab root. Tapping another tab returns to where you left that tab. back() uses history.back() only when the previous
@@ -26,8 +27,10 @@ import { render } from './html.js';
 import { swap } from './transition.js';
 import * as data from './data.js';
 
-export const TABS = ['today', 'news', 'stats', 'watch', 'search'];
-export const CHILDREN = ['game', 'team', 'player', 'recruit', 'unrivaled', 'article', 'settings'];
+/* Round 4: Games, Stats, Following, Watch, News. Search left the bar: it opens as a sheet over the page (screens/search.js
+   openSearch) and #search stays an address of its own, a child page. */
+export const TABS = ['today', 'stats', 'following', 'watch', 'news'];
+export const CHILDREN = ['game', 'team', 'player', 'recruit', 'unrivaled', 'article', 'settings', 'search'];
 const LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw', 'unrivaled'];
 const NEWS = ['foryou', 'latest', 'injuries', 'recruiting'];
 
@@ -50,6 +53,7 @@ export function parse(hash) {
   if ((m = h.match(/^news\/([a-z]+)$/)) && NEWS.includes(m[1])) return R('news', { section: m[1] });
   if ((m = h.match(/^article\/([a-z]+)\/([A-Za-z0-9-]+)$/))) return R('article', { league: m[1], id: m[2] });
   if (h === 'watch') return R('watch');
+  if (h === 'following') return R('following');
   if (h === 'search') return R('search');
   if ((m = h.match(/^game\/([a-z]+)\/([A-Za-z0-9]+)(?:\/p\/(\d+)|\/([a-z]+))?$/))) return R('game', { league: m[1], id: m[2], player: m[3], section: m[4] });
   if ((m = h.match(/^(team|player)\/([a-z]+)\/([A-Za-z0-9]+)(?:\/([a-z]+))?$/))) return R(m[1], { league: m[2], id: m[3], section: m[4] });
@@ -91,6 +95,7 @@ export function href(route, params) {
     case 'news': return '#' + clean(['news', p.section]);
     case 'article': return '#' + clean(['article', p.league, p.id]);
     case 'watch': return '#watch';
+    case 'following': return '#following';
     case 'search': return '#search';
     case 'game': return '#' + clean(['game', p.league, p.id, p.player ? 'p/' + p.player : p.section]);
     case 'team': case 'player': return '#' + clean([route.name, p.league, p.id, p.section]);

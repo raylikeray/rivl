@@ -1,6 +1,6 @@
 // Chrome: top bars, large page title, tab rows, date row, league pills, segmented control, pills, Follow buttons,
 // search field, bottom bar. FotMob's measures (spec.md).
-import { html, nothing, key } from '../../core/html.js';
+import { html, svg, nothing, key } from '../../core/html.js';
 import { glyph, calendarGlyph } from './glyphs.js';
 
 /** A bare icon control with a 44 px hit area. icon: a glyph name. */
@@ -92,11 +92,19 @@ export function followButton({ following = false, onToggle = null, name = '', ki
     aria-label=${(following ? 'Following ' : 'Follow ') + name} @click=${onToggle}>${following ? 'Following' : 'Follow'}</button>`;
 }
 
-/** bottomBar(active): Games, News, Stats, Watch, Search. Filled icons, grey when off. Matches the shell's markup. */
-const TABS = [['today', 'Games', 'games'], ['news', 'News', 'news'], ['stats', 'Stats', 'stats'], ['watch', 'Watch', 'watch'], ['search', 'Search', 'search']];
+/** bottomBar(active): Games, Stats, Following, Watch, News (round 4). Line icons; the selected one in the accent.
+    Matches the shell's markup (app/index.html). */
+const BAR_ICON = {
+  today: svg`<circle cx="12" cy="12" r="9"></circle><path d="M12 3v18M3 12h18M5.6 5.6c3.1 3.2 3.1 9.6 0 12.8M18.4 5.6c-3.1 3.2-3.1 9.6 0 12.8"></path>`,
+  stats: svg`<path class="gly-bold" d="M5.5 20v-8M12 20V4.5M18.5 20v-5.5"></path>`,
+  following: svg`<path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"></path>`,
+  watch: svg`<rect x="3" y="5" width="18" height="14" rx="3.5"></rect><path class="gly-solid" d="M10 9.2v5.6l4.8-2.8z"></path>`,
+  news: svg`<rect x="4" y="4" width="16" height="16" rx="2.5"></rect><path d="M8 9h8M8 12.5h8M8 16h5"></path>`,
+};
+const TABS = [['today', 'Games'], ['stats', 'Stats'], ['following', 'Following'], ['watch', 'Watch'], ['news', 'News']];
 export function bottomBar(active = 'today') {
-  return html`<nav class="tabbar" aria-label="Sections">${TABS.map(([t, label, g]) => html`
-    <a href=${'#' + t} data-tab=${t} aria-current=${t === active ? 'page' : null}>${glyph(g)}<span class="tab-label">${label}</span></a>`)}</nav>`;
+  return html`<nav class="tabbar" aria-label="Sections">${TABS.map(([t, label]) => html`
+    <a href=${'#' + t} data-tab=${t} aria-current=${t === active ? 'page' : null}><svg class="gly gly--line" viewBox="0 0 24 24" aria-hidden="true">${BAR_ICON[t]}</svg><span class="tab-label">${label}</span></a>`)}</nav>`;
 }
 
 /** searchField({value, onInput, onClear, placeholder, onCancel}) */

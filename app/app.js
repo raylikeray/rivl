@@ -13,6 +13,7 @@ const screens = {
   news: () => import('./screens/news.js'),
   article: () => import('./screens/article.js'),
   stats: () => import('./screens/stats.js'),
+  following: () => import('./screens/following.js'),
   watch: () => import('./screens/watch.js'),
   search: () => import('./screens/search.js'),
   game: () => import('./screens/game.js'),
@@ -22,6 +23,17 @@ const screens = {
   unrivaled: () => import('./screens/unrivaled.js'),
   settings: () => import('./screens/settings.js'),
 };
+
+/* Round 4: Search left the bottom bar. Any in-app link to #search (the magnifier at the top of each tab root) opens it
+   as a sheet over the page; the address #search itself still opens Search as a page. Capture phase, so the router's own
+   link handler sees the tap as handled. */
+document.addEventListener('click', (e) => {
+  if (e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const a = e.target.closest && e.target.closest('a[href="#search"]');
+  if (!a || a.target) return;
+  e.preventDefault();
+  screens.search().then((m) => m.openSearch()).catch((err) => console.error('[rivl] search did not open:', err));
+}, true);
 
 /* index.html's first script set __rivlAway when 'old' is stored: the page is on its way to the old app, start nothing */
 if (!window.__rivlAway) {
