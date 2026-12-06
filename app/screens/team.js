@@ -34,8 +34,9 @@ function sections(m, ctx) {
     { key: 'standings', label: 'Standings', available: m.league === 'unrivaled' ? !!m.standing : true },
     { key: 'roster', label: 'Roster' },
     { key: 'top', label: 'Top players', available: m.roster.length > 0 || m.leaders.length > 0 },
-    { key: 'statistics', label: 'Statistics', available: !!(m.stats.groups.length || m.stats.perGame.length || m.stats.ratings) },
-    { key: 'media', label: 'Media', available: m.news.length > 0 || (ctx && ctx.videos && ctx.videos.length > 0) },
+    { key: 'statistics', label: 'Stats',   /* round 6 AD: one word per thing (Stats, News); the keys stay, so old addresses work */
+      available: !!(m.stats.groups.length || m.stats.perGame.length || m.stats.ratings) },
+    { key: 'media', label: 'News', available: m.news.length > 0 || (ctx && ctx.videos && ctx.videos.length > 0) },
   ];
 }
 
@@ -256,7 +257,7 @@ function statistics(m) {
     parts.push(ui.card({ title: 'Player stats', aside: m.roster[0] && m.roster[0].seasonLabel ? m.roster[0].seasonLabel : null, flush: true, body: ui.statTable({ caption: 'Player stats', columns, sort: 'pts',
       sections: [{ label: 'Player', rows: players.slice().sort((a, b) => (num(b.stats.pts) || 0) - (num(a.stats.pts) || 0)).map((r) => ({ name: r.player.short || r.player.name, cells: r.stats })) }] }) }));
   }
-  return html`<div class="stack">${parts.length ? parts : ui.card({ title: 'Statistics', body: ui.empty('No stats yet this season') })}</div>`;
+  return html`<div class="stack">${parts.length ? parts : ui.card({ title: 'Stats', body: ui.empty('No stats yet this season') })}</div>`;
 }
 const PCOLS = [['gp', 'GP'], ['min', 'MIN'], ['pts', 'PTS'], ['reb', 'REB'], ['ast', 'AST'], ['stl', 'STL'], ['blk', 'BLK'], ['fgPct', 'FG%'], ['tpPct', '3P%'], ['ftPct', 'FT%']];
 
@@ -267,7 +268,7 @@ function media(m, ctx) {
   const sel = have.some((x) => x.key === ctx.getState('tmMedia')) ? ctx.getState('tmMedia') : 'all';
   const v = sel !== 'news' ? vids.map((c) => so.mediaCard({ poster: c.poster, title: c.title, sub: c.dayText, href: clipHref(c) })) : [];
   const n = sel !== 'clips' ? m.news.map((x) => so.newsCard(Object.assign({ href: `#article/${m.league}/${x.id}` }, x))) : [];
-  return html`${so.pills(have, sel, (k) => { ctx.setState({ tmMedia: k }); ctx.update(); }, 'Media')}<div class="stack">${v}${n}</div>`;
+  return html`${so.pills(have, sel, (k) => { ctx.setState({ tmMedia: k }); ctx.update(); }, 'News')}<div class="stack">${v}${n}</div>`;
 }
 
 /** page(model, ctx): ctx {section, onSection, sectionHref, back, following, onFollow, standings, board, videos, standingsLoading, getState, setState, update} */

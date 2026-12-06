@@ -388,7 +388,7 @@ def profiles(browser, motion):
     settle(page)
     page.wait_for_selector('[data-child] .sh-name')   # round 5 O: Sofascore's header and Details
     tabs = page.evaluate("[...document.querySelectorAll('[data-child] .sh .tab')].map(t => t.textContent.trim())")
-    check(tabs == ['Details', 'Games', 'Standings', 'Roster', 'Top players', 'Statistics', 'Media'], '%s team tabs (%s)' % (tag, tabs))
+    check(tabs == ['Details', 'Games', 'Standings', 'Roster', 'Top players', 'Stats', 'News'], '%s team tabs (%s)' % (tag, tabs))
     check('17-5' in page.inner_text('[data-child] .rwc[aria-label=Info]'), tag + ' team Info card carries the record')
     titles = page.evaluate("[...document.querySelectorAll('[data-child] .card-t, [data-child] .rf-t, [data-child] .rwc-t')].map(t => t.textContent.trim())")
     for want in ['Recent form', 'Injuries', 'Info']:
@@ -447,7 +447,7 @@ def profiles(browser, motion):
     settle(page)
     page.wait_for_selector('[data-child] .sbx')   # round 5 O: Season, then facts on Info and the log on Games
     tabs = page.evaluate("[...document.querySelectorAll('[data-child] .sh .tab')].map(t => t.textContent.trim())")
-    check(tabs == ['Season', 'Games', 'Career', 'Media', 'Info'], '%s player tabs with Media (%s)' % (tag, tabs))
+    check(tabs == ['Season', 'Games', 'Career', 'News', 'Info'], '%s player tabs with News (round 6 AD) (%s)' % (tag, tabs))
     check(page.locator('[data-child] .sbx-i').count() == 4, tag + ' season boxes')
     check(page.locator('[data-child] .rtc-b').count() == 5, tag + ' last 5 games on the rating line')
     page.goto(BASE + '#player/nba/3945274/info'); settle(page); page.wait_for_selector('[data-child] .facts')
@@ -467,7 +467,7 @@ def profiles(browser, motion):
     page.goto(BASE + '#player/nba/3934672')
     settle(page)
     tabs = page.evaluate("[...document.querySelectorAll('[data-child] .sh .tab')].map(t => t.textContent.trim())")
-    check('Media' not in tabs, '%s no Media tab without clips or news (%s)' % (tag, tabs))
+    check('News' not in tabs and 'Media' not in tabs, '%s no News tab without clips or news (%s)' % (tag, tabs))
     page.goto(BASE + '#player/nba/4278104')
     settle(page)
     t = page.evaluate("[...document.querySelectorAll('[data-child] .card-t')].map(t => t.textContent.trim())")
@@ -968,9 +968,13 @@ def stats_fixes(browser, motion):
         page.goto(BASE + '#unr')
         settle(page)
         tabs = page.evaluate("[...document.querySelectorAll('[data-child] [role=tab]')].map(x => x.textContent.trim())")
-        check(tabs == ['Overview', 'Schedule', 'Table', 'Clubs', 'Players'], '%s M9 hub tabs (%s)' % (t, tabs))
+        check(tabs == ['Overview', 'Games', 'Standings', 'Teams', 'Players'], '%s M9 hub tabs, in the app words (round 6 AD) (%s)' % (t, tabs))
+        hd = page.evaluate("(() => { const h = document.querySelector('[data-child] header.sh'); return h ? { name: h.querySelector('.sh-name').textContent.trim(), star: !!h.querySelector('.sh-star'), bell: h.querySelectorAll('[aria-label=Notifications]').length, old: document.querySelectorAll('[data-child] header.mh').length } : null; })()")
+        check(hd and hd['name'] == 'Unrivaled' and hd['star'] and not hd['bell'] and not hd['old'], '%s the hub has the standard dark header of team and league pages, with the follow star (round 6 AD) (%s)' % (t, hd))
+        titles = page.evaluate("[...document.querySelectorAll('[data-child] .card-t')].map(x => x.textContent.trim())")
+        check('Standings' in titles and 'Table' not in titles, '%s Overview says Standings, not Table (%s)' % (t, titles))
         check(not page.locator('[data-child]:has-text("win chance")').count() and not page.locator('[data-child]:has-text("Ratings")').count(), t + ' M9 no promise of ratings or win chance')
-        for name, sel, least in [('Schedule', '[data-child] .mr', 20), ('Clubs', '[data-child] .card .lr', 40), ('Players', '[data-child] a.sr', 40)]:
+        for name, sel, least in [('Games', '[data-child] .mr', 20), ('Teams', '[data-child] .card .lr', 40), ('Players', '[data-child] a.sr', 40)]:
             page.click('[data-child] [role=tab]:has-text("%s")' % name)
             settle(page)
             n = page.locator(sel).count()
@@ -2535,7 +2539,7 @@ def r4_player(browser):
             over: document.documentElement.scrollWidth - document.documentElement.clientWidth, old: c.querySelectorAll('.band, .pha').length }; })()""")
         where = '%s %d %s' % (tag, w, scheme)
         check(h and h['name'] == 'Luka Doncic' and h['chip'] == 'Los Angeles Lakers' and h['chipHref'] == '#team/nba/13', where + ' header: name, team line leads to the team: %r' % h)
-        check(h['tabs'] == ['Season', 'Games', 'Career', 'Media', 'Info'] and h['star'] and h['ph'], where + ' tabs, star and the photo in the header')
+        check(h['tabs'] == ['Season', 'Games', 'Career', 'News', 'Info'] and h['star'] and h['ph'], where + ' tabs, star and the photo in the header')
         check(h['ink'] == 'rgb(255, 255, 255)' and h['over'] <= 0 and h['old'] == 0, where + ' white ink on the slate, nothing overflowing')
         go(page, '#player/nba/3945274/info'); page.wait_for_timeout(400)
         # traits
@@ -4356,7 +4360,7 @@ def r5_player_team(browser):
             chips: [...c.querySelectorAll('.fch')].map((x) => x.querySelector('.fch-t').textContent.trim()), selects: c.querySelectorAll('.fch select').length,
             over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
         check(h['name'] == 'Luka Doncic' and 'Los Angeles Lakers' in (h['team'] or ''), where + ' player header: name and full team name (%s)' % h)
-        check(h['tabs'] == ['Season', 'Games', 'Career', 'Media', 'Info'] and h['sel'].strip() == 'Season', where + ' player tabs Season, Games, Career, Media, Info (%s)' % h['tabs'])
+        check(h['tabs'] == ['Season', 'Games', 'Career', 'News', 'Info'] and h['sel'].strip() == 'Season', where + ' player tabs Season, Games, Career, News, Info (round 6 AD: News, not Media) (%s)' % h['tabs'])
         check(h['star'] and not h['bell'] and h['cmp'] == '#compare/3945274' and not h['fb'] and not h['followers'], where + ' star and compare, no bell until alerts exist (round 6 AD); no Follow pill, no followers (%s)' % h)
         check(h['phH'] == 40 and h['phRound'] not in ('0px', None), where + ' the photo is a 40 px circle, as Sofascore (round 5 V, Ray) (%s, %s)' % (h['phH'], h['phRound']))
         check(page.evaluate("document.querySelector('[data-child] .sh').classList.contains('sh--tc')"), where + ' header paints the team colour, not the slate (round 5 V, Ray; contrast in r5_v) (%s)' % h['bg'])
@@ -4394,8 +4398,8 @@ def r5_player_team(browser):
         for tab, sel in [('Career', '#pf-legend'), ('Info', '.fg, .inf')]:
             page.click('[data-child]:not([hidden]) .sh [role=tab]:has-text("%s")' % tab); page.wait_for_timeout(400)
             check(page.locator('[data-child]:not([hidden]) ' + sel.split(',')[0]).count() >= 1 or page.locator('[data-child]:not([hidden]) ' + sel.split(',')[-1].strip()).count() >= 1, where + ' %s tab shows its content' % tab)
-        page.click('[data-child]:not([hidden]) .sh [role=tab]:has-text("Media")'); page.wait_for_timeout(400)
-        check(page.locator('[data-child]:not([hidden]) .mdc, [data-child]:not([hidden]) .nwc').count() >= 1, where + ' Media tab shows clips or news')
+        page.click('[data-child]:not([hidden]) .sh [role=tab]:has-text("News")'); page.wait_for_timeout(400)
+        check(page.locator('[data-child]:not([hidden]) .mdc, [data-child]:not([hidden]) .nwc').count() >= 1, where + ' News tab shows clips or news')
         # star follows instantly
         before = page.get_attribute('[data-child]:not([hidden]) .sh-star', 'aria-pressed')
         page.click('[data-child]:not([hidden]) .sh-star'); page.wait_for_timeout(150)
@@ -4411,18 +4415,18 @@ def r5_player_team(browser):
             dots: c.querySelectorAll('.rf-dot').length, ex: c.querySelectorAll('.ex-v').length, more: (c.querySelector('.ex-more') || {}).textContent,
             bet: /odds|gambl|1-800|spread|moneyline/i.test(c.textContent), over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
         check(t['name'] == 'Los Angeles Lakers' and t['scope'] == 'USA' and t['flag'] and t['star'], where + ' team header: name, USA with flag, star (%s)' % t)
-        check(t['tabs'] == ['Details', 'Games', 'Standings', 'Roster', 'Top players', 'Statistics', 'Media'], where + ' team tabs (%s)' % t['tabs'])
+        check(t['tabs'] == ['Details', 'Games', 'Standings', 'Roster', 'Top players', 'Stats', 'News'], where + ' team tabs (%s)' % t['tabs'])
         check(t['game'] and 'USA, NBA' in (t['gh'] or '') and t['formT'] == 'Recent form' and 1 <= t['form'] <= 5 and t['dots'] == 1, where + ' Details: game card, Recent form with one dot (%s)' % t)
         check(t['ex'] == 2 and (t['more'] or '').startswith('+'), where + ' Details: two real team clips and a +N tile (%s)' % t)
         check(not t['bet'] and t['over'] <= 0, where + ' no betting words, no overflow')
-        for tab, sel in [('Standings', '.sb-card'), ('Roster', '.rr'), ('Top players', '.see'), ('Statistics', '.rkb'), ('Media', '.mdc')]:
+        for tab, sel in [('Standings', '.sb-card'), ('Roster', '.rr'), ('Top players', '.see'), ('Stats', '.rkb'), ('News', '.mdc')]:
             page.click('[data-child]:not([hidden]) .sh [role=tab]:has-text("%s")' % tab); page.wait_for_timeout(500)
             check(page.locator('[data-child]:not([hidden]) ' + sel).count() >= 1, where + ' team %s tab shows %s' % (tab, sel))
         page.click('[data-child]:not([hidden]) .sh [role=tab]:has-text("Roster")'); page.wait_for_timeout(300)
         page.click('[data-child]:not([hidden]) .spl-i:has-text("Age")'); page.wait_for_timeout(200)
         check(re.match(r'^Average age\s*[\d.]+ yrs$', page.inner_text('[data-child]:not([hidden]) .rr-avg').replace('\n', ' ').strip()) is not None, where + ' Roster Age: average age card')
         k = page.evaluate("(() => [...document.querySelectorAll('[data-child]:not([hidden]) .rkb')].map((b) => [+b.textContent, b.className]))()")
-        page.click('[data-child]:not([hidden]) .sh [role=tab]:has-text("Statistics")'); page.wait_for_timeout(300)
+        page.click('[data-child]:not([hidden]) .sh [role=tab]:has-text("Stats")'); page.wait_for_timeout(300)
         k = page.evaluate("(() => [...document.querySelectorAll('[data-child]:not([hidden]) .rkb')].map((b) => [+b.textContent, b.className]))()")
         check(k and all(('top' in c) == (n <= 10) for n, c in k) and all(('low' in c) == (n > 20) for n, c in k), where + ' rank badges: green top 10, red past 20 (%s)' % k[:5])
         errors_clear(log, where)

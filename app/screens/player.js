@@ -15,7 +15,7 @@ import { gameRating } from '../models/game.js';
 import { playerShots } from '../models/player.js';
 import { traitsCard } from '../ui/components/traits.js';
 
-const ALIAS = { overview: 'season', bio: 'info', profile: 'info', stats: 'season', gamelog: 'games', log: 'games', schedule: 'games', videos: 'media' };
+const ALIAS = { overview: 'season', bio: 'info', profile: 'info', stats: 'season', gamelog: 'games', log: 'games', schedule: 'games', videos: 'media', news: 'media' };
 export const sectionOf = (s) => ALIAS[s] || s || 'season';
 
 export function title(route) {
@@ -56,7 +56,8 @@ function sections(m) {
     { key: 'season', label: 'Season' },
     { key: 'games', label: 'Games' },
     { key: 'career', label: 'Career', available: m.career.seasons.length > 0 || m.league !== 'unrivaled' },
-    { key: 'media', label: 'Media', available: m.videos.length > 0 || m.news.length > 0 },
+    { key: 'media', label: 'News', available:   /* round 6 AD: News, as on every page (the key stays) */
+      m.videos.length > 0 || m.news.length > 0 },
     { key: 'info', label: 'Info' },
   ];
 }
@@ -241,7 +242,7 @@ function career(m, ctx) {
 function media(m, ctx) {
   const have = [m.videos.length ? { key: 'clips', label: 'Highlights' } : null, m.news.length ? { key: 'news', label: 'News' } : null].filter(Boolean);
   const sel = have.some((x) => x.key === ctx.getState('pfMedia')) ? ctx.getState('pfMedia') : (have[0] || {}).key;
-  return html`${have.length > 1 ? so.pills(have, sel, (k) => { ctx.setState({ pfMedia: k }); ctx.update(); }, 'Media') : have.length ? so.pills(have, sel, () => {}, 'Media') : nothing}
+  return html`${have.length > 1 ? so.pills(have, sel, (k) => { ctx.setState({ pfMedia: k }); ctx.update(); }, 'News') : have.length ? so.pills(have, sel, () => {}, 'News') : nothing}
     <div class="stack">${sel === 'news' ? m.news.map((n) => so.newsCard(Object.assign({ href: `#article/${m.league}/${n.id}` }, n)))
       : m.videos.map((v) => so.mediaCard({ poster: v.poster, title: v.title, sub: v.dayText, href: clipHref(v) }))}</div>`;
 }
