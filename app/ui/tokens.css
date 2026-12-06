@@ -55,7 +55,6 @@
     --shadow-card: 0 1px 10px rgb(0 0 0 / .07);
     --shadow-seg: 0 1px 2px rgb(0 0 0 / .06);
     --shadow-knob: 0 3px 8px rgb(0 0 0 / .15), 0 1px 1px rgb(0 0 0 / .16);
-    --t-day: 8.5px;
 
     /* Sizes */
     --status: 0px;               /* status bar is the phone's own; kit pages draw none */
@@ -64,7 +63,7 @@
     --follow-w: 63px; --follow-h: 26px; --pill-h: 32px; --pill-list-w: 67px; --pill-list-h: 29px;
     --seg-h: 36px; --seg-in: 3px; --hide-h: 44px;
     --ico: 24px; --ico-s: 16px; --ico-xs: 12px; --ico-m: 20px; --ico-nav: 24px; --ico-bar: 26px;
-    --tap: 44px;
+    --tap: 44px; --hit-pad: 6px;
     --row-match: 60px; --row-head: 44px; --row-table: 45px; --row-list: 60px; --row-mini: 40px; --row-sheet: 50px;
     --row-fact: 64px;
     --logo-plate-pad: 14%;
@@ -100,10 +99,11 @@
 
     /* Fixed colours (both themes) */
     --accent-l: #1D5FE0; --accent-d: #5B93FF;
-    --win: #009A61; --loss: #E5383B; --draw: #8A8A8A; --on-chip: #FFFFFF;
+    --win: #007F50; --loss: #D0302F; --draw: #737373; --on-chip: #FFFFFF;   /* minor 11: white on each chip at 4.5:1 or more */
     --zone-top: #2AD570; --zone-mid: #0048A5; --zone-low: #F2464A;
     --white: #FFFFFF; --white-2: rgb(255 255 255 / .6); --white-3: rgb(255 255 255 / .8); --white-line: rgb(255 255 255 / .35);
     --chip-shade: rgb(0 0 0 / .24);
+    --pic-chip: rgb(0 0 0 / .6);     /* a duration on a picture: white figures stay legible on a light photo */
     --scrim: linear-gradient(rgb(0 0 0 / .35), rgb(0 0 0 / 0) 40%);
     --scrim-b: linear-gradient(rgb(0 0 0 / 0) 40%, rgb(0 0 0 / .6));
 
@@ -120,7 +120,7 @@
     --band-neutral: #FFFFFF;     /* match header */
     --ink: #262626;
     --ink2: #6B6B6B;
-    --ink3: #969696;
+    --ink3: #6E6E6E;             /* minor 11: secondary text at least 4.5:1 on every light surface (white, #F2F2F2 badges, #F5F5F5 ground) */
     --ink-soft: #555555;
     --line: #EDEDED;
     --row-hi: #EFEFEF;
@@ -133,12 +133,15 @@
     --badge-bg: #F2F2F2;
     --bar: #FAFAFA;
     --bar-line: #E3E3E3;
-    --bar-off: #999999;
+    --bar-off: #6E6E6E;
     --bar-on: var(--ink);
     --accent: var(--accent-l);
     --ul-band: var(--white);     /* underline on a band */
     --ul-white: var(--ink);      /* underline on white */
-    --live: #D4302B;
+    --live: #C62B26;             /* 4.5:1 or more on white and on grey badges ("Out") */
+    --loss-ink: var(--live);     /* a loss or an Out in words; --loss stays the chip colour */
+    --win-ink: #007A4D;
+    --badge-top: var(--accent-l);  /* the No. 1 value badge, white figures on it */
     --skel: #EDEDED;
     --selection: #C9D7F2;
     --check-off: #CCCCCC;
@@ -148,6 +151,7 @@
     --mark-neutral: #8B8D93;
     --ico-knock: var(--card);
     --toggle-off: #E9E9EA;
+    --tb-fade: rgb(0 0 0 / .1);
   }
 
   [data-theme="dark"] {
@@ -160,13 +164,13 @@
     --band-neutral: #1D1D1D;
     --ink: #FFFFFF;
     --ink2: #A8A8A8;
-    --ink3: #7A7A7A;
+    --ink3: #999999;
     --ink-soft: #DDDDDD;
     --line: #2C2C2C;
     --row-hi: #2A2A2A;
     --seg-track: #1D1D1D;
     --seg-on: #464646;
-    --seg-on-ink: var(--accent-d);
+    --seg-on-ink: #FFFFFF;           /* minor 11: the selected segment reads white on grey, as FotMob */
     --pill: #2A2A2A;
     --pill-line: #3A3A3A;
     --hide: #1D1D1D;
@@ -174,12 +178,15 @@
     --logo-plate: #CCCCCC;            /* minor 8: a dark mark in dark mode stands on this disc */
     --bar: #1D1D1D;
     --bar-line: #333333;
-    --bar-off: #7A7A7A;
-    --bar-on: var(--accent-d);
+    --bar-off: #999999;
+    --bar-on: #FFFFFF;               /* minor 12: FotMob's dark bar lights the selected tab white */
     --accent: var(--accent-d);
     --ul-band: var(--accent-d);
     --ul-white: var(--accent-d);
     --live: #FF5A52;
+    --loss-ink: #FF5A52;
+    --win-ink: #2FBF7F;
+    --badge-top: #2F6BE8;            /* minor 11: white figures on the dark No. 1 badge at 4.8:1 */
     --skel: #2A2A2A;
     --selection: #2E4470;
     --check-off: #555555;
@@ -190,6 +197,7 @@
     --zone-mid: #3D7BFF;
     --ico-knock: var(--card);
     --toggle-off: #39393D;
+    --tb-fade: rgb(255 255 255 / .14);
   }
 }
 

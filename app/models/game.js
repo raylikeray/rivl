@@ -185,8 +185,16 @@ function playsOf(g, h) {
     /* a block is the blocking team's play (ESPN files it under the shooter's team); ESPN's text tidied: "Avdija 's" and a
        sentence that starts in lower case ("shot clock turnover") */
     const blocked = /^.+?\s+blocks\s+/i.test(p.text || '');
-    const side = blocked && (p.side === 'home' || p.side === 'away') ? (p.side === 'home' ? 'away' : 'home') : p.side || null;
-    const text = p.text ? String(p.text).replace(/\s+'s\b/g, "'s").replace(/\s{2,}/g, ' ').trim().replace(/^[a-z]/, (c) => c.toUpperCase()) : null;
+    let side = blocked && (p.side === 'home' || p.side === 'away') ? (p.side === 'home' ? 'away' : 'home') : p.side || null;
+    let raw = p.text ? String(p.text) : null;
+    /* minor 5: a team play ESPN files with no team but tags in the text ("[Lakers] REF-INITIATED REVIEW") gets its team's mark */
+    const tagged = raw && /^\s*(?:\([\d:.]+\)\s*)?\[([^\]]+)\]\s*/.exec(raw);
+    if (tagged) {
+      const nm = tagged[1].toLowerCase(); const is = (t) => t && [t.short, t.name, t.abbr, t.displayName, t.location].some((x) => x && String(x).toLowerCase() === nm);
+      if (!side) side = is(h.away) ? 'away' : is(h.home) ? 'home' : null;
+      if (side) raw = raw.slice(tagged[0].length);
+    }
+    const text = raw ? raw.replace(/\s+'s\b/g, "'s").replace(/\s{2,}/g, ' ').trim().replace(/^[a-z]/, (c) => c.toUpperCase()) : null;
     per.get(k).plays.push({
       id: p.id, period: p.period, periodLabel: p.periodLabel || null, clock: p.clock || null, text,
       scoring: !!p.scoring, points: isNum(p.points) ? p.points : null, awayScore: p.awayScore, homeScore: p.homeScore,
@@ -227,6 +235,11 @@ function flowOf(g, h) {
     if (sgn !== 0) lastSign = sgn;
   }
   const marks = []; for (let p = 2; p <= maxPeriod; p++) { const t = p <= reg ? (p - 1) * len : reg * len + (p - reg - 1) * 5; marks.push({ x: Math.round((t / total) * 1000) / 1000, label: p <= reg ? (reg === 2 ? (p === 2 ? '2H' : '') : 'Q' + p) : (p - reg === 1 ? 'OT' : p - reg + 'OT') }); }
+  /* minor 10: when the play log is partial its biggest margin falls short; ESPN's own Largest lead (Team stats) is the
+     truth, so the flow card and Team stats never disagree */
+  const ll = (g.teamStats || []).find((x) => x && x.key === 'largestLead');
+  const llv = (x) => (x && isNum(+x.value) ? +x.value : null);
+  if (ll) { if (llv(ll.away) != null) maxA = Math.max(maxA, llv(ll.away)); if (llv(ll.home) != null) maxH = Math.max(maxH, llv(ll.home)); }
   const wcs = g.winChance && Array.isArray(g.winChance.series) && g.winChance.series.length > 1 ? g.winChance.series.filter(isNum) : null;
   return {
     available: pts.length > 1, points: pts, totalMinutes: total, periodMarks: marks,

@@ -42,14 +42,18 @@ export function h2h({ away, home, awayWins, homeWins, games = [], upcoming = [],
   </section>`;
 }
 
+/* minor 16: the two teams of a meeting are always the same two, so their short names ("Lakers", "Duke") say it; Men or
+   Women would only repeat the page */
+const h2Name = (t) => (t && !t.tbd ? t.short || rowName(t) : rowName(t));
+
 function meeting(g) {
   const scored = g.awayScore != null && g.homeScore != null;
   return html`<a class=${'h2-g' + (g.current ? ' is-cur' : '')} href=${g.href}>
     <span class="h2-d"><span class=${g.live ? 'h2-live' : ''}>${g.live ? html`<span class="live-dot" aria-hidden="true"></span>${g.statusText || 'Live'}` : g.dayText}${g.current ? ', this game' : ''}</span>${g.tag ? html`<span class="h2-tag">${g.tag}</span>` : nothing}</span>
     <span class="h2-row">
-      <span class=${'h2-t h2-t--a' + (g.winner === 'home' ? ' is-lost' : '')}>${rowName(g.away)}</span>${logo(g.away, 'row')}
+      <span class=${'h2-t h2-t--a' + (g.winner === 'home' ? ' is-lost' : '')}>${h2Name(g.away)}</span>${logo(g.away, 'row')}
       <span class=${'h2-s' + (g.live ? ' is-live' : '')}>${scored ? `${g.awayScore} - ${g.homeScore}` : g.timeText || '-'}</span>
-      ${logo(g.home, 'row')}<span class=${'h2-t' + (g.winner === 'away' ? ' is-lost' : '')}>${rowName(g.home)}</span>
+      ${logo(g.home, 'row')}<span class=${'h2-t' + (g.winner === 'away' ? ' is-lost' : '')}>${h2Name(g.home)}</span>
     </span></a>`;
 }
 

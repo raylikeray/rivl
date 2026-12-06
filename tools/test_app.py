@@ -1096,12 +1096,15 @@ def game_page(browser):
                 sh = page.evaluate("""(() => { const k = [...document.querySelectorAll('[data-child] .shc-key .w-semi')].map(e => +e.textContent);
                   const z = [...document.querySelectorAll('[data-child] .zone')].map(e => [e.firstElementChild.textContent.trim(), e.querySelector('.zone-n').textContent.trim()]);
                   const zn = document.querySelector('[data-child] .zone-n'); const body = getComputedStyle(document.body).fontFamily;
-                  return { made: k[0], missed: k[1], zones: z, font: getComputedStyle(zn).fontFamily === body, tnum: getComputedStyle(zn).fontVariantNumeric,
+                  const nt = document.querySelector('[data-child] .zone-note .zone-n'); if (nt) z.push(['No location', nt.textContent.trim()]);
+                  const wraps = [...document.querySelectorAll('[data-child] .zone-p')].filter(e => e.getClientRects().length > 1 || e.getBoundingClientRect().height > parseFloat(getComputedStyle(e).lineHeight) * 1.5).length;
+                  return { made: k[0], missed: k[1], zones: z, wraps, noRow: [...document.querySelectorAll('[data-child] .zone')].every(e => !/No location/.test(e.textContent)), font: getComputedStyle(zn).fontFamily === body, tnum: getComputedStyle(zn).fontVariantNumeric,
                     hoop: !!document.querySelector('[data-child] .shc-rim') && !!document.querySelector('[data-child] .shc-board') }; })()""")
                 m, a = [int(x) for x in bx['fg'].split('-')]
                 check(sh['made'] == m and sh['made'] + sh['missed'] == a, '%s Shots side %d: key %s-%s agrees with box FG %s' % (t, side, sh['made'], sh['made'] + sh['missed'], bx['fg']))
                 zs = [tuple(int(x) for x in z[1].split('-')) for z in sh['zones']]
                 check(sum(z[0] for z in zs) == m and sum(z[1] for z in zs) == a, '%s Shots side %d: zones add up to FG %s (%s)' % (t, side, bx['fg'], sh['zones']))
+                check(sh['wraps'] == 0 and sh['noRow'], '%s M4 Shots side %d: zone percents on one line, no-location as a note, not a row' % (t, side))
                 three = dict(sh['zones']).get('Three-pointers')
                 check(three == bx['tp'], '%s Shots side %d: Three-pointers %s is box 3PT %s' % (t, side, three, bx['tp']))
                 rim = dict(sh['zones']).get('At the rim', '0-0')
@@ -1146,6 +1149,379 @@ def game_page(browser):
             ctx.close()
 
 
+# ---------- round 2: shell (overlays and Back, scroll, paint cost, contrast, sizes) ----------
+OVL = "(() => ({ hash: location.hash, page: document.documentElement.dataset.page, open: document.querySelectorAll('.ov, .ly').length, ov: (history.state || {}).ov || null, lyOn: document.documentElement.classList.contains('ly-on') }))()"
+
+
+def overlays_back(browser):
+    """B1: every overlay owns a history entry. Back closes it and nothing else (same page, same address); a second Back
+    leaves the page; closing in the page (Done, X) pops the entry; a link inside an overlay closes it and Back from the
+    new page lands on the page under it; Forward over a closed overlay's entry stays on the page."""
+    tag = '[overlays]'
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE + '#today')
+    settle(page)
+    go(page, '#news')
+    sheet = '[data-tab=news] [aria-label="Filter For you"]'
+    # the filter sheet: Back
+    page.click(sheet)
+    page.wait_for_selector('.ov .sheet')
+    page.go_back()
+    page.wait_for_timeout(450)
+    s = page.evaluate(OVL)
+    check(s['open'] == 0 and s['hash'] == '#news' and s['page'] == 'news', tag + ' Back closes the filter sheet and stays on News: %r' % s)
+    page.go_back()
+    settle(page)
+    check(page.evaluate(OVL)['hash'] == '#today', tag + ' the next Back leaves News')
+    page.go_forward()
+    settle(page)
+    # Done pops the entry: the next Back leaves the page
+    page.click(sheet)
+    page.wait_for_selector('.ov .sheet')
+    page.click('.ov .sheet-done')
+    page.wait_for_timeout(450)
+    check(page.evaluate(OVL)['ov'] is None, tag + ' Done closes the sheet and pops its entry')
+    page.go_forward()
+    page.wait_for_timeout(450)
+    s = page.evaluate(OVL)
+    check(s['open'] == 0 and s['hash'] == '#news' and s['ov'] is None, tag + ' Forward over a closed sheet stays on News: %r' % s)
+    page.go_back()
+    settle(page)
+    check(page.evaluate(OVL)['hash'] == '#today', tag + ' after Done, Back leaves News')
+    # a link in the sheet: the sheet closes, Back from the new page returns to News with no sheet
+    go(page, '#news')
+    page.click(sheet)
+    page.wait_for_selector('.ov .sheet')
+    page.click('.ov .sheet-note a')
+    settle(page)
+    page.wait_for_timeout(300)
+    s = page.evaluate(OVL)
+    check(s['open'] == 0 and s['page'] == 'settings', tag + ' a link in the sheet closes it and opens the page: %r' % s)
+    page.go_back()
+    settle(page)
+    s = page.evaluate(OVL)
+    check(s['open'] == 0 and s['hash'] == '#news', tag + ' Back from that page lands on News, sheet closed: %r' % s)
+    # the story viewer from the Games circles: Back, X, Go to game
+    go(page, '#today')
+    circle = page.locator('[data-tab=today] [aria-label=Stories] > *').first
+    circle.click()
+    page.wait_for_selector('.ly .sv')
+    page.go_back()
+    page.wait_for_timeout(300)
+    s = page.evaluate(OVL)
+    check(s['open'] == 0 and not s['lyOn'] and s['hash'] == '#today', tag + ' Back closes the story viewer and stays on Games: %r' % s)
+    check(page.evaluate("[...document.querySelectorAll('video')].every(v => v.paused)"), tag + ' no clip plays after Back')
+    circle.click()
+    page.wait_for_selector('.ly .sv')
+    page.click('.ly .sv-x')
+    page.wait_for_timeout(300)
+    s = page.evaluate(OVL)
+    check(s['open'] == 0 and s['ov'] is None, tag + ' X closes the story viewer and pops its entry: %r' % s)
+    circle.click()
+    page.wait_for_selector('.ly .sv')
+    if page.locator('.ly .wv-game').count():
+        page.click('.ly .wv-game')
+        settle(page)
+        s = page.evaluate(OVL)
+        check(s['open'] == 0 and s['page'] == 'game', tag + ' Go to game closes the viewer and opens the game: %r' % s)
+        page.go_back()
+        settle(page)
+        s = page.evaluate(OVL)
+        check(s['open'] == 0 and s['hash'] == '#today', tag + ' Back from that game lands on Games: %r' % s)
+    # the story viewer from an article's highlight
+    page.goto(BASE + '#article/nba/12345')
+    settle(page)
+    hl = page.locator('[data-child] button.ce').first
+    if hl.count():
+        hl.click()
+        page.wait_for_selector('.ly .sv')
+        page.go_back()
+        page.wait_for_timeout(300)
+        s = page.evaluate(OVL)
+        check(s['open'] == 0 and s['page'] == 'article', tag + ' Back closes the article highlight and stays on the article: %r' % s)
+    # a route change by any other path closes every overlay (none outlives its page)
+    go(page, '#today')
+    circle = page.locator('[data-tab=today] [aria-label=Stories] > *').first
+    circle.click()
+    page.wait_for_selector('.ly .sv')
+    page.evaluate("location.hash = '#stats'")
+    settle(page)
+    check(page.evaluate(OVL)['open'] == 0, tag + ' a route change closes the story viewer')
+    errors_clear(log, tag)
+    ctx.close()
+
+
+def back_keeps_place(browser):
+    """M10: Back lands exactly where you were: after a full list (See all) opened from Leaders, after a child page, and
+    after a game opened from a scrolled Games list."""
+    for motion in ['no-preference', 'reduce']:
+        tag = '[back place %s]' % motion
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, reduced_motion=motion)
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE + '#stats/nba')
+        settle(page)
+        page.wait_for_timeout(600)
+        page.evaluate('scrollTo(0, 1200)')
+        page.wait_for_timeout(150)
+        y0 = page.evaluate('scrollY')
+        page.evaluate("""(() => { const l = [...document.querySelectorAll('[data-tab=stats] a[href^="#stats/nba/"]')]; let best = l[0], bd = 1e9;
+          l.forEach((a) => { const d = Math.abs(a.getBoundingClientRect().top - 400); if (d < bd) { bd = d; best = a; } }); best.click(); })()""")
+        settle(page)
+        check(page.evaluate('scrollY') == 0 and '/nba/' in page.evaluate('location.hash'), tag + ' See all opens at the top of the full list')
+        page.evaluate('scrollTo(0, 300)')
+        page.go_back()
+        settle(page)
+        check(y0 > 1000 and abs(page.evaluate('scrollY') - y0) <= 2, tag + ' Back from See all lands where Leaders was (%d, now %d)' % (y0, page.evaluate('scrollY')))
+        page.evaluate('scrollTo(0, 900)')
+        page.wait_for_timeout(150)
+        y1 = page.evaluate('scrollY')
+        page.evaluate("""(() => [...document.querySelectorAll('[data-tab=stats] a[href^="#player"]')].find((a) => { const r = a.getBoundingClientRect(); return r.top > 100 && r.bottom < 800; }).click())()""")
+        settle(page)
+        page.evaluate('scrollTo(0, 400)')
+        page.go_back()
+        settle(page)
+        check(abs(page.evaluate('scrollY') - y1) <= 2, tag + ' Back from a player page lands where Leaders was (%d, now %d)' % (y1, page.evaluate('scrollY')))
+        go(page, '#today')
+        page.evaluate('scrollTo(0, 700)')
+        page.wait_for_timeout(150)
+        y2 = page.evaluate('scrollY')
+        page.evaluate("""(() => [...document.querySelectorAll('[data-tab=today] a[href^="#game"]')].find((a) => { const r = a.getBoundingClientRect(); return r.top > 100 && r.bottom < 800; }).click())()""")
+        settle(page)
+        page.go_back()
+        settle(page)
+        check(abs(page.evaluate('scrollY') - y2) <= 2, tag + ' Back from a game lands where Games was (%d, now %d)' % (y2, page.evaluate('scrollY')))
+        errors_clear(log, tag)
+        ctx.close()
+
+
+BUSY_INIT = """(() => { const t = setInterval(() => { try { const d = window.RVFIX && RVFIX.vm && RVFIX.vm.today && RVFIX.vm.today.default; if (!d) return; clearInterval(t);
+  for (const l of d.leagues) { if (!/ncaa/.test(JSON.stringify(l.key || l.league || l.id || ''))) continue; const g = l.games || []; if (!g.length) continue;
+    const base = g.slice(); for (let i = 0; i < 120; i++) { const c = JSON.parse(JSON.stringify(base[i % base.length])); c.id = String(c.id) + 'x' + i; if (c.href) c.href = c.href + 'x' + i; g.push(c); } }
+} catch (e) { window.__busyErr = String(e); } }, 5); })()"""
+
+
+def busy_night(browser):
+    """M7: a busy night (250 college rows) stays cheap to paint: rows off screen skip layout and paint
+    (content-visibility), a card with competitions is one card per competition, no animation runs in the lists, a long
+    single card has no shadow. Frame times at 4x CPU slowdown are printed with -v (p95 target under 20 ms)."""
+    tag = '[busy night]'
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=3, is_mobile=True, has_touch=True)
+    ctx.add_init_script(BUSY_INIT)
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE + '#today')
+    settle(page)
+    page.wait_for_timeout(800)
+    s = page.evaluate("""(() => { const rows = document.querySelectorAll('[data-tab=today] .mr');
+      const big = [...document.querySelectorAll('[data-tab=today] .card')].map(c => c.getBoundingClientRect().height);
+      return { rows: rows.length, cv: getComputedStyle(rows[0]).contentVisibility, split: document.querySelectorAll('[data-tab=today] .lc--split > .lc-c').length,
+        tallest: Math.max(...big), anims: document.getAnimations().filter(a => a.playState === 'running').length,
+        longShadow: [...document.querySelectorAll('[data-tab=today] .card.lc.is-long')].map(c => getComputedStyle(c).boxShadow) }; })()""")
+    check(s['rows'] >= 250, tag + ' 250 or more rows (%d)' % s['rows'])
+    check(s['cv'] == 'auto', tag + ' match rows skip layout and paint off screen')
+    check(s['split'] >= 2, tag + ' a card with competitions is split into one card per competition (%d)' % s['split'])
+    check(s['anims'] == 0, tag + ' no animation runs on Games (%d)' % s['anims'])
+    check(all(x == 'none' for x in s['longShadow']), tag + ' a long single card has no shadow')
+    cdp = ctx.new_cdp_session(page)
+    cdp.send('Emulation.setCPUThrottlingRate', {'rate': 4})
+    page.evaluate("scrollTo(0, 300)")
+    page.evaluate("""() => { window.__f = []; let last = performance.now(); window.__run = true; const loop = (t) => { window.__f.push(t - last); last = t; if (window.__run) requestAnimationFrame(loop); }; requestAnimationFrame(loop); }""")
+    cdp.send('Input.synthesizeScrollGesture', {'x': 195, 'y': 500, 'yDistance': -6000, 'speed': 2500, 'gestureSourceType': 'touch'})
+    page.wait_for_timeout(300)
+    cdp.send('Input.synthesizeScrollGesture', {'x': 195, 'y': 300, 'yDistance': 6000, 'speed': 2500, 'gestureSourceType': 'touch'})
+    f = page.evaluate("() => { window.__run = false; const f = window.__f.slice(2).sort((a, b) => a - b); return { n: f.length, p95: f[Math.floor(f.length * .95)], max: f[f.length - 1] }; }")
+    if VERBOSE:
+        print('info %s 4x CPU scroll: %d frames, p95 %.1f ms, max %.1f ms' % (tag, f['n'], f['p95'], f['max']))
+    cdp.send('Emulation.setCPUThrottlingRate', {'rate': 1})
+    errors_clear(log, tag)
+    ctx.close()
+
+
+CONTRAST = r"""(() => {
+  const lum = (c) => { const m = c.match(/[\d.]+/g); if (!m) return null; const [r,g,b,a] = m.map(Number); const f = (v) => { v/=255; return v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4; }; return { L: .2126*f(r)+.7152*f(g)+.0722*f(b), a: a === undefined ? 1 : a }; };
+  const bgOf = (el) => { for (let e = el; e; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.backgroundImage !== 'none' && !/gradient/.test(cs.backgroundImage)) return null; const b = lum(cs.backgroundColor); if (b && b.a > .9) return { L: b.L, el: e }; } return { L: lum(getComputedStyle(document.body).backgroundColor).L }; };
+  const out = new Map(); const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
+  while ((n = tw.nextNode())) { const t = n.nodeValue.trim(); if (!t) continue; const el = n.parentElement; if (!el || el.closest('[hidden],.tc,[style*="--team"],.wv,.ly,svg,.vh,.sr-only,.hl-d,.ce-d')) continue;
+    const r = el.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight) continue; const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity < .9) continue;
+    const fg = lum(cs.color); if (!fg || fg.a < .9) continue; const bg = bgOf(el); if (!bg) continue;
+    const c = (Math.max(fg.L, bg.L) + .05) / (Math.min(fg.L, bg.L) + .05); const big = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.6 && +cs.fontWeight >= 700);
+    if (c < (big ? 3 : 4.5)) { const k = (el.className && el.className.baseVal === undefined ? el.className : el.tagName) + ' ' + cs.color; if (!out.has(k)) out.set(k, t.slice(0, 24) + ' ' + c.toFixed(2)); } }
+  return [...out.entries()];
+})()"""
+
+
+def contrast(browser):
+    """Minor 11 and 12: every visible word on the main screens reads at 4.5:1 or more (3:1 for large text) in light and
+    dark (text on team colour and on pictures is the colour rule's and is left out); the dark bottom bar lights the
+    selected tab white."""
+    for dark in [False, True]:
+        tag = '[contrast %s]' % ('dark' if dark else 'light')
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, color_scheme='dark' if dark else 'light', reduced_motion='reduce')
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE + '#today')
+        settle(page)
+        for h in ['#today', '#news', '#stats', '#stats/nba', '#standings', '#search', '#settings', '#game/nba/401909952', '#game/nba/401909952/box', '#game/nba/401910203', '#team/nba/13', '#player/nba/3945274']:
+            go(page, h)
+            for y in [0, 900]:
+                page.evaluate('scrollTo(0, %d)' % y)
+                page.wait_for_timeout(120)
+                low = page.evaluate(CONTRAST)
+                check(not low, '%s %s at %d: no text under 4.5:1 %s' % (tag, h, y, low))
+        if dark:
+            c = page.evaluate("getComputedStyle(document.querySelector('#tabbar [aria-current=page]')).color")
+            check(c == 'rgb(255, 255, 255)', tag + ' minor 12: the selected tab is white (%s)' % c)
+        errors_clear(log, tag)
+        ctx.close()
+
+
+def safe_area(browser):
+    """Minor 21: in full-screen mode (a 59 px status bar) nothing tappable or titled sits under the status bar: the Games
+    top bar, the News, Stats, Search and Settings titles, the match header, bands, the article and Unrivaled."""
+    tag = '[safe area]'
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+    log = []
+    page = new_page(ctx, log)
+    cdp = ctx.new_cdp_session(page)
+    try:
+        cdp.send('Emulation.setSafeAreaInsetsOverride', {'insets': {'top': 59, 'bottom': 34, 'left': 0, 'right': 0}})
+    except Exception as e:   # an older Chrome cannot emulate the status bar
+        print('skip %s %s' % (tag, e))
+        ctx.close()
+        return
+    page.goto(BASE + '#today')
+    settle(page)
+    for h in ['#today', '#news', '#stats', '#search', '#settings', '#game/nba/401909952', '#team/nba/13', '#player/nba/3945274', '#article/nba/12345', '#unr']:
+        go(page, h)
+        top = page.evaluate("""(() => { const sec = [...document.querySelectorAll('#main > section')].find(s => !s.hidden); let top = 1e9, who = '';
+          for (const e of sec.querySelectorAll('a, button, h1, .gb-mark, .tab')) { const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
+            const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || +cs.opacity === 0) continue; if (r.top < top) { top = r.top; who = String(e.className || e.tagName); } }
+          return [Math.round(top), who.slice(0, 30)]; })()""")
+        check(top[0] >= 59, '%s %s: the top bar clears the status bar (%s)' % (tag, h, top))
+    errors_clear(log, tag)
+    ctx.close()
+
+
+SMALL = r"""(() => { const out = new Map(); const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
+  while ((n = tw.nextNode())) { const t = n.nodeValue.trim(); if (!t) continue; const el = n.parentElement; if (!el || el.closest('[hidden],.vh')) continue;
+    const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
+    let fs = parseFloat(getComputedStyle(el).fontSize); const svg = el.closest('svg'); if (svg) { const vb = svg.viewBox && svg.viewBox.baseVal; if (vb && vb.width) fs = fs * svg.getBoundingClientRect().width / vb.width; }
+    if (fs < 10.95) { const k = (typeof el.className === 'string' ? el.className : el.tagName) + ' ' + fs.toFixed(1); if (!out.has(k)) out.set(k, t.slice(0, 20)); } }
+  return [...out.entries()]; })()"""
+
+
+def small_text(browser):
+    """Minor 18: no word or figure under 11 px on any screen at 360 wide, text inside icons measured at its drawn size
+    (the calendar icon's day number was 8.5 px and is gone)."""
+    tag = '[small text]'
+    ctx = browser.new_context(viewport={'width': 360, 'height': 780}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE + '#today')
+    settle(page)
+    for h in ['#today', '#news', '#news/injuries', '#stats', '#stats/nba', '#standings', '#search', '#settings', '#watch', '#game/nba/401909952', '#game/nba/401909952/box',
+              '#game/nba/401909952/plays', '#game/nba/401909952/shots', '#game/nba/401909952/stats', '#game/nba/401909952/meetings', '#game/nba/401910203',
+              '#team/nba/13', '#team/nba/13/games', '#player/nba/3945274', '#player/nba/3945274/gamelog', '#article/nba/12345', '#unr', '#recruit/girls/2028/sydney-douglas']:
+        go(page, h)
+        small = page.evaluate(SMALL)
+        check(not small, '%s %s: nothing under 11 px %s' % (tag, h, small))
+    errors_clear(log, tag)
+    ctx.close()
+
+
+def unrivaled_header(browser):
+    """Minor 19: an Unrivaled game opens on the same match header as every game (logos, names, the centre column), its
+    names lead to the club pages."""
+    tag = '[unrivaled header]'
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE + '#unr')
+    settle(page)
+    page.wait_for_selector('[data-child] a[href^="#unr/game/"]')
+    go(page, page.get_attribute('[data-child] a[href^="#unr/game/"]', 'href'))
+    s = page.evaluate("""(() => ({ mh: document.querySelectorAll('[data-child] .mh-top, [data-child] .mh-row').length, teams: [...document.querySelectorAll('[data-child] .mh-team')].map(a => a.getAttribute('href')),
+      mid: !!document.querySelector('[data-child] .mh-mid .mh-score') }))()""")
+    check(s['mh'] == 2 and s['mid'], tag + ' the match header: %r' % s)
+    check(len(s['teams']) == 2 and all(h and h.startswith('#unr/club/') for h in s['teams']), tag + ' the names lead to the club pages: %r' % s['teams'])
+    errors_clear(log, tag)
+    ctx.close()
+
+
+def game_minors(browser):
+    """Minors 5, 6, 7, 10, 16 on the game page: a play tagged "[Lakers]" carries the Lakers' mark; the box score shows a
+    soft right edge while it can scroll; Team stats puts each logo over its own column; Game flow's largest lead agrees
+    with Team stats; head to head rows use short names on one line at 360."""
+    tag = '[game minors]'
+    ctx = browser.new_context(viewport={'width': 360, 'height': 780}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE + '#game/nba/401909952/plays')
+    settle(page)
+    s = page.evaluate("""(() => { const r = [...document.querySelectorAll('[data-child] .pl')].filter(x => /REF-INITIATED REVIEW/.test(x.textContent));
+      return { n: r.length, marked: r.filter(x => x.querySelector('.logo img')).length, tag: r.filter(x => /\\[/.test(x.textContent)).length }; })()""")
+    check(s['n'] > 0 and s['marked'] == s['n'] and s['tag'] == 0, tag + ' minor 5: a play tagged with its team carries the mark, the tag dropped: %r' % s)
+    go(page, '#game/nba/401909952/box')
+    bg = page.evaluate("getComputedStyle(document.querySelector('[data-child] .tb .tbl-s')).backgroundImage")
+    sc = page.evaluate("(() => { const e = document.querySelector('[data-child] .tb .tbl-s'); return e.scrollWidth > e.clientWidth; })()")
+    check(sc and bg.count('gradient') == 2, tag + ' minor 6: the wide box score shows its scroll edge (%s)' % bg[:60])
+    go(page, '#game/nba/401909952/stats')
+    s = page.evaluate("""(() => { const h = document.querySelector('[data-child] .ts-hd'); const l = h.querySelectorAll('.logo'); const v = document.querySelector('[data-child] .srow');
+      const a = v.querySelector('.srow-v--away').getBoundingClientRect(), b = v.querySelector('.srow-v--home').getBoundingClientRect(), la = l[0].getBoundingClientRect(), lb = l[1].getBoundingClientRect();
+      const lead = [...document.querySelectorAll('[data-child] .srow')].find(r => /Largest lead/.test(r.textContent));
+      return { logos: l.length, left: Math.abs(la.left - a.left) < 24, right: Math.abs(lb.right - b.right) < 24, lead: lead ? [lead.querySelector('.srow-v--away').textContent, lead.querySelector('.srow-v--home').textContent] : null }; })()""")
+    check(s['logos'] == 2 and s['left'] and s['right'], tag + ' minor 7: each logo sits over its own column: %r' % s)
+    if s['lead']:
+        go(page, '#game/nba/401909952')
+        fl = page.evaluate("[...document.querySelectorAll('[data-child] .gf-lead b')].map(b => b.textContent)")
+        check(fl == s['lead'], tag + ' minor 10: Game flow largest lead %s is Team stats %s' % (fl, s['lead']))
+    go(page, '#game/nba/401909952/meetings')
+    s = page.evaluate("""(() => [...document.querySelectorAll('[data-child] .h2-t')].map(e => [e.textContent.trim(), e.getBoundingClientRect().height > parseFloat(getComputedStyle(e).lineHeight) * 1.5]))()""")
+    check(s and not any(w for _, w in s) and not any((' Men' in n or ' Women' in n) for n, _ in s), tag + ' minor 16: head to head names short, one line: %r' % s[:4])
+    errors_clear(log, tag)
+    ctx.close()
+
+
+HIT = r"""(() => { const out = []; const sel = '.pill, .seg-i, .seg-menu, .fb, .sheet-done, .wt-pill, .wt-tab, .lc-sh, a.lr, .ib, .tab, .hide-p, a.mr, .mh-team';
+  for (const el of document.querySelectorAll(sel)) { const r = el.getBoundingClientRect(); if (!r.width || !r.height || r.top < 60 || r.bottom > innerHeight - 60 || r.left < 0 || r.right > innerWidth) continue;
+    if (el.closest('[hidden]')) continue; const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const hit = (y) => { const e = document.elementFromPoint(cx, y); return !!e && (e === el || el.contains(e)); };
+    let up = 0, dn = 0; while (up < 30 && hit(cy - up - 1)) up++; while (dn < 30 && hit(cy + dn + 1)) dn++;
+    const h = up + dn + 1; if (h < 43.5) out.push((typeof el.className === 'string' ? el.className : el.tagName).slice(0, 30) + ' ' + Math.round(h) + ' "' + (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 16) + '"'); }
+  return [...new Set(out)].slice(0, 12); })()"""
+
+
+def tap_targets(browser):
+    """M9: every pill, segment, Follow button, conference header, list row, icon button, tab and match row takes a tap
+    over at least 44 px of height (measured by what the finger lands on, so an invisible extension counts), at 360 and
+    390, the filter sheet's Done included."""
+    for w, hgt in [(360, 780), (390, 844)]:
+        tag = '[tap targets %d]' % w
+        ctx = browser.new_context(viewport={'width': w, 'height': hgt}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE + '#today')
+        settle(page)
+        for h in ['#today', '#news', '#stats', '#standings', '#search', '#game/nba/401909952', '#game/nba/401909952/plays', '#team/nba/13', '#player/nba/3945274', '#watch']:
+            go(page, h)
+            small = page.evaluate(HIT)
+            check(not small, '%s %s: hit areas 44 px or more %s' % (tag, h, small))
+        go(page, '#news')
+        page.click('[data-tab=news] [aria-label="Filter For you"]')
+        page.wait_for_selector('.ov .sheet')
+        page.wait_for_timeout(300)
+        d = page.evaluate("""(() => { const el = document.querySelector('.ov .sheet-done'); const r = el.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+          const hit = (y) => { const e = document.elementFromPoint(cx, y); return !!e && (e === el || el.contains(e)); }; let up = 0, dn = 0;
+          while (up < 30 && hit(cy - up - 1)) up++; while (dn < 30 && hit(cy + dn + 1)) dn++; return up + dn + 1; })()""")
+        check(d >= 43.5, '%s the filter sheet Done takes a tap over %d px' % (tag, d))
+        page.keyboard.press('Escape')
+        errors_clear(log, tag)
+        ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -1168,6 +1544,15 @@ def main():
         bottom_bar(b)
         bar_ownership(b)
         game_page(b)
+        overlays_back(b)
+        back_keeps_place(b)
+        busy_night(b)
+        contrast(b)
+        safe_area(b)
+        small_text(b)
+        unrivaled_header(b)
+        game_minors(b)
+        tap_targets(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

@@ -35,7 +35,6 @@
 /* ---------- glyphs and icon buttons ---------- */
 .gly--s { width: var(--ico-s); height: var(--ico-s); }
 .gly--line { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.gly-day { fill: currentColor; stroke: none; font-size: var(--t-day); font-weight: var(--w-bold); font-family: var(--font-text); }
 .ib { display: inline-grid; place-items: center; width: var(--tap); height: var(--tap); flex: none; color: inherit; border-radius: var(--r-round); }
 .ib:active { opacity: var(--press); }
 
@@ -51,7 +50,9 @@
 .gb { display: flex; align-items: center; height: var(--nav-h); padding: var(--s0) var(--s1) var(--s0) var(--pad); background: var(--card); }
 .gb-mark { font-size: var(--t-band); font-weight: var(--w-heavy); letter-spacing: var(--track-0); font-style: italic; }
 
-.ph { background: var(--card); padding-bottom: var(--s1); }
+.ph { background: var(--card); padding-top: env(safe-area-inset-top); padding-bottom: var(--s1); }
+/* minor 21: every top bar clears the status bar in full-screen mode (bands and the match header pad themselves) */
+.mh > .nav:first-child, .art-miss > .nav:first-child { margin-top: env(safe-area-inset-top); }
 .ph-top { display: flex; height: var(--nav-h); padding: var(--s0) var(--s1); }
 .ph-title { padding: var(--s0) var(--pad); font-size: var(--t-large); line-height: var(--lh-large); font-weight: var(--w-bold); letter-spacing: var(--track-large); }
 
@@ -176,7 +177,15 @@
 .lc-chev { color: var(--ink3); }
 /* FotMob's competitions inside a busy college card: Top 25, then conferences, each opening and closing */
 .lc-sec + .lc-sec { box-shadow: inset 0 var(--hair) var(--line); }
-.lc-sh { display: flex; align-items: center; gap: var(--s2); width: var(--full); min-height: var(--row-mini); padding: var(--s1) var(--pad); text-align: left; }
+/* M7: busy nights stay cheap to paint. A split card (one per competition) is a column of cards; the competition row
+   heads its own card. Rows off screen skip layout and paint (content-visibility) and keep their place by size; a long
+   single card drops the shadow, which would otherwise be painted around thousands of pixels. */
+.lc--split { display: flex; flex-direction: column; gap: var(--gap); }
+.lc--split > .lc-c { margin: var(--s0) var(--margin); }
+.lc--split > .lc-c + .lc-c > .lc-sec > .lc-sh { min-height: var(--row-head); background: var(--card-head); }
+.card.lc.is-long { box-shadow: none; }
+.mr { content-visibility: auto; contain-intrinsic-size: auto var(--row-match); }
+.lc-sh { display: flex; align-items: center; gap: var(--s2); width: var(--full); min-height: var(--tap); padding: var(--s1) var(--pad); text-align: left; }
 .lc-st { flex: 1; min-width: 0; font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-semi); color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lc-sn { flex: none; font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink3); }
 .lc-sh + .mr { box-shadow: inset 0 var(--hair) var(--line); }
@@ -209,7 +218,10 @@ a.mr:active { background: var(--row-hi); }
 .lm--text { background: var(--ink); color: var(--card); font-size: var(--t-xxs); font-weight: var(--w-heavy); }
 
 .live { display: inline-flex; align-items: center; gap: var(--s1); color: var(--live); font-size: var(--t-xs); font-weight: var(--w-semi); }
-.live-dot { width: var(--live-dot); height: var(--live-dot); border-radius: var(--r-round); background: var(--live); flex: none; animation: pulse var(--d-pulse) ease-in-out infinite; }
+.live-dot { width: var(--live-dot); height: var(--live-dot); border-radius: var(--r-round); background: var(--live); flex: none; }
+/* M7: only the match header's dot breathes. A running animation anywhere in a long list makes the browser repaint and
+   re-layer the whole page on every scroll frame (p95 66 ms at 4x CPU slowdown on a busy night); FotMob's lists are still */
+.mh-st .live-dot { animation: pulse var(--d-pulse) ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
 
 /* ---------- form chips ---------- */
@@ -270,6 +282,10 @@ a.mr:active { background: var(--row-hi); }
 /* B2 (Dec 5 audit): a sticky name column (z-index 1) and the Top players block's raised text escaped into the page's
    stacking order and painted over the bottom bar. Each component keeps its own layers. */
 .tbl, .tbl-s, .tp-b, .band { isolation: isolate; }
+/* minor 6: a box score wider than the screen shows a soft edge on the right until it is scrolled to its end (the
+   cover rides with the content, the shade stays at the edge) */
+.tb .tbl-s { background: linear-gradient(var(--card), var(--card)) right center / var(--s5) var(--full) no-repeat local,
+  linear-gradient(to left, var(--tb-fade), transparent) right center / var(--s5) var(--full) no-repeat scroll; }
 .tb .tb-name { position: sticky; left: var(--s0); z-index: 1; text-align: left; padding-left: var(--pad); background: var(--card); font-weight: var(--w-reg); }
 .tb .tb-h .tb-name { font-weight: var(--w-semi); font-size: var(--t-sm); }
 .tb .tb-sub { margin-left: var(--s2); font-size: var(--t-xs); color: var(--ink3); }
@@ -279,14 +295,14 @@ a.mr:active { background: var(--row-hi); }
 .tb td:last-child, .tb th:last-child { padding-right: var(--pad); }
 
 /* ---------- list rows ---------- */
-.lr { display: flex; align-items: center; gap: var(--s3); min-height: var(--row-mini); padding: var(--s2) var(--pad); }
+.lr { display: flex; align-items: center; gap: var(--s3); min-height: var(--tap); padding: var(--s2) var(--pad); }
 .lr + .lr { box-shadow: inset var(--pad) var(--hair) var(--card), inset 0 var(--hair) var(--line); }
 .lr-rank { width: var(--s4); text-align: center; font-size: var(--t-sm); color: var(--ink2); }
 .lr-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .lr-title { font-size: var(--t-tab); line-height: var(--lh-tab); }
 .lr-sub { font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink3); }
 .lr-trail { font-size: var(--t-tab); font-weight: var(--w-semi); font-variant-numeric: tabular-nums; }
-.lr:first-child .lr-trail.is-top, .lr-trail.is-top { display: inline-grid; place-items: center; min-width: var(--badge); height: var(--badge); padding: var(--s0) var(--s2); border-radius: var(--r-round); background: var(--accent); color: var(--on-chip); }
+.lr:first-child .lr-trail.is-top, .lr-trail.is-top { display: inline-grid; place-items: center; min-width: var(--badge); height: var(--badge); padding: var(--s0) var(--s2); border-radius: var(--r-round); background: var(--badge-top); color: var(--on-chip); }
 
 .frs { display: flex; flex-direction: column; gap: var(--gap); padding: var(--s0) var(--margin-list); }
 .fr { display: flex; align-items: center; gap: var(--s3); min-height: var(--row-list); padding: var(--s0) var(--s3) var(--s0) var(--pad); background: var(--card); border-radius: var(--r-card); }
@@ -302,7 +318,7 @@ a.mr:active { background: var(--row-hi); }
 .sc { display: grid; grid-template-columns: repeat(3, 1fr); padding: var(--s1) var(--s2) var(--s4); }
 .sc-i { display: flex; flex-direction: column; align-items: center; gap: var(--s1); }
 .sc-v { font-size: var(--t-val); line-height: var(--lh-val); }
-.sc-pill { padding: var(--s0) var(--s-6); border-radius: var(--r-chip); background: var(--accent); color: var(--on-chip); font-weight: var(--w-bold); font-size: var(--t-body); }
+.sc-pill { padding: var(--s0) var(--s-6); border-radius: var(--r-chip); background: var(--badge-top); color: var(--on-chip); font-weight: var(--w-bold); font-size: var(--t-body); }
 .sc-l { font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--ink2); }
 .sc-s { font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink3); }
 
@@ -389,7 +405,7 @@ button.sty { background: none; border: 0; padding: 0; color: inherit; font: inhe
 .art { background: var(--ground-art); }
 .art-top { position: relative; height: var(--art-img); }
 .art-img { display: block; width: var(--full); height: var(--full); object-fit: cover; background: var(--skel); }
-.art-nav { position: absolute; inset: var(--s0) var(--s0) auto; display: flex; justify-content: space-between; padding: var(--s0) var(--s1); color: var(--white); background: var(--scrim); }
+.art-nav { position: absolute; inset: var(--s0) var(--s0) auto; display: flex; justify-content: space-between; padding: env(safe-area-inset-top) var(--s1) var(--s0); color: var(--white); background: var(--scrim); }
 .art-b { display: flex; flex-direction: column; gap: var(--s4); padding: var(--s5) var(--margin-news) var(--s6); }
 .art-hl { font-size: var(--t-art); line-height: var(--lh-art); font-weight: var(--w-heavy); }
 .art-src { display: flex; align-items: center; gap: var(--s2); font-size: var(--t-body); color: var(--ink2); }
@@ -404,7 +420,7 @@ button.sty { background: none; border: 0; padding: 0; color: inherit; font: inhe
 .ce::after { content: ""; position: absolute; inset: var(--s0); background: var(--scrim); }
 .ce-t { position: absolute; z-index: 1; left: var(--pad); top: var(--s3); right: var(--s7); color: var(--white); font-size: var(--t-body); font-weight: var(--w-semi); }
 .ce-play { position: absolute; z-index: 1; left: var(--s3); bottom: var(--s3); color: var(--white); width: var(--s6); height: var(--s6); }
-.ce-d { position: absolute; z-index: 1; right: var(--s3); bottom: var(--s3); padding: var(--s0) var(--s1); border-radius: var(--r-chip); background: var(--chip-shade); color: var(--white); font-size: var(--t-xs); }
+.ce-d { position: absolute; z-index: 1; right: var(--s3); bottom: var(--s3); padding: var(--s0) var(--s1); border-radius: var(--r-chip); background: var(--pic-chip); color: var(--white); font-size: var(--t-xs); }
 .cats { display: flex; flex-direction: column; }
 .cat { display: flex; align-items: center; gap: var(--s4); min-height: var(--row-sheet); }
 .cat-t { flex: 1; font-size: var(--t-read); }
@@ -456,7 +472,7 @@ button.sty { background: none; border: 0; padding: 0; color: inherit; font: inhe
 .gb-pick { position: absolute; inset: var(--s0); width: var(--full); height: var(--full); opacity: 0; border: 0; padding: var(--s0); cursor: pointer; }
 .gb-pick::-webkit-calendar-picker-indicator { position: absolute; inset: var(--s0); width: var(--full); height: var(--full); cursor: pointer; }
 .dr .tab { display: inline-flex; align-items: center; }
-.games-top { position: sticky; top: var(--s0); z-index: var(--z-sticky); background: var(--card); }
+.games-top { position: sticky; top: var(--s0); z-index: var(--z-sticky); background: var(--card); padding-top: env(safe-area-inset-top); }
 .pills--card { padding: var(--s3) var(--pad); }
 .st-h--sm .st-t { font-size: var(--t-body); line-height: var(--lh-body); font-weight: var(--w-bold); }
 .st-n { font-size: var(--t-sm); font-weight: var(--w-reg); color: var(--ink3); }
@@ -535,7 +551,7 @@ button.sty { background: none; border: 0; padding: 0; color: inherit; font: inhe
 
 /* ---------- injuries ---------- */
 .inj-s { flex: none; padding: var(--s-half) var(--s2); border-radius: var(--r-round); font-size: var(--t-xs); line-height: var(--lh-xs); font-weight: var(--w-semi); background: var(--pill); color: var(--ink2); }
-.inj-s--out { color: var(--loss); }
+.inj-s--out { color: var(--loss-ink); }
 .inj-h { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--pad) var(--s1); font-size: var(--t-sm); font-weight: var(--w-semi); }
 .inj-h .lr-sub { margin-left: auto; font-weight: var(--w-reg); }
 
@@ -551,7 +567,7 @@ button.sty { background: none; border: 0; padding: 0; color: inherit; font: inhe
 .lg-x > span { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 0; }
 .lg-opp { font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink2); }
 .lg-res { font-size: var(--t-xs); line-height: var(--lh-xs); font-weight: var(--w-semi); color: var(--win); }
-.lg-res.is-l { color: var(--loss); }
+.lg-res.is-l { color: var(--loss-ink); }
 .lg-key { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s3); font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink2); }
 .lg-dash { width: var(--s5); border-top: var(--hair) dashed var(--ink3); }
 
@@ -580,10 +596,11 @@ button.sty { background: none; border: 0; padding: 0; color: inherit; font: inhe
 .shc-k--miss { box-shadow: inset 0 0 0 var(--court-w) var(--ink3); }
 .shc-un { margin-left: auto; color: var(--ink3); }
 .zones { display: flex; flex-direction: column; padding: var(--s0) var(--pad) var(--s2); }
-.zone { display: grid; grid-template-columns: 1fr auto var(--zone-pct); gap: var(--s3); align-items: center; min-height: var(--row-mini); font-size: var(--t-tab); }
+.zone { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(var(--zone-pct), auto); gap: var(--s3); align-items: center; min-height: var(--row-mini); font-size: var(--t-tab); }
+.zone-note { padding: var(--s0) var(--pad) var(--pad); font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink2); }
 .zone + .zone { box-shadow: inset 0 var(--hair) var(--line); }
 .zone-n { color: var(--ink2); font-family: var(--font-num); font-variant-numeric: lining-nums; }
-.zone-p { text-align: right; font-family: var(--font-num); font-weight: var(--w-semi); font-variant-numeric: tabular-nums lining-nums; }
+.zone-p { text-align: right; white-space: nowrap; font-family: var(--font-num); font-weight: var(--w-semi); font-variant-numeric: tabular-nums lining-nums; }
 
 
 /* ---------- game page bits ---------- */
@@ -592,11 +609,22 @@ button.sty { background: none; border: 0; padding: 0; color: inherit; font: inhe
 .hl { flex: none; width: var(--hl-w); display: flex; flex-direction: column; gap: var(--s2); }
 .hl-img { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: var(--r-img); overflow: hidden; background: var(--skel); }
 .hl-img img { width: var(--full); height: var(--full); object-fit: cover; }
-.hl-d { position: absolute; right: var(--s1); bottom: var(--s1); padding: var(--s0) var(--s1); border-radius: var(--r-chip); background: var(--chip-shade); color: var(--white); font-size: var(--t-xxs); line-height: var(--lh-xxs); font-weight: var(--w-semi); }
+.hl-d { position: absolute; right: var(--s1); bottom: var(--s1); padding: var(--s0) var(--s1); border-radius: var(--r-chip); background: var(--pic-chip); color: var(--white); font-size: var(--t-xxs); line-height: var(--lh-xxs); font-weight: var(--w-semi); }
 .hl-t { font-size: var(--t-sm); line-height: var(--lh-sm); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.ts-k { display: inline-flex; gap: var(--s3); }
+.ts-hd { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: var(--row-head); padding: var(--s3) var(--pad) var(--s0); }
+.ts-hd > .logo:last-child { justify-self: end; }
+.ts-t { flex: none; text-align: center; }
 .tb tr.is-focus th, .tb tr.is-focus td { background: var(--row-hi); }
 .gp .pills { padding-top: var(--s0); }
 .card--flush > .pills--card + .tbl { margin-top: calc(-1 * var(--s1)); }
 .games .st-t { font-size: var(--t-sec); line-height: var(--lh-sec); }
 }
+
+/* ---------- M9: every control's hit area is at least 44 px tall ----------
+   Pills, segments, Follow buttons, the sheet's Done and Watch's chips keep their FotMob size; an invisible extension above
+   and below takes the tap. A row of pills that scrolls sideways gets the same room inside it (padding) and gives it back
+   outside (negative margin), so nothing moves. */
+.pill, .seg-i, .seg-menu, .fb, .sheet-done, .wt-pill, .wt-tab { position: relative; }
+.pill::before, .seg-i::before, .seg-menu::before, .fb::before, .sheet-done::before, .wt-pill::before, .wt-tab::before {
+  content: ""; position: absolute; left: var(--s0); right: var(--s0); top: 50%; height: max(var(--full), var(--tap)); transform: translateY(-50%); }
+.pills, .wt-pills, .wt-tabs { padding-block: var(--hit-pad); margin-block: calc(-1 * var(--hit-pad)); }

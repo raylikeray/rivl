@@ -44,8 +44,8 @@ export function playerHeader({ player, team, sections = [], selected = null, onP
       decoding="async" style=${photoStyle('band-b')} @error=${(e) => { e.currentTarget.closest('.band').classList.add('is-nophoto'); }}></span>` : nothing });
 }
 
-function mhSide(t, role, g) {
-  return html`<a class=${'mh-team mh-team--' + role} href=${t && t.id && !t.tbd ? `#team/${g.league}/${t.id}` : null}>
+function mhSide(t, role, g, teamHref) {
+  return html`<a class=${'mh-team mh-team--' + role} href=${t && t.id && !t.tbd ? (teamHref ? teamHref(t) : `#team/${g.league}/${t.id}`) : null}>
     ${logo(t && !t.tbd ? t : null, 'head')}
     <span class="mh-name">${t && t.tbd ? 'To be decided' : rowName(t)}</span>
     ${t && t.record ? html`<span class="mh-rec">${t.record}</span>` : nothing}</a>`;
@@ -55,11 +55,12 @@ const OFF_WORDS = { postponed: 'Postponed', cancelled: 'Canceled', suspended: 'S
 
 /** matchHeader({game, sections, selected, onPick, back, note, line, actions}): FotMob's calm match header. Basketball's
     order: away left, home right, score "away - home". The status sits small above the score (the live clock in red with
-    the live mark, "Final", the day before tip), as in the score rows. note: the competition ("NBA Cup - Quarterfinals");
+    the live mark, "Final", the day before tip), as in the score rows. teamHref(team): where a team's name leads (Unrivaled's
+    clubs have their own pages). note: the competition ("NBA Cup - Quarterfinals");
     line: a playoff series only ("BOS leads series 2-1"). The top bar and the tab row are separate pieces that stay pinned
     while the page scrolls (FotMob): when the big score has scrolled away the top bar shows a small one. Takes an RV game
     header or the game model's header. */
-export function matchHeader({ game: g, sections = [], selected = null, onPick = null, back = '#today', note = null, line = null, actions = null }) {
+export function matchHeader({ game: g, sections = [], selected = null, onPick = null, back = '#today', note = null, line = null, actions = null, teamHref = null }) {
   const live = g.status === 'live', final = g.status === 'final';
   let mid, small;
   if (live || final) {
@@ -80,7 +81,7 @@ export function matchHeader({ game: g, sections = [], selected = null, onPick = 
   return html`<div class="mh-top">${navBar({ back, title: mini, actions: actions || [{ icon: 'share', label: 'Share', onClick: () => {} }, { icon: 'bell', label: 'Notifications', onClick: () => {} }] })}</div>
     <header class="mh">
     ${note ? html`<p class="mh-note"><span>${note}</span></p>` : nothing}
-    <div class="mh-row">${mhSide(g.away, 'away', g)}<div class="mh-mid">${mid}</div>${mhSide(g.home, 'home', g)}</div>
+    <div class="mh-row">${mhSide(g.away, 'away', g, teamHref)}<div class="mh-mid">${mid}</div>${mhSide(g.home, 'home', g, teamHref)}</div>
     ${line ? html`<p class="mh-line">${line}</p>` : nothing}
   </header>
   <span class="mh-anchor" aria-hidden="true"></span>

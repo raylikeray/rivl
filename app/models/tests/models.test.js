@@ -420,6 +420,14 @@ test('shots agree exactly with the box score: totals, threes, zones and every pl
   });
 });
 
+test('plays: a team play tagged in its text ("(08:22) [Lakers] REF-INITIATED REVIEW") carries that team\'s mark, the tag dropped (minor 5)', () => {
+  const g = copy(A.final); const h = game(g, O).header;
+  const p0 = g.plays.find((p) => p && p.id);
+  g.plays = [Object.assign({}, p0, { id: 'tag1', side: null, scoring: false, text: '(08:22) [' + h.away.short + '] REF-INITIATED REVIEW (REPLAY SUPPORTS)' })];
+  const pl = game(g, O).plays.periods[0].plays[0];
+  eq(pl.side, 'away', 'the tagged team'); eq(pl.text, 'REF-INITIATED REVIEW (REPLAY SUPPORTS)', 'the tag and the repeated clock are dropped');
+});
+
 test('shots: dunks and layups are at the rim, a far miss is a three, a heave the box leaves out is dropped, a blocked shot is the shooter\'s', () => {
   const g = copy(A.final);
   const pid = g.box.away.players.find((p) => p.played !== false && p.stats).player.id;

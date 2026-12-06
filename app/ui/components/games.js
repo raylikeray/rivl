@@ -83,15 +83,26 @@ export function describe(g) {
     conferences), each a header with its count that opens and closes (isOpen(key), onSection(key)). */
 export function leagueCard({ title, mark = null, games, open = true, onToggle = null, rowHref = null, kicker = null, live = false, body = null, gendered = false, sections = null, isOpen = null, onSection = null }) {
   const row = (g) => key(g.league + ':' + g.id, matchRow(g, { href: rowHref ? rowHref(g) : g.href || null, gender: !gendered }));
-  const sec = (x) => { const on = isOpen ? isOpen(x.key) : true;
-    return key(x.key, html`<div class="lc-sec"><button type="button" class="lc-sh" aria-expanded=${on ? 'true' : 'false'} @click=${onSection ? () => onSection(x.key) : null}>
+  const secHead = (x, on) => html`<button type="button" class="lc-sh" aria-expanded=${on ? 'true' : 'false'} @click=${onSection ? () => onSection(x.key) : null}>
       <span class="lc-st">${x.label}</span>${x.liveCount ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing}<span class="lc-sn">${x.countText}</span>
-      ${glyph(on ? 'chevronUp' : 'chevronDown', { cls: 'gly gly--s lc-chev' })}</button>${on ? x.games.map(row) : nothing}</div>`); };
-  return html`<section class="card lc" aria-label=${title}>
-    <button type="button" class="lc-h" aria-expanded=${open ? 'true' : 'false'} @click=${onToggle}>
+      ${glyph(on ? 'chevronUp' : 'chevronDown', { cls: 'gly gly--s lc-chev' })}</button>`;
+  const sec = (x) => { const on = isOpen ? isOpen(x.key) : true;
+    return html`<div class="lc-sec">${secHead(x, on)}${on ? x.games.map(row) : nothing}</div>`; };
+  const head = html`<button type="button" class="lc-h" aria-expanded=${open ? 'true' : 'false'} @click=${onToggle}>
       <span class="lc-mark">${mark}</span><span class="lc-t">${title}</span>${live ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing}${kicker ? html`<span class="lc-k">${kicker}</span>` : nothing}
-      ${glyph(open ? 'chevronUp' : 'chevronDown', { cls: 'gly gly--s lc-chev' })}</button>
-    ${open ? html`<div class="lc-b">${sections && sections.length ? sections.map(sec) : games.map(row)}${body || nothing}</div>` : nothing}
+      ${glyph(open ? 'chevronUp' : 'chevronDown', { cls: 'gly gly--s lc-chev' })}</button>`;
+  /* M7 (busy nights): a card with competitions inside (Top 25, then conferences) is split into one card per
+     competition, as FotMob does, so no single surface runs thousands of pixels; the league row heads the first */
+  if (open && sections && sections.length > 1) {
+    const [first, ...rest] = sections;
+    return html`<section class="lc lc--split" aria-label=${title}>
+      <div class="card lc-c">${head}<div class="lc-b">${sec(first)}</div></div>
+      ${rest.map((x) => key(x.key, html`<div class="card lc-c lc-b">${sec(x)}</div>`))}${body ? html`<div class="card lc-c">${body}</div>` : nothing}
+    </section>`;
+  }
+  return html`<section class=${'card lc' + (games.length > 24 ? ' is-long' : '')} aria-label=${title}>
+    ${head}
+    ${open ? html`<div class="lc-b">${sections && sections.length ? sections.map((x) => key(x.key, sec(x))) : games.map(row)}${body || nothing}</div>` : nothing}
   </section>`;
 }
 
