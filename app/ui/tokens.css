@@ -541,6 +541,35 @@
   }
   @media (max-width: 374px) { :root { --sb-col: 50px; --sb-col-w: 56px; } }
 }
+/* Round 5, stream O: Sofascore's player and team pages (ui/profile.css .sh, .fch, .rtc ...). The header is Sofascore's
+   dark slate in both themes (white ink at 12:1 and more); the page is light grey with white rounded cards. */
+@layer tokens {
+  :root, [data-theme="light"] {
+    --sh-bg: #2B3039; --sh-ink: #FFFFFF; --sh-ink2: #C3C8D0; --sh-ul: #FFFFFF; --sh-ini-bg: #454C57;
+    --sh-ph-h: 120px; --sh-ph-w: 140px; --sh-logo: 64px; --t-sh: var(--t-sec); --lh-sh: var(--lh-sec); --t-sh-l: var(--t-lead); --t-sh-xl: var(--t-body); --t-sh-sub: var(--t-body);
+    --sh-tab-h: 48px; --t-sh-tab: var(--t-tab); --sh-ini: 2.25rem;
+    --fch-h: 40px; --fch-box: 24px; --fch-line: #D5D8DD; --fch-box-bg: #EEF0F3; --t-fch: var(--t-body);
+    --page-so: #EFF1F4; --card-so: #FFFFFF; --panel-so: #F3F5F8; --r-so: 16px; --r-so-in: 14px;
+    --rbx-w: 34px; --rbx-h: 24px; --rbx-l: 22px; --t-rbx: var(--t-sm); --t-rbx-l: var(--t-sec); --rtc-leg-w: 6px; --rtc-leg-h: 96px; --t-rtc-svg: 14px;
+    --sbx-h: 54px; --t-sbx: var(--t-sec); --t-sbx-l: var(--t-xxs); --sbx-bg: #F3F5F8; --sbx-line: #DCDFE4;
+    --bg-logo: 48px; --t-bg-score: var(--t-art); --bg-lost: #8A8F98;
+    --rf-chip-h: 26px; --t-rf: var(--t-sm); --rf-dot: 9px; --rf-dot-bg: #9AA0A8; --rf-win: #17803D; --rf-loss: #D0312D;
+    --ex-h: 72px; --ex-more-w: 56px; --ex-play: 30px; --mdc-h: 190px; --nwc-img: 80px;
+    --spl-h: 32px; --spl-on: #1B1F24; --spl-on-ink: #FFFFFF; --spl-line: #D5D8DD;
+    --rkb: 26px; --rkb-top: #17803D; --rkb-mid: #B95E04; --rkb-low: #D0312D;
+    --fl-r: #B22234; --fl-w: #FFFFFF; --fl-b: #3C3B6E; --fl-w-w: 19px; --fl-w-h: 12px;
+    --dc-face: 44px; --pgl-v-w: 48px; --clp-ic: 36px; --clp-ic-bg: #E9A21F; --clp-ic-ink: #3A2A00;
+  }
+  [data-theme="dark"] {
+    --sh-bg: #22272F; --sh-ink2: #B5BBC4; --sh-ini-bg: #3A414C;
+    --fch-line: #3A3F47; --fch-box-bg: #2A2F37;
+    --page-so: #000000; --card-so: #1A1D22; --panel-so: #23272E;
+    --sbx-bg: #23272E; --sbx-line: #343941; --bg-lost: #8F949C;
+    --rf-dot-bg: #6E737B; --rf-win: #1C8A41; --rf-loss: #C42F2B;
+    --spl-on: #FFFFFF; --spl-on-ink: #111111; --spl-line: #3A3F47;
+    --rkb-top: #1C8A41; --rkb-mid: #B35F00; --rkb-low: #C42F2B;
+  }
+}
 /* Round 5, stream P: Sofascore's colours. Sampled with PIL from Ray's Sofascore screenshots (uploads <id>-image.jpg, 1080 x 2340,
    exact pixels) and the standings video frames (r5-video/v21). This block comes last, so its values are the ones in use;
    the older values above are kept only so the parallel streams merge cleanly. Light is sampled; Sofascore's dark screens
@@ -654,4 +683,38 @@
     --pbp-face: 36px; --pbp-badge: 16px; --pbp-badge-ring: 1.5px; --pbp-badge-x: -4px; --pbp-ico: 20px; --pbp-in-y: -12px; --d-pbp-in: 320ms;
     --t-pbp: 1.0625rem; --lh-pbp: 1.375rem; --t-pbp-t: 1.25rem; --lh-pbp-t: 1.625rem; --t-pbp-c: 1rem; --lh-pbp-c: 1.25rem; --t-pbp-seg: 1.0625rem;
   }
+}
+
+/* Round 5, stream Q: Sofascore's player compare (r5-video/v23). The better figure's box is Sofascore's light blue tint
+   with its blue figure (light: #374EF6 on #E3E8FF 5.0:1; dark: #C9D1FF on #27305F 9.6:1). The fields in the slate header
+   are white boxes on the slate (#222126 on #FFFFFF); the empty slot's field is a translucent white with white text.
+   The shot map court is Sofascore's sand with darker lines; the heat runs yellow to red. */
+@layer tokens {
+  :root {
+    /* measured from the video frames (1080 px wide, 2.77 device px to a CSS px): rows 41, the blue pill 24 high with 12 at
+       the sides, fields 32 high, headshots 40, card sides 8, the Add player button 33 high */
+    --cmp-face: 40px; --cmp-fld-h: 32px; --cmp-row-h: 41px; --cmp-best-x: 12px; --cmp-best-h: 24px; --cmp-rt-w: 48px; --cmp-rt-h: 24px; --cmp-ico: 16px; --cmp-add-h: 33px; --cmp-srow: 56px; --cmp-card-x: 8px; --cmp-card-r: 16px;
+    --cmp-head-ink: #FFFFFF; --cmp-fld: #FFFFFF; --cmp-fld-ink: #222126; --cmp-fld-off: rgb(255 255 255 / .14); --cmp-fld-off-ink: #FFFFFF; --cmp-fld-line: rgb(255 255 255 / .28);
+    --cmp-add: rgb(255 255 255 / .16); --cmp-add-ink: #FFFFFF; --cmp-noface: rgb(255 255 255 / .22);
+    --shm-floor: #F6D7A0; --shm-line: #B98D4E; --shm-hot1: #E3220E; --shm-hot2: #F7A21B; --shm-hot3: rgb(255 216 66 / 0);
+    --shm-hot1-o: .42; --shm-hot2-o: .3;
+  }
+  :root, [data-theme="light"] { --cmp-best: #E3E8FF; --cmp-best-ink: #374EF6; }
+  [data-theme="dark"] { --cmp-best: #27305F; --cmp-best-ink: #C9D1FF; --cmp-fld: #2A2D33; --cmp-fld-ink: #FFFFFF; --shm-floor: #D9BC86; --shm-line: #8C6A37; }
+}
+/* Round 5, stream U: league pages and brackets (Sofascore's knockout view: small cards, thin connector lines) */
+@layer tokens {
+  :root {
+    --bk-w: 172px; --bk-gap: 28px; --bk-row: 26px; --bk-pad-x: 8px; --bk-pad-y: 4px; --bk-seed: 20px; --bk-slot-y: 6px;
+    --bk-line: var(--line); --bk-line-w: 1.5px; --bk-head-h: 32px; --bk-st-h: 18px; --lgp-mk: 40px; --lgp-mk-s: 24px; --lgp-rank: 24px;
+  }
+}
+/* Round 5, stream T: the game page's Details cards (Team form, Head to head, Missing players, Player of the game, Event info) */
+@layer tokens {
+  :root {
+    --tf-team: 28px; --tf-opp: 24px; --tf-chip-h: 18px; --tf-gap: 6px;
+    --hh-logo: 24px; --mp-x: 16px; --mp-x-off: -3px; --pg-badge: 18px; --pg-badge-off: -2px; --ev-label: 96px;
+  }
+  :root, [data-theme="light"] { --mp-out: #D0302F; --mp-doubt: #E08A00; --mp-x-ink: #FFFFFF; }
+  [data-theme="dark"] { --mp-out: #E5483F; --mp-doubt: #F0A020; --mp-x-ink: #FFFFFF; }
 }

@@ -42,7 +42,7 @@ function logRow(r, lk, columns, ref) {
     gameId: r.gameId, href: r.gameId && /^\d+$/.test(r.gameId) ? href.game(lk, r.gameId) : null, ymd: w ? w.ymd : null, dayText: w ? w.short : null, day: w ? w.day : null, sortMs: w && w.ms != null ? w.ms : 0,
     opponent: opp, opponentText: opp ? (r.isHome === false ? '@ ' : 'vs ') + (opp.abbr || opp.short) : null, isHome: r.isHome !== false,
     resultText: res && r.score ? res + ' ' + winnerFirst(r.score) : res, won: res === 'W', scoreText: r.score ? winnerFirst(r.score) : null,
-    cells: cellsOf(columns, r.stats), line: lineText(r.stats),
+    cells: cellsOf(columns, r.stats), line: lineText(r.stats), stats: r.stats || null, score: r.score || null, seasonType: r.seasonType || null,
   };
 }
 /* ESPN's log writes most scores winner first ("W 124-114", "L 111-103") but not all ("W 106-113"); RIVL always does */
@@ -116,8 +116,9 @@ function playerModel(p, opts) {
   const sa = redo ? { season: sa0.season, stats: sa0.stats.map((x) => (x.key in redo && redo[x.key] != null ? Object.assign({}, x, { value: redo[x.key], text: statText(redo[x.key], x.unit) }) : x)) } : sa0;
   const byKey = {}; (sa.stats || []).forEach((s) => { byKey[s.key] = s; });
   const rankBy = {}; (p.seasonRanks || []).forEach((s) => { rankBy[s.key] = rankShort(s.rankText); });
+  const rankNum = {}; Object.keys(rankBy).forEach((k) => { const d = /(\d+)(\+?)/.exec(String(rankBy[k] || '').replace(/,/g, '')); if (d) rankNum[k] = '#' + d[1] + d[2]; });   // r5 O: Sofascore's "#96"
   const season = {
-    label: sa.season || null, ranksLabel: p.seasonRanksLabel || null, fromLog: !!redo,
+    label: sa.season || null, ranks: rankNum, ranksLabel: p.seasonRanksLabel || null, fromLog: !!redo,
     gamesText: byKey.gp && isNum(byKey.gp.value) ? byKey.gp.value + ' games' : null,
     main: MAIN.filter((k) => byKey[k] && byKey[k].value != null).map((k) => ({ key: k, label: byKey[k].label, long: byKey[k].long, text: byKey[k].text || statText(byKey[k].value, byKey[k].unit), rankText: rankBy[k] || null })),
     averages: (sa.stats || []).map((s) => ({ key: s.key, label: s.label, long: s.long, text: s.text || statText(s.value, s.unit) })),

@@ -30,16 +30,17 @@ const starMark = () => html`<span class="mk mk--star">${STAR}</span>`;
 const foulMark = (n, warn) => html`<span class=${'mk mk--pf' + (warn ? ' is-warn' : '')}>${warn ? '! ' : ''}${n}</span>`;
 
 function say(p) {
-  return [p.player.name, p.posTag || p.player.position, p.stats ? p.stats.map((x) => x.text + ' ' + x.label).join(', ') : null, p.fouls ? p.fouls + (p.fouls === 1 ? ' foul' : ' fouls') : null,
+  return [p.player.name, p.posTag || p.player.position, p.rating ? 'rating ' + p.rating.text : null, p.stats ? p.stats.map((x) => x.text + ' ' + x.label).join(', ') : null, p.fouls ? p.fouls + (p.fouls === 1 ? ' foul' : ' fouls') : null,
     p.inText ? p.inText.replace(/^In( |$)/, (m, sp) => (sp ? 'came in at ' : 'came in')) : null, p.outText ? p.outText.replace(/^Out( |$)/, (m, sp) => (sp ? 'went out at ' : 'went out')) : null,
     p.star ? 'top performer' : null].filter(Boolean).join(', ');
 }
 
-/* round 5: no rating badge. Under the photo: the position tag and the last name, then points, rebounds, assists. */
+/* Under the photo: the position tag and the last name, then points, rebounds, assists. Round 5, stream T: the game
+   rating box back on the photo's upper right (Sofascore's lineup), in the six rating colours. */
 function node(p, team) {
   const pl = p.player; const last = String(pl.last || pl.short || pl.name || '');
   return html`<a class=${'pn pn--' + p.spot.slot} href=${pl.href} aria-label=${say(p)} @click=${tapPlayer(pl, team)}>
-    <span class="pn-ph">${avatar(pl, team, 'l')}${p.fouls > 0 ? foulMark(p.fouls, p.foulWarn) : nothing}${p.inText ? html`<span class="mk mk--in">${p.inText}</span>` : nothing}${p.star
+    <span class="pn-ph">${avatar(pl, team, 'l')}${p.rating ? ratingBadge(p.rating) : nothing}${p.fouls > 0 ? foulMark(p.fouls, p.foulWarn) : nothing}${p.inText ? html`<span class="mk mk--in">${p.inText}</span>` : nothing}${p.star
       ? starMark() : nothing}</span>
     <span class=${'pn-nm' + (last.length > 13 ? ' is-xlong' : last.length > 9 ? ' is-long' : '')}>${p.posTag ? html`<small class="pn-pos">${p.posTag}</small>` : nothing}<span class="pn-ln">${last}</span></span>
     ${p.stats ? html`<span class="pn-st" aria-hidden="true">${p.stats.map((x) => html`<span class="pn-sv"><b>${x.text}</b><small>${x.label}</small></span>`)}</span>` : nothing}</a>`;
@@ -72,10 +73,10 @@ function benchRow(p, team) {
   const pl = p.player;
   return html`<a class="bn" href=${pl.href} aria-label=${say(p)} @click=${tapPlayer(pl, team)}>
     <span class="bn-av">${avatar(pl, team, 'm')}${p.star ? starMark() : nothing}</span>
-    <span class="bn-tx"><span class="bn-n">${pl.name}${p.outText ? html` <span class="mk mk--out">${p.outText}</span>` : nothing}</span><span class="bn-l"><span class="bn-ls">${p.line}</span>${p.foulNote ? html` <span class="bn-ls">· <span class=${'bn-pf' + (p.foulWarn ? ' is-warn' : '')}>${p.foulNote}</span></span>` : nothing}</span></span></a>`;
+    <span class="bn-tx"><span class="bn-n">${pl.name}${p.outText ? html` <span class="mk mk--out">${p.outText}</span>` : nothing}</span><span class="bn-l"><span class="bn-ls">${p.line}</span>${p.foulNote ? html` <span class="bn-ls">· <span class=${'bn-pf' + (p.foulWarn ? ' is-warn' : '')}>${p.foulNote}</span></span>` : nothing}</span></span>${p.rating ? html`<span class="bn-r">${ratingBadge(p.rating)}</span>` : nothing}</a>`;
 }
 
-/** bench({lineup}): one player per line, full name, "24 MIN · 4 PTS · 3 REB · 1 AST" (round 5: no rating column). */
+/** bench({lineup}): one player per line, full name, "24 MIN · 4 PTS · 3 REB · 1 AST", the game rating box at the right (round 5 T). */
 export function bench({ lineup: L }) {
   if (!L.away.bench.length && !L.home.bench.length) return nothing;
   const part = (S) => (S.bench.length ? html`${teamHead(S.team)}${S.bench.map((p) => key(p.player.id, benchRow(p, S.team)))}` : nothing);
