@@ -636,3 +636,55 @@
     --t-pbp: 1.0625rem; --lh-pbp: 1.375rem; --t-pbp-t: 1.25rem; --lh-pbp-t: 1.625rem; --t-pbp-c: 1rem; --lh-pbp-c: 1.25rem; --t-pbp-seg: 1.0625rem;
   }
 }
+/* Round 5, stream S: Sofascore's sizes, measured from Ray's screenshots (1080 px wide, 2.8125 px per CSS px: our own
+   app's 15, 17 and 13 px text measures 30, 34 and 26 px cap height there, Roboto cap 0.711). Each size is the Roboto size
+   whose cap height equals Sofascore's; the table is /home/claude/audit/sofa-sizes.md. This block comes last, so these are
+   the sizes in use; values only. */
+@layer tokens {
+  :root {
+    --t-large: 1.25rem;    --lh-large: 1.625rem;   /* 20 / 26  page title (Sofascore's header title) */
+    --t-art: 1.375rem;     --lh-art: 1.75rem;      /* 22 / 28  article headline (not in the captures: one step over the header title) */
+    --t-band: 1.25rem;     --lh-band: 1.5rem;      /* 20 / 24  player or team name on the header */
+    --t-sec: 1.125rem;     --lh-sec: 1.5rem;       /* 18 / 24  card title (Eastern Conference, Recent form) */
+    --t-read: 1rem;        --lh-read: 1.375rem;    /* 16 / 22  article body (not in the captures) */
+    --t-val: 1.25rem;      --lh-val: 1.5rem;       /* 20 / 24  stat box value (14.1) */
+    --t-lead: 1.03125rem;  --lh-lead: 1.375rem;    /* 16.5 / 22  list row name, tab label */
+    --t-body: 0.875rem;    --lh-body: 1.1875rem;   /* 14 / 19  body text */
+    --t-tab: 0.875rem;     --lh-tab: 1.125rem;     /* 14 / 18  table text, pills */
+    --t-sm: 0.875rem;      --lh-sm: 1.125rem;      /* 14 / 18  secondary: time, FT, records, rank */
+    --t-xs: 0.75rem;       --lh-xs: 1rem;          /* 12 / 16  small labels (Followers) */
+    --t-xxs: 0.71875rem;   --lh-xxs: 0.875rem;     /* 11.5 / 14  caps labels (POINTS) */
+    --t-bar: 0.625rem;     --lh-bar: 0.75rem;      /* 10 / 12  bottom bar labels */
+    --t-score: 1.78125rem; --lh-score: 2.125rem;   /* 28.5 / 34  big game score */
+    --t-top: 1.25rem; --t-topname: 1.03125rem;
+    --t-nav: 1.03125rem; --ico-top: 24px; --nav-h: 48px; --tabs-h: 48px; --ul: 3px;
+    --pill-h: 32px; --lp5-h: 32px; --lp5-fs: 0.875rem; --lp5-pad: 12px; --livep-h: 32px; --t-livep: 0.875rem;
+    --bar-in: 56px; --bar-pad: 4px; --bar-h: 60px; --ico-bar: 24px; --bar-gap: 4px;
+    --r-card: 16px; --margin: 8px; --gap: 8px;
+    /* Games list (1ec2577e, 37c9605a): 59 px rows of two 23.5 px lines, 16.5 px names and score, 14 px time, 16 px logos */
+    --t-g5-t: 1.03125rem; --t-g5-sc: 1.03125rem; --t-g5-when: 0.875rem; --lh-g5-when: 1.1875rem; --t-g5-sub: 0.875rem;
+    --g5-row: 59px; --g5-line: 23.5px; --g5-logo: 16px; --g5-mark: 32px; --g5-gap: 8px;
+    --t-mr: 1.03125rem; --lh-mr: 1.375rem; --t-mr-score: 1.03125rem; --lh-mr-score: 1.375rem; --t-mr-time: 0.875rem;
+    --mr-logo: 16px; --mr-row: 59px; --row-match: 59px;
+    /* Game header (946e8ba3): 28.5 px score, 14 px bold names and records, 16.5 px tabs, 48 px logos, a 24 px date pill */
+    --t-gscore: 1.78125rem; --lh-gscore: 2.125rem; --t-gname: 0.875rem; --lh-gname: 1.125rem; --t-gtab: 1.03125rem;
+    --gh-logo: 48px; --gh-pill-h: 24px; --gh-mid-h: 80px; --t-gmini: 0.875rem; --lh-gmini: 1.125rem;
+    /* Plays (f109c1e9): 14 px text on 19 px lines, 7 px over and under (a one-line card is 33 tall), 18 px bold title,
+       14 px clock, 36 px quarter strip, 36 px faces, 8 px between cards */
+    --t-pbp: 0.875rem; --lh-pbp: 1.1875rem; --t-pbp-t: 1.125rem; --lh-pbp-t: 1.5rem; --t-pbp-c: 0.875rem; --lh-pbp-c: 1.125rem;
+    --t-pbp-seg: 1rem; --pbp-seg-h: 36px; --pbp-pad-y: 7px; --pbp-pad-x: 9px; --pbp-face: 36px; --pbp-col: 40px;
+    /* Standings (e7ab63f3): 40 px rows of 14 px text, 24 px logos, a 40 px head row, 18 px card title */
+    --sb-row: 40px; --sb-head: 40px; --sb-pill-h: 32px; --sb-pill-x: 12px;
+    /* Team schedule list (e3d5e5b2): 59 px rows, 16.5 px names and score, 14 px date */
+    --sr-h: 59px; --t-sr: 1.03125rem; --lh-sr: 1.46875rem; --t-sr-d: 0.875rem; --lh-sr-d: 1.125rem; --sr-logo: 16px; --sr-wl: 24px;
+    /* Player and team header (9ac7b0f5, 0d82239a): 20 px name, 15 px team line */
+    --pha-ln: 1.25rem; --pha-lh: 1.5rem; --pha-ln-m: 1.25rem; --pha-lh-m: 1.5rem; --pha-ln-s: 1.125rem; --pha-lh-s: 1.375rem;
+    --pha-qs: 1.25rem; --pha-qs-lh: 1.5rem; --pha-chip-h: 24px;
+    --fw-st: 1.125rem; --fw-st-lh: 1.375rem;
+    --row-list: 56px; --row-head: 40px; --row-table: 40px; --row-sheet: 48px;
+    --logo-row: 16px; --logo-table: 24px; --logo-head: 40px; --logo-list: 24px;
+    --av-row: 36px; --av-m: 36px; --av-l: 40px;
+  }
+  .tab { --t-tab: 1.03125rem; --lh-tab: 1.375rem; }   /* page tabs 16.5 (Details, Season) */
+  .sb-r, .sb-pill { --t-lead: 0.875rem; --lh-lead: 1.1875rem; }  /* a standings row and its pills are 14 px */
+}
