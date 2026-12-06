@@ -477,8 +477,16 @@ function pollKey(p) { const t = String(p.type || '').toLowerCase(), n = String(p
 function pollRank(r) { const t = r.team || {}; const loc = t.location || t.nickname || t.name || ''; const mascot = t.name && t.name !== loc ? t.name : ''; return { rank: r.current, prev: r.previous, trend: r.trend, team: { id: String(t.id), name: mascot ? `${loc} ${mascot}` : loc, short: t.nickname || loc, abbr: t.abbreviation, logo: (t.logos && t.logos[0] && t.logos[0].href) || t.logo || null }, rec: r.recordSummary || (r.record && r.record.summary) || null, pts: r.points, first: r.firstPlaceVotes }; }
 function pollsFrom(d) { if (!d || !Array.isArray(d.rankings)) return []; return d.rankings.filter(p => p && Array.isArray(p.ranks) && p.ranks.length).map(p => ({ key: pollKey(p), name: p.name, week: (p.occurrence && p.occurrence.displayValue) || p.shortHeadline || p.headline || '', headline: p.headline || p.shortHeadline || '', date: p.date || null, ranks: p.ranks.map(pollRank) })); }
 async function polls(L) { if (!L.hasRankings) return []; return pollsFrom(await jSoft(`${API(L)}/rankings`, 1800000)); }
-/* the AP poll (or the first poll), as before: the old app's team pages and lists read this */
-async function rankings(L) { const all = await polls(L); const ap = all.find(p => p.key === 'ap') || all[0]; return ap ? { name: ap.name, week: ap.headline, ranks: ap.ranks } : null; }
+/* the AP poll (or the feed's first poll when there is no AP poll at all), exactly as before: the old app's team pages
+   and its "AP Top 25" list read this, so an AP poll with no ranks stays empty and is never filled from the Coaches Poll */
+async function rankings(L) {
+  if (!L.hasRankings) return null;
+  const d = await jSoft(`${API(L)}/rankings`, 1800000);
+  if (!d || !Array.isArray(d.rankings) || !d.rankings.length) return null;
+  const raw = d.rankings.find(r => pollKey(r) === 'ap') || d.rankings[0];
+  if (!raw) return null;
+  return { name: raw.name, week: raw.headline || raw.shortHeadline || '', ranks: (raw.ranks || []).map(pollRank) };
+}
 async function ratings(L) { return jSoft(`${HW.DATA || 'data/'}${L.key}/ratings.json?d=${todayCT()}`, 900000); }
 async function record(L) { return jSoft(`${HW.DATA || 'data/'}${L.key}/record.json?d=${todayCT()}`, 900000); }
 async function params(L) { return jSoft(`${HW.DATA || 'data/'}${L.key}/params.json?d=${todayCT()}`, 900000); }
@@ -735,8 +743,9 @@ function fracLeft(L, g) {
    { version: 2, homePct, awayPct, favorite: 'home' | 'away' | null, live, final, margin, reasons: [{ key, text, side }],
      basis: 'model' | 'ratings' | 'estimate', confidence: 'normal' | 'low' }
    homePct + awayPct = 100, each 1 to 99. margin: the points the home side is expected to win by (negative: lose by), one
-   decimal; in a game, the expected final margin. reasons: up to three short plain-language lines, strongest first, each
-   for the side named in `side`; they come from RIVL's own inputs and never mention the market. final: the game is over;
+   decimal; in a game, the expected final margin. reasons: up to three short plain-language lines; the favourite's
+   strongest first, then at most one for the other side, each for the side named in `side`; none when nothing of
+   RIVL's own favours the favourite (see reasonsOf). They never name the line, the market, ESPN or other forecasts. final: the game is over;
    the numbers are then the pregame call (for a hit or a miss). opts.espn (ESPN's pregame chance for the home side, 0 to 1)
    and opts.odds (a line from the game summary when the scoreboard had none) are optional; forecastExtras(summary) reads
    both from a game summary. Returns null for a game with an undecided side, a postponed or cancelled game, or no context. */
@@ -753,34 +762,44 @@ function liveWhen(L, g, frac) {
   if (per === L.periods && mins < 5 && mins > 0) { const m = Math.floor(mins), s = Math.round((mins - m) * 60); return `with ${m}:${String(s === 60 ? 59 : s).padStart(2, '0')} left`; }
   return name ? `in the ${name}` : '';
 }
-function reasonsOf(L, g, f, favSide) {
-  const out = []; if (!favSide) return [{ key: 'even', text: 'Even matchup', side: null }];
-  const sgn = favSide === 'home' ? 1 : -1;
-  const fav = favSide === 'home' ? g.home : g.away, opp = favSide === 'home' ? g.away : g.home;
-  const FS = favSide === 'home' ? f.H : f.A, OS = favSide === 'home' ? f.A : f.H;
-  const oppName = opp.short || opp.name || 'The other team';
-  const add = (key, pts, text) => { if (pts > 0) out.push({ key, text, side: favSide, pts }); };
-  if (OS.nonD1 && !FS.nonD1) add('division', 30, `${oppName} is not a Division I team`);
-  const gap = sgn * ((FS.base != null ? FS.base : FS.rating) - (OS.base != null ? OS.base : OS.rating)) * (f.toLine || 1);
-  const gapPts = Math.round(Math.abs(gap));
-  if (gap >= 1.5 && !OS.nonD1) add('rating', gap, `Better rating by ${gapPts} point${gapPts === 1 ? '' : 's'}`);
-  if (favSide === 'home' && !g.neutral && f.hca > 0) { const h = f.hca * (f.toLine || 1); if (h >= 1 || Math.abs(f.margin) < h + 0.5) add('home', Math.max(h, 1), 'Home court'); }
-  const rest = sgn * (f.restH - f.restA);
-  if (rest > 0) add('rest', rest, `${oppName} played last night`);
-  const so = favSide === 'home' ? f.soA : f.soH;
-  if (so && so.pts <= -1) {
+/* Why the number is what it is, in RIVL's own terms only: the rating gap, home court, rest, players out, recent form, a
+   school outside Division I. Each is a factor in points on the line scale, signed for the home side. The line and ESPN's
+   number move the percent but are never a reason (Ray, Dec 5). The favourite's strongest factors come first, then at most
+   one for the other side, marked with that side. If none favour the favourite, no reasons are given rather than reasons
+   that read as the opposite of the number; if the listed ones for the other side outweigh the favourite's, they are
+   dropped. */
+function factorsOf(L, g, f) {
+  const out = []; const tl = f.toLine || 1;
+  const nm = s => { const t = s === 'home' ? g.home : g.away; return t.short || t.name || (s === 'home' ? 'The home team' : 'The away team'); };
+  const add = (key, v, text) => { if (v) out.push({ key, side: v > 0 ? 'home' : 'away', pts: Math.abs(v), text: typeof text === 'function' ? text(v > 0 ? 'home' : 'away') : text }); };
+  const div = f.H.nonD1 !== f.A.nonD1;
+  if (div) add('division', f.A.nonD1 ? 30 : -30, s => `${nm(s === 'home' ? 'away' : 'home')} is not a Division I team`);
+  const gap = ((f.H.base != null ? f.H.base : f.H.rating) - (f.A.base != null ? f.A.base : f.A.rating)) * tl;
+  if (!div && Math.abs(gap) >= 1.5) { const n = Math.round(Math.abs(gap)); add('rating', gap, `Better rating by ${n} point${n === 1 ? '' : 's'}`); }
+  if (!g.neutral && f.hca > 0) { const h = f.hca * tl; if (h >= 1 || Math.abs(f.margin) < h + 0.5) add('home', Math.max(h, 1), 'Home court'); }
+  const rest = (f.restH - f.restA) * tl;
+  if (Math.abs(rest) >= 0.25) add('rest', rest, s => `${nm(s === 'home' ? 'away' : 'home')} played last night`);
+  [['home', f.soH], ['away', f.soA]].forEach(([miss, so]) => {
+    if (!so || !(so.pts <= -1)) return;
     const d = (so.detail || []).filter(x => x.w >= 0.75).sort((a, b) => a.pts - b.pts);
-    const n = d.length || (so.names || []).length;
-    const text = n === 1 ? `${oppName} without ${(d[0] && d[0].name) || so.names[0]}` : `${NUMW[Math.min(n, 6)] || n} key players out for ${oppName}`;
-    add('injuries', -so.pts, text);
-  }
-  const form = sgn * ((f.H.form || 0) - (f.A.form || 0));
-  if (form >= 0.9 && FS.l10) { const [w, l] = FS.l10.split('-').map(Number); add('form', form, `Won ${w} of the last ${w + l}`); }
-  out.sort((a, b) => b.pts - a.pts);
-  const top = out.slice(0, 3);
-  const exp = Math.abs(f.live ? f.margin : (f.sdGame || 12) * PhiInv(f.pPre)); const e = Math.round(exp);
-  if (!top.length && e >= 1) top.push({ key: 'projected', text: `Projected to win by ${e}`, side: favSide, pts: 0 });
-  return top.map(({ key, text, side }) => ({ key, text, side }));
+    const n = d.length || (so.names || []).length; const who = nm(miss);
+    add('injuries', miss === 'home' ? so.pts : -so.pts, n === 1 ? `${who} without ${(d[0] && d[0].name) || so.names[0]}` : `${NUMW[Math.min(n, 6)] || n} key players out for ${who}`);
+  });
+  const form = (f.H.form || 0) - (f.A.form || 0);
+  if (Math.abs(form) >= 0.9) { const T = form > 0 ? f.H : f.A; if (T.l10) { const [w, l] = T.l10.split('-').map(Number); if (w + l) add('form', form, `Won ${w} of the last ${w + l}`); } }
+  return out;
+}
+function reasonsOf(L, g, f, favSide) {
+  if (!favSide) return [{ key: 'even', text: 'Even matchup', side: null }];
+  const all = factorsOf(L, g, f).sort((a, b) => b.pts - a.pts);
+  const pro = all.filter(r => r.side === favSide), con = all.filter(r => r.side !== favSide);
+  if (!pro.length) return [];
+  const against = con.length ? con.slice(0, 1) : [];
+  const forList = pro.slice(0, against.length ? 2 : 3);
+  const sum = a => a.reduce((t, r) => t + r.pts, 0);
+  while (against.length && sum(against) > sum(forList)) against.pop();
+  const top = forList.length < 3 && !against.length ? pro.slice(0, 3) : forList;
+  return [...top, ...against].map(({ key, text, side }) => ({ key, text, side }));
 }
 function winChance(L, g, ctx, opts) {
   if (!L || !g || !g.home || !g.away || !ctx || g.tbd || g.off) return null;
@@ -800,7 +819,7 @@ function winChance(L, g, ctx, opts) {
     const mine = side === 'home' ? lead : -lead;
     const scoreText = lead === 0 ? `Tied${when ? ' ' + when : ''}` : mine > 0 ? `Up ${mine}${when ? ' ' + when : ''}` : `Down ${-mine}${when ? ' ' + when : ''}`;
     const preSide = f.pPre > 0.5 ? 'home' : f.pPre < 0.5 ? 'away' : null;
-    const pre = side && preSide === side ? reasonsOf(L, g, Object.assign({}, f, { live: false }), side).filter(r => r.key !== 'projected' && r.key !== 'even') : [];
+    const pre = side && preSide === side ? reasonsOf(L, g, Object.assign({}, f, { live: false }), side).filter(r => r.side === side && r.key !== 'even') : [];
     reasons = [{ key: 'score', text: scoreText, side }, ...pre].slice(0, 3);
   } else reasons = reasonsOf(L, g, f, favorite);
   const lowInfo = f.source !== 'elo' || f.H.known === false || f.A.known === false;

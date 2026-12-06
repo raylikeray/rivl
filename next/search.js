@@ -434,13 +434,17 @@ async function scoreAns(C, e, nq, when) {
   const line = `${tname(tm)} ${verb} ${tname(them)} ${us.score}-${them.score}${live ? `, ${g.clock ? g.clock.text : 'live'}` : day ? ` ${/^(last night|tonight)$/.test(day) ? day : 'on ' + day}` : ''}.`;
   return A('score', live ? `${tshort(tm)}: live` : `${tshort(tm)}: ${won ? 'won' : 'lost'} ${us.score}-${them.score}`, { team: tm, game: gv ? gv.header : g, isHome: side === 'home', opponent: them, result: live ? null : { won, text: `${won ? 'W' : 'L'} ${us.score}-${them.score}` }, totals: teamTotals(gv, side), line, source: 'ESPN', go: goGame(g) });
 }
+/* A game's win chance in a search answer is exactly the game page's (Ray, Dec 5: Search answers win chance questions;
+   rows and cards carry none) */
+const pageChance = gv => (gv && gv.winChance && !gv.winChance.final && isFinite(gv.winChance.homePct) ? gv.winChance : null);
 async function nextGameAns(C, e, g0, tm0) {
   const L = LEAGUES[e.lk]; let g = g0, tm = tm0;
   if (!g) { const tv = await C.src.team(e.lk, e.id); tm = tv ? tv.header.team : teamModel(L, e.t, C.ctx); g = tv ? tv.live || tv.next : null;
     if (!g) return A('nextGame', `${tshort(tm)}: next game`, { team: tm, game: null, isHome: null, opponent: null, tv: null, line: tv ? `No next game is listed for ${tname(tm)} yet.` : unavailable('The team page'), go: goTeam(tm) }); }
   if (g.status === 'live' || g.status === 'final') return scoreAns(C, e, '', { last: true });
   const gv = await C.src.game(g.league, g.id); const row = gv ? gv.header : g; const opp = oppOf(row, e.id), home = row.home.id === String(e.id);
-  const wc = row.winChance, mine = wc ? (home ? wc.homePct : wc.awayPct) : null; const tvs = row.tv && (row.tv.national.length ? row.tv.national : row.tv.local);
+  /* the game page's own number (RV.game, made by chanceOf from the same summary): no other source, no extra request */
+  const wc = pageChance(gv), mine = wc ? (home ? wc.homePct : wc.awayPct) : null; const tvs = row.tv && (row.tv.national.length ? row.tv.national : row.tv.local);
   const line = `${tname(tm)} ${home ? 'host' : 'play at'} ${tname(opp)} ${whenText(row)}${tvs && tvs.length ? ` on ${listWords(tvs)}` : ''}.${mine != null ? ` RIVL gives ${tshort(tm)} a ${mine}% chance to win.` : ''}`;
   return A('nextGame', `${tshort(tm)}: next game`, { team: tm, game: row, isHome: home, opponent: opp, tv: row.tv, line, source: mine != null ? 'RIVL forecast' : 'ESPN schedule', go: goGame(row) });
 }
@@ -633,7 +637,7 @@ async function bioAns(C, e, key) {
 async function whatIfAns(C, e, nq) {
   const L = LEAGUES[e.lk]; if (!e.team) return null; const pl = hubPlayer(L, e.p, C.ctx);
   const tv = await C.src.team(e.lk, e.team.id); if (tv && tv.live) return scoreAns(C, { type: 't', lk: e.lk, id: String(e.team.id), t: e.team }, nq, null); const g = tv && tv.next; if (!g) return null;
-  const gv = await C.src.game(g.league, g.id); const row = gv ? gv.header : g; const wc = row.winChance; if (!wc) return null;
+  const gv = await C.src.game(g.league, g.id); const row = gv ? gv.header : g; const wc = pageChance(gv); if (!wc) return null;
   const home = row.home.id === String(e.team.id), base = (home ? wc.homePct : wc.awayPct) / 100;
   const inj = await leagueInjuries(C, e.lk, t => t.id === String(e.team.id)); const listedOut = !!(inj && inj.rows.some(r => r.player && r.player.id === e.id && r.severity >= 3));
   let R = null; try { R = HW.rating && HW.rating.cached ? HW.rating.cached(L, e.id) : null; } catch (er) { R = null; }
