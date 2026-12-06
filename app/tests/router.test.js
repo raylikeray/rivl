@@ -13,10 +13,17 @@ const CASES = [
   ['#ncaaw', 'today', { league: 'ncaaw' }, '#ncaaw'],
   ['#today/wnba', 'today', { league: 'wnba' }, '#wnba'],
   ['#stats', 'stats', {}, '#stats'],
-  ['#stats/ncaam', 'stats', { league: 'ncaam' }, '#stats/ncaam'],
+  /* round 5, stream Z: Stats is the Leagues hub; its league addresses move to the league pages */
+  ['#stats/ncaam', 'league', { league: 'ncaam', section: 'stats' }, '#league/ncaam/stats'],
+  ['#stats/nba/reb', 'league', { league: 'nba', section: 'stats', cat: 'reb' }, '#league/nba/stats/reb'],
+  ['#stats/unrivaled', 'unrivaled', {}, '#unr'],
+  ['#stats/injuries', 'stats', { view: 'injuries' }, '#stats/injuries'],
+  ['#stats/recruits', 'stats', { view: 'recruits' }, '#stats/recruits'],
   ['#standings', 'stats', { view: 'standings' }, '#standings'],
-  ['#record', 'stats', { view: 'record' }, '#record'],
-  ['#record/wnba', 'stats', { view: 'record', league: 'wnba' }, '#record/wnba'],
+  ['#record', 'stats', { view: 'standings' }, '#standings'],
+  ['#record/wnba', 'league', { league: 'wnba', section: 'standings' }, '#league/wnba/standings'],
+  ['#league/nba', 'league', { league: 'nba' }, '#league/nba'],
+  ['#league/ncaaw/recruits', 'league', { league: 'ncaaw', section: 'recruits' }, '#league/ncaaw/recruits'],
   ['#watch', 'watch', {}, '#watch'],
   ['#following', 'following', {}, '#following'],
   ['#search', 'search', {}, '#search'],
@@ -48,7 +55,7 @@ test('parse and href round-trip every route', () => {
 });
 
 test('tab roots are marked', () => {
-  ok(parse('#stats').tab); ok(parse('#nba').tab); ok(!parse('#game/nba/1').tab); ok(!parse('#settings').tab);
+  ok(parse('#stats').tab); ok(parse('#nba').tab); ok(parse('#stats/nba').moved); ok(!parse('#league/nba').tab); ok(!parse('#game/nba/1').tab); ok(!parse('#settings').tab);
 });
 
 test('href accepts a name and params', () => {
