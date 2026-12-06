@@ -1237,10 +1237,13 @@ def bottom_bar(browser):
                 page.goto(BASE + h)
                 settle(page)
                 page.wait_for_timeout(250)
+                page.wait_for_timeout(450)   # round 5 K: the page's own scrolls right after it opens (a kept place, Following's jump to today) leave the bar full
                 for where in ['top', 'middle', 'bottom']:
+                    y_was = page.evaluate('scrollY')
                     if where != 'top':
                         page.evaluate("scrollTo(0, %s)" % ('document.documentElement.scrollHeight / 2' if where == 'middle' else 'document.documentElement.scrollHeight'))
                         page.wait_for_timeout(120)
+                    moved = page.evaluate('scrollY') - y_was
                     b = page.evaluate(BAR)
                     t = '[bar %d %s] %s (%s)' % (w, theme, h, where)
                     # round 5 K: Sofascore's floating pill, 12 px in from each side and 8 px above the bottom, rounded, with a shadow
@@ -1250,10 +1253,12 @@ def bottom_bar(browser):
                     check(all(b['icons']) and len(b['icons']) == 4, t + ': four drawn icons, no News tab (%s)' % b['icons'])
                     check(len(b['capsule']) == 1 and b['capsule'][0].startswith('1|') and 'rgba(0, 0, 0, 0)' not in b['capsule'][0], t + ': the lit tab sits in a capsule (%s)' % b['capsule'])
                     check(all(wd >= 44 and ht >= 44 for wd, ht in b['hits']), t + ': every tab keeps a 44 px target (%s, shrunk %s)' % (b['hits'], b['small']))
-                    if where != 'top' and page.evaluate('document.documentElement.scrollHeight > innerHeight + 200') and tab not in ('watch',):
-                        check(b['small'] and not any(b['labels']), t + ': scrolled down, the bar is shrunk to icons (%s, labels %s)' % (b['small'], b['labels']))
+                    if where != 'top' and moved > 8:
+                        check(b['small'] and not any(b['labels']), t + ': scrolled down %d px, the bar is shrunk to icons (%s, labels %s)' % (moved, b['small'], b['labels']))
+                    elif where != 'top' and moved < -8:
+                        check(not b['small'] and all(x == 1 for x in b['labels']), t + ': scrolled up %d px, the full bar with labels (%s, %s)' % (moved, b['small'], b['labels']))
                     if where == 'top':
-                        check(not b['small'] and all(x == 1 for x in b['labels']), t + ': at the top, the full bar with labels (%s, %s)' % (b['small'], b['labels']))
+                        check(not b['small'] and all(x == 1 for x in b['labels']), t + ': as the page opens, the full bar with labels (%s, %s)' % (b['small'], b['labels']))
                     check(b['current'] == [tab], '%s: %s lit (%s)' % (t, tab, b['current']))
                     check(not b['over'], t + ': nothing paints over the bar (%s)' % b['over'])
                     check(not b['chrome'], t + ': no fixed piece of the page sits on the bar (%s)' % b['chrome'])
@@ -1855,7 +1860,7 @@ def tap_targets(browser):
         for sel in ['main > section:not([hidden]) .tb .tb-sf', 'main > section:not([hidden]) .tb .ib', '#tabbar a']:
             got = page.evaluate('%s(%r)' % (BOX, sel))
             check(got and all(hh >= 43.5 and ww >= 43.5 for _, hh, ww in got), '%s %s: 44 by 44 px or more %s' % (tag, sel, got))
-        page.evaluate("scrollTo(0, 50)"); page.wait_for_timeout(60); page.evaluate("scrollTo(0, 400)"); page.wait_for_timeout(400)
+        page.wait_for_timeout(500); page.evaluate("scrollTo(0, 50)"); page.wait_for_timeout(60); page.evaluate("scrollTo(0, 400)"); page.wait_for_timeout(400)
         got = page.evaluate('%s(%r)' % (BOX, '#tabbar a'))
         check(page.evaluate("document.documentElement.dataset.bar") == 's' and got and all(hh >= 43.5 and ww >= 43.5 for _, hh, ww in got), '%s the shrunk bar: every tab still 44 by 44 px %s' % (tag, got))
         go(page, '#settings')   # round 5 (stream H): a sheet's Done, on Settings' Open Games on (Following's Edit sheet is gone)

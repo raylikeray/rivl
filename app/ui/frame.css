@@ -65,7 +65,7 @@ html[data-bar="s"] .tabbar a:nth-child(3) { transform: translateX(calc(var(--fb-
 html[data-bar="s"] .tabbar a:nth-child(4) { transform: translateX(calc(var(--fb-w) * (var(--fb-sx) - 1) * 3 / 8)); }
 
 /* Watch: the same pill on a dark surface over the clips */
-[data-page="watch"] .tabbar { background: none; box-shadow: none; --fb-bg: var(--fb-bg-w); --fb-line: var(--fb-line-w); --fb-cap: var(--fb-cap-w); --fb-on: var(--fb-on-w); --fb-off: var(--fb-off-w);
+[data-page="watch"] .tabbar { inset: auto var(--s0) calc(env(safe-area-inset-bottom) + var(--fb-low)); background: none; box-shadow: none; --fb-bg: var(--fb-bg-w); --fb-line: var(--fb-line-w); --fb-cap: var(--fb-cap-w); --fb-on: var(--fb-on-w); --fb-off: var(--fb-off-w);
   --bar-knock: var(--fb-cap-w); }
 [data-page="watch"] .tabbar a { color: var(--fb-off); }
 [data-page="watch"] .tabbar a[aria-current="page"], [data-page="watch"] .tabbar a[aria-current="page"] .gly { color: var(--fb-on); }

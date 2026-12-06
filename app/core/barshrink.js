@@ -4,7 +4,9 @@
    A new page, a tab change, or reaching the top restores the full bar. */
 const STEP = 8;      // px of travel before the bar changes, so a small jitter does nothing
 const TOP = 24;      // within this of the top the bar is always full
+const QUIET = 500;   // ms after a page change in which the page's own scrolls (a kept place, Following's jump to today) move nothing
 const last = new WeakMap();
+let quietUntil = 0;
 
 function yOf(t) {
   if (t === document || t === document.documentElement || t === document.scrollingElement) return { key: document, y: window.scrollY };
@@ -20,6 +22,7 @@ function set(small) {
 function onScroll(e) {
   const o = yOf(e.target);
   if (!o) return;
+  if (performance.now() < quietUntil) { last.set(o.key, o.y); return; }
   const was = last.has(o.key) ? last.get(o.key) : 0;
   if (o.y <= TOP) { set(false); last.set(o.key, o.y); return; }
   if (o.y > was + STEP) { set(true); last.set(o.key, o.y); } else if (o.y < was - STEP) { set(false); last.set(o.key, o.y); }
@@ -28,5 +31,5 @@ function onScroll(e) {
 export function installBarShrink() {
   document.addEventListener('scroll', onScroll, { capture: true, passive: true });
   /* a page change restores the full bar; the place a page comes back to (its kept scroll) is the new starting point */
-  document.addEventListener('rivl:route', () => { set(false); last.set(document, window.scrollY); });
+  document.addEventListener('rivl:route', () => { set(false); last.set(document, window.scrollY); quietUntil = performance.now() + QUIET; });
 }
