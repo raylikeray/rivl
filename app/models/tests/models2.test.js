@@ -546,5 +546,17 @@ test('minor 20: "9th season" in lower case; season ranks all or none within PTS 
   const count = m.season.main.filter((x) => ['pts', 'reb', 'ast'].includes(x.key)); ok(count.every((x) => x.rankText), 'the scoring ranks stay when all three have one');
 });
 
+test('r3 item 2: a college team circle whose name has not loaded never says "null Men"', () => {
+  const clip = JSON.parse(JSON.stringify(A.stories.subjects[0].clips[0]));
+  const sub = (id, team, name, short, lg = 'ncaam') => ({ key: lg + ':t' + id, kind: 'team', league: lg, id, name, short, image: null, color: null, team, clips: [clip], unseen: true, firstUnseen: 0 });
+  const s = { subjects: [sub('150', { id: '150', gender: 'Men', abbr: 'DUKE', short: null }, null, null), sub('2509', { id: '2509', gender: 'Men' }, null, null),
+    sub('41', { id: '41', gender: 'Women' }, null, null, 'ncaaw'), sub('99', { id: '99', gender: 'Men', abbr: null }, 'null', 'undefined')] };
+  const c = storyCircles(s, Object.assign({ teamNames: { 'ncaaw:41': 'UConn' } }, O)).circles;
+  const labels = c.map((x) => x.label + '|' + x.short).join();
+  ok(!/null|undefined/.test(labels), labels);
+  eq(c.map((x) => x.key).join(), 'ncaam:t150,ncaaw:t41', 'a circle with no name, short name or abbreviation is dropped: ' + labels);
+  eq(c[0].label, 'DUKE Men'); eq(c[1].label, 'UConn Women');
+});
+
 run();
 

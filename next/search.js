@@ -250,7 +250,7 @@ const goGame = g => (g && g.id ? { to: 'game', league: g.league, id: g.id } : nu
 const goAsk = query => ({ to: 'search', query });
 const A = (kind, title, o) => Object.assign({ kind, title: title || null, line: null, note: null, source: null, go: null }, o || {});
 const tname = t => (t ? t.displayName || t.name || t.short : null);
-const tshort = t => (t ? (t.gender ? `${t.location || t.short} ${t.gender}` : t.short || t.name) : null);   // a school in full in a sentence: never "Jax State"
+const tshort = t => { if (!t) return null; const n = t.location || t.short || t.abbr || t.name || null; return t.gender && n ? (/\b(Men|Women)$/.test(n) ? n : `${n} ${t.gender}`) : n; };   // a school in full in a sentence: never "Jax State"
 const vsWord = (g, id) => (g.home.id === String(id) ? 'vs' : 'at');
 const oppOf = (g, id) => (g.home.id === String(id) ? g.away : g.home);
 const usOf = (g, id) => (g.home.id === String(id) ? g.home : g.away);

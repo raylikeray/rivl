@@ -119,6 +119,7 @@ function watchModel(a, opts) {
 
 /* a league circle's label under the NCAA mark: one short word, never "Men's colle..." (M1) */
 const STORY_SHORT = { ncaam: "Men's", ncaaw: "Women's" };
+const textOf = (v) => (typeof v === 'string' && v.trim() && v !== 'null' && v !== 'undefined' ? v.trim() : null);
 function storyCirclesModel(s, opts) {
   opts = opts || {}; const ref = basketballDay(opts.now); const map = opts.seen || null; const missing = {};
   const seenOf = (key) => new Set((map && map[key]) || []);
@@ -131,9 +132,15 @@ function storyCirclesModel(s, opts) {
   ((s && s.subjects) || []).forEach((x) => {
     (x.clips || []).forEach((c) => used.add(c.id));
     const isTeam = x.kind === 'team';
-    /* a college team says Men or Women under its circle (minor 9): "Duke Men", never a bare "Duke" */
-    const g = isTeam && x.team && x.team.gender ? ' ' + x.team.gender : '';
-    circles.push(circle({ key: x.key, kind: x.kind, league: x.league, label: x.name + (g && !/\b(Men|Women)$/.test(x.name || '') ? g : ''), short: (g && (x.short || '').length > 9 && x.team.abbr ? x.team.abbr : x.short || x.name) + g, image: x.image || null, color: x.color || null,
+    /* a college team says Men or Women under its circle (minor 9): "Duke Men", never a bare "Duke". A name that has not
+       loaded falls back to the team's short name or abbreviation (the answer's, then follows storage via opts.teamNames);
+       with none of them the circle is left out, never "null Men" */
+    const t = x.team || {}; const known = opts.teamNames ? opts.teamNames[x.league + ':' + x.id] : null;
+    const nm = textOf(x.name) || (isTeam ? textOf(x.short) || textOf(t.short) || textOf(t.abbr) || textOf(known) : textOf(x.short));
+    if (!nm) return;
+    const sh = textOf(x.short) || (isTeam ? textOf(t.short) || textOf(t.abbr) || textOf(known) : null) || nm;
+    const g = isTeam && t.gender ? ' ' + t.gender : '';
+    circles.push(circle({ key: x.key, kind: x.kind, league: x.league, label: nm + (g && !/\b(Men|Women)$/.test(nm) ? g : ''), short: (g && sh.length > 9 && textOf(t.abbr) ? t.abbr : sh) + (g && !/\b(Men|Women)$/.test(sh) ? g : ''), image: x.image || null, color: x.color || null,
       href: isTeam ? href.team(x.league, x.id) : href.player(x.league, x.id), unseen: x.unseen, firstUnseen: x.firstUnseen }, x.clips || []));
   });
   if (!s || !(s.subjects || []).length) missing.followed = 'No followed team or player has clips (or nothing is followed).';
