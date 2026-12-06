@@ -22,6 +22,13 @@ const LKS = ['nba', 'wnba', 'ncaam', 'ncaaw'];
 
 const L = {};
 for (const lk of LKS) for (const stat of ['pts', 'reb', 'ast']) L[lk + stat] = await RV.leaders(lk, { stat, limit: 500 });
+/* ESPN's statistics feed (fixtures/espn.js): totals and past seasons */
+const F = {
+  nbaTot: await RV.leaders('nba', { stat: 'pts', mode: 'totals' }), wnbaTot: await RV.leaders('wnba', { stat: 'pts', mode: 'totals' }),
+  ncaamTot: await RV.leaders('ncaam', { stat: 'pts', mode: 'totals' }), ncaawTot: await RV.leaders('ncaaw', { stat: 'pts', mode: 'totals' }),
+  nba2026: await RV.leaders('nba', { stat: 'pts', season: 2026 }), nba2026b: await RV.leaders('nba', { stat: 'pts', season: '2025-26' }),
+  wnbaReb: await RV.leaders('wnba', { stat: 'reb', mode: 'totals' }), tooOld: await RV.leaders('nba', { stat: 'pts', season: 1990 }),
+};
 const A = {
   unr: await RV.unrivaled({}), unrIn: await RV.unrivaled({ fixture: 'inseason' }), breeze: await RV.unrivaled({ club: 'breeze', fixture: 'inseason' }),
   paige: await RV.unrivaled({ player: 'osz1lblmgodi', fixture: 'inseason' }),
@@ -49,7 +56,7 @@ const after = copy(A.girls); after.rows[0].committed = true; after.rows[0].commi
 
 const allLeaders = Object.values(L);
 const M = {
-  all: leadersAll(allLeaders, Object.assign({ unrivaled: A.unr }, O)), nbaPts: leaderBoard(L.nbapts, O), nbaTot: leaderBoard(L.nbapts, Object.assign({ mode: 'totals' }, O)),
+  all: leadersAll(allLeaders, Object.assign({ unrivaled: A.unr }, O)), nbaPts: leaderBoard(L.nbapts, O), nbaTot: leaderBoard(F.nbaTot, Object.assign({ mode: 'totals' }, O)), nbaAsk: leaderBoard(L.nbapts, Object.assign({ mode: 'totals' }, O)), nba2026: leaderBoard(F.nba2026, O), wnbaTot: leaderBoard(F.wnbaTot, O),
   wnba: leaderBoard(L.wnbapts, O), ncaaw: leaderBoard(L.ncaawpts, O), unrLead: leaderBoard(A.unr, Object.assign({ stat: 'reb' }, O)),
   stNba: standings(A.stNba, O), stNbaF: standings(A.stNba, Object.assign({ teams: [A.lakers] }, O)), stW: standings(A.stW, O), stM: standings(A.stM, O), stUnr: standings(A.unr, O), stUnrIn: standings(A.unrIn, O),
   boys: recruits(A.boys, O), girls: recruits(A.girls, O),
@@ -88,13 +95,15 @@ test('leaders, one league: every category, per game and totals, ties marked', ()
   const b = M.nbaPts; eq(b.tabs.length, 12); eq(b.tabs.find((t) => t.selected).key, 'pts'); ok(b.rows.length > 50, 'full list ' + b.rows.length);
   ok(b.modes.find((m) => m.key === 'totals').available); eq(b.mode, 'perGame'); ok(b.qualifierText);
   const t = M.nbaTot; eq(t.mode, 'totals'); eq(t.rows[0].unitText, 'PTS'); for (let i = 1; i < t.rows.length; i++) ok(t.rows[i - 1].value >= t.rows[i].value, 'totals sorted');
-  const luka = t.rows.find((r) => r.player.name === 'Luka Doncic'); eq(luka.valueText, String(Math.round(36.3 * 20))); ok(t.missing.totals);
+  eq(t.rows.map((r) => r.player.name).join(), 'Luka Doncic,Victor Wembanyama,Shai Gilgeous-Alexander'); eq(t.rows[0].valueText, '726'); eq(t.rows[0].perGameText, '36.3'); eq(t.totalsBasis, 'Season totals as ESPN reports them');
+  ok(!t.missing.totals, 'a totals answer needs no note'); eq(M.nbaAsk.mode, 'perGame'); ok(M.nbaAsk.missing.totals, 'a per-game answer is never turned into totals');
   for (let i = 1; i < b.rows.length; i++) if (b.rows[i].valueText === b.rows[i - 1].valueText) ok(b.rows[i].tied && b.rows[i].rank === b.rows[i - 1].rank, 'tie ' + i);
 });
 
 test('leaders: a historic season (the WNBA\'s finished 2026, Unrivaled\'s 2026 before the 2027 tip) and the season picker', () => {
   eq(M.wnba.seasonText, '2026 season, final'); ok(M.wnba.seasons[0].final); eq(M.wnba.seasons[0].label, '2026');
-  eq(M.nbaPts.seasons.map((s) => s.label).join(), '2026-27,2025-26'); eq(M.nbaPts.seasons[1].available, false); ok(M.nbaPts.seasons[1].reason); ok(M.nbaPts.missing.olderSeasons);
+  const ns = M.nbaPts.seasons; eq(ns.length, 2027 - 1994 + 1); eq(ns[0].label, '2026-27'); ok(ns[0].selected); eq(ns[1].label, '2025-26'); eq(ns[ns.length - 1].label, '1993-94'); ok(ns.every((x) => x.available));
+  eq(M.wnba.seasons.length, 2026 - 1997 + 1); eq(M.wnba.seasons[M.wnba.seasons.length - 1].label, '1997'); eq(M.ncaaw.seasons[M.ncaaw.seasons.length - 1].label, '2009-10');
   eq(M.unrLead.league, 'unrivaled'); eq(M.unrLead.stat.key, 'reb'); ok(M.unrLead.rows.length >= 3); ok(/^2026/.test(M.unrLead.seasonText)); eq(M.unrLead.modes[1].available, false);
   ok(M.ncaaw.missing.rookies);
 });
@@ -109,12 +118,57 @@ test('standings: FotMob table with zones, legend, views, form from the streak or
   ok(east[0].homeText && east[0].awayText && east[0].last10Text && east[0].streakText && east[0].diffText, 'full columns');
 });
 
-test('standings, college: conferences with the followed one first, AP poll, Coaches null with the reason', () => {
+test('standings, college: conferences with the followed one first, AP poll first', () => {
   const w = M.stW; const fol = w.groups.filter((g) => g.followed).map((g) => g.name); ok(fol.includes('Southeastern Conference') && fol.includes('Big Ten Conference'), 'South Carolina and USC women followed');
   eq(w.groups.slice(0, fol.length).map((g) => g.name).join(), fol.join(), 'followed conferences first');
-  eq(w.rankings.ap.label, 'AP Top 25'); eq(w.rankings.ap.rows[0].rankText, '1'); ok(w.rankings.ap.rows[0].pointsText); eq(w.rankings.coaches, null); ok(w.missing.coaches);
+  eq(w.rankings.ap.label, 'AP Top 25'); eq(w.rankings.ap.rows[0].rankText, '1'); ok(w.rankings.ap.rows[0].pointsText); ok(w.rankings.coaches, 'Coaches Poll present'); ok(!w.missing.coaches);
   eq(w.legend.length, 0); ok(w.groups.every((g) => g.rows.every((r) => r.zone === null)));
   ok(M.stM.groups[0].followed, 'Duke men\'s conference first');
+});
+
+/* the raw feed answer a fixture was cut from, and one athlete's value by the feed's own category and name */
+const raw = (lk, year, sort, q) => window.RVFIX.espn.leaders[`${lk}:${year}:${sort}:${q ? 'q' : 'all'}`];
+const feedValue = (d, a, key) => { const [cat, name] = key.split('.'); const names = d.categories.find((c) => c.name === cat).names; return a.categories.find((c) => c.name === cat).values[names.indexOf(name)]; };
+
+test('leaders, totals: every total is the feed\'s own total (NBA, WNBA, men\'s and women\'s college)', () => {
+  for (const [lk, year, ans] of [['nba', 2027, F.nbaTot], ['wnba', 2026, F.wnbaTot], ['ncaam', 2027, F.ncaamTot], ['ncaaw', 2027, F.ncaawTot]]) {
+    const d = raw(lk, year, 'offensive.points', false); ok(d, 'fixture ' + lk); eq(ans.error, null, lk); eq(ans.mode, 'totals', lk); eq(ans.rows.length, d.athletes.length, lk);
+    ans.rows.forEach((r) => {
+      const a = d.athletes.find((x) => x.athlete.id === r.player.id); ok(a, lk + ' player ' + r.player.id);
+      eq(r.value, feedValue(d, a, 'offensive.points'), lk + ' total for ' + r.player.name.full);
+      eq(r.games, feedValue(d, a, 'general.gamesPlayed'), lk + ' games'); eq(r.perGame.value, Math.round(feedValue(d, a, 'offensive.avgPoints') * 10) / 10, lk + ' per game');
+    });
+  }
+  /* the feed's totals are not average times games: Wembanyama 31.4 a game over 22 games is 690.8, his real total is 691 */
+  const wemby = F.nbaTot.rows.find((r) => r.player.name.last === 'Wembanyama'); eq(wemby.value, 691); eq(wemby.text, '691');
+  /* WNBA: Mitchell leads in total points (1,086 in 44 games) while Wilson leads per game (26.2): totals are their own list */
+  eq(F.wnbaTot.rows[0].player.name.full, 'Kelsey Mitchell'); eq(F.wnbaTot.rows[0].value, 1086); eq(M.wnbaTot.rows[0].valueText, '1,086'); eq(F.wnbaTot.rows[1].perGame.text, '26.2');
+  /* a total the feed does not carry is refused, never worked out */
+  eq(F.wnbaReb.error.code, 'no-totals'); eq(F.wnbaReb.rows.length, 0); eq(F.wnbaTot.modes.find((m) => m.key === 'totals').available, true);
+  eq(F.wnbaReb.modes.find((m) => m.key === 'totals').available, false); eq(M.wnba.modes.find((m) => m.key === 'totals').available, true);
+});
+
+test('leaders, past season: RV.leaders(lk, {season}) answers that season\'s leaders from the feed', () => {
+  const p = F.nba2026; eq(p.error, null); eq(p.season, '2025-26'); eq(p.seasonYear, 2026); ok(p.seasonFinal); eq(p.mode, 'perGame');
+  const d = raw('nba', 2026, 'offensive.avgPoints', true); eq(p.rows.length, d.athletes.length);
+  eq(p.rows[0].player.name.full, 'Luka Doncic'); eq(p.rows[0].value, 33.5); eq(p.rows[0].games, 64); eq(p.rows[0].total.value, 2143);
+  eq(p.rows[1].player.name.full, 'Shai Gilgeous-Alexander'); eq(p.rows[1].value, 31.1); eq(p.rows[1].games, 68);
+  ok(p.rows[0].value !== L.nbapts.rows[0].value, 'not this season\'s number (36.3)');
+  eq(F.nba2026b.rows.map((r) => r.value).join(), p.rows.map((r) => r.value).join(), '"2025-26" is the same season as 2026');
+  const b = M.nba2026; eq(b.seasonText, '2025-26 season, final'); eq(b.seasons.find((x) => x.selected).label, '2025-26'); eq(b.rows[0].valueText, '33.5');
+  eq(F.tooOld.error.code, 'not-found'); ok(/1993-94 to 2026-27/.test(F.tooOld.error.message)); eq(F.tooOld.seasons.length, 34);
+});
+
+test('standings, college: the AP Top 25 and the Coaches Poll for men and women', () => {
+  for (const [lk, m] of [['ncaam', M.stM], ['ncaaw', M.stW]]) {
+    eq(m.rankings.polls.map((p) => p.key).join(), 'ap,coaches', lk); eq(m.rankings.coaches.label, 'Coaches Poll'); eq(m.rankings.coaches.weekText, 'Week 5');
+    const d = window.RVFIX.espn.rankings[lk].rankings.find((p) => p.type === 'usa');
+    eq(m.rankings.coaches.rows.length, d.ranks.length, lk); m.rankings.coaches.rows.forEach((r, i) => { eq(r.team.id, d.ranks[i].team.id); eq(r.rankText, String(d.ranks[i].current)); eq(r.pointsText, d.ranks[i].points.toLocaleString('en-US') + ' pts'); });
+  }
+  eq(M.stM.rankings.ap.rows[0].pointsText, '1,497 pts'); eq(M.stM.rankings.ap.rows[0].firstVotesText, '(58)'); eq(M.stM.rankings.coaches.rows[0].pointsText, '800 pts'); eq(M.stM.rankings.coaches.rows[0].firstVotesText, '(32)');
+  eq(M.stW.rankings.coaches.rows[4].trend, 'up'); eq(M.stW.rankings.coaches.rows[4].trendText, '+1');
+  const tie = M.stM.rankings.coaches.rows.filter((r) => r.rank === 15); eq(tie.length, 2, 'two teams share No. 15 in the Coaches Poll');
+  eq(M.stNba.rankings.polls.length, 0); ok(M.stNba.missing.rankings);
 });
 
 test('standings, Unrivaled: clubs in power order before the season, a table once it starts', () => {

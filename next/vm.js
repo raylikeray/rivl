@@ -86,15 +86,24 @@
         career:{perGameColumns, totalsColumns, seasons:[{season, year, team, perGame, totals}],
                 overall:{perGame, totals}},
         rating: null or {overall, scale, position, traits:[{key, label, percentile}], summary, early, season}}
-     RV.leaders(league, {stat, rookies, limit})
-       {league, label, season, seasonFinal, stat (stat def), stats:[stat def], rookies, rookiesAvailable,
-        qualifier:{minGames, minMinutes, text},
+     RV.leaders(league, {stat, rookies, limit, season, mode})
+       {league, label, season, seasonYear, seasonFinal, stat (stat def), stats:[stat def], rookies, rookiesAvailable,
+        mode ('perGame' | 'totals'), modes:[{key, label, available}], seasons:[{year, label, current}] (newest first: exactly
+        the seasons ESPN's statistics feed answers for the league), source:{name, basis},
+        qualifier:{minGames, minMinutes, text} or null (totals),
         rows:[{rank, player, team, value, text, unit, games, line:{pts, reb, ast, ...}, rookie}]}
+       season: a year (2026 = the season ending in 2026) or "2025-26"; leave out for this season. mode 'totals' lists the
+       feed's own season totals (rows[].value is the total; rows[].perGame the average beside it). This season per game
+       comes from data/leaders.json; past seasons and totals come from the statistics feed (rows also carry total,
+       perGame and totals:{stat: total}). A total the feed does not carry (the WNBA has points only) answers error
+       {code:'no-totals'}; a season outside the list answers error {code:'not-found'}.
      RV.standings(league, {group})
        {league, label, season, mode, playoffLines[], selectedGroup, groupList:[{id, name, followed}],
         groups:[{id, name, abbr, rows:[{position, team, wins, losses, pct:{value, text}, gamesBehind, home,
         road, conference, last10, streak, pointsFor, pointsAgainst, margin, marginSource, seed, zone, clinch}]}],
-        rankings: null or {poll, week, rows:[{rank, previous, trend, team, record, points, firstPlaceVotes}]}}
+        rankings: null or {key, poll, week, date, rows:[{rank, previous, trend, team, record, points, firstPlaceVotes}]} (the AP poll),
+        polls:[poll as in rankings] (every poll ESPN's rankings feed carries: college has the AP Top 25, key 'ap', and the
+        Coaches Poll, key 'coaches'; pro leagues have none)}
      RV.recruits({cls, gender})
        {gender, genderLabel, cls, classes[], source:{name, url},
         rows:[{rank, name, slug, position, positionRank, height, weight, hometown, school, tier, score,
@@ -198,7 +207,7 @@ const { LEAGUES, ORDER } = HW;
 const SELF = (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) || '';
 const BASE = SELF.replace(/[^/]*$/, '');                 // the folder vm.js is served from
 const CFG = { root: BASE.replace(/next\/$/, ''), timeZone: null, softMs: 7000 };   // root: the folder that holds data/
-const FX = { on: false, ready: Promise.resolve(), files: ['index.js', 'data.js', 'today.js', 'game.js', 'team.js', 'player.js', 'search.js', 'standings.js'] };
+const FX = { on: false, ready: Promise.resolve(), files: ['index.js', 'data.js', 'today.js', 'game.js', 'team.js', 'player.js', 'search.js', 'espn.js', 'standings.js'] };
 
 /* ============================== normalising, in one place ============================== */
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -643,13 +652,18 @@ function standingRow(L, r, ctx) {
     gamesBehind: str(r.gb) === '-' ? '0' : str(r.gb), home: str(r.home), road: str(r.road), conference: str(r.conf), last10: str(r.l10), streak: streakOf(r.strk), pointsFor: round1(r.ppg), pointsAgainst: round1(r.opp),
     margin: m.value, marginSource: m.source, seed: r.seed || null, zone: zoneFor(L, r.pos), clinch: r.clinch ? { code: r.clinch, label: CLINCH[String(r.clinch).toLowerCase()] || null } : null };
 }
-shape.standings = function (L, st, rk, opts, ctx) {
+/* every college poll the rankings feed carries (HW.polls): the AP Top 25 and the Coaches Poll, each {key, poll, week, date, rows} */
+function pollModels(L, pl, ctx) {
+  return (Array.isArray(pl) ? pl : pl ? [pl] : []).filter(p => p && (p.ranks || []).length).map(p => ({ key: str(p.key), poll: str(p.name), week: str(p.week), date: str(p.date),
+    rows: p.ranks.map(r => ({ rank: r.rank, previous: r.prev || null, trend: str(r.trend) === '-' ? null : str(r.trend), team: teamModel(L, r.team, ctx), record: str(r.rec), points: r.pts == null ? null : r.pts, firstPlaceVotes: r.first || null })) }));
+}
+shape.standings = function (L, st, pl, opts, ctx) {
   if (!st || !st.groups || !st.groups.length) return emptyOf('standings', { league: L.key, label: LEAGUE_LABEL[L.key] }, st ? null : 'feed', st ? null : 'The standings feed did not answer.');
   const groups = st.groups.map(g => ({ id: slug(g.name), name: g.name, abbr: str(g.abbr), rows: g.rows.map(r => standingRow(L, r, ctx)) }));
   const want = opts && opts.group ? slug(opts.group) : null; const shown = want ? groups.filter(g => g.id === want || slug(g.abbr) === want) : groups;
   return { league: L.key, label: LEAGUE_LABEL[L.key], season: str(st.season), mode: L.standingsMode, playoffLines: L.playoffLine || [], selectedGroup: want && shown.length ? shown[0].id : null,
     groupList: groups.map(g => ({ id: g.id, name: g.name, followed: g.rows.some(r => r.team && r.team.followed) })), groups: shown,
-    rankings: rk && rk.ranks && rk.ranks.length ? { poll: str(rk.name), week: str(rk.week), rows: rk.ranks.map(r => ({ rank: r.rank, previous: r.prev || null, trend: str(r.trend) === '-' ? null : str(r.trend), team: teamModel(L, r.team, ctx), record: str(r.rec), points: r.pts == null ? null : r.pts, firstPlaceVotes: r.first || null })) } : null,
+    rankings: pollModels(L, pl, ctx).find(p => p.key === 'ap') || pollModels(L, pl, ctx)[0] || null, polls: pollModels(L, pl, ctx),
     empty: !shown.length, error: null, updatedAt: stamp(null, 'ESPN standings') };
 };
 function hubTeamPlayers(hub, L, abbr) { return (((hub && hub.leagues && hub.leagues[L.key]) || {}).players || []).filter(p => abbr && String(p.team || '').toUpperCase() === String(abbr).toUpperCase()); }
@@ -780,6 +794,73 @@ shape.leaders = function (L, hub, opts, ctx) {
   const limit = Math.max(1, Math.floor(+(opts && opts.limit)) || 50); const unit = statDef(stat).unit;
   const rows = ps.filter(p => (!rookies || p.rookie) && qual(p)).sort((a, b) => b.s[hk] - a.s[hk]).slice(0, limit).map((p, i) => ({ rank: i + 1, player: hubPlayer(L, p, ctx), team: teamByAbbr(L, p.team, ctx, p.teamName), value: p.s[hk], text: fmtStat(p.s[hk], unit), unit, games: p.s.gp || null, line: lineFromHub(p.s), rookie: !!p.rookie }));
   return Object.assign(base, { season: str(lg.label), seasonFinal: !!lg.final, rookies, rookiesAvailable, qualifier: { minGames, minMinutes, text: `At least ${minGames} games and ${minMinutes} minutes a game` }, rows, empty: !rows.length, error: null, updatedAt: stamp(hub.updated, 'data/leaders.json') });
+};
+
+/* ---------- leaders from ESPN's statistics feed: past seasons and season totals ----------
+   site.web.api.espn.com/apis/common/v3/sports/basketball/<league>/statistics/byathlete answers any season the league has
+   (season = the year the season ends, seasontype 2 = regular season) with each player's averages AND totals, so a total is
+   always the feed's own number, never an average times games. sort = <category>.<name>:desc. isqualified=true applies
+   ESPN's own minimums for that stat (per-game and percentage lists); totals lists take every player. */
+const LEADER_FEED = {
+  pts: { avg: 'offensive.avgPoints', total: 'offensive.points' }, reb: { avg: 'general.avgRebounds', total: 'general.rebounds' },
+  ast: { avg: 'offensive.avgAssists', total: 'offensive.assists' }, stl: { avg: 'defensive.avgSteals', total: 'defensive.steals' },
+  blk: { avg: 'defensive.avgBlocks', total: 'defensive.blocks' }, tpm: { avg: 'offensive.avgThreePointFieldGoalsMade', total: 'offensive.threePointFieldGoalsMade' },
+  min: { avg: 'general.avgMinutes', total: 'general.minutes' }, fgPct: { avg: 'offensive.fieldGoalPct' }, tpPct: { avg: 'offensive.threePointFieldGoalPct' },
+  ftPct: { avg: 'offensive.freeThrowPct' }, dd: { avg: 'general.doubleDouble' }, td: { avg: 'general.tripleDouble' },
+};
+/* The first season the feed answers in full, per league (checked 2026-12-05 by asking the feed season by season: the NBA
+   has 12 to 14 stray players for 1992 and 1993 and nothing before, so 1994 (1993-94) is its first full season; the WNBA
+   starts with its first season, 1997; men's college 2002 (2001-02); women's college 2010 (2009-10)). Every season from
+   these to the current one answers. */
+const LEADER_FIRST = { nba: 1994, wnba: 1997, ncaam: 2002, ncaaw: 2010 };
+/* totals the feed carries, per league (its category names, checked 2026-12-05): the WNBA feed has points only */
+const FEED_TOTALS = { nba: ['pts', 'reb', 'ast', 'stl', 'blk', 'tpm', 'min'], wnba: ['pts'], ncaam: ['pts', 'reb', 'ast', 'stl', 'blk', 'tpm', 'min'], ncaaw: ['pts', 'reb', 'ast', 'stl', 'blk', 'tpm', 'min'] };
+const SPLIT_YEAR = { nba: true, wnba: false, ncaam: true, ncaaw: true };   // "2025-26" or "2026"
+const seasonLabel = (lk, y) => (SPLIT_YEAR[lk] ? `${y - 1}-${String(y).slice(2)}` : String(y));
+/* the season picker: exactly the seasons the feed answers, newest first */
+function leaderSeasons(lk, currentYear) {
+  const first = LEADER_FIRST[lk]; if (!first || !currentYear) return [];
+  const out = []; for (let y = currentYear; y >= first; y--) out.push({ year: y, label: seasonLabel(lk, y), current: y === currentYear });
+  return out;
+}
+/* a season asked for as 2026, "2026" or "2025-26" */
+function seasonYear(v) { if (v == null || v === '' || v === 'current') return null; const s = String(v).trim(); let m = /^(\d{4})-(\d{2})$/.exec(s); if (m) return +m[1] + 1; m = /^(\d{4})$/.exec(s); return m ? +m[1] : NaN; }
+const leaderModes = (lk, stat, totals) => [{ key: 'perGame', label: 'Per game', available: true }, { key: 'totals', label: 'Totals', available: !!(LEADER_FEED[stat] && LEADER_FEED[stat].total && (totals || FEED_TOTALS[lk] || []).includes(stat)) }];
+const leaderUrl = (L, year, sort, qual, limit, page) => `${HW.WEB(L)}/statistics/byathlete?region=us&lang=en&contentorigin=espn&isqualified=${qual ? 'true' : 'false'}&page=${page || 1}&limit=${limit}&sort=${encodeURIComponent(sort + ':desc')}&season=${year}&seasontype=2`;
+const leaderFxKey = (lk, year, sort, qual) => `${lk}:${year}:${sort}:${qual ? 'q' : 'all'}`;
+/* one feed athlete as {name: value} across its categories, by the feed's own names (the order differs by league) */
+function feedValues(d, a) {
+  const names = {}; (d.categories || []).forEach(c => { names[c.name] = c.names || []; });
+  const out = {}; (a.categories || []).forEach(c => (names[c.name] || []).forEach((n, i) => { const v = (c.values || [])[i]; if (!(`${c.name}.${n}` in out)) out[`${c.name}.${n}`] = v == null ? null : +v; }));
+  return out;
+}
+shape.leadersFeed = function (L, d, opts, ctx, meta) {
+  const stat = LEADER_STATS.includes(opts && opts.stat) ? opts.stat : 'pts'; const src = LEADER_FEED[stat]; const totalsMode = meta.mode === 'totals';
+  const feedNames = new Set(); (d && d.categories || []).forEach(c => (c.names || []).forEach(n => feedNames.add(`${c.name}.${n}`)));
+  const totals = Object.keys(LEADER_FEED).filter(k => LEADER_FEED[k].total && feedNames.has(LEADER_FEED[k].total));
+  const year = meta.year, cur = (d && d.currentSeason && d.currentSeason.year) || meta.currentYear || year;
+  const req = (d && d.requestedSeason) || {}; const label = str(req.displayName) || seasonLabel(L.key, year);
+  const def = statDef(stat); const unit = totalsMode ? 'count' : def.unit;
+  const base = { league: L.key, label: LEAGUE_LABEL[L.key], stat: def, stats: LEADER_STATS.map(statDef), mode: totalsMode ? 'totals' : 'perGame', modes: leaderModes(L.key, stat, d ? totals : null),
+    seasonYear: year, season: label, seasonFinal: year < cur || (year === cur && !!(d && d.currentSeason && d.currentSeason.type && d.currentSeason.type.type === 4)), seasons: leaderSeasons(L.key, cur), rookies: false, rookiesAvailable: false,
+    source: { name: 'ESPN statistics', basis: totalsMode ? 'Season totals as ESPN reports them' : 'ESPN qualified players' } };
+  if (!d || !Array.isArray(d.athletes)) return emptyOf('leaders', base, 'data', 'The ESPN statistics feed did not answer.');
+  if (totalsMode && !totals.includes(stat)) return emptyOf('leaders', base, 'no-totals', `ESPN's ${LEAGUE_LABEL[L.key]} feed has no season total for ${def.long.toLowerCase()}.`);
+  const key = totalsMode ? src.total : src.avg;
+  const rows = d.athletes.map(a => {
+    const v = feedValues(d, a), at = a.athlete || {}; const gp = v['general.gamesPlayed'];
+    const raw = v[key]; if (raw == null || !isFinite(raw)) return null;
+    const value = unit === 'count' ? Math.round(raw) : round1(raw);
+    const avg = k => (LEADER_FEED[k] ? round1(v[LEADER_FEED[k].avg]) : null);
+    const total = k => (LEADER_FEED[k] && LEADER_FEED[k].total && v[LEADER_FEED[k].total] != null ? Math.round(v[LEADER_FEED[k].total]) : null);
+    const team = (at.teamId && ctx && ctx.idx && ctx.idx[L.key] && ctx.idx[L.key].byId[String(at.teamId)]) ? teamModel(L, { id: at.teamId }, ctx) : teamByAbbr(L, at.teamShortName, ctx, at.teamName);
+    return { player: playerMini(L, at, ctx), team, value, text: fmtStat(value, unit), unit, games: gp == null ? null : Math.round(gp),
+      total: src.total && v[src.total] != null ? { value: Math.round(v[src.total]), text: fmtStat(Math.round(v[src.total]), 'count') } : null,
+      perGame: src.avg && v[src.avg] != null ? { value: round1(v[src.avg]), text: fmtStat(round1(v[src.avg]), def.unit) } : null,
+      line: { gp: gp == null ? null : Math.round(gp), min: avg('min'), pts: avg('pts'), reb: avg('reb'), ast: avg('ast'), stl: avg('stl'), blk: avg('blk'), tpm: avg('tpm'), fgPct: round1(v['offensive.fieldGoalPct']), tpPct: round1(v['offensive.threePointFieldGoalPct']), ftPct: round1(v['offensive.freeThrowPct']), dd: v['general.doubleDouble'] == null ? null : Math.round(v['general.doubleDouble']), td: v['general.tripleDouble'] == null ? null : Math.round(v['general.tripleDouble']) },
+      totals: Object.fromEntries(totals.map(k => [k, total(k)])), rookie: false };
+  }).filter(Boolean).sort((x, y) => y.value - x.value).map((r, i) => Object.assign({ rank: i + 1 }, r));
+  return Object.assign(base, { qualifier: totalsMode ? null : { minGames: null, minMinutes: null, text: 'Players who meet the league minimums, as ESPN lists them' }, rows, total: (d.pagination && d.pagination.count) || null, empty: !rows.length, error: null, updatedAt: stamp(Date.now(), 'ESPN statistics') });
 };
 
 /* ---------- recruits (high school; basketball facts only, no article links) ---------- */
@@ -1204,7 +1285,7 @@ const EMPTY = {
   team: () => ({ league: null, id: null, header: { team: null, rank: null, conference: null, standingText: null, streakText: null }, record: { text: null, wins: null, losses: null, home: null, road: null, neutral: null, conference: null, last10: null, streak: null, splitSource: null }, next: null, last: null, live: null, schedule: [], roster: [], rosterNote: null, leaders: [], leadersPartial: false, teamStats: [], marginSource: null, injuries: [], standing: null, stats: null, splits: [], news: [], sections: [] }),
   player: () => ({ league: null, id: null, header: { player: null, team: null, positionLabel: null, injury: null, status: null }, bio: [], seasonAverages: null, lastGames: [], gameLog: { columns: [], rows: [] }, splits: { columns: [], rows: [], byOpponent: [] }, career: { perGameColumns: [], totalsColumns: [], seasons: [], overall: null }, rating: null, seasonRanks: [], seasonRanksLabel: null, videos: [], news: [], next: null, live: null, sections: [], shotChart: { available: false, games: [], call: null } }),
   leaders: () => ({ league: null, label: null, season: null, seasonFinal: false, stat: statDef('pts'), stats: LEADER_STATS.map(statDef), rookies: false, rookiesAvailable: false, qualifier: null, rows: [] }),
-  standings: () => ({ league: null, label: null, season: null, mode: null, playoffLines: [], selectedGroup: null, groupList: [], groups: [], rankings: null }),
+  standings: () => ({ league: null, label: null, season: null, mode: null, playoffLines: [], selectedGroup: null, groupList: [], groups: [], rankings: null, polls: [] }),
   recruits: () => ({ gender: 'boys', genderLabel: 'Boys', cls: null, classes: [], source: { name: null, url: null }, rankBasis: null, sourceRanks: { repeated: 0, missing: [] }, notCollected: [], rows: [] }),
   unrivaled: () => ({ season: null, inSeason: false, preseason: false, note: null, hub: { nextNight: null, nextNights: [], recent: [] }, clubs: [], games: [], standings: null, leaders: { basis: null, groups: [] }, players: [], club: null, player: null, game: null }),
   stories: () => ({ subjects: [] }),
@@ -1342,15 +1423,47 @@ async function player(league, id) {
   } catch (e) { return fail('player', { league, id: String(id) }, e); }
 }
 async function leaders(league, opts) {
-  await FX.ready; const L = LEAGUES[league];
+  await FX.ready; const L = LEAGUES[league]; opts = opts || {};
   if (!L || isEmptyAsk(league, opts)) return finish(emptyOf('leaders', { league: L ? league : null }, L || FX.on ? null : 'not-found', L || FX.on ? null : 'League not found.'));
-  try { const [hub, ctx] = await Promise.all([dataFile('leaders.json'), baseCtx([league])]); return finish(shape.leaders(L, hub, opts || {}, ctx)); } catch (e) { return fail('leaders', { league }, e); }
+  try {
+    const stat = LEADER_STATS.includes(opts.stat) ? opts.stat : 'pts'; const mode = opts.mode === 'totals' ? 'totals' : 'perGame';
+    const [hub, ctx] = await Promise.all([dataFile('leaders.json'), baseCtx([league])]);
+    const lg = hub && hub.leagues && hub.leagues[league]; const curYear = (lg && lg.year) || HW.seasonYear();
+    const want = seasonYear(opts.season); const year = want == null ? curYear : want;
+    const seasons = leaderSeasons(league, curYear);
+    if (!seasons.some(s => s.year === year)) return finish(emptyOf('leaders', { league, label: LEAGUE_LABEL[league], stat: statDef(stat), seasons: leaderSeasons(league, curYear), modes: leaderModes(league, stat) }, 'not-found', `No ${LEAGUE_LABEL[league]} leaders for season ${opts.season}: the feed answers ${seasonLabel(league, LEADER_FIRST[league])} to ${seasonLabel(league, curYear)}.`));
+    /* this season per game: the nightly league file (RIVL's qualifier, rookie flags) */
+    if (year === curYear && mode === 'perGame' && lg) {
+      const v = shape.leaders(L, hub, Object.assign({}, opts, { stat }), ctx);
+      return finish(Object.assign(v, { mode: 'perGame', modes: leaderModes(league, stat), seasonYear: curYear, seasons: leaderSeasons(league, curYear), source: { name: 'data/leaders.json (from ESPN statistics)', basis: 'RIVL qualifier' } }));
+    }
+    /* a past season, or totals: ESPN's statistics feed */
+    const src = LEADER_FEED[stat]; const qual = mode === 'perGame'; const sort = qual ? src.avg : src.total;
+    const meta = { mode, year, currentYear: curYear };
+    if (!sort || (mode === 'totals' && !(FEED_TOTALS[league] || []).includes(stat))) return finish(emptyOf('leaders', { league, label: LEAGUE_LABEL[league], stat: statDef(stat), mode, modes: leaderModes(league, stat), seasonYear: year, season: seasonLabel(league, year), seasons }, 'no-totals', `ESPN's ${LEAGUE_LABEL[league]} feed has no season total for ${statDef(stat).long.toLowerCase()}.`));
+    let d;
+    if (FX.on) d = clone(((root.RVFIX.espn || {}).leaders || {})[leaderFxKey(league, year, sort, qual)] || null);
+    else {
+      const limit = Math.max(1, Math.min(200, Math.floor(+opts.limit) || 50)); const pages = Math.ceil(limit / 100);
+      const got = await Promise.all(Array.from({ length: pages }, (_, i) => HW.jSoft(leaderUrl(L, year, sort, qual, Math.min(100, limit), i + 1), year < curYear ? 86400000 : 1800000)));
+      d = got[0] ? Object.assign({}, got[0], { athletes: got.reduce((a, g) => a.concat((g && g.athletes) || []), []).slice(0, limit) }) : null;
+    }
+    if (!d && FX.on) return finish(emptyOf('leaders', { league, label: LEAGUE_LABEL[league], stat: statDef(stat), seasons: leaderSeasons(league, curYear), modes: leaderModes(league, stat) }, 'not-found', `No fixture for leaders ${leaderFxKey(league, year, sort, qual)}.`));
+    return finish(shape.leadersFeed(L, d, { stat }, ctx, meta));
+  } catch (e) { return fail('leaders', { league }, e); }
 }
 async function standings(league, opts) {
   await FX.ready;
-  if (FX.on) { const v = fxGet('standings', isEmptyAsk(league, opts) ? 'empty' : String(league)); if (opts && opts.group && !v.empty) { const want = slug(opts.group); v.groups = v.groups.filter(g => g.id === want || slug(g.abbr) === want); v.selectedGroup = v.groups.length ? v.groups[0].id : null; v.empty = !v.groups.length; } return v; }
+  if (FX.on) {
+    const v = fxGet('standings', isEmptyAsk(league, opts) ? 'empty' : String(league)); if (opts && opts.group && !v.empty) { const want = slug(opts.group); v.groups = v.groups.filter(g => g.id === want || slug(g.abbr) === want); v.selectedGroup = v.groups.length ? v.groups[0].id : null; v.empty = !v.groups.length; }
+    /* the polls come from the saved raw rankings answer, read by the engine's own reader, so offline runs the live path */
+    const raw = ((root.RVFIX.espn || {}).rankings || {})[league]; const L = LEAGUES[league];
+    if (raw && L && !v.empty) { const pm = pollModels(L, HW.pollsFrom(raw), await baseCtx([league])); v.polls = clean(pm); v.rankings = v.polls.find(p => p.key === 'ap') || v.polls[0] || null; }
+    else if (!('polls' in v)) v.polls = v.rankings ? [Object.assign({ key: /\bAP\b/.test(v.rankings.poll || '') ? 'ap' : null, date: null }, v.rankings)] : [];
+    return v;
+  }
   const L = LEAGUES[league]; if (!L) return finish(emptyOf('standings', null, 'not-found', 'League not found.'));
-  try { const [st, rk, ctx] = await Promise.all([soft(HW.standings(L), 12000), soft(HW.rankings(L)), baseCtx([league])]); return finish(shape.standings(L, st, rk, opts || {}, ctx)); } catch (e) { return fail('standings', { league }, e); }
+  try { const [st, pl, ctx] = await Promise.all([soft(HW.standings(L), 12000), soft(HW.polls(L)), baseCtx([league])]); return finish(shape.standings(L, st, pl, opts || {}, ctx)); } catch (e) { return fail('standings', { league }, e); }
 }
 async function recruits(opts) {
   await FX.ready; opts = opts || {}; if (isEmptyAsk(opts.cls, opts.gender, opts)) return finish(emptyOf('recruits'));
