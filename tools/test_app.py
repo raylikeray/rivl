@@ -1231,7 +1231,7 @@ BAR_ROUTES = [('#today', 'today'), ('#news', 'following'), ('#news/latest', 'sta
 
 
 def bottom_bar(browser):
-    """B1 and B2 (round 5 K: Sofascore's floating pill, four tabs): the tabs carry filled icons; the bar sits at the bottom of the screen on every screen, at every page
+    """B1 and B2 (round 5 K: Sofascore's floating pill, four tabs; round 5 X: on the four tab roots only, out of view on child pages): the tabs carry filled icons; the bar sits at the bottom of the screen on every tab root, at every page
     length and scroll position, light and dark, at 360, 390 and 430; the tab that owns the page is lit; nothing paints over
     the bar (sticky table columns, top players cards, headers), checked point by point."""
     for w in WIDTHS:
@@ -1254,6 +1254,12 @@ def bottom_bar(browser):
                     moved = page.evaluate('scrollY') - y_was
                     b = page.evaluate(BAR)
                     t = '[bar %d %s] %s (%s)' % (w, theme, h, where)
+                    # round 5 X: the bar lives on the four tab roots only; a child page slides it out of view (no taps, no focus)
+                    if not page.evaluate("['today', 'stats', 'following', 'watch'].includes(document.documentElement.dataset.page)"):
+                        hb = page.evaluate("(() => { const n = document.getElementById('tabbar'); const r = n.getBoundingClientRect(); return { vis: getComputedStyle(n).visibility, top: Math.round(r.top), vh: innerHeight }; })()")
+                        check(hb['vis'] == 'hidden' and hb['top'] >= hb['vh'], t + ': a child page has no bottom bar (%s)' % hb)
+                        check(b['current'] == [tab], '%s: %s still owns the page (%s)' % (t, tab, b['current']))
+                        break
                     # round 5 K: Sofascore's floating pill at its measured size: 9 px in from each side, 8 px above the bottom, 60 px tall, rounded, with a shadow
                     check(b['pos'] == 'fixed' and abs(b['bottom'] - (b['vh'] - 8)) <= 1 and b['left'] == 9 and abs(b['width'] - (b['vw'] - 18)) <= 1 and b['height'] == 60,
                           t + ': floating bar 9 px in from the sides, 8 px above the bottom, 60 px tall (%s)' % b)
@@ -3629,7 +3635,7 @@ def r5_games(browser):
         m = page.evaluate("""(() => { const root = document.querySelector('[data-tab=today]'); const px = (e, p) => parseFloat(getComputedStyle(e)[p]); const h = (e) => Math.round(e.getBoundingClientRect().height);
           const cards = [...root.querySelectorAll('.lc--one')]; const fol = root.querySelector('.lc--following');
           const rows = [...root.querySelectorAll('.lc--one .sr')];   /* round 5 G: the compact row */
-          const pills = [...root.querySelectorAll('.pills .pill')];
+          const pills = [...root.querySelectorAll('.topb .ls-i')];   /* round 5 X: the league strip in the band */
           const bar = document.querySelector('#tabbar'), a = bar.querySelector('a');
           return { first: cards[0] && cards[0].querySelector('.lc-t').textContent, folRows: fol ? [...fol.querySelectorAll('.sr')].map(r => [r.dataset.game, r.classList.contains('sr--live')]) : [],
             ids: [...root.querySelectorAll('.lc--one:not(.lc--following) .sr')].map(r => r.dataset.game),
@@ -3640,8 +3646,8 @@ def r5_games(browser):
             gap: cards.length > 1 ? Math.round(cards[1].getBoundingClientRect().top - cards[0].getBoundingClientRect().bottom) : 99,
             head: cards.map(c => [px(c.querySelector('.lc-t'), 'fontSize'), +getComputedStyle(c.querySelector('.lc-t')).fontWeight, Math.round(c.querySelector('.lc-mark .logo').getBoundingClientRect().width), h(c.querySelector('.lc-h')), getComputedStyle(c.querySelector('.lc-h')).backgroundColor]),
             cardBg: getComputedStyle(cards[0]).backgroundColor,
-            ncaa: [...root.querySelectorAll('.lm--ncaa')].map(e => [Math.round(e.getBoundingClientRect().width), getComputedStyle(e).backgroundColor]),
-            pills: pills.map(p => [p.querySelector('span:not(.live-dot):not(.lp-n)').textContent, px(p, 'fontSize'), h(p)]), fit: root.querySelector('.pills').dataset.fit || '',
+            ncaa: [...root.querySelectorAll('.lm--ncaa')].filter(e => !e.closest('.ls')).map(e => [Math.round(e.getBoundingClientRect().width), getComputedStyle(e).backgroundColor]),
+            pills: pills.map(p => [p.querySelector('.ls-l').textContent.trim() + (p.querySelector('.lp-n, .ls-n') ? ' (count)' : ''), px(p.querySelector('.ls-l'), 'fontSize'), h(p)]), fit: root.querySelector('.pills--lg') ? 'pill row' : '',
             bar: { a: h(a), ico: Math.round(a.querySelector('.gly').getBoundingClientRect().width), label: px(a.querySelector('.tab-label'), 'fontSize'), pad: Math.round(innerHeight - bar.getBoundingClientRect().bottom),
               on: getComputedStyle(bar.querySelector('[aria-current=page]')).color, onFill: getComputedStyle(bar.querySelector('[aria-current=page] circle')).fill, off: getComputedStyle(bar.querySelector('a:not([aria-current])')).color,
               offFill: getComputedStyle(bar.querySelector('a:not([aria-current]) rect')).fill, bodyPad: px(document.body, 'paddingBottom'), total: h(bar) },
@@ -3653,22 +3659,22 @@ def r5_games(browser):
         check(lives == sorted(lives, reverse=True), tag + ' live games first in Following')
         check(all(i in m['ids'] for i, _ in m['folRows']), tag + ' followed games still sit in their league below')
         check(m['name'] >= 16.5 and m['score'] >= 16.5 and m['rec'] >= 12, tag + ' Sofascore sizes (round 5 S): names %s px, scores %s px, status and ranks %s px (16.5, 16.5, 12 small labels)' % (m['name'], m['score'], m['rec']))
-        check(m['logo'] >= 16 and m['rowH'] >= 59, tag + ' Sofascore rows (round 5 S, measured): 16 px logos (%s) in our away / centre / home row (round 5 V), rows 59 px or taller (%s)' % (m['logo'], m['rowH']))
+        check(m['logo'] >= 24 and m['rowH'] >= 59, tag + ' Sofascore stacked rows (round 5 X): 24 px logos (%s), rows 59 px or taller (%s)' % (m['logo'], m['rowH']))
         check(not m['cut'], tag + ' no team name is cut %s' % m['cut'])
         check(m['gap'] >= 8, tag + ' Sofascore space between league cards, 8 px (%d)' % m['gap'])
         check(all(a >= 16 and b >= 700 and c >= 28 and d >= 56 and e == m['cardBg'] for a, b, c, d, e in m['head']), tag + ' Sofascore league header (round 5 J): 16 px bold title, 28 px or larger mark, no coloured band, on the white card %s' % m['head'])
         check(len(m['ncaa']) >= 1 and all(a >= 28 and _lum_css(b) > 0.9 for a, b in m['ncaa']), tag + ' the NCAA mark is 28 px on a white disc %s' % m['ncaa'])
-        check([p[0] for p in m['pills']] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'] and all(p[1] >= 14 and p[2] >= 32 for p in m['pills']) and m['fit'] == '', tag + ' pills: 14 px text, 32 px tall (Sofascore), no Unrivaled, never shrunk %s' % m['pills'])
+        check([p[0] for p in m['pills']] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'] and all(p[1] >= 12 and p[2] >= 44 for p in m['pills']) and m['fit'] == '', tag + ' league strip (round 5 X): All, NBA, WNBA, NCAAM, NCAAW, names only (no counts), 12.5 px labels as Sofascore\'s sport strip, 48 px tall, no Unrivaled, no grey pill row %s %s' % (m['pills'], m['fit']))
         b = m['bar']
         # round 5 K: Sofascore's floating pill at its measured size: 60 px, 20 px icons, 11 px labels, 8 px above the bottom; the page leaves room for the pill and the gap under it
         check(b['a'] >= 60 and b['ico'] >= 20 and b['label'] >= 10 and b['pad'] >= 8 and b['bodyPad'] >= b['total'] + b['pad'] - 1, tag + ' bottom bar: 60 px pill, 20 px icons, 11 px labels, 8 px under it, the page leaves room for all of it %s' % b)
         check(b['on'] != b['off'] and b['onFill'] == b['on'] and b['offFill'] == 'none', tag + ' the selected tab is strong ink with a filled icon, the others grey outlines')
         t = m['top']
-        check(t['gb'] >= 48 and t['field'][0] >= 32 and t['field'][1] >= 16 and t['live'][0] >= 32 and t['live'][1] >= 14 and t['ico'] >= 22 and t['day'][0] >= 44 and t['day'][1] >= 14 and t['right'] <= w, tag + ' top band (round 5 K, the sizes measured off Sofascore): a 48 px row, a 32 px search field with 16 px text, a 22 px Settings gear; the day row: a 36 px or taller Live button, a 44 px day pill with a 16 px label (round 5 G) %s' % t)
+        check(t['gb'] >= 48 and t['field'][0] >= 32 and t['field'][1] >= 16 and t['live'][0] >= 28 and t['live'][1] >= 14 and t['ico'] >= 22 and t['day'][0] >= 28 and t['day'][1] >= 14 and t['right'] <= w, tag + ' top band (round 5 K, the sizes measured off Sofascore): a 48 px row, a 32 px search field with 16 px text, a 22 px Settings gear; the day row (round 5 X, Sofascore): a 28 to 32 px Live button and day pill with 14 px text (44 px touch: r5_x) %s' % t)
         check(state(page)['overflow'] <= 0, tag + ' Games does not overflow sideways')
         # Unrivaled under WNBA; the old address lights the WNBA pill
         go(page, '#today/unrivaled'); page.wait_for_timeout(300)
-        check(page.evaluate("document.querySelector('[data-tab=today] .pill[aria-selected=true] span:not(.live-dot)').textContent") == 'WNBA', tag + ' #today/unrivaled lights the WNBA pill')
+        check(page.evaluate("document.querySelector('[data-tab=today] .ls-i[aria-selected=true] .ls-l').textContent") == 'WNBA', tag + ' #today/unrivaled lights WNBA in the league strip')
         go(page, '#stats/wnba'); page.wait_for_timeout(500)
         st = page.evaluate("(() => { const r = document.querySelector('[data-tab=stats]'); return { sub: (r.querySelector('.lg-sub-t') || {}).textContent || '', pills: [...r.querySelectorAll('.pills--lg .pill')].map(p => p.textContent.trim()), after: r.querySelectorAll('.lg-sub ~ .card').length }; })()")
         check(st['sub'] == 'Unrivaled' and st['after'] >= 1 and 'Unrivaled' not in st['pills'], tag + ' Stats, WNBA pill: WNBA then Unrivaled under its own heading, no Unrivaled pill %s' % st)
