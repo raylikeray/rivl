@@ -1596,12 +1596,17 @@ def busy_night(browser):
 
 CONTRAST = r"""(() => {
   const lum = (c) => { const m = c.match(/[\d.]+/g); if (!m) return null; const [r,g,b,a] = m.map(Number); const f = (v) => { v/=255; return v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4; }; return { L: .2126*f(r)+.7152*f(g)+.0722*f(b), a: a === undefined ? 1 : a }; };
-  const bgOf = (el) => { for (let e = el; e; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.backgroundImage !== 'none' && !/gradient/.test(cs.backgroundImage)) return null; const b = lum(cs.backgroundColor); if (b && b.a > .9) return { L: b.L, el: e }; } return { L: lum(getComputedStyle(document.body).backgroundColor).L }; };
+  /* round 5: the match header paints its team colours on a backing element (.gh-bg, a child of the band), not as the
+     band's own background: text on it is handed to contrast() in window.__painted, which samples the painted pixels */
+  window.__painted = [];
+  const bgOf = (el) => { for (let e = el; e; e = e.parentElement) { if (e.querySelector(':scope > .gh-bg')) return { painted: e }; const cs = getComputedStyle(e); if (cs.backgroundImage !== 'none' && !/gradient/.test(cs.backgroundImage)) return null; const b = lum(cs.backgroundColor); if (b && b.a > .9) return { L: b.L, el: e }; } return { L: lum(getComputedStyle(document.body).backgroundColor).L }; };
   const out = new Map(); const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
   while ((n = tw.nextNode())) { const t = n.nodeValue.trim(); if (!t) continue; const el = n.parentElement; if (!el || el.closest('[hidden],.tc,[style*="--team"],.wv,.ly,svg,.vh,.sr-only,.hl-d,.ce-d')) continue;
     const r = el.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight) continue; const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity < .9) continue;
     const fg = lum(cs.color); if (!fg || fg.a < .9) continue; const bg = bgOf(el); if (!bg) continue;
-    const c = (Math.max(fg.L, bg.L) + .05) / (Math.min(fg.L, bg.L) + .05); const big = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.6 && +cs.fontWeight >= 700);
+    const big = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.6 && +cs.fontWeight >= 700);
+    if (bg.painted) { window.__painted.push({ k: (typeof el.className === 'string' ? el.className : el.tagName) + ' ' + cs.color, t: t.slice(0, 24), L: fg.L, big, r: [r.left, r.top, r.right, r.bottom] }); continue; }
+    const c = (Math.max(fg.L, bg.L) + .05) / (Math.min(fg.L, bg.L) + .05);
     if (c < (big ? 3 : 4.5)) { const k = (el.className && el.className.baseVal === undefined ? el.className : el.tagName) + ' ' + cs.color; if (!out.has(k)) out.set(k, t.slice(0, 24) + ' ' + c.toFixed(2)); } }
   return [...out.entries()];
 })()"""
@@ -1625,6 +1630,23 @@ def contrast(browser):
                 page.wait_for_timeout(120)
                 low = page.evaluate(CONTRAST)
                 check(not low, '%s %s at %d: no text under 4.5:1 %s' % (tag, h, y, low))
+                painted = [p for p in page.evaluate('window.__painted || []') if p['r'][3] > 0 and p['r'][1] < 844]
+                if painted:   # text on the header's painted team colours: read the pixels behind it with the text hidden
+                    from PIL import Image
+                    import io
+                    page.add_style_tag(content='.gh-p, .gh-p * { color: transparent !important; text-shadow: none !important; } .gh-p img, .gh-p svg { visibility: hidden !important; }')
+                    img = Image.open(io.BytesIO(page.screenshot())).convert('RGB')
+                    page.evaluate("document.head.lastElementChild.remove()")
+                    sx = img.width / 390.0; bad = []
+                    for p in painted:
+                        l, tp, rr, bb = p['r']; worst = 99
+                        for x in [l + 1, (l + rr) / 2, rr - 1]:
+                            for yy in [tp + 1, (tp + bb) / 2, bb - 1]:
+                                px = img.getpixel((min(img.width - 1, max(0, int(x * sx))), min(img.height - 1, max(0, int(yy * sx)))))
+                                L = _lum(px); worst = min(worst, (max(L, p['L']) + 0.05) / (min(L, p['L']) + 0.05))
+                        if worst < (3 if p['big'] else 4.5):
+                            bad.append([p['k'], '%s %.2f' % (p['t'], worst)])
+                    check(not bad, '%s %s at %d: text on the painted header holds 4.5:1 %s' % (tag, h, y, bad[:6]))
         if dark:
             c = page.evaluate("getComputedStyle(document.querySelector('#tabbar [aria-current=page]')).color")
             check(c == 'rgb(255, 255, 255)', tag + ' minor 12: the selected tab is white (%s)' % c)
