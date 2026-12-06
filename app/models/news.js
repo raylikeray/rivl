@@ -61,6 +61,9 @@ function paragraphs(html) {
   const out = txt.split(/\n+/).map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
   return out.length ? out : null;
 }
+const HEAD = { nba: 'nba', wnba: 'wnba', ncaam: 'mens-college-basketball', ncaaw: 'womens-college-basketball' };
+/** ESPN's headshot address for a player id (the address the engine uses); a missing picture falls back in the face */
+const headshot = (lk, id) => (HEAD[lk] && /^\d+$/.test(String(id)) ? 'https://a.espncdn.com/i/headshots/' + HEAD[lk] + '/players/full/' + id + '.png' : null);
 function teamIndex(teams) {
   const by = {}; (teams || []).forEach((t) => { if (t && t.id && t.league) by[t.league + ':' + t.id] = t; }); return by;
 }
@@ -78,7 +81,7 @@ function tagsOf(a, lk, tIdx, fIdx) {
       tags.push({ kind: 'team', id, league: lk, label: tm ? tm.name : clean(c.description), logo: tm ? tm.logo : null, href: href.team(lk, id), followed: ('team:' + lk + ':' + id) in fIdx });
     } else if (c.type === 'athlete') {
       const id = String(c.athleteId || (c.athlete && c.athlete.id) || ''); if (!id) return;
-      tags.push({ kind: 'player', id, league: lk, label: clean(c.description), logo: null, href: href.player(lk, id), followed: ('player:' + lk + ':' + id) in fIdx });
+      tags.push({ kind: 'player', id, league: lk, label: clean(c.description), logo: null, photo: headshot(lk, id), href: href.player(lk, id), followed: ('player:' + lk + ':' + id) in fIdx });
     }
   });
   tags.push({ kind: 'league', id: lk, league: lk, label: LEAGUE_LABEL[lk], logo: null, href: href.stats(lk), followed: false });
@@ -101,7 +104,7 @@ function articleOf(a, lk, x) {
     published: a.published || a.lastModified || null, publishedText: ago(a.published || a.lastModified, x.now), dayText: a.published ? dayOf(ymdOf(Date.parse(a.published)), basketballDay(x.now)).day : null,
     sortMs: Date.parse(a.published || a.lastModified || '') || 0, tags,
     story: { available: !!story, paragraphs: story, apiUrl: (a.links && a.links.api && ((a.links.api.self && a.links.api.self.href) || (a.links.api.news && a.links.api.news.href))) || null, webUrl: (a.links && a.links.web && a.links.web.href) || null },
-    premium: !!a.premium, wire: isWire(a), game: gameOf(a, lk), related: [], href: '#news/' + lk + '/' + id,
+    premium: !!a.premium, wire: isWire(a), game: gameOf(a, lk), related: [], href: '#article/' + lk + '/' + id,
     followRank: ranks.length ? Math.min(...ranks) : null,
   };
 }
@@ -138,11 +141,15 @@ function newsModel(input, opts) {
     });
     byLeague[lk].sort((p, q) => q.sortMs - p.sortMs);
   });
-  /* related: other stories sharing a team or player tag, most shared tags first, then newest */
+  /* related: other stories sharing a team or player tag, most shared tags first, then newest; topped up to four with the
+     newest stories from the same league */
+  const relOf = (b) => ({ id: b.id, headline: b.headline, publishedText: b.publishedText, href: b.href, image: b.image ? b.image.url : null });
   all.forEach((a) => {
     const keys = new Set(a.tags.filter((t) => t.kind !== 'league').map((t) => t.kind + t.id));
-    a.related = all.filter((b) => b !== a).map((b) => ({ b, n: b.tags.filter((t) => keys.has(t.kind + t.id)).length })).filter((r) => r.n)
-      .sort((p, q) => q.n - p.n || q.b.sortMs - p.b.sortMs).slice(0, 3).map(({ b }) => ({ id: b.id, headline: b.headline, publishedText: b.publishedText, href: b.href }));
+    const shared = all.filter((b) => b !== a).map((b) => ({ b, n: b.tags.filter((t) => keys.has(t.kind + t.id)).length })).filter((r) => r.n)
+      .sort((p, q) => q.n - p.n || q.b.sortMs - p.b.sortMs).slice(0, 3).map(({ b }) => b);
+    const fill = (byLeague[a.league] || []).filter((b) => b !== a && !b.wire && !shared.includes(b)).slice(0, Math.max(0, 4 - shared.length));
+    a.related = shared.concat(fill).map(relOf);
   });
   if (all.every((a) => !a.game)) missing.game = 'None of these articles is tagged with a game (the feed tags games on recaps only, as an "event" category).';
   if (all.some((a) => a.image && !a.image.altFromFeed)) missing.imageAlt = 'Most pictures carry no alt text in the feed; the caption, else the headline, stands in.';
@@ -165,8 +172,8 @@ function newsModel(input, opts) {
       if (!isFinite(seenMs) || seenMs < cut) return;
       const p = playerOf(r.player, r.league); const t = teamOf(r.team, r.league);
       items.push({ source: 'report', id: 'inj-' + r.league + '-' + (p && p.id), league: r.league, kind: 'injury', kindText: 'Injury report', headline: [p && p.name, injuryWord(r.statusWord || r.status)].filter(Boolean).join(': '),
-        description: clean(r.detail) || clean(r.comment), players: p ? [{ kind: 'player', id: p.id, league: r.league, label: p.name, href: p.href }] : [], teams: t ? [{ kind: 'team', id: t.id, league: r.league, label: t.name, logo: t.logo, href: t.href }] : [],
-        severity: injurySeverity(r.status), publishedText: ago(new Date(seenMs).toISOString(), now), sortMs: seenMs, href: p ? p.href : null });
+        description: clean(r.detail) || clean(r.comment), players: p ? [{ kind: 'player', id: p.id, league: r.league, label: p.name, photo: p.photo || null, href: p.href }] : [], teams: t ? [{ kind: 'team', id: t.id, league: r.league, label: t.name, logo: t.logo, href: t.href }] : [],
+        status: injuryWord(r.statusWord || r.status), severity: injurySeverity(r.status), returnText: r.returnDate && r.returnDate.text ? r.returnDate.text : null, publishedText: ago(new Date(seenMs).toISOString(), now), sortMs: seenMs, href: p ? p.href : null });
     });
   } else missing.injuryReport = 'Pass RV.injuries() as input.injuries to add report changes to Injuries.';
   items.sort((p, q) => q.sortMs - p.sortMs);

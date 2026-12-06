@@ -183,3 +183,24 @@
     --ico-knock: var(--card);
   }
 }
+
+/* News, article, Watch and story viewer (screens news, article, watch) */
+@layer tokens {
+  :root {
+    --video-bg: #000000;
+    --ov-dim: rgb(0 0 0 / .4);
+    --wv-scrim-t: linear-gradient(rgb(0 0 0 / .55), rgb(0 0 0 / 0));
+    --wv-scrim-b: linear-gradient(rgb(0 0 0 / 0), rgb(0 0 0 / .7));
+    --wv-pill: rgb(255 255 255 / .16);
+    --wv-pill-on: #FFFFFF;
+    --wv-pill-on-ink: #111111;
+    --wv-top: 112px;            /* tabs and pills over the clips */
+    --wv-play: 64px;
+    --sv-bar-h: 2px;
+    --spin: 28px;
+    --tr-w: 200px; --tr-h: 136px; --tr-photo: 72px;
+    --sheet-max: 85dvh;
+    --z-layer: 40;
+    --d-sheet: 220ms;
+  }
+}

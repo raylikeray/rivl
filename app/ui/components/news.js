@@ -1,11 +1,12 @@
 // News, FotMob's: Trending title, hero article, list article, the article page (full-bleed photo, headline,
 // source line, story, embedded game card and highlight, Categories follow rows, Related news) and the filter sheet.
-import { html, nothing } from '../../core/html.js';
+import { html, nothing, key } from '../../core/html.js';
 import { logo } from './util.js';
 import { glyph } from './glyphs.js';
 import { followButton } from './chrome.js';
 import { matchRow } from './games.js';
 import { secTitle } from './blocks.js';
+import { avatar } from './avatar.js';
 
 const hide = (e) => { e.currentTarget.hidden = true; };
 const img = (src, cls) => (src ? html`<img class=${cls} src=${src} alt="" loading="lazy" decoding="async" @error=${hide}>` : html`<span class=${cls + ' is-none'}></span>`);
@@ -29,18 +30,20 @@ export const gameEmbed = ({ game, day, label, href = null }) => html`<div class=
   ${matchRow(game, { href })}</div>`;
 
 /** clipEmbed({image, title, duration, href}): a highlight card, title over the picture, duration bottom right. */
-export const clipEmbed = ({ image, title, duration = null, href = null }) => html`<a class="ce" href=${href}>${img(image, 'ce-img')}
-  <span class="ce-t">${title}</span>${glyph('play', { cls: 'gly ce-play' })}${duration ? html`<span class="ce-d">${duration}</span>` : nothing}</a>`;
+export const clipEmbed = ({ image, title, duration = null, href = null, onClick = null }) => {
+  const body = html`${img(image, 'ce-img')}<span class="ce-t">${title}</span>${glyph('play', { cls: 'gly ce-play' })}${duration ? html`<span class="ce-d">${duration}</span>` : nothing}`;
+  return onClick ? html`<button type="button" class="ce" aria-label=${'Play ' + title} @click=${onClick}>${body}</button>` : html`<a class="ce" href=${href}>${body}</a>`;
+};
 
 /** categoryRow({team, label, following, onToggle}) */
-export const categoryRow = ({ team = null, label, following = false, onToggle = null }) => html`<div class="cat">${logo(team, 'row')}<span class="cat-t">${label}</span>
-  ${followButton({ following, onToggle, name: label, kind: 'cat' })}</div>`;
+export const categoryRow = ({ team = null, player = null, leagueMark = null, label, following = false, onToggle = null, href = null }) => html`<div class="cat">${player ? avatar(player, team, 's') : leagueMark ? html`<span class="logo logo--row">${glyph(leagueMark)}</span>` : logo(team, 'row')}${href ? html`<a class="cat-t" href=${href}>${label}</a>` : html`<span class="cat-t">${label}</span>`}
+  ${onToggle ? followButton({ following, onToggle, name: label, kind: 'cat' }) : nothing}</div>`;
 
 /** articlePage({image, headline, source, mark, when, body:[paragraph], game, clip, categories, related}) */
 export function articlePage(a) {
   return html`<article class="art">
     <div class="art-top">${img(a.image, 'art-img')}
-      <div class="art-nav"><a class="ib" href=${a.back || '#news'} aria-label="Back">${glyph('back')}</a><button class="ib" type="button" aria-label="Share">${glyph('share')}</button></div></div>
+      <div class="art-nav">${a.onBack ? html`<button class="ib" type="button" aria-label="Back" @click=${a.onBack}>${glyph('back')}</button>` : html`<a class="ib" href=${a.back || '#news'} aria-label="Back">${glyph('back')}</a>`}<button class="ib" type="button" aria-label="Share" @click=${a.onShare || null}>${glyph('share')}</button></div></div>
     <div class="art-b">
       <h1 class="art-hl">${a.headline}</h1>
       <p class="art-src">${a.mark ? html`<img class="src-ml" src=${a.mark} alt="" @error=${hide}>` : nothing}<span>${a.source}${a.when ? ' - ' + a.when : ''}</span></p>
@@ -48,18 +51,39 @@ export function articlePage(a) {
       ${a.game ? gameEmbed(a.game) : nothing}
       ${a.clip ? clipEmbed(a.clip) : nothing}
       ${a.body.slice(1).map((p) => html`<p class="art-p">${p}</p>`)}
+      ${a.loading ? html`<div class="art-load" role="status" aria-label="Loading the story"><i class="sk-b"></i><i class="sk-b"></i><i class="sk-b sk-w2"></i></div>` : nothing}
+      ${a.readMore ? html`<a class="art-more" href=${a.readMore} target="_blank" rel="noopener">Read on ESPN${glyph('chevronRight', { cls: 'gly gly--s' })}</a>` : nothing}
       ${a.categories && a.categories.length ? html`<h2 class="art-h2">Categories</h2><div class="cats">${a.categories.map(categoryRow)}</div>` : nothing}
-      ${a.related && a.related.length ? html`<h2 class="art-h2">Related news</h2><div class="rel">${a.related.map(listArticle)}</div>` : nothing}
+      ${a.related && a.related.length ? html`<h2 class="art-h2">Related news</h2><div class="rel na-list">${a.related.map(listArticle)}</div>` : nothing}
     </div></article>`;
 }
 
 /** filterSheet({items:[{team, label, on}], onToggle, onDone, note}): FotMob's For you filter. */
 export function filterSheet({ items, onToggle = null, onDone = null }) {
-  return html`<div class="sheet" role="dialog" aria-label="Filter">
+  return html`<div class="sheet" role="dialog" aria-modal="true" aria-label="Filter">
     <span class="sheet-grab" aria-hidden="true"></span>
     <div class="sheet-h"><button type="button" class="sheet-done" @click=${onDone}>Done</button><h2 class="sheet-t">Filter</h2><span></span></div>
     <p class="sheet-note">Filter the news in <b>For you</b>. Sorting follows the order of <a href="#settings/follows">your follows</a>.</p>
     <ul class="sheet-l">${items.map((i, n) => html`<li><button type="button" class="chk" role="checkbox" aria-checked=${i.on ? 'true' : 'false'} @click=${onToggle ? () => onToggle(n) : null}>
-      ${i.on ? glyph('check', { cls: 'gly chk-on' }) : html`<span class="chk-off" aria-hidden="true"></span>`}${logo(i.team, 'row')}<span class="chk-t">${i.label}</span></button></li>`)}</ul>
+      ${i.on ? glyph('check', { cls: 'gly chk-on' }) : html`<span class="chk-off" aria-hidden="true"></span>`}${i.player ? avatar(i.player, i.team, 's') : logo(i.team, 'row')}<span class="chk-t">${i.label}</span></button></li>`)}</ul>
+    ${items.length ? nothing : html`<p class="empty">Follow teams and players to filter For you</p>`}
   </div>`;
 }
+
+/** injuryRow({player, team, name, status, severe, note, when, href}): FotMob's compact report row inside a card. */
+export const injuryRow = (i) => html`<a class="ir" href=${i.href || null}>${i.lead ? html`<span class="ir-lg">${logo(i.lead, 'list')}</span>` : avatar(i.player, i.team, 'm')}
+  <span class="ir-b"><span class="ir-top"><span class="ir-n">${i.name}</span>${i.when ? html`<span class="ir-w">${i.when}</span>` : nothing}</span>
+    <span class="ir-meta">${i.team && !i.lead ? html`${logo(i.team, 'flag')}<span class="ir-tm">${i.team.short || i.team.name || i.team.label}</span>` : nothing}${i.status ? html`<span class=${'ir-st' + (i.severe ? ' is-out' : '')}>${i.status}</span>` : nothing}</span>
+    ${i.note ? html`<span class="ir-note">${i.note}</span>` : nothing}</span></a>`;
+
+/** recruitCard({first, last, when, rank, to, flip, photo, href}): FotMob's Top transfers card for a commitment:
+    name on two lines, date top right, rank chip, arrow and the school's logo, the recruit's photo bottom right. */
+export const recruitCard = (c) => html`<a class="tr" href=${c.href || null}>
+  <span class="tr-top"><span class="tr-n"><span>${c.first}</span><span class="tr-last">${c.last}</span></span>${c.when ? html`<span class="tr-w">${c.when}</span>` : nothing}</span>
+  <span class="tr-move"><span class="tr-rank">${c.rank || c.classText}</span><span class="tr-arrow" aria-hidden="true">${glyph('chevronRight', { cls: 'gly' })}</span>${logo(c.to, 'head')}</span>
+  <span class="tr-cap">${c.flip ? 'Flipped to ' : 'Committed to '}${c.school}</span>
+  ${c.photo ? html`<img class="tr-ph" src=${c.photo} alt="" loading="lazy" decoding="async" @error=${hide}>` : nothing}</a>`;
+
+/** newsPills(pills, selected, onPick): the league pill row on News and Watch (same pills as Games, no game counts). */
+export const newsPills = (pills, selected, onPick = null) => html`<div class="pills" role="tablist" aria-label="Leagues">${pills.map((p) => key(p.key, html`
+  <button type="button" role="tab" class="pill" aria-selected=${p.key === selected ? 'true' : 'false'} @click=${onPick ? () => onPick(p.key) : null}><span>${p.label}</span></button>`))}</div>`;
