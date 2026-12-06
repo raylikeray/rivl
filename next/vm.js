@@ -255,20 +255,35 @@ const etFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', y
 const ymdEastern = d => etFmt.format(d);
 const addDays = (ymd, n) => { const [y, m, d] = ymd.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
 const dayDiff = (a, b) => Math.round((Date.UTC(...a.split('-').map((v, i) => (i === 1 ? +v - 1 : +v))) - Date.UTC(...b.split('-').map((v, i) => (i === 1 ? +v - 1 : +v)))) / 864e5);
+/* the zone's short name is asked for on every moment the app shapes: worked out once per zone and hour (it changes
+   only when the clocks do), since building a formatter each time was most of Watch's load time */
+let zoneMemo = { key: '', value: null };
 function zoneLabel() {
+  const key = tzOf() + '|' + Math.floor(Date.now() / 36e5);
+  if (zoneMemo.key === key) return zoneMemo.value;
   const part = style => { try { return (new Intl.DateTimeFormat('en-US', { timeZone: tzOf(), timeZoneName: style }).formatToParts(new Date()).find(p => p.type === 'timeZoneName') || {}).value || ''; } catch (e) { return ''; } };
-  const v = part('shortGeneric') || part('short') || ''; return /^(GMT|UTC)?[+-]/.test(v) ? null : (v || null);
+  const v = part('shortGeneric') || part('short') || ''; const out = /^(GMT|UTC)?[+-]/.test(v) ? null : (v || null);
+  zoneMemo = { key, value: out }; return out;
 }
 /* the basketball day runs to 4 AM on the device clock, as in the app (HW.todayCT) */
-function realToday() { const now = new Date(); const h = +F('hour', { hour: 'numeric', hour12: false }).format(now) % 24; const d = ymdIn(now); return h < 4 ? addDays(d, -1) : d; }
+let dayMemo = { key: '', value: '' };   // asked for on every moment shaped: worked out once per zone and second
+function realToday() { const ms = Date.now(); const key = tzOf() + '|' + Math.floor(ms / 1000); if (dayMemo.key === key) return dayMemo.value;
+  const now = new Date(ms); const h = +F('hour', { hour: 'numeric', hour12: false }).format(now) % 24; const d = ymdIn(now); const value = h < 4 ? addDays(d, -1) : d; dayMemo = { key, value }; return value; }
 const todayYmd = () => (FX.on && root.RVFIX ? root.RVFIX.anchorDay : realToday());
 const nowMs = () => (FX.on && root.RVFIX ? root.RVFIX.nowMs : Date.now());
+/* a day's words, kept per day and reference day (formatters are built once, not per call) */
+const dpFmt = { wd: new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }), md: new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }), mdy: new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) };
+const dpMemo = new Map();
 function dayParts(ymd, ref) {
-  const noon = new Date(ymd + 'T12:00:00Z'); const u = { timeZone: 'UTC' };
-  const weekday = noon.toLocaleDateString('en-US', Object.assign({ weekday: 'short' }, u));
-  const date = noon.toLocaleDateString('en-US', Object.assign({ month: 'short', day: 'numeric' }, ymd.slice(0, 4) !== ref.slice(0, 4) ? { year: 'numeric' } : {}, u));
+  const k = ymd + '|' + ref; const hit = dpMemo.get(k); if (hit) return { weekday: hit.weekday, date: hit.date, relative: hit.relative, day: hit.day };
+  const noon = new Date(ymd + 'T12:00:00Z');
+  const weekday = dpFmt.wd.format(noon);
+  const date = (ymd.slice(0, 4) !== ref.slice(0, 4) ? dpFmt.mdy : dpFmt.md).format(noon);
   const relative = ymd === ref ? 'Today' : ymd === addDays(ref, 1) ? 'Tomorrow' : ymd === addDays(ref, -1) ? 'Yesterday' : null;
-  return { weekday, date, relative, day: relative || `${weekday}, ${date}` };
+  const out = { weekday, date, relative, day: relative || `${weekday}, ${date}` };
+  if (dpMemo.size > 2000) dpMemo.clear();
+  dpMemo.set(k, out);
+  return { weekday, date, relative, day: out.day };
 }
 function when(iso, o) {
   if (iso == null || iso === '') return null;
