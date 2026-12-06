@@ -34,11 +34,11 @@ function say(p) {
 }
 
 function node(p, team) {
-  const pl = p.player;
+  const pl = p.player; const last = String(pl.last || pl.short || pl.name || '');
   return html`<a class=${'pn pn--' + p.spot.row + ' pn--' + p.spot.row + p.spot.at} href=${pl.href} aria-label=${say(p)} @click=${tapPlayer(pl, team)}>
     <span class="pn-ph">${avatar(pl, team, 'l')}${ratingBadge(p.rating)}${p.fouls > 0 ? foulMark(p.fouls, p.foulWarn) : nothing}${p.satAt ? html`<span class="mk mk--out">${p.satAt}</span>` : nothing}${p.star
       ? starMark() : nothing}${p.onCourt ? html`<span class="oncourt"></span>` : nothing}</span>
-    <span class="pn-nm">${pl.number ? html`<small>${String(pl.number).replace(/^#/, '')}</small> ` : nothing}${pl.last || pl.short || pl.name}</span></a>`;
+    <span class=${'pn-nm' + (last.length > 16 ? ' is-xlong' : last.length > 11 ? ' is-long' : '')}>${pl.number ? html`<small>${String(pl.number).replace(/^#/, '')}</small> ` : nothing}${last}</span></a>`;
 }
 
 /* one half court in feet-like units (390 by 340): lane, free throw circle, rim, three-point arc, half of the centre circle */

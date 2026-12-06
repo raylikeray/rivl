@@ -1,7 +1,7 @@
 /* Screen model tests: app/models/*.js against RV's fixtures (RV.useFixtures(true)). Run by tools/test_models.py. */
 import { test, eq, ok, run } from '../../tests/harness.js';
 import { today, dateSwitch, dateItem, CONFERENCES, BUSY } from '../today.js';
-import { game } from '../game.js';
+import { game, gameRating, ratingBand } from '../game.js';
 import { player, playerShots, rankShort, playerNews } from '../player.js';
 import { statRank } from '../util.js';
 import { team } from '../team.js';
@@ -535,6 +535,47 @@ test('minor 9: a return date reads "out until ...", never "Back ..." after a bod
   const g = game(A.pre, O); const rows = ((g.injuries && [].concat(g.injuries.away || [], g.injuries.home || [])) || []);
   [...(m.injuries || []), ...rows].forEach((r) => { if (r.returnText) ok(/^out until /.test(r.returnText), r.returnText); });
   ok(all.length >= 0);
+});
+
+/* ---- round 4, stream D: game rating, lineup, game flow ---- */
+test('r4 game: the game rating is the documented score on a 3.0 to 10.0 scale, with its colour bands', () => {
+  eq(gameRating({ min: 33, pts: 20, fg: '8-18', ft: '1-6', oreb: 1, dreb: 7, stl: 1, ast: 4, blk: 0, pf: 0, to: 2 }), 8.2, 'the mockup\'s 8.2');
+  eq(gameRating({ min: 5, pts: 0, fg: '0-0', ft: '0-0', oreb: 0, dreb: 0, stl: 0, ast: 0, blk: 0, pf: 0, to: 0 }), 6, 'nothing done yet is 6.0');
+  eq(gameRating({ min: 0, pts: 0 }), null, 'no minutes, no rating'); eq(gameRating(null), null);
+  eq(gameRating({ min: 40, pts: 60, fg: '20-25', ft: '15-15', reb: 12, stl: 3, ast: 10, blk: 2, pf: 1, to: 1 }), 10, 'held at 10');
+  eq(gameRating({ min: 30, pts: 0, fg: '0-15', ft: '0-6', stl: 0, ast: 0, blk: 0, pf: 6, to: 8 }), 3, 'held at 3');
+  eq([9, 8.9, 7, 6.9, 5.5, 5.4].map(ratingBand).join(), 'top,good,good,mid,mid,low');
+});
+test('r4 game: lineup has five placed starters a side, ratings, bench by minutes, out list, one top performer', () => {
+  for (const k of ['nba/401910201', 'nba/401909952']) {
+    const m = game(copy(RVFIX.vm.game[k]), O); const L = m.lineup;
+    ok(L.available && L.hasCourt && L.rated, k + ' court');
+    for (const s of ['away', 'home']) {
+      eq(L[s].starters.length, 5); const spots = L[s].starters.map((p) => p.spot.row + p.spot.at); eq(new Set(spots).size, 5, 'five different spots: ' + spots);
+      ok(L[s].starters.every((p) => p.rating && /^\d+\.\d$/.test(p.rating.text) && p.rating.value >= 3 && p.rating.value <= 10), 'ratings');
+      ok(L[s].rating && L[s].rating.value >= 3 && L[s].rating.value <= 10, 'team rating');
+      ok(L[s].bench.every((p, i, a) => i === 0 || a[i - 1].minutes >= p.minutes), 'bench by minutes'); ok(L[s].bench.every((p) => /^\d+ MIN · \d+ PTS$/.test(p.line)), 'bench line');
+      const ids = new Set([...L[s].starters, ...L[s].bench].map((p) => p.player.id)); ok(L[s].out.every((o) => !ids.has(o.player.id) && o.reason), 'out players are not in the box score');
+    }
+    eq([...L.away.starters, ...L.away.bench, ...L.home.starters, ...L.home.bench].filter((p) => p.star).length, 1, 'one top performer');
+    eq(L.coaches, null, 'no coach in the feed');
+  }
+  const live = game(copy(RVFIX.vm.game['nba/401910201']), O).lineup;
+  eq([...live.away.starters, ...live.away.bench].filter((p) => p.onCourt).length, 5, 'five on the floor'); ok(live.away.starters.some((p) => p.satAt), 'a starter who sat has the time');
+  const fin = game(copy(RVFIX.vm.game['nba/401909952']), O).lineup; ok(![...fin.away.starters, ...fin.home.starters].some((p) => p.onCourt || p.satAt), 'final: no on-court marks');
+  eq(fin.foulWarnAt, 5); ok(fin.away.starters.some((p) => p.foulWarn) === fin.away.starters.some((p) => p.fouls >= 5));
+  const pre = game(copy(RVFIX.vm.game['nba/401910203']), O).lineup; ok(pre.hasCourt && !pre.rated && pre.away.startersLabel === 'Announced starters' && pre.away.starters.every((p) => !p.rating), 'announced fives, no ratings');
+  const raw = copy(RVFIX.vm.game['nba/401910203']); raw.lineups = { home: null, away: null }; const none = game(raw, O).lineup; ok(!none.hasCourt && none.emptyText === 'Lineups appear at tip', 'no fives before tip');
+  const col = copy(RVFIX.vm.game['nba/401909952']); col.league = 'ncaam'; eq(game(col, O).lineup.foulWarnAt, 4, 'college warns at 4');
+});
+test('r4 game: flow has a drawn line through its real peaks, period bands, time led', () => {
+  const f = game(copy(RVFIX.vm.game['nba/401909952']), O).flow;
+  ok(f.knots.length > 20 && f.knots.every((k, i, a) => i === 0 || k.t > a[i - 1].t), 'knots in time order'); eq(f.knots[0].lead, 0);
+  eq(Math.max(...f.knots.map((k) => k.lead)), f.peaks.away.lead, 'the line reaches the away peak'); eq(Math.min(...f.knots.map((k) => k.lead)), f.peaks.home.lead, 'and the home peak');
+  eq(f.bands.map((b) => b.label).join(), '1st,2nd,3rd,4th'); eq(f.bands[3].to, 48);
+  ok(f.timeLed && f.timeLed.away + f.timeLed.home <= 100 && f.timeLed.leader === 'away' && /^\d+%$/.test(f.timeLed.text), 'time led'); eq(f.throughText, null);
+  const lv = game(copy(RVFIX.vm.game['nba/401910201']), O); ok(/^through /.test(lv.flow.throughText)); eq(lv.header.pillText, 'Q3 · 4:39');
+  const c = copy(RVFIX.vm.game['nba/401909952']); c.league = 'ncaam'; eq(game(c, O).flow.bands.map((b) => b.label).slice(0, 2).join(), '1st half,2nd half');
 });
 
 run();

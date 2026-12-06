@@ -102,13 +102,13 @@
 .pn { position: absolute; left: var(--x); top: var(--y); translate: -50% -42%; width: var(--pn-w); min-height: var(--tap); display: flex; flex-direction: column; align-items: center; gap: var(--s1); text-align: center; color: var(--white); }
 .crt-half--home .pn { top: calc(100% - var(--y)); translate: -50% -52%; }
 .pn:active { opacity: var(--press); }
-.pn--c { --y: 23%; } .pn--f { --y: 49%; } .pn--g { --y: 78%; }
+.pn--c { --y: 22%; } .pn--f { --y: 49%; } .pn--g { --y: 80%; }
 .pn--c1of1, .pn--f1of1, .pn--g1of1 { --x: 50%; }
 .pn--c1of2 { --x: 34%; } .pn--c2of2 { --x: 66%; }
 .pn--f1of2 { --x: 18%; } .pn--f2of2 { --x: 82%; }
 .pn--g1of2 { --x: 30%; } .pn--g2of2 { --x: 70%; }
 .pn--f1of3, .pn--g1of3 { --x: 17%; } .pn--f2of3, .pn--g2of3 { --x: 50%; } .pn--f3of3, .pn--g3of3 { --x: 83%; }
-.pn--f2of3 { --y: 54%; } .pn--g2of3 { --y: 81%; } .pn--g1of3, .pn--g3of3 { --y: 75%; }
+.pn--f2of3 { --y: 52%; } .pn--g2of3 { --y: 82%; } .pn--g1of3, .pn--g3of3 { --y: 77%; }
 .pn-ph { position: relative; display: block; width: var(--av-l); height: var(--av-l); border-radius: var(--r-round); box-shadow: var(--ct-shadow); }
 .pn-ph .av { display: block; background: var(--white); }
 .pn-ph .rat, .pn-ph .mk, .pn-ph .oncourt { position: absolute; }
@@ -118,7 +118,10 @@
 .pn-ph .mk--out { left: var(--pn-off-out-x); top: var(--pn-off-rat-y); }
 .pn-ph .mk--star { right: var(--pn-off-pf-x); bottom: var(--pn-off-star-y); }
 .pn-ph .oncourt { left: var(--pn-off-on); top: var(--pn-off-on); }
-.pn-nm { font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-bold); white-space: nowrap; text-shadow: var(--ct-text); max-width: var(--full); overflow: hidden; text-overflow: ellipsis; }
+.pn-nm { font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-bold); white-space: nowrap; text-shadow: var(--ct-text); }
+.pn-nm.is-long { font-size: var(--t-xs); letter-spacing: calc(-1 * var(--track-large)); }
+.pn-nm.is-xlong { font-size: var(--t-xxs); letter-spacing: calc(-1 * var(--track-caps)); }
+.pn-nm.is-long small, .pn-nm.is-xlong small { font-size: inherit; }
 .pn-nm small { font-size: var(--t-xs); font-weight: var(--w-med); color: var(--gh-ink2); }
 
 /* ---------- lineup: bench, out, key ---------- */
