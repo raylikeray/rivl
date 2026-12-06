@@ -67,11 +67,11 @@ function groupOf(st, teamId) {
    five rows around the team; the Standings tab shows the whole board with its pills (college: the team's conference). */
 function boardOf(m, ctx) {
   if (m.league === 'unrivaled' || !ctx.standings || Array.isArray(ctx.standings)) return null;
-  const b = standingsBoard(ctx.standings, { mode: ctx.getState('sbMode') || undefined });
+  const b = boardModel(ctx.standings, { mode: ctx.getState('sbMode') || undefined });
   return b.empty ? null : b;
 }
 function boardExcerpt(m, ctx) {
-  const b = standingsBoard(ctx.standings, {}); const id = String(m.header.team.id);
+  const b = ctx.board || boardModel(ctx.standings, {}); const id = String(m.header.team.id);
   const g = groupsWith(b, [id])[0]; if (!g) return nothing;
   const rows = g.sections.flatMap((x) => x.rows); const i = Math.max(0, rows.findIndex((r) => r.teamId === id));
   const from = Math.max(0, Math.min(i - 2, rows.length - 5)); const keep = new Set(rows.slice(from, from + 5));
@@ -140,7 +140,7 @@ function details(m, ctx) {
     ${vids.length ? so.explore({ text: 'Explore videos, news, facts, and more about this team.', href: ctx.sectionHref('media'),
       clips: vids.slice(0, 2).map((v) => ({ poster: v.poster, title: v.title, href: ctx.sectionHref('media') })), more: Math.max(0, vids.length - 2) }) : nothing}
     ${so.rowsCard('Info', info)}
-    ${mine.length ? html`<div class="sb">${ui.sbCard({ board, group: mine[0], hi: { [String(team.id)]: 'mine' } })}</div>`
+    ${mine.length ? boardExcerpt(m, ctx)
       : ctx.standings && Array.isArray(ctx.standings) ? (() => { const gr = groupOf(ctx.standings, team.id); return gr ? standingsCard(m, gr, { excerpt: true, ctx }) : nothing; })() : nothing}
     ${injuriesCard(m)}
     ${m.splits.length ? so.rowsCard('Record', m.splits.map((x) => ({ label: x.label, value: x.text }))) : nothing}

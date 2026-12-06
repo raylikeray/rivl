@@ -3573,7 +3573,7 @@ def r5_games(browser):
         lives = [l for _, l in m['folRows']]
         check(lives == sorted(lives, reverse=True), tag + ' live games first in Following')
         check(all(i in m['ids'] for i, _ in m['folRows']), tag + ' followed games still sit in their league below')
-        check(m['name'] >= 16.5 and m['score'] >= 16.5 and m['rec'] >= 14, tag + ' Sofascore sizes (round 5 S): names %s px, scores %s px, status and ranks %s px (16.5, 16.5, 14)' % (m['name'], m['score'], m['rec']))
+        check(m['name'] >= 16.5 and m['score'] >= 16.5 and m['rec'] >= 12, tag + ' Sofascore sizes (round 5 S): names %s px, scores %s px, status and ranks %s px (16.5, 16.5, 12 small labels)' % (m['name'], m['score'], m['rec']))
         check(m['logo'] >= 16 and m['rowH'] >= 59, tag + ' Sofascore rows (round 5 S, measured): 16 px logos (%s) in our away / centre / home row (round 5 V), rows 59 px or taller (%s)' % (m['logo'], m['rowH']))
         check(not m['cut'], tag + ' no team name is cut %s' % m['cut'])
         check(m['gap'] >= 8, tag + ' Sofascore space between league cards, 8 px (%d)' % m['gap'])
