@@ -39,7 +39,7 @@ function logRow(r, lk, columns, ref) {
   const w = whenOf(r.when, ref); const opp = teamOf(r.opponent, lk);
   const res = typeof r.result === 'string' ? r.result : r.result && r.result.won != null ? (r.result.won ? 'W' : 'L') : null;
   return {
-    gameId: r.gameId, href: r.gameId && /^\d+$/.test(r.gameId) ? href.game(lk, r.gameId) : null, dayText: w ? w.short : null, day: w ? w.day : null, sortMs: w && w.ms != null ? w.ms : 0,
+    gameId: r.gameId, href: r.gameId && /^\d+$/.test(r.gameId) ? href.game(lk, r.gameId) : null, ymd: w ? w.ymd : null, dayText: w ? w.short : null, day: w ? w.day : null, sortMs: w && w.ms != null ? w.ms : 0,
     opponent: opp, opponentText: opp ? (r.isHome === false ? '@ ' : 'vs ') + (opp.abbr || opp.short) : null, isHome: r.isHome !== false,
     resultText: res && r.score ? res + ' ' + winnerFirst(r.score) : res, won: res === 'W', scoreText: r.score ? winnerFirst(r.score) : null,
     cells: cellsOf(columns, r.stats), line: lineText(r.stats),

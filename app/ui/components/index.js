@@ -19,3 +19,4 @@ export { lineupTab, court, bench, outList, lineupKey, ratingBadge, tapPlayer } f
 export { lineIcon, followingTitle, followingSection, followRail, followTeamTile, followPlayerCard, followStory, followInjury, followEmpty, editSheet, setGroup, setRow, setToggle, setSegment, choiceSheet } from './following.js';
 export { dayTabs } from './chrome.js';   // round 4, stream A
 export { comingUp as followComingUp } from './following.js';
+export { schedSwitch, schedFilter, schedRow, schedHead, seasonList, seasonCalendar, todayPill, playerGames, syncSchedule, forgetSchedule, schedTop } from './schedule.js';   // round 5, stream G

@@ -31,7 +31,7 @@ function club(id, app) {
   if (!m.header) return errorPage(() => app.back(), 'No club found');
   const name = m.header.team.name;
   return teamPage(m, ctxFor(app, teamSection(app.getState('section')), {
-    following: follows.hasClub(name), onFollow: () => follows.toggleClub(name), standings: q.data.standings || null, standingsLoading: false,
+    following: follows.hasClub(name), onFollow: () => follows.toggleClub(name), standings: q.data.standings || null, standingsLoading: false, afterRender: () => requestAnimationFrame(ui.syncSchedule),
   }));
 }
 

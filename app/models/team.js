@@ -157,3 +157,112 @@ export const unrivaledTeam = memo(function unrivaledTeamModel(u, opts) {
     note: clean(u.note), updatedText: u.updatedAt ? u.updatedAt.text : null, empty: false, error: u.error || null, missing,
   };
 });
+
+/* ---------- round 5, stream G: the season schedule, as Sofascore draws it ----------
+   One list of the whole season the schedule feed sends (past above, upcoming below), opened at today; and a month
+   calendar of the same games. Pure: the screen passes the clock (opts.now) and the filter. */
+
+/** competitionOf(game row, league) -> {key, label}: Regular season, NBA Cup, a conference tournament or the postseason,
+    read from the game's own note (ESPN's notes headline, or "Postseason" for a postseason game) and its playoff series. */
+export function competitionOf(g, lk) {
+  const note = String((g && g.note) || '');
+  const head = note.split(/\s+-\s+/)[0].trim();
+  const college = lk === 'ncaam' || lk === 'ncaaw';
+  if (/nba cup|in-season tournament/i.test(note)) return { key: 'cup', label: 'NBA Cup' };
+  if (/commissioner'?s cup/i.test(note)) return { key: 'cup', label: "Commissioner's Cup" };
+  const month = g && g.start && g.start.ymd ? +g.start.ymd.slice(5, 7) : 0;
+  const ncaa = /ncaa|men's basketball championship|women's basketball championship|final four|first four|\bnit\b|national invitation|\bcbi\b|crown|elite eight|sweet 16/i;
+  if (college && ncaa.test(note)) return { key: 'post', label: /\bnit\b|national invitation/i.test(note) ? 'NIT' : /ncaa|championship|final four|first four|elite|sweet/i.test(note) ? 'NCAA Tournament' : head || 'Postseason' };
+  if (college && /tournament/i.test(note) && (month === 2 || month === 3)) return { key: 'conf', label: head || 'Conference tournament' };
+  if (/play-?in/i.test(note)) return { key: 'post', label: 'Play-In' };
+  if ((g && g.seriesText) || /^postseason$/i.test(note) || (!college && /playoff|finals|first round|semifinal|conference final/i.test(note))) return { key: 'post', label: college ? 'Postseason' : 'Playoffs' };
+  return { key: 'regular', label: 'Regular season' };
+}
+
+/** shortDate("2026-11-20") -> "11/20/26" */
+export const shortDate = (ymd) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || '')); return m ? +m[2] + '/' + +m[3] + '/' + m[1].slice(2) : null; };
+
+const OFF_WORD = { postponed: 'Postponed', cancelled: 'Canceled', suspended: 'Suspended', delayed: 'Delayed' };
+
+/** schedRow(game row, {teamId, today (ymd), lk, single}): the compact row. sides: away on top, home under it with "@" (none at a
+    neutral site); in a final the losing side is greyed and the winner's score bold; result W or L for teamId's side. */
+export function schedRow(g, opts) {
+  opts = opts || {};
+  const tid = opts.teamId != null ? String(opts.teamId) : null;
+  const started = g.isLive || g.isFinal;
+  const ymd = g.start ? g.start.ymd : null;
+  const today = !!ymd && ymd === opts.today;
+  const sides = [g.away, g.home].map((t, i) => {
+    const other = i ? g.away : g.home;
+    const won = !!(g.isFinal && t && t.winner);
+    const lost = !!(g.isFinal && t && !t.winner && other && other.winner);
+    return { team: t && !t.tbd ? t : null, name: !t || t.tbd ? 'To be decided' : t.short || t.name, at: i === 1 && !g.neutral, score: started && t && t.score != null ? String(t.score) : null, won, lost, us: !!(tid && t && String(t.id) === tid) };
+  });
+  const usI = sides.findIndex((s) => s.us);
+  const result = g.isFinal && usI >= 0 ? (sides[usI].won ? 'W' : sides[usI].lost ? 'L' : null) : null;
+  const ot = g.isFinal ? (/(\d*OT)/.exec(g.statusText || '') || [])[1] || null : null;
+  const time = g.timeTbd || !g.timeText ? 'TBD' : g.timeText;
+  let top = g.isPre && today ? 'Today' : shortDate(ymd) || 'TBD';
+  let bottom = g.isFinal ? (ot || 'FT') : g.isLive ? (g.halftime ? 'Half' : g.clockText || 'Live') : OFF_WORD[g.status] || (g.isPre ? time : '');
+  /* one line only (a day's list: the day is said above it): the tip time, FT, or the live clock */
+  if (opts.single) { top = bottom; bottom = null; }
+  const isHome = usI === 1;
+  const us = usI >= 0 ? sides[usI] : null; const them = usI >= 0 ? sides[1 - usI] : null;
+  return {
+    id: g.id, href: g.href, league: g.league || opts.lk || null, status: g.status, isLive: g.isLive, isFinal: g.isFinal, isPre: g.isPre, ymd, today,
+    top, bottom, sides, result, isHome, opponent: them ? them.team : null,
+    scoreText: result && us.score != null && them.score != null ? us.score + '-' + them.score : null,
+    timeText: g.isPre ? time : null, competition: competitionOf(g, g.league || opts.lk),
+  };
+}
+
+/** anchorOf(rows): where "today" is in a season list: the live game, else the next game not final, else the last game. */
+export function anchorOf(rows) {
+  const live = rows.findIndex((r) => r.isLive); if (live >= 0) return live;
+  const next = rows.findIndex((r) => !r.isFinal); return next >= 0 ? next : rows.length - 1;
+}
+
+/** seasonList(team model, {now, filter}) -> {rows (oldest first, each with head: the competition label when it changes),
+    anchor (index of today's place), competitions [{key, label, count}] (only those present), filter (the one in force)} */
+export function seasonList(m, opts) {
+  opts = opts || {};
+  const today = basketballDay(opts.now); const tid = m && m.header ? m.header.team.id : null;
+  const all = ((m && m.schedule) || []).map((g) => schedRow(g, { teamId: tid, today, lk: m.league }));
+  const comps = [];
+  all.forEach((r) => { const k = r.competition.key + ':' + r.competition.label; const c = comps.find((x) => x.key === k); if (c) c.count++; else comps.push({ key: k, label: r.competition.label, count: 1 }); });
+  const filter = opts.filter && comps.some((c) => c.key === opts.filter) ? opts.filter : 'all';
+  const rows = all.filter((r) => filter === 'all' || r.competition.key + ':' + r.competition.label === filter);
+  let last = null;
+  rows.forEach((r) => { const k = r.competition.key + ':' + r.competition.label; r.head = k !== last ? r.competition.label : null; last = k; });
+  return { rows, anchor: rows.length ? anchorOf(rows) : -1, competitions: comps, filter, today };
+}
+
+const MONTH = (ym) => new Date(ym + '-01T12:00:00Z').toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const addMonth = (ym, n) => { const d = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
+
+/** seasonCalendar(team model, {now}) -> {months [{key "2026-12", label "December 2026", weeks [[cell x7]]}], current (key
+    of the month to open: today's when the season covers it, else the month of today's place in the list), today}.
+    cell: {ymd, day, inMonth, today, game: schedRow or null}. Weeks run Sunday to Saturday. */
+export function seasonCalendar(m, opts) {
+  opts = opts || {};
+  const list = seasonList(m, { now: opts.now });
+  const rows = list.rows.filter((r) => r.ymd);
+  if (!rows.length) return { months: [], current: null, today: list.today };
+  const byDay = new Map(); rows.forEach((r) => { if (!byDay.has(r.ymd)) byDay.set(r.ymd, r); });
+  const first = rows[0].ymd.slice(0, 7), lastM = rows[rows.length - 1].ymd.slice(0, 7);
+  const months = [];
+  for (let ym = first; ym <= lastM; ym = addMonth(ym, 1)) {
+    const y = +ym.slice(0, 4), mo = +ym.slice(5, 7) - 1;
+    const lead = new Date(Date.UTC(y, mo, 1)).getUTCDay(); const days = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
+    const cells = [];
+    for (let i = 0; i < lead; i++) cells.push({ ymd: null, day: null, inMonth: false, today: false, game: null });
+    for (let d = 1; d <= days; d++) { const ymd = ym + '-' + String(d).padStart(2, '0'); cells.push({ ymd, day: d, inMonth: true, today: ymd === list.today, game: byDay.get(ymd) || null }); }
+    while (cells.length % 7) cells.push({ ymd: null, day: null, inMonth: false, today: false, game: null });
+    const weeks = []; for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+    months.push({ key: ym, label: MONTH(ym), weeks, games: rows.filter((r) => r.ymd.slice(0, 7) === ym).length });
+  }
+  const tm = list.today.slice(0, 7);
+  const anchorRow = list.rows[list.anchor];
+  const current = months.some((x) => x.key === tm) ? tm : anchorRow && anchorRow.ymd ? anchorRow.ymd.slice(0, 7) : months[0].key;
+  return { months, current, today: list.today };
+}

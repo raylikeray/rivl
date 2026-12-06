@@ -431,3 +431,25 @@
     :root { --mr-logo: 28px; --mr-mid: 78px; --mr-pad: 10px; --t-mr: 1rem; --lh-mr: 1.25rem; --t-mr-score: 1.125rem; --t-mr-time: 1rem; }
   }
 }
+/* Round 5, stream G: the team schedule (Sofascore's Games tab): compact rows, the List / Calendar switch, the month grid,
+   the floating Today pill. Home tiles light, away tiles dark in both themes (dark: a lifted grey against near black). */
+@layer tokens {
+  :root, [data-theme="light"] {
+    --sr-h: 64px; --sr-when: 62px; --sr-line: 24px; --sr-gap: 10px; --sr-wl: 28px; --sr-logo: 20px; --sr-sc-w: 30px;
+    --t-sr: 1rem; --lh-sr: 1.5rem; --t-sr-d: 0.8125rem; --lh-sr-d: 1.0625rem;
+    --pg-v: 30px; --pg-pill-pad: 6px; --pg-pill-y: 2px;
+    --sw-h: 44px; --sw-pad: 3px; --sw-track: .04em;
+    --cl-gap: 3px; --cl-edge: 8px; --cl-h: 68px; --cl-logo: 26px; --cl-mark: 12px; --cl-pad: 3px; --cl-pill-x: 4px; --cl-pill-y: 1px;
+    --t-cl-n: 0.8125rem; --t-cl-r: 0.6875rem; --cl-r-track: -.02em; --cl-arr: 44px;
+    --today-h: 44px; --today-gap: 14px; --today-pad: 18px; --shadow-today: 0 4px 14px rgb(0 0 0 / .22);
+    --sr-lost: #9A9A9A; --sw-bg: #ECECEF; --sw-on: #23232A; --sw-on-ink: #FFFFFF; --cl-arr-bg: #E8EEFC;
+    --cl-home-bg: #FFFFFF; --cl-home-line: #D6D6DA; --cl-away-bg: #23232A; --cl-away-ink: #FFFFFF; --cl-none: #F2F2F4; --cl-none-ink: #8A8A8A;
+  }
+  [data-theme="dark"] {
+    --sr-lost: #7C7C7C; --sw-bg: #2A2A2A; --sw-on: #FFFFFF; --sw-on-ink: #111111; --cl-arr-bg: #26314A;
+    --cl-home-bg: #3A3A3E; --cl-home-line: #55555B; --cl-away-bg: #0C0C0E; --cl-away-ink: #FFFFFF; --cl-none: #232323; --cl-none-ink: #8A8A8A;
+  }
+  @media (max-width: 374px) {
+    :root { --sr-when: 56px; --sr-gap: 8px; --cl-gap: 2px; --cl-h: 64px; --cl-logo: 24px; --cl-pill-x: 3px; --cl-edge: 4px; --pg-v: 28px; }
+  }
+}

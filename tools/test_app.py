@@ -400,8 +400,9 @@ def profiles(browser, motion):
     check('Lakers' in page.inner_text('[data-child] .st tr.is-hi'), tag + ' standings highlight the team')
     page.click('[data-child] .band .tab:has-text(\"Games\")')
     settle(page)
-    t = page.evaluate("[...document.querySelectorAll('[data-child] .card-t')].map(t => t.textContent.trim())")
-    check('Results' in t and 'Upcoming games' in t, '%s team games cards (%s)' % (tag, t))
+    # round 5 G: one season list (results above, upcoming below) in place of the Results and Upcoming games cards
+    t = page.evaluate("(() => { const r = [...document.querySelectorAll('[data-child] .sch-l .sr')]; return { fin: r.filter(e => e.classList.contains('sr--final')).length, pre: r.filter(e => e.classList.contains('sr--pre')).length, order: r.map(e => e.classList.contains('sr--final') ? 'F' : 'x').join('') }; })()")
+    check(t['fin'] > 0 and t['pre'] > 0 and re.fullmatch(r'F+x+', t['order']), '%s team games: results then upcoming in one list (%s)' % (tag, t))
 
     # a team with no logo, no colour and no photos: no broken image anywhere
     page.goto(BASE + '#team/ncaam/2385/roster')
@@ -552,8 +553,8 @@ def profiles_r2(browser):
             settle(page)
             hit = page.evaluate(HIT_ONE, '[data-child] .pha .fb')
             check(hit and hit['h'] < 44 and hit['top'] and hit['bottom'], '%s Follow: 44 px hit area around the pill (%s)' % (tag, hit))
-            href = page.evaluate("document.querySelector('[data-child] .gl tbody tr.is-link .gl-g').getAttribute('href')")
-            page.locator('[data-child] .gl tbody tr.is-link').first.locator('td').last.tap()
+            href = page.evaluate("document.querySelector('[data-child] .pg-r[href]').getAttribute('href')")
+            page.locator('[data-child] .pg-r[href]').first.locator('.pg-v').last.tap()
             settle(page)
             check(page.evaluate('location.hash') == href, '%s a tap on a game log number opens the game (%s, %s)' % (tag, href, page.evaluate('location.hash')))
 
@@ -3457,6 +3458,80 @@ def _lum_css(css):
     return (0.2126 * n[0] + 0.7152 * n[1] + 0.0722 * n[2]) / 255 if len(n) == 3 else 0
 
 
+def r5_schedule(browser):
+    """Round 5, stream G: the team Games tab copied from Sofascore. List first: one season list that opens at today (the
+    last result at the top of the view, today's game under it), compact rows with no Men or Women and no records, a W or L
+    circle on finals, @ on the home side; a Today pill once today is out of view that brings it back; the Calendar is a
+    month grid whose tiles fit at 360 and 390; the player Games tab uses the same row with PTS REB AST."""
+    for w, theme in [(360, 'light'), (390, 'dark'), (390, 'light'), (360, 'dark')]:
+        tag = '[r5 schedule %d %s]' % (w, theme)
+        ctx = browser.new_context(viewport={'width': w, 'height': 560}, color_scheme=theme)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify('%s'))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE + '#team/nba/13/games')
+        settle(page)
+        page.wait_for_selector('[data-child] .sch-l [data-anchor]')
+        page.wait_for_timeout(400)
+        r = page.evaluate("""(() => { const q = (s) => [...document.querySelectorAll('[data-child]:not([hidden]) ' + s)];
+          const bar = q('.sch-bar')[0].getBoundingClientRect(); const a = q('.sch-l [data-anchor]')[0]; const prev = a.previousElementSibling;
+          const rows = q('.sch-l .sr');
+          return { sw: q('.sch-sw-i').map(e => e.textContent.trim() + (e.getAttribute('aria-checked') === 'true' ? '*' : '')), filter: q('.sch-f-s option').map(o => o.textContent.trim()),
+            y: scrollY, barBottom: Math.round(bar.bottom), prevTop: Math.round(prev.getBoundingClientRect().top), anchorTop: Math.round(a.getBoundingClientRect().top), prevFinal: prev.classList.contains('sr--final'), live: a.classList.contains('sr--live'),
+            words: rows.filter(e => /\\b(Men|Women)\\b|\\b\\d+-\\d+\\b/.test(e.querySelector('.sr-ts').textContent)).length, rows: rows.length,
+            wl: rows.filter(e => e.classList.contains('sr--final')).every(e => e.querySelector('.sr-wl')), at: rows.every(e => /^@ /.test(e.querySelectorAll('.sr-n')[1].textContent.trim())),
+            pill: q('.sch-today')[0].hidden, liveRed: a.querySelector('.sr-s.is-live') ? getComputedStyle(a.querySelector('.sr-s.is-live')).color : null,
+            over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
+        check(r['sw'] == ['List*', 'Calendar'], tag + ' List / Calendar switch, List first (%s)' % r['sw'])
+        check(r['filter'] == ['All competitions', 'Regular season'], tag + ' filter lists only the competitions present (%s)' % r['filter'])
+        check(r['y'] > 0 and r['prevFinal'] and r['live'] and abs(r['prevTop'] - r['barBottom']) <= 2 and r['anchorTop'] > r['prevTop'], tag + ' opens at today: the last result at the top, today under it (%s)' % r)
+        check(r['rows'] >= 5 and r['words'] == 0, tag + ' rows carry no Men, Women or records (%s)' % r)
+        check(r['wl'] and r['at'], tag + ' finals carry W or L; the home side reads @ (%s)' % r)
+        check(r['pill'], tag + ' no Today pill while today is in view')
+        check(r['over'] <= 0, tag + ' no sideways overflow (%s)' % r['over'])
+        page.evaluate('window.scrollTo(0, 0)')
+        page.wait_for_timeout(400)
+        p = page.evaluate("(() => { const b = document.querySelector('[data-child]:not([hidden]) .sch-today'); const r = b.getBoundingClientRect(); const bar = document.getElementById('tabbar').getBoundingClientRect(); return { hidden: b.hidden, up: b.classList.contains('is-up'), text: b.textContent.trim(), above: r.bottom <= bar.top, centre: Math.abs((r.left + r.right) / 2 - innerWidth / 2) <= 1, h: r.height }; })()")
+        check(not p['hidden'] and not p['up'] and p['text'] == 'Today' and p['above'] and p['centre'] and p['h'] >= 44, tag + ' scrolled away: the Today pill shows, pointing down, above the bar (%s)' % p)
+        page.click('[data-child]:not([hidden]) .sch-today')
+        page.wait_for_timeout(900)
+        back = page.evaluate("(() => { const a = document.querySelector('[data-child]:not([hidden]) .sch-l [data-anchor]').getBoundingClientRect(); return { top: a.top, bottom: a.bottom, h: innerHeight, pill: document.querySelector('[data-child]:not([hidden]) .sch-today').hidden }; })()")
+        check(back['top'] > 0 and back['bottom'] < back['h'] and back['pill'], tag + ' the pill brings today back and hides (%s)' % back)
+        page.screenshot(path='/home/claude/audit/r5-shots/g/test-list-%d-%s.png' % (w, theme))
+        # a game row opens the game
+        href = page.evaluate("document.querySelector('[data-child]:not([hidden]) .sch-l [data-anchor]').getAttribute('href')")
+        page.click('[data-child]:not([hidden]) .sch-l [data-anchor]')
+        settle(page)
+        check(state(page)['hash'] == href, tag + ' a row opens its game (%s)' % href)
+        page.go_back(); settle(page); page.wait_for_timeout(300)
+        # calendar
+        page.click('[data-child]:not([hidden]) .sch-sw-i[data-view="calendar"]')
+        page.wait_for_timeout(300)
+        c = page.evaluate("""(() => { const q = (s) => [...document.querySelectorAll('[data-child]:not([hidden]) ' + s)];
+          const tiles = q('.cl-d--home, .cl-d--away'); const clip = (e) => e.scrollWidth > e.clientWidth + 1;
+          const inner = tiles.flatMap(t => [...t.querySelectorAll('.cl-r, .cl-tm')]).filter(e => { const r = e.getBoundingClientRect(), p = e.closest('.cl-d').getBoundingClientRect(); return r.left < p.left - 0.5 || r.right > p.right + 0.5 || clip(e); });
+          return { month: q('.cl-m-s')[0].selectedOptions[0].textContent, head: q('.cl-wd').map(e => e.textContent).join(' '), tiles: tiles.length, home: q('.cl-d--home').length, away: q('.cl-d--away').length,
+            pills: q('.cl-r').length, clipped: inner.length, today: q('.cl-d.is-today').length, legend: q('.cl-k').map(e => e.textContent.trim()), prevOff: q('.cl-arr')[0].disabled,
+            homeBg: q('.cl-d--home')[0] ? getComputedStyle(q('.cl-d--home')[0]).backgroundColor : null, awayBg: q('.cl-d--away')[0] ? getComputedStyle(q('.cl-d--away')[0]).backgroundColor : null,
+            over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
+        check(c['head'] == 'Sun Mon Tue Wed Thu Fri Sat' and c['tiles'] >= 5 and c['home'] and c['away'] and c['pills'] >= 2, tag + ' calendar: week header, home and away tiles, result pills (%s)' % c)
+        check(c['clipped'] == 0 and c['over'] <= 0, tag + ' calendar tiles fit with nothing clipped (%s)' % c)
+        check(c['legend'] == ['Home', 'Away'] and c['homeBg'] != c['awayBg'], tag + ' Home / Away legend; the tiles differ (%s)' % c)
+        page.screenshot(path='/home/claude/audit/r5-shots/g/test-cal-%d-%s.png' % (w, theme))
+        # player Games tab: the compact row with the player's line
+        page.goto(BASE + '#player/nba/3945274/games')
+        settle(page)
+        g = page.evaluate("""(() => { const q = (s) => [...document.querySelectorAll('[data-child]:not([hidden]) ' + s)];
+          const rows = q('.pg-r'); const card = q('.pg')[0].getBoundingClientRect();
+          return { head: q('.pg-h span').map(e => e.textContent.trim()).filter(Boolean), rows: rows.length, vals: rows[0] ? [...rows[0].querySelectorAll('.pg-v')].map(e => e.textContent) : [],
+            pills: q('.pg-r .sr-pill--W, .pg-r .sr-pill--L').length, cut: q('.pg-r .sr-n').filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent),
+            inside: rows.every(r => r.getBoundingClientRect().right <= card.right + 0.5), over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
+        check(g['head'] == ['Game', 'PTS', 'REB', 'AST'] and g['rows'] >= 5 and len(g['vals']) == 3 and g['pills'] == g['rows'], tag + ' player Games: date, opponent, W or L, PTS REB AST (%s)' % g)
+        check(not g['cut'] and g['inside'] and g['over'] <= 0, tag + ' player Games readable at this width (%s)' % g)
+        errors_clear(log, tag)
+        ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -3512,6 +3587,7 @@ def main():
         r5_speed(b)
         r5_news(b)
         r5_games(b)
+        r5_schedule(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')
