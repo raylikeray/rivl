@@ -491,6 +491,21 @@ test('game header: the competition note, and ESPN\'s regular season series is ne
   eq(game(p, O).header.seriesText, 'LAL leads series 2-1');
 });
 
+test('plays (round 5 N): Sofascore rows: title from the play type, face from the box, "ABBR away - home", the last minute as 0:ss, period ends', () => {
+  const g = copy(A.final); const all = game(g, O).plays.periods.flatMap((x) => x.plays); const raw = new Map(g.plays.map((p) => [p.id, p]));
+  const sc = all.filter((p) => p.scoring); ok(sc.length > 50);
+  sc.forEach((p) => { const r = raw.get(p.id); const ab = (r.side === 'home' ? g.header.home : g.header.away).abbr;
+    eq(p.scoreLine, ab + ' ' + r.awayScore + ' - ' + r.homeScore, p.id);
+    if (r.kind === 'freeThrow') eq(p.title, 'Free throw made'); else if (r.three) eq(p.title, '3-pointer made');
+    else if (/dunk/i.test(r.type)) eq(p.title, 'Dunk made'); else if (/layup/i.test(r.type)) eq(p.title, 'Layup made'); });
+  ok(all.filter((p) => !p.scoring).every((p) => p.title === null && p.scoreLine === null), 'only scoring plays carry a title');
+  const dk = all.find((p) => raw.get(p.id).playerIds[0] === '3945274' && !p.blocked); ok(dk && dk.player.id === '3945274' && dk.player.photo && dk.playerTeam.abbr === 'LAL', 'Doncic: his face, the Lakers badge');
+  const blk = all.find((p) => p.blocked); eq(blk.player.id, raw.get(blk.id).playerIds[1], 'a block shows the blocker');
+  const ends = all.filter((p) => p.isEnd); ok(ends.some((p) => p.text === 'End of the 4th Quarter'));
+  const last = all.find((p) => raw.get(p.id).clock === '43.1'); eq(last.clockText, '0:43');
+  const team = all.find((p) => /^(Hawks|Lakers) /.test(p.text || '') && !p.player); ok(!team || !team.teamMark, 'a team play that names its team has no mark');
+});
+
 test('plays: a block is the blocking team\'s play; ESPN\'s text tidied', () => {
   const g = copy(A.final); const blk = g.plays.find((p) => /\bblocks\b/.test(p.text || '') && p.side);
   ok(blk, 'a block in the fixture');
@@ -544,7 +559,7 @@ test('r4 game: the game rating is the documented score on a 3.0 to 10.0 scale, w
   eq(gameRating({ min: 0, pts: 0 }), null, 'no minutes, no rating'); eq(gameRating(null), null);
   eq(gameRating({ min: 40, pts: 60, fg: '20-25', ft: '15-15', reb: 12, stl: 3, ast: 10, blk: 2, pf: 1, to: 1 }), 10, 'held at 10');
   eq(gameRating({ min: 30, pts: 0, fg: '0-15', ft: '0-6', stl: 0, ast: 0, blk: 0, pf: 6, to: 8 }), 3, 'held at 3');
-  eq([9, 8.9, 7, 6.9, 5.5, 5.4].map(ratingBand).join(), 'top,good,good,mid,mid,low');
+  eq([9, 8.9, 8, 7.9, 7, 6.9, 6.5, 6.4, 6, 5.9].map(ratingBand).join(), 'top,great,great,good,good,fair,fair,mid,mid,low');
 });
 test('r4 game: lineup has five placed starters a side, ratings, bench by minutes, out list, one top performer', () => {
   for (const k of ['nba/401910201', 'nba/401909952']) {

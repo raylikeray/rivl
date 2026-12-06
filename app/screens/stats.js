@@ -11,6 +11,7 @@ import { query, later, refresh } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
 import { pillOf as leaguePill } from '../models/util.js';
 import { newsSection } from './news.js';
+import { standingsBoard } from '../models/standings.js';
 import { statsPills, leadersAll, leaderBoard, standings as standingsModel, recruits as recruitsModel } from '../models/stats.js';
 
 export const title = 'Stats';
@@ -26,7 +27,7 @@ const GIRLS = { wnba: true, ncaaw: true, unrivaled: true };
 const CUTOUT = { nba: true, wnba: true };
 
 /* screen state: kept while the tab root lives (FotMob keeps a tab where it was left) */
-const S = { lastRoute: null, section: 'leaders', view: 'short', mode: 'perGame', season: {}, group: {}, college: {}, gender: null, cls: {}, lastLeague: null };
+const S = { lastRoute: null, section: 'leaders', view: 'short', mode: 'perGame', season: {}, group: {}, college: {}, gender: null, cls: {}, lastLeague: null, sbMode: {} };
 
 const pillOf = (route) => route.params.league || 'all';
 const isCollege = (lk) => lk === 'ncaam' || lk === 'ncaaw';
@@ -246,10 +247,25 @@ function standingsLeague(lk, app, { compact = false } = {}) {
       ${ui.toolRow(ui.segmented({ items: VIEWS, selected: S.view, label: 'Table view', onPick: (v) => { S.view = v; app.update(); } }),
         ui.menuPill({ label: 'Conference', value: gsel, options: [...(S.view === 'form' ? [] : [{ key: 'all', label: 'All conferences', short: 'All' }]), ...m.groups.map((g) => ({ key: g.id, label: g.name, short: g.abbr || null }))],
           onPick: (v) => { S.group[lk] = v; app.update(); } }))}
-      ${shown.filter((g) => g.rows.length).map((g) => key(g.id, tableCard(m, g, { lk })))}`;
+      ${S.view === 'short' ? collegeBoard(q.data, shown) : shown.filter((g) => g.rows.length).map((g) => key(g.id, tableCard(m, g, { lk })))}`;
   }
+  /* round 5, stream M: the Short view is Sofascore's board (Conferences / Divisions / League pills, followed teams green) */
+  if (S.view === 'short' && lk !== 'unrivaled' && m.groups.length) return proBoard(lk, q.data, app, compact);
   return html`${m.groups.filter((g) => g.rows.length).map((g) => key(g.id, tableCard(m, g, { lk, title: lk === 'unrivaled' ? 'Unrivaled' : compact ? `${label}, ${g.name.replace(/ Conference$/, '')}` : g.name })))}
     ${!m.groups.length ? (m.feedError ? failCard() : errorCard(label, m.emptyText || 'No standings yet', ui.leagueMark(lk))) : nothing}`;
+}
+
+/* Sofascore's board on Stats (round 5, stream M) */
+function proBoard(lk, data, app, compact) {
+  const b = standingsBoard(data, { mode: S.sbMode[lk] });
+  if (compact) {
+    return html`<div class="lg-sub" data-league=${lk}>${ui.leagueMark(lk, 'league')}<h2 class="lg-sub-t">${{ nba: 'NBA', wnba: 'WNBA' }[lk]}</h2></div>${ui.standingsBoard({ board: b, followedHi: true, pills: false })}`;
+  }
+  return ui.standingsBoard({ board: b, followedHi: true, onMode: (k) => { S.sbMode[lk] = k; app.update(); } });
+}
+function collegeBoard(data, shown) {
+  const b = standingsBoard(data, {});
+  return ui.standingsBoard({ board: b, followedHi: true, pills: false, groups: shown.map((g) => b.groups.find((x) => x.id === g.id)).filter(Boolean) });
 }
 
 function standingsView(pill, app) {

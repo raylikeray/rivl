@@ -554,14 +554,6 @@ button.sty { background: none; border: 0; padding: 0; color: inherit; font: inhe
 .info dd { font-size: var(--t-tab); line-height: var(--lh-tab); }
 
 /* ---------- plays ---------- */
-.pl { display: grid; grid-template-columns: var(--pl-c) var(--logo-xs) 1fr auto; align-items: start; column-gap: var(--s2); padding: var(--s2) var(--pad); font-size: var(--t-sm); line-height: var(--lh-sm); }
-.pl + .pl { box-shadow: inset 0 var(--hair) var(--line); }
-.pl .logo { margin-top: var(--s-half); }
-.pl-c { color: var(--ink3); font-variant-numeric: tabular-nums; }
-.pl-x { min-width: 0; }
-.pl.is-score .pl-x, .pl.is-score .pl-s { font-weight: var(--w-semi); }
-.pl-s { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.pl-run { display: block; margin-top: var(--s1); color: var(--accent); font-weight: var(--w-semi); }
 .per-h { padding: var(--s3) var(--pad) var(--s1); font-size: var(--t-xs); line-height: var(--lh-xs); font-weight: var(--w-semi); color: var(--ink3); text-transform: uppercase; letter-spacing: var(--track-caps); }
 
 /* ---------- injuries ---------- */

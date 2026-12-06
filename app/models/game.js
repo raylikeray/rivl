@@ -19,7 +19,8 @@
      leaders: {label ("Game leaders" or "Season leaders"), rows:[{key, label, away:{player, valueText}, home:{...}}]}
      plays: {count, filters:{periods:[{key, label}], teams:[{key, label}], players:[{key, label, side}], kinds:[{key, label}]},
              periods:[{period, label, plays:[play]}] (latest period first, latest play first), runs:[run]}
-             play: {id, period, periodLabel, clock, text, scoring, points, awayScore, homeScore, scoreText, side, teamAbbr,
+             play: {id, period, periodLabel, clock, clockText ("0:43" for ESPN's "43.1"), text, isEnd, title (scoring: "Layup made"), player, playerTeam, teamMark,
+                    scoreLine ("ATL 98 - 107": scoring team, then away - home), scoring, points, awayScore, homeScore, scoreText, side, teamAbbr,
                     kind, made, three, playerIds, run (run text when a scoring run ends here, else null)}
              run: {side, teamShort, text ("Lakers 10-0 run"), points, against, period, periodLabel, fromPeriodLabel, fromClock,
                    toClock, spanText ("Q2 3:07 to Q3 11:29"), endPlayId}
@@ -191,10 +192,29 @@ function runsOf(plays, h) {
   }));
 }
 
+/* the bold title of a scoring play, from ESPN's own play type ("Free Throw - 2 of 2", "Running Dunk Shot", "Driving
+   Finger Roll Layup"), the points when the type is missing */
+function scoreTitle(p) {
+  const t = String(p.type || '');
+  if (p.kind === 'freeThrow' || /free throw/i.test(t) || p.points === 1) return 'Free throw made';
+  if (p.three || p.points === 3) return '3-pointer made';
+  if (/dunk/i.test(t)) return 'Dunk made';
+  if (/layup|finger roll/i.test(t)) return 'Layup made';
+  if (/hook/i.test(t)) return 'Hook shot made';
+  if (/tip/i.test(t)) return 'Tip shot made';
+  if (/jump|fade|floating|bank|heave/i.test(t)) return 'Jump shot made';
+  return p.points === 2 ? '2-pointer made' : 'Basket made';
+}
+
+/* the game clock as Sofascore writes it: ESPN's last minute in seconds and tenths ("43.1", "4.0") reads "0:43", "0:04" */
+const clockOf = (c) => { const m = /^(\d{1,2})(?:\.\d+)?$/.exec(String(c || '').trim()); return m ? '0:' + String(+m[1]).padStart(2, '0') : c || null; };
+
 function playsOf(g, h) {
   const plays = (g.plays || []).filter((p) => p && p.id);
   const runs = runsOf(plays, h); const runAt = new Map(runs.map((r) => [r.endPlayId, r.text]));
   const per = new Map();
+  const faces = new Map(); const box = g.box || {};
+  ['away', 'home'].forEach((sd) => ((box[sd] && box[sd].players) || []).forEach((x) => { if (x && x.player && x.player.id) faces.set(String(x.player.id), { side: sd, player: playerOf(x.player, g.league) }); }));
   for (const p of plays) {
     const k = p.period || 0;
     if (!per.has(k)) per.set(k, { period: k, label: p.periodLabel || (k ? 'P' + k : null), plays: [] });
@@ -211,8 +231,19 @@ function playsOf(g, h) {
       if (side) raw = raw.slice(tagged[0].length);
     }
     const text = raw ? raw.replace(/\s+'s\b/g, "'s").replace(/\s{2,}/g, ' ').trim().replace(/^[a-z]/, (c) => c.toUpperCase()) : null;
+    /* round 5 (Sofascore's play-by-play): the face of the play is the player who made it (the blocker for a block, ESPN
+       lists him second), from the box score; a team play with no player shows its team's mark only when the text no
+       longer names the team (a "[Lakers]" tag dropped) */
+    const pid = blocked ? (p.playerIds || [])[1] : (p.playerIds || [])[0];
+    const who = pid ? faces.get(String(pid)) : null;
+    const tm = side && h[side] ? h[side] : null;
+    const named = tm && text && [tm.short, tm.name, tm.abbr, tm.location].some((x) => x && text.toLowerCase().includes(String(x).toLowerCase()));
+    const scored = !!p.scoring && isNum(p.awayScore) && isNum(p.homeScore);
     per.get(k).plays.push({
       id: p.id, period: p.period, periodLabel: p.periodLabel || null, clock: p.clock || null, text,
+      clockText: clockOf(p.clock), isEnd: p.kind === 'period' || /^end of /i.test(text || ''), title: p.scoring ? scoreTitle(p) : null,
+      player: who ? who.player : null, playerTeam: who ? h[who.side] || null : null, teamMark: !who && tm && !named ? tm : null,
+      scoreLine: scored ? [h[side] ? h[side].abbr : null, p.awayScore + ' - ' + p.homeScore].filter(Boolean).join(' ') : null,
       scoring: !!p.scoring, points: isNum(p.points) ? p.points : null, awayScore: p.awayScore, homeScore: p.homeScore,
       scoreText: isNum(p.awayScore) && isNum(p.homeScore) ? p.awayScore + '-' + p.homeScore : null,
       side, teamAbbr: side && h[side] ? h[side].abbr : null, blocked, kind: p.kind || 'other', made: p.made ?? null, three: p.three ?? null,
@@ -302,7 +333,8 @@ function flowOf(g, h) {
    So a player who has done nothing yet is a 6.0, a 20 point game with good shooting lands near 8, and a 10 takes a game
    score of about 24. When a league's box score has no offensive and defensive rebound split, every rebound counts 0.4.
    A player with no minutes has no rating. The team rating is its players' ratings weighted by minutes.
-   Colour scale: 9.0 and up blue, 7.0 to 8.9 green, 5.5 to 6.9 orange, under 5.5 red. */
+   Colour scale, Sofascore's six steps (round 5): 9.0 and up blue (top), 8.0 to 8.9 teal (great), 7.0 to 7.9 green (good),
+   6.5 to 6.9 yellow (fair), 6.0 to 6.4 orange (mid), under 6.0 red (low). The colours are the --rt-* tokens. */
 const FOUL_WARN = { nba: 5, wnba: 5, unrivaled: 5, ncaam: 4, ncaaw: 4 };
 export function gameRating(st) {
   if (!st || !isNum(st.min) || st.min <= 0) return null;
@@ -312,7 +344,7 @@ export function gameRating(st) {
   const gs = n(st.pts) + 0.4 * fg[0] - 0.7 * fg[1] - 0.4 * (ft[1] - ft[0]) + boards + n(st.stl) + 0.7 * n(st.ast) + 0.7 * n(st.blk) - 0.4 * n(st.pf) - n(st.to);
   return Math.round(Math.max(3, Math.min(10, 6 + gs * 0.17)) * 10) / 10;
 }
-export const ratingBand = (v) => (v == null ? null : v >= 9 ? 'top' : v >= 7 ? 'good' : v >= 5.5 ? 'mid' : 'low');
+export const ratingBand = (v) => (v == null ? null : v >= 9 ? 'top' : v >= 8 ? 'great' : v >= 7 ? 'good' : v >= 6.5 ? 'fair' : v >= 6 ? 'mid' : 'low');
 const ratingOut = (v) => (v == null ? null : { value: v, text: v.toFixed(1), band: ratingBand(v) });
 
 /* Where the five stand on their half (round 5, Ray's layout): the point guard at the top of the key (slot pg), the

@@ -7,6 +7,7 @@ import * as follows from '../core/follows.js';
 import * as ui from '../ui/components/index.js';
 import { team as teamModel, seasonList, seasonCalendar } from '../models/team.js';
 import { face, loadingPage, errorPage } from './player.js';
+import { standingsBoard, groupsWith } from '../models/standings.js';
 
 const ALIAS = { schedule: 'games', matches: 'games', table: 'standings', squad: 'roster', injuries: 'overview' };
 export const sectionOf = (s) => ALIAS[s] || s || 'overview';
@@ -75,6 +76,27 @@ function groupOf(st, teamId) {
   return (st.groups || []).find((g) => (g.rows || []).some((r) => r.team && r.team.id === teamId)) || null;
 }
 
+/* Round 5, stream M: Sofascore's standings board, this team's row green. The Overview shows its conference card cut to
+   five rows around the team; the Standings tab shows the whole board with its pills (college: the team's conference). */
+function boardOf(m, ctx) {
+  if (m.league === 'unrivaled' || !ctx.standings || Array.isArray(ctx.standings)) return null;
+  const b = standingsBoard(ctx.standings, { mode: ctx.getState('sbMode') || undefined });
+  return b.empty ? null : b;
+}
+function boardExcerpt(m, ctx) {
+  const b = standingsBoard(ctx.standings, {}); const id = String(m.header.team.id);
+  const g = groupsWith(b, [id])[0]; if (!g) return nothing;
+  const rows = g.sections.flatMap((x) => x.rows); const i = Math.max(0, rows.findIndex((r) => r.teamId === id));
+  const from = Math.max(0, Math.min(i - 2, rows.length - 5)); const keep = new Set(rows.slice(from, from + 5));
+  const cut = Object.assign({}, g, { sections: g.sections.map((x) => Object.assign({}, x, { rows: x.rows.filter((r) => keep.has(r)) })).filter((x) => x.rows.length) });
+  return html`<div class="sb sb-ex"><div class="sb-grp">${ui.sbCard({ board: b, group: cut, hi: { [id]: 'mine' } })}${ui.seeAll({ href: ctx.sectionHref('standings') })}</div></div>`;
+}
+function boardTab(m, b, ctx) {
+  const id = String(m.header.team.id);
+  return ui.standingsBoard({ board: b, hi: { [id]: 'mine' }, groups: b.college ? groupsWith(b, [id]) : null, pills: !b.college,
+    onMode: (k) => { ctx.setState({ sbMode: k }); ctx.update(); } });
+}
+
 function standingsCard(m, group, { excerpt, ctx }) {
   const id = m.header.team.id;
   const rows = group.rows;
@@ -113,7 +135,7 @@ function overview(m, ctx) {
     ${form.length ? ui.card({ title: 'Team form', href: ctx.sectionHref('games'), body: ui.teamForm(form) }) : nothing}
     ${m.last ? ui.card({ title: 'Last game', aside: m.last.dayText, href: m.last.href, flush: true, body: ui.matchRow(m.last, { href: m.last.href, result: resultOf(m.last) }) }) : nothing}
     ${tops.length ? ui.topPlayers({ title: 'Top players', href: ctx.sectionHref('stats'), cards: tops }) : nothing}
-    ${group ? standingsCard(m, group, { excerpt: true, ctx }) : nothing}
+    ${boardOf(m, ctx) ? boardExcerpt(m, ctx) : group ? standingsCard(m, group, { excerpt: true, ctx }) : nothing}
     ${injuriesCard(m)}
     ${news.length ? html`${ui.secTitle('News')}<div class="na-list">${news.map((n) => ui.listArticle({ image: n.image, headline: n.headline, source: 'ESPN', when: n.dayText, href: `#article/${m.league}/${n.id}` }))}</div>` : nothing}`;
 }
@@ -142,6 +164,8 @@ function games(m, ctx) {
 }
 
 function standingsTab(m, ctx) {
+  const b = boardOf(m, ctx);
+  if (b && groupsWith(b, [String(m.header.team.id)]).length) return boardTab(m, b, ctx);
   const group = groupOf(ctx.standings, m.header.team.id);
   if (group) return standingsCard(m, group, { excerpt: false, ctx });
   if (ctx.standingsLoading) return ui.card({ title: 'Standings', body: ui.skeleton('list', 5) });

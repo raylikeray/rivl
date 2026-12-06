@@ -31,35 +31,54 @@ async function calendarLoader() {
 }
 define('calendar', calendarLoader, () => 30 * 60000);
 
-/** openCalendar({selected, onPick}): the month sheet. onPick(ymd) is called once, with the day tapped (or today). */
+/** openCalendar({selected, onPick}): Sofascore's calendar (round 5 J): a sheet that slides down from the top, "Calendar"
+    and a close X over the month with its arrows on an accent band, Sun to Sat, today a filled accent circle, the picked
+    day ringed, a small bar under a day a followed team plays ("Game days for your teams"), Today at the foot. onPick(ymd)
+    is called once, with the day tapped (or today). The first pick ever then shows the one-time swipe tip. */
 export function openCalendar({ selected, onPick }) {
   const today = basketballDay();
   const st = { ym: (selected || today).slice(0, 7) };
   const min = addDays(today, -400), max = addDays(today, 200);
   let sheet = null;
-  const pick = (ymd) => { sheet.close(); onPick(ymd); };
+  const pick = (ymd) => { sheet.close(); onPick(ymd); swipeTip(); };
   const paint = () => {
     const q = query('calendar'); const d = q.data || { games: [], mine: [] };
     const m = monthGrid(st.ym, { today, selected, games: new Set(d.games), mine: new Set(d.mine), min, max });
     const go = (ym) => () => { if (ym) { st.ym = ym; sheet.update(); } };
-    return html`<div class="cal" role="dialog" aria-label="Pick a date">
-      <div class="cal-grab" aria-hidden="true"></div>
-      <div class="cal-h"><h2 class="cal-t" aria-live="polite">${m.title}</h2>
-        <button type="button" class="cal-nav" aria-label="Previous month" ?disabled=${!m.prev} @click=${go(m.prev)}>${glyph('left', { cls: 'gly gly--s' })}</button>
-        <button type="button" class="cal-nav" aria-label="Next month" ?disabled=${!m.next} @click=${go(m.next)}>${glyph('right', { cls: 'gly gly--s' })}</button></div>
+    return html`<div class="cal cal--top" role="dialog" aria-label="Pick a date">
+      <div class="cal-band"><div class="cal-bar"><h2 class="cal-bt">Calendar</h2>
+        <button type="button" class="cal-x" aria-label="Close" @click=${() => sheet.close()}>${glyph('close', { cls: 'gly' })}</button></div>
+      <div class="cal-h"><button type="button" class="cal-nav" aria-label="Previous month" ?disabled=${!m.prev} @click=${go(m.prev)}>${glyph('left', { cls: 'gly' })}</button>
+        <h3 class="cal-t" aria-live="polite">${m.title}</h3>
+        <button type="button" class="cal-nav" aria-label="Next month" ?disabled=${!m.next} @click=${go(m.next)}>${glyph('right', { cls: 'gly' })}</button></div></div>
       <div class="cal-g" role="grid" aria-label=${m.title}>
-        ${m.heads.map((h) => html`<span class="cal-w" aria-hidden="true">${h}</span>`)}
-        ${m.cells.map((c) => key(c.ymd, html`<button type="button" class=${'cal-d' + (c.off ? ' is-off' : '') + (c.today ? ' is-today' : '') + (c.selected ? ' is-sel' : '')}
+        ${DAYS.map((h) => html`<span class="cal-w" aria-hidden="true">${h}</span>`)}
+        ${m.cells.map((c) => key(c.ymd, c.off ? html`<span class="cal-d is-off" aria-hidden="true"></span>` : html`<button type="button" class=${'cal-d' + (c.today ? ' is-today' : '') + (c.selected ? ' is-sel' : '')}
           data-day=${c.ymd} aria-label=${c.label} aria-pressed=${c.selected ? 'true' : 'false'} ?disabled=${c.disabled} @click=${() => pick(c.ymd)}>
           <span class="cal-n">${c.day}</span>
-          <span class="cal-dots" aria-hidden="true">${c.mine ? html`<span class="cal-dot cal-dot--my"></span>` : nothing}${c.games ? html`<span class="cal-dot"></span>` : nothing}</span></button>`))}
+          <span class="cal-dots" aria-hidden="true">${c.mine ? html`<span class="cal-dot cal-dot--my"></span>` : nothing}</span></button>`))}
       </div>
-      <div class="cal-key"><span><span class="cal-dot"></span>Games that day</span><span><span class="cal-dot cal-dot--my"></span>My teams play</span>
-        <button type="button" class="cal-today" @click=${() => pick(today)}>Today</button></div>
+      <div class="cal-key"><span><span class="cal-dot cal-dot--my"></span>Game days for your teams</span></div>
+      <div class="cal-foot"><button type="button" class="cal-today" @click=${() => pick(today)}>Today</button></div>
     </div>`;
   };
   let off = null;
   sheet = openSheet(paint, { label: 'Pick a date', onClose: () => { if (off) off(); } });
+  sheet.host.classList.add('ov--top');
   off = subscribe(() => sheet.update());
   return sheet;
+}
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/* the one-time tip (Sofascore): after the first day picked in the calendar, "To change the date, swipe left or right." */
+const TIP = 'hw:v5:tipDaySwipe';
+function swipeTip() {
+  try { if (localStorage.getItem(TIP)) return; localStorage.setItem(TIP, '1'); } catch (e) { return; }
+  const n = Number(basketballDay().slice(8, 10));
+  let tip = null;
+  tip = openSheet(() => html`<div class="tip5" role="alertdialog" aria-label="Tip" aria-describedby="tip5-t">
+    <span class="tip5-i" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="1.5"></rect><path d="M4 9h16"></path></svg><span class="tip5-n">${n}</span></span>
+    <p class="tip5-t" id="tip5-t">To change the date, swipe left or right.</p>
+    <button type="button" class="tip5-b" @click=${() => tip.close()}>Close</button></div>`, { label: 'Tip' });
+  tip.host.classList.add('ov--tip');
 }
