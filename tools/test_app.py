@@ -1952,6 +1952,14 @@ def r3_data(browser):
     check(fit[2]['size'] == '15px', t + ' item 9: a short name keeps 15 (%s)' % fit[2])
     check(all(x['size'] in ('15px', '13px') for x in fit), t + ' item 9: only one step down (%s)' % fit)
     page.set_viewport_size({'width': 390, 'height': 844})
+    # (b) Leaders while loading: card titles are words, never "pts"
+    page.evaluate("(() => { window.__lw = RV.leaders; RV.leaders = () => new Promise(() => {}); return 1; })()")
+    go(page, '#stats/ncaaw')
+    page.click('[data-tab=stats] [role=tab]:has-text("Leaders")')
+    page.wait_for_timeout(400)
+    titles = page.evaluate("[...document.querySelectorAll('[data-tab=stats] .card .card-t')].map(e => e.textContent.trim())")
+    check(titles[:3] == ['Points', 'Rebounds', 'Assists'], t + ' (b) loading leader cards say Points, Rebounds, Assists (%s)' % titles)
+    page.evaluate("RV.leaders = window.__lw")
 #R3MORE
     errors_clear(log, t)
     ctx.close()

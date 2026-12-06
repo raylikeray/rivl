@@ -15,6 +15,7 @@ export const title = 'Stats';
 
 const LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw'];
 const BOARDS = ['pts', 'reb', 'ast'];
+const BOARD_WORDS = { pts: 'Points', reb: 'Rebounds', ast: 'Assists' };
 const SECTIONS = [{ key: 'leaders', label: 'Leaders' }, { key: 'standings', label: 'Standings' }, { key: 'recruits', label: 'Recruits' }];
 const VIEWS = [{ key: 'short', label: 'Short' }, { key: 'full', label: 'Full' }, { key: 'form', label: 'Form' }];
 const GIRLS = { wnba: true, ncaaw: true, unrivaled: true };
@@ -111,7 +112,9 @@ function leadersLeagueView(lk, app) {
   if (lk === 'unrivaled') return unrivaledLeaders(app);
   const first = query('leaders', lk, leadersOpts(lk, 'pts'));
   const base = first.data ? leaderBoard(first.data) : null;
-  const stats = base && base.tabs.length ? base.tabs : BOARDS.map((k) => ({ key: k, label: k.toUpperCase(), long: k }));
+  /* while the first list loads the titles are still the words ("Points"), never the raw keys (r3 b) */
+  const defs = (window.RV && RV.stats && RV.stats.defs ? RV.stats.defs() : []);
+  const stats = base && base.tabs.length ? base.tabs : BOARDS.map((k) => Object.assign({ key: k, label: k.toUpperCase(), long: BOARD_WORDS[k] || k }, defs.find((d) => d.key === k && d.long && d.long !== k) || {}));
   const mark = ui.leagueMark(lk);
   return html`${seasonTools(lk, base, app)}
     ${base && base.error && base.empty ? errorCard(base.label || 'Leaders', base.error.message || 'No leaders for this season', mark) : nothing}
