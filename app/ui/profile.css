@@ -358,3 +358,11 @@ a.sq:active, a.lr:active, a.ij:active { background: var(--row-hi); }
 .see { display: block; min-height: var(--tap); padding: var(--s3) var(--pad); text-align: center; font-size: var(--t-body); font-weight: var(--w-semi); color: var(--accent); border-top: var(--hair) solid var(--line); width: var(--full); }
 .pf--so .fw-star { flex: none; }
 }
+
+/* Round 5, stream V: the team and player page header in the team's own colour (Ray: the grey slate read bland). The
+   same muted, darkened team colour as the game header (game.css .gh-c): the team colour mixed into --gh-mute, a light
+   identity colour mixed less; white text at 4.5:1. One paint on one element, the tabs on it, so no seam. */
+@layer components {
+  .sh.sh--tc { --sh-m: var(--gh-band); background: color-mix(in oklab, var(--team) var(--sh-m), var(--gh-mute)); --sh-ink: var(--white); --sh-ink2: var(--sh-tc-ink2); }
+  .sh.sh--tc.is-bright { --sh-m: var(--gh-band-bright); }
+}

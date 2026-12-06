@@ -6,6 +6,7 @@ import { html, svg, nothing, key } from '../../core/html.js';
 import { glyph } from './glyphs.js';
 import { tabRow } from './chrome.js';
 import { logo, bandLogo } from './util.js';
+import { teamStyle, teamColors } from '../../ui/color.js';
 import { cutoutOk } from '../photo.js';
 import { ratingBand } from '../../models/game.js';
 
@@ -26,12 +27,14 @@ export const starFollow = ({ on = false, name = '', onToggle }) => html`<button 
 
 /** sofaHead({back, name, lead, sub, tabs, selected, onPick, following, onFollow, compareHref, kind})
     lead: the picture (player cut-out or initials block, team logo); sub: the line under the name. */
-export function sofaHead({ back, name, lead, sub = nothing, tabs = [], selected = null, onPick = null, following = false, onFollow = null, compareHref = null, kind = 'player', noFollow = false }) {
+export function sofaHead({ back, name, lead, sub = nothing, tabs = [], selected = null, onPick = null, following = false, onFollow = null, compareHref = null, kind = 'player', noFollow = false, team = null }) {
   const b = typeof back === 'function'
     ? html`<button type="button" class="ib nav-back back" aria-label="Back" @click=${back}>${glyph('back')}</button>`
     : html`<a class="ib nav-back back" href=${back || '#today'} aria-label="Back">${glyph('back')}</a>`;
   const size = name.length > 22 ? ' is-xlong' : name.length > 16 ? ' is-long' : '';
-  return html`<header class=${'sh sh--' + kind}>
+  /* round 5 V: the team's own colour, muted and darkened as the game header paints it (slate when the team has none) */
+  const c = team ? teamColors(team) : null;
+  return html`<header class=${'sh sh--' + kind + (c ? ' tc sh--tc' + (c.light.inkName === 'black' ? ' is-bright' : '') : '')} style=${teamStyle(c ? team : null)}>
     <div class="nav sh-nav">${b}<span class="nav-fill"></span><span class="nav-act">
       ${compareHref ? html`<a class="ib" href=${compareHref} aria-label="Compare">${mark('compare')}</a>` : nothing}
       <button class="ib" type="button" aria-label="Notifications">${glyph('bell')}</button>

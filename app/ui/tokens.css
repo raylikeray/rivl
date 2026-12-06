@@ -704,3 +704,7 @@
   :root { --sr-mid-w: 112px; }
   @media (max-width: 374px) { :root { --sr-mid-w: 100px; } }
 }
+/* Round 5, stream V: the quiet ink (unselected tabs) on a team-colour page header, 4.5:1 on the darkest band */
+@layer tokens {
+  :root { --sh-tc-ink2: rgb(255 255 255 / .8); }
+}
