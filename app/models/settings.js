@@ -8,8 +8,30 @@
            RV.unrivaled() clubs, for the Unrivaled crests}
    section keys, in order: look (Appearance), league (Default league), following, alerts, video (Clip quality),
    scores (Hide scores), about. Each: {key, label, ...}. Choices are {key, label, selected}; switches are {key, label,
-   body, on}. Every follow row carries `remove`: {kind ('team' | 'player' | 'club'), league, id} for core/follows.js. */
+   body, on}. Every follow row carries `remove`: {kind ('team' | 'player' | 'club'), league, id} for core/follows.js.
+
+   Round 4 (mockup section 13): the page is five groups of rows, and `groups` holds what each row prints:
+     groups: {appearance: {theme: {value, label ("Follows your phone" | "Light" | "Dark"), choices}},
+              games: {hideScores, league: {value, label ("All leagues"), choices}, clips: {value, label, choices},
+                      timeZone: {id, label ("Central Time")}},
+              notifications: {available, on, switches, note},
+              following: {teams, players, teamsText, playersText},
+              about: {sources (the data sources text)}}
+   opts.timeZone: the zone the app prints times in (models/util.js zone()); opts.now for the zone's name on that day. */
 import { LEAGUE_ORDER, LEAGUE_LABEL, leagueRank, teamOf, plural, href } from './util.js';
+
+const SEG = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
+const THEME_SUB = { system: 'Follows your phone', light: 'Light', dark: 'Dark' };
+/** "Central Time" for America/Chicago: the zone's everyday name, else the zone id with spaces */
+export function zoneLabel(tz, nowMs) {
+  if (!tz) return null;
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'longGeneric' }).formatToParts(new Date(nowMs == null ? Date.now() : nowMs));
+    const n = (parts.find((p) => p.type === 'timeZoneName') || {}).value;
+    if (n && !/^GMT/.test(n)) return n;
+  } catch (e) { /* an old browser: the id below */ }
+  return String(tz).split('/').pop().replace(/_/g, ' ');
+}
 
 const THEMES = [['system', 'Match my phone'], ['light', 'Light'], ['dark', 'Dark']];
 const CLIPS = [['auto', 'Automatic', 'Sharp on Wi-Fi, lighter on cellular'], ['sharp', 'Always sharp', 'The full 1080 by 1920 file'], ['data', 'Save data', 'The lighter 406 by 720 stream']];
@@ -59,5 +81,17 @@ export function settings(state, opts) {
   sections.push({ key: 'about', label: 'About', body: 'RIVL is a personal fan project. Team names and logos belong to the leagues and their teams. Scores, stats and injury reports come from ESPN; recruit rankings from PrepRanks; Unrivaled from Unrivaled.' });
   missing.sync = 'Sync (a six-character code) and Where you watch were in the old Settings; both need the RIVL server or the TV service list and are not modelled here.';
   missing.homeSections = 'The old "Home shows" switches (Breaking, Live now, Tonight and the rest) belong to the old Home screen, which Games replaces.';
-  return { sections, followCount: n + players.length, followText, missing };
+  const lg = sections.find((x) => x.key === 'league'), vid = sections.find((x) => x.key === 'video'), al = sections.find((x) => x.key === 'alerts');
+  const pick = (sec) => { const c = sec.choices.find((x) => x.selected) || sec.choices[0]; return { value: c.key, label: c.key === 'all' ? 'All leagues' : c.label, choices: sec.choices }; };
+  const rows = {
+    appearance: { theme: { value: theme, label: THEME_SUB[theme] || THEME_SUB.system, choices: SEG.map(([key, label]) => ({ key, label, selected: key === theme })) } },
+    games: { hideScores: !!prefs.hideScores, league: pick(lg), clips: pick(vid), timeZone: opts.timeZone ? { id: opts.timeZone, label: zoneLabel(opts.timeZone, opts.now) } : null },
+    notifications: al ? { available: true, on: al.master.on, switches: al.switches, note: al.whyText } : { available: false, on: false, switches: [], note: 'Not set up in the new RIVL yet' },
+    following: { teams: n, players: players.length, teamsText: String(n), playersText: String(players.length) },
+    about: { sources: sections.find((x) => x.key === 'about').body },
+  };
+  missing.textSize = 'Text size (mockup) has no setting behind it: type follows the browser\'s own text size.';
+  missing.version = 'The app has no version value at run time, so the Version row is left out.';
+  missing.feedback = 'Send feedback (mockup) has no address to send to yet.';
+  return { sections, groups: rows, followCount: n + players.length, followText, missing };
 }
