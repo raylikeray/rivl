@@ -583,6 +583,50 @@ def go(page, h):
     page.wait_for_timeout(250)
 
 
+WC_CARD = """(() => { const c = document.querySelector('[data-child] .wc'); if (!c) return null;
+  const sides = [...c.querySelectorAll('.wc-side')].map(e => ({ pct: e.querySelector('.wc-pct').textContent.trim(), logo: (e.querySelector('img') || {}).getAttribute ? e.querySelector('img').getAttribute('src') : null, fav: e.classList.contains('is-fav') }));
+  const fill = el => getComputedStyle(el).fill; const ra = c.querySelector('.wc-a'), rh = c.querySelector('.wc-h');
+  return { sides, a: { w: ra.getAttribute('width'), x: ra.getAttribute('x'), fill: fill(ra) }, h: { w: rh.getAttribute('width'), x: rh.getAttribute('x'), fill: fill(rh) },
+    reasons: [...c.querySelectorAll('.wc-why li')].map(li => ({ team: (li.querySelector('.wc-rt') || {}).textContent || null, text: li.textContent.trim(), against: li.classList.contains('is-against'),
+      logo: li.querySelector('img') ? li.querySelector('img').getAttribute('src') : null })) }; })()"""
+
+
+def hue(css):
+    m = re.match(r'rgba?\((\d+), (\d+), (\d+)', css or '')
+    if not m:
+        return None
+    r, g, b = [int(v) / 255 for v in m.groups()]
+    mx, mn = max(r, g, b), min(r, g, b)
+    if mx == mn:
+        return None
+    d = mx - mn
+    h = (g - b) / d % 6 if mx == r else (b - r) / d + 2 if mx == g else (r - g) / d + 4
+    return h * 60
+
+
+def chance_card(page, t, away, home, away_abbr, home_abbr):
+    """Who will win: each percent sits by its own team's logo (away left), the bar's away part is on the left and as wide as
+    the away percent, and every reason is led by the team it favours, the favourite's first."""
+    c = page.evaluate(WC_CARD)
+    if not check(c is not None, t + ' Who will win card is drawn'):
+        return None
+    a, h = c['sides']
+    check(away_abbr in (a['logo'] or '') and home_abbr in (h['logo'] or ''), t + ' chance: away logo left, home logo right (%s, %s)' % (a['logo'], h['logo']))
+    check(c['a']['x'] == '0' and c['a']['w'] == a['pct'] and c['h']['x'] == a['pct'] and c['h']['w'] == h['pct'], t + ' chance bar: away part on the left, widths match the percents (%s)' % c)
+    check(c['a']['fill'] != c['h']['fill'], t + ' chance bar: two different team colours (%s, %s)' % (c['a']['fill'], c['h']['fill']))
+    fav = away if int(a['pct'][:-1]) > int(h['pct'][:-1]) else home if int(h['pct'][:-1]) > int(a['pct'][:-1]) else None
+    check(a['fav'] == (fav == away) and h['fav'] == (fav == home), t + ' chance: only the favourite is marked (%s)' % c['sides'])
+    rs = c['reasons']
+    check(not any(re.search(r'\b(forecasts?|experts?|espn|bpi|projected|line|odds|spread|market)\b', r['text'], re.I) for r in rs), t + ' chance: no reason names an outside source (%s)' % rs)
+    if fav and rs:
+        check(rs[0]['team'] == fav + ':' and not rs[0]['against'], t + ' chance: the first reason is the favourite\'s, by name (%s)' % rs)
+        other = home if fav == away else away
+        check(all((r['team'] == other + ':') == r['against'] for r in rs if r['team']), t + ' chance: a reason for the other side is marked and named (%s)' % rs)
+        check(sum(1 for r in rs if r['against']) <= 1, t + ' chance: at most one reason against the favourite (%s)' % rs)
+        check(all(r['logo'] and ((away_abbr if r['team'] == away + ':' else home_abbr) in r['logo']) for r in rs if r['team']), t + ' chance: each reason carries its own team\'s logo (%s)' % rs)
+    return c
+
+
 def games_screens(browser, motion):
     tag = '[%s games]' % motion
     for theme in ['light', 'dark']:
@@ -590,10 +634,17 @@ def games_screens(browser, motion):
         ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
         log = []
         page = new_page(ctx, log)
+        reqs = []
+        page.on('request', lambda r: reqs.append(r.url))
         page.goto(BASE + '#today')
         settle(page)
         page.wait_for_selector('[data-tab=today] .mr[data-game]')
         t = '%s [%s]' % (tag, theme)
+        # Ray, Dec 5: the win chance shows on the game page only; Games asks nothing per game for it
+        per_game = [u for u in reqs if re.search(r'/predictor|/summary\?event=', u)]
+        check(not per_game, t + ' Games makes no per-game win chance request (%d: %s)' % (len(per_game), per_game[:2]))
+        pct = page.evaluate("[...document.querySelectorAll('[data-tab=today] .mr, [data-tab=today] .lp, [data-tab=today] .sty')].map(e => e.textContent).filter(x => /\\d+%/.test(x)).slice(0, 2)")
+        check(not pct, t + ' no percent on any Games row or card (%s)' % pct)
         if page.locator('[data-tab=today] button.sty').count():
             page.click('[data-tab=today] button.sty >> nth=0')
             page.wait_for_timeout(400)
@@ -641,6 +692,10 @@ def games_screens(browser, motion):
         names = page.evaluate("[...document.querySelectorAll('[data-child] .mh-name')].map(e => e.textContent.trim())")
         check(names == ['Lakers', 'Hawks'], t + ' game header: away left, home right (%s)' % names)
         check(page.evaluate("!!document.querySelector('[data-child] .wc .wc-why li')"), t + ' live: Who will win with reasons')
+        c = chance_card(page, t + ' live', 'Lakers', 'Hawks', '/lal.png', '/atl.png')
+        if c and theme == 'light':
+            ha, hh = hue(c['a']['fill']), hue(c['h']['fill'])
+            check(ha is not None and 240 <= ha <= 300 and hh is not None and (hh >= 330 or hh <= 20), t + ' live: the bar is Lakers purple on the left, Hawks red on the right (%s, %s)' % (c['a']['fill'], c['h']['fill']))
         check(page.evaluate("!!document.querySelector('[data-child] .gf svg path')"), t + ' live: game flow drawn')
         page.click('[data-child] .mh .tab:has-text("Box score")')
         settle(page)
@@ -654,6 +709,12 @@ def games_screens(browser, motion):
         tabs = page.evaluate("[...document.querySelectorAll('[data-child] .mh .tab')].map(e => e.textContent.trim())")
         check(tabs == ['Preview', 'Head to head'], t + ' pregame tabs (%s)' % tabs)
         check(page.evaluate("!!document.querySelector('[data-child] .mh-time')"), t + ' pregame: tip time in the header')
+        names = page.evaluate("[...document.querySelectorAll('[data-child] .mh-name')].map(e => e.textContent.trim())")
+        check(names == ['Thunder', 'Mavericks'], t + ' pregame header: away left, home right (%s)' % names)
+        c = chance_card(page, t + ' pregame', 'Thunder', 'Mavericks', '/okc.png', '/dal.png')
+        if c:
+            check(c['sides'][0]['pct'] == '60%' and c['sides'][1]['pct'] == '40%', t + ' pregame: Thunder 60, Mavericks 40 (%s)' % c['sides'])
+            check(c['reasons'] == [], t + ' pregame: nothing of RIVL\'s own favours the Thunder, so no reasons rather than the Mavericks\' (%s)' % c['reasons'])
         page.evaluate(INJECT)
         go(page, '#game/nba/ot1')
         st = page.evaluate("document.querySelector('[data-child] .mh-st').textContent.trim()")

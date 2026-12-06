@@ -27,5 +27,8 @@ if (dir) {
     console.log(`  ${lk.padEnd(6)} old formula ${score(old)}   new formula ${score(nw)}   ratings only ${score(g => g.p)}`);
   }
 }
+// one game, one number: Games rows and the game page through the live path (same-chance.mjs)
+{ const { spawnSync } = await import('child_process'); console.log('\nSame chance on every surface:');
+  const r = spawnSync(process.execPath, [new URL('./same-chance.mjs', import.meta.url).pathname], { stdio: 'inherit' }); if (r.status) fail++; }
 console.log(fail ? `\n${fail} FAILED` : '\nall passed');
 process.exit(fail ? 1 : 0);

@@ -122,6 +122,49 @@
     ok('forecastExtras reads the predictor and the summary line', ex && Math.abs(ex.espn - 0.708) < 1e-9 && ex.odds && ex.odds.spread === -4.5, ex);
     ok('forecastExtras with nothing in it', JSON.stringify(HW.forecastExtras(null)) === '{"espn":null,"odds":null}');
 
+    /* ---- the reasons agree with the number ----
+       Mavericks at home to the Thunder (the game page fixture, 401910203): the Mavericks rate a little higher and are at
+       home, but the line has the Thunder by 6.5 and ESPN gives the Mavericks 31%. The Thunder are favoured; nothing of
+       RIVL's own favours them, so no reasons are given (the line and ESPN are never a reason). */
+    const dalCtx = ctxOf({ cur: cur({ 6: row(6, 12, 9, { l10: '6-4', diff: 34, ppg: 111.5, opp: 109.9 }), 25: row(25, 11, 11, { l10: '5-5', diff: 0, ppg: 113.2, opp: 113.2 }) }), params: { hca: 2.4, b2b: 1.5, sd: 13 } });
+    const dal = game('nba', side(6, 'Mavericks'), side(25, 'Thunder'), { odds: { spread: 6.5, total: 229.5 } });
+    w = wc('nba', dal, dalCtx, { espn: 0.312 });
+    ok('Mavericks v Thunder: Thunder favoured, as the line and ESPN say', w && w.favorite === 'away' && w.awayPct >= 55 && w.awayPct <= 70, w && [w.awayPct, w.reasons]);
+    ok('... and no reasons, since none of RIVL\'s own favour the Thunder', w && w.reasons.length === 0, w && w.reasons);
+    // a Thunder rest edge on the same night: that is theirs, and the Mavericks' home court follows it, marked as theirs
+    w = wc('nba', dal, Object.assign({}, dalCtx, { b2b: new Set(['6']), params: { hca: 2.4, b2b: 3, sd: 13 } }), { espn: 0.312 });
+    ok('... with the Mavericks on a back-to-back: the Thunder\'s reason first, home court after it as the Mavericks\'', w && w.reasons[0] && w.reasons[0].side === 'away' && w.reasons[0].key === 'rest' && w.reasons.some((r, i) => i > 0 && r.key === 'home' && r.side === 'home'), w && w.reasons);
+    // the same game with RIVL's own inputs only: the Mavericks are favoured and every reason is theirs
+    w = wc('nba', Object.assign({}, dal, { odds: null }), dalCtx);
+    ok('... with no line and no ESPN, the Mavericks are favoured for their own reasons', w && w.favorite === 'home' && w.reasons.length && w.reasons.every(r => r.side === 'home'), w && [w.homePct, w.reasons]);
+    /* a sweep: 600 made-up games across the four leagues with random ratings, lines, ESPN numbers, rest and stars out.
+       Every one: the first reason is for the favourite, at most one reason is for the other side and it comes last. */
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const bad = []; let againstSeen = 0, noneSeen = 0;
+    for (let i = 0; i < 600; i++) {
+      const lk = ['nba', 'wnba', 'ncaam', 'ncaaw'][i % 4];
+      const hid = 100 + i * 2, aid = 101 + i * 2; const ids = [hid, aid];
+      const starOf = id => ({ name: 'Star ' + id, gp: 20, min: 34, pts: 18 + rnd() * 14, reb: 6, ast: 5, stl: 1, blk: 0.5, tov: 2.5 });
+      const outIds = ids.filter(() => rnd() < 0.2);
+      const ctx = ctxOf({ ratings: { teams: { [hid]: elo(1350 + rnd() * 400, 10 + Math.floor(rnd() * 15)), [aid]: elo(1350 + rnd() * 400, 10 + Math.floor(rnd() * 15)) } },
+        params: { hca: rnd() * 3, b2b: 1 + rnd(), sd: 12 + rnd() * 2 }, b2b: new Set(ids.filter(() => rnd() < 0.2).map(String)),
+        players: Object.fromEntries(outIds.map(id => [id, [starOf(id)]])),
+        inj: { byTeam: Object.fromEntries(outIds.map(id => [id, { list: [{ status: 'Out', athlete: { displayName: 'Star ' + id } }] }])) } });
+      const g = game(lk, side(hid, 'Home' + i), side(aid, 'Away' + i), { neutral: rnd() < 0.15, odds: rnd() < 0.6 ? { spread: Math.round((rnd() * 30 - 15) * 2) / 2 } : null });
+      const r = wc(lk, g, ctx, rnd() < 0.4 ? { espn: 0.05 + rnd() * 0.9 } : undefined);
+      if (!r) { bad.push([i, 'no answer']); continue; }
+      if (!r.favorite) { if (!(r.reasons.length === 1 && r.reasons[0].key === 'even')) bad.push([i, 'even', r.homePct, r.reasons]); continue; }
+      if (r.reasons.some(x => /\b(line|market|odds|spread|bet|betting|vegas|sportsbook)\b|forecast|ESPN|expert|projected/i.test(x.text))) { bad.push([i, 'a reason names an outside source', r.reasons]); continue; }
+      if (!r.reasons.length) { noneSeen++; continue; }
+      const first = r.reasons[0]; const con = r.reasons.filter(x => x.side !== r.favorite);
+      againstSeen += con.length;
+      if (!first || first.side !== r.favorite) bad.push([i, 'first not for the favourite', r.favorite, r.homePct, r.reasons]);
+      else if (con.length > 1 || (con.length && r.reasons[r.reasons.length - 1] !== con[0])) bad.push([i, 'more than one against, or not last', r.reasons]);
+      else if (r.reasons.length > 3 || r.reasons.some(x => !x.side)) bad.push([i, 'shape', r.reasons]);
+    }
+    ok('Sweep of 600 games: no reasons, or the first is for the favourite, at most one against and last; none names an outside source', !bad.length, bad.slice(0, 3));
+    ok('Sweep: games with a reason against and games with none both occur (the sweep reaches those cases)', againstSeen > 20 && noneSeen > 5, [againstSeen, noneSeen]);
+
     /* ---- the Record page's replay ---- */
     const rc = HW.recordChance(L.nba, { p: 0.5898, m: 3.06, line: 'BOS -1.5', h: 'DET', a: 'BOS', hid: '8', aid: '2', gh: 0, ga: 0 }, nbaParams, null);
     ok('Record replay: early game, the line carries it (Celtics by 1.5 on the road)', rc != null && rc < 0.5 && rc > 0.4, rc);
