@@ -87,14 +87,14 @@ export function matchHeader({ game: g, sections = [], selected = null, onPick = 
   const stEl = (text, isLive) => html`<span class=${'mh-st' + (isLive ? ' is-live' : '')}>${isLive ? dot : nothing}${text}</span>`;
   let big, st, small;
   if (hid) {
-    big = html`<span class="mh-score mh-score--hid">${showScore(g.id)}</span>`;
+    big = html`<span class="mh-hid">${showScore(g.id)}</span>`;
     st = live ? 'Live' : 'Finished'; small = null;
     line = null;
   } else if (live || final) {
     const lo = (k) => { const o = k === 'away' ? 'home' : 'away'; return final && g[k] && g[k].winner === false && g[o] && g[o].winner ? ' is-lo' : ''; };
     big = html`<span class="mh-score"><span class=${'gh-n' + lo('away')}>${g.away.score}</span><span class="gh-dash"> - </span><span class=${'gh-n' + lo('home')}>${g.home.score}</span></span>`;
     st = live ? g.pillText || (g.clock && g.clock.text) || g.clockText || g.statusText || 'Live' : finished(g);
-    small = html`<span class=${'gh-n' + lo('away')}>${g.away.score}</span><span class="gh-dash"> - </span><span class=${'gh-n' + lo('home')}>${g.home.score}</span>`;
+    small = `${g.away.score} - ${g.home.score}`;
   } else if (OFF_WORDS[g.status]) {
     big = html`<span class="mh-score mh-off">${OFF_WORDS[g.status]}</span>`;
     st = (g.start && (g.start.day || g.start.relative)) || null; small = OFF_WORDS[g.status];

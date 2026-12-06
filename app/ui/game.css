@@ -69,7 +69,6 @@
 .gh-p .mh-mid { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: var(--gh-logo); padding: var(--s0) var(--s1); gap: var(--s0); }
 .gh-p .mh-score { display: flex; align-items: center; gap: var(--s1); font-size: var(--t-gscore); line-height: var(--lh-gscore); font-weight: var(--w-heavy); letter-spacing: calc(-1 * var(--track-large)); white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
 .gh-dash { font-weight: var(--w-heavy); color: var(--gh-ink3); white-space: normal; }
-.mh-mini-s .gh-dash { white-space: pre; }
 .gh-n.is-lo { color: var(--gh-lo-ink); }
 .gh-p .mh-st { font-size: var(--t-body); line-height: var(--lh-body); font-weight: var(--w-semi); color: var(--white); gap: var(--s1); white-space: nowrap; }
 .gh-p .mh-st.is-live { color: var(--gh-live-ink); font-weight: var(--w-bold); }
@@ -77,7 +76,7 @@
 .gh-p .mh-time { font-weight: var(--w-heavy); align-items: baseline; gap: var(--s0); }
 .gh-p .mh-unit { font-size: var(--t-sec); font-weight: var(--w-bold); margin-left: var(--s1); color: var(--gh-ink2); }
 .gh-p .mh-off { font-size: var(--t-sec); font-weight: var(--w-bold); color: var(--gh-ink2); }
-.gh-p .mh-score--hid { font-size: var(--t-body); }
+.gh-p .mh-hid { display: flex; align-items: center; min-height: var(--lh-gscore); }
 .gh-p .mh-line { color: var(--gh-ink2); margin-top: var(--s2); padding-bottom: var(--s0); }
 .gh-p .sc-show { color: var(--white); }
 /* the parts that move as the header collapses are drawn on their own layer */

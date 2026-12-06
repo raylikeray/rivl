@@ -1287,12 +1287,12 @@ def game_page(browser):
             page.evaluate(INJECT)
             page.evaluate(CUP)
 
-            # M1: the status sits above the score (live, final, pregame)
+            # M1, round 5 stream L (Sofascore): the status sits under the score (live, final, pregame)
             for h in ['#game/nba/401910201', '#game/nba/401909952', '#game/nba/401910203']:
                 go(page, h)
                 o = page.evaluate("""(() => { const m = document.querySelector('[data-child] .mh-mid'); const st = m.querySelector('.mh-st'), sc = m.querySelector('.mh-score');
-                  return { first: m.firstElementChild.classList.contains('mh-st'), above: st.getBoundingClientRect().bottom <= sc.getBoundingClientRect().top + 1, st: st.textContent.trim() }; })()""")
-                check(o['first'] and o['above'], '%s %s: status above the score (%s)' % (t, h, o))
+                  return { last: m.lastElementChild.classList.contains('mh-st'), under: st.getBoundingClientRect().top >= sc.getBoundingClientRect().bottom - 1, st: st.textContent.trim() }; })()""")
+                check(o['last'] and o['under'] and o['st'], '%s %s: status under the score (%s)' % (t, h, o))
 
             # B8: the competition note in the header; ESPN's regular season series is not a header line; a playoff series is
             go(page, '#game/nba/cup1')
@@ -1607,7 +1607,7 @@ CONTRAST = r"""(() => {
   /* round 5: the match header paints its team colours on a backing element (.gh-bg, a child of the band), not as the
      band's own background: text on it is handed to contrast() in window.__painted, which samples the painted pixels */
   window.__painted = [];
-  const bgOf = (el) => { for (let e = el; e; e = e.parentElement) { if (e.querySelector(':scope > .gh-bg')) return { painted: e }; const cs = getComputedStyle(e); if (cs.backgroundImage !== 'none' && !/gradient/.test(cs.backgroundImage)) return null; const b = lum(cs.backgroundColor); if (b && b.a > .9) return { L: b.L, el: e }; } return { L: lum(getComputedStyle(document.body).backgroundColor).L }; };
+  const bgOf = (el) => { for (let e = el; e; e = e.parentElement) { if (e.querySelector(':scope > .gh-bg') || e.classList.contains('mh-top')) return { painted: e };   /* round 5 L: the bar is see-through over the pinned band */ const cs = getComputedStyle(e); if (cs.backgroundImage !== 'none' && !/gradient/.test(cs.backgroundImage)) return null; const b = lum(cs.backgroundColor); if (b && b.a > .9) return { L: b.L, el: e }; } return { L: lum(getComputedStyle(document.body).backgroundColor).L }; };
   const out = new Map(); const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
   while ((n = tw.nextNode())) { const t = n.nodeValue.trim(); if (!t) continue; const el = n.parentElement; if (!el || el.closest('[hidden],.tc,[style*="--team"],.wv,.ly,svg,.vh,.sr-only,.hl-d,.ce-d')) continue;
     const r = el.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight) continue; const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity < .9) continue;
