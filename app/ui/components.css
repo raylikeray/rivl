@@ -498,7 +498,7 @@ button.sty { background: none; border: 0; padding: 0; color: inherit; font: inhe
 .h2-n--n { background: var(--badge-bg); color: var(--ink2); }
 .h2-l { font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--ink2); }
 .h2-bar { margin-bottom: var(--s2); }
-.h2-series { padding: var(--s1) var(--pad) var(--s3); text-align: center; font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--ink2); }
+.h2-series { padding: var(--s3) var(--pad); text-align: left; font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--ink2); }
 .h2-sub { padding: var(--s4) var(--pad) var(--s1); font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-semi); color: var(--ink2); box-shadow: inset 0 var(--hair) var(--line); }
 .h2-sub + .h2-g { box-shadow: none; }
 .h2-live { display: inline-flex; align-items: center; gap: var(--s1); color: var(--live); font-weight: var(--w-semi); }
@@ -605,10 +605,10 @@ button.sty { background: none; border: 0; padding: 0; color: inherit; font: inhe
 .shc-miss { fill: none; stroke: var(--ink3); stroke-width: var(--court-w); vector-effect: non-scaling-stroke; }
 .shc-key { display: flex; gap: var(--s4); margin-top: var(--s3); font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink2); }
 .shc-key > span { display: inline-flex; align-items: center; gap: var(--s2); }
+.shc-fn { margin-top: var(--s2); font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink3); }
 .shc-k { display: inline-block; width: var(--shot-dot); height: var(--shot-dot); border-radius: var(--r-round); }
 .shc-k--make { background: var(--team-chart); }
 .shc-k--miss { box-shadow: inset 0 0 0 var(--court-w) var(--ink3); }
-.shc-un { margin-left: auto; color: var(--ink3); }
 .zones { display: flex; flex-direction: column; padding: var(--s0) var(--pad) var(--s2); }
 .zone { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(var(--zone-pct), auto); gap: var(--s3); align-items: center; min-height: var(--row-mini); font-size: var(--t-tab); }
 .zone-note { padding: var(--s0) var(--pad) var(--pad); font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink2); }

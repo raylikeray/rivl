@@ -63,7 +63,7 @@ export function gameFlow({ flow, away, home }) {
     baseline), drawn with its hoop and backboard. Shots come in ESPN's frame (feet across, x 25 at the rim; feet out from
     the rim, y 0 at the rim) and are moved onto the court here. Makes are dots in the team's colour, misses hollow grey
     rings: FotMob's calm shot map. made and attempts: the box score's field goals (the key shows those, so it agrees with
-    the box); unplaced: shots the play log never placed, said under the key. */
+    the box); unplaced: shots the play log never placed, one quiet footnote under the chart when more than zero. */
 const RIM_Y = 5.25;
 export function shotChart({ shots, team, label = 'Shot chart', made = null, attempts = null, unplaced = 0 }) {
   const m = made != null ? made : shots.filter((s) => s.made).length;
@@ -87,6 +87,7 @@ export function shotChart({ shots, team, label = 'Shot chart', made = null, atte
     </svg>
     <figcaption class="shc-key"><span><span class="shc-k shc-k--make" aria-hidden="true"></span>Made <span class="w-semi">${m}</span></span>
       <span><span class="shc-k shc-k--miss" aria-hidden="true"></span>Missed <span class="w-semi">${a - m}</span></span>
-      ${unplaced ? html`<span class="shc-un">${unplaced === 1 ? '1 shot has no location' : unplaced + ' shots have no location'}</span>` : nothing}</figcaption>
+</figcaption>
+    ${unplaced > 0 ? html`<p class="shc-fn">${unplaced === 1 ? '1 shot had no court location' : unplaced + ' shots had no court location'}</p>` : nothing}
   </figure>`;
 }

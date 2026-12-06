@@ -1911,6 +1911,29 @@ def r3_data(browser):
         page.click('[data-tab=today] .dr .tab:has-text("Today")')
         settle(page)
     page.set_viewport_size({'width': 390, 'height': 844})
+    # item 4: unplaced shots: one quiet footnote under the chart, only when more than zero
+    go(page, '#game/nba/401909952/shots')
+    page.wait_for_selector('[data-child] .shc')
+    sc = page.evaluate("""(() => { const f = document.querySelector('[data-child] .shc'); const n = f.querySelector('.shc-fn');
+      return { key: f.querySelector('.shc-key').textContent, fn: n ? n.textContent : null, after: n ? !!(n.compareDocumentPosition(f.querySelector('.shc-svg')) & Node.DOCUMENT_POSITION_PRECEDING) : null }; })()""")
+    check('location' not in sc['key'], t + ' item 4: the legend says nothing about unplaced shots (%s)' % sc['key'])
+    check(sc['fn'] is None or (re.match(r'^\d+ shots? had no court location$', sc['fn']) and not sc['fn'].startswith('0 ') and sc['after']), t + ' item 4: footnote wording and place (%s)' % sc)
+    html_fn = page.evaluate("""(async () => { const ui = await import('/rivl/app/ui/components/index.js'); const { render } = await import('/rivl/app/core/html.js'); const d = document.createElement('div');
+      render(ui.shotChart({ shots: [], team: null, unplaced: 0 }), d); const z = d.querySelector('.shc-fn'); render(ui.shotChart({ shots: [], team: null, unplaced: 69 }), d); return [!!z, (d.querySelector('.shc-fn') || {}).textContent || null]; })()""")
+    check(html_fn == [False, '69 shots had no court location'], t + ' item 4: no footnote at 0, "69 shots had no court location" at 69 (%s)' % html_fn)
+    # item 5: the season series line sits under the meetings list, not as the heading
+    go(page, '#game/nba/401909952/meetings')
+    page.wait_for_selector('[data-child] .h2-g')
+    pos = page.evaluate("""(() => { const s = document.querySelector('[data-child] .h2-series'); if (!s) return 'none'; const g = [...document.querySelectorAll('[data-child] .h2 .h2-g')].pop();
+      return !!(g.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING); })()""")
+    check(pos in ('none', True), t + ' item 5: the season series line comes after the meetings (%s)' % pos)
+    page.evaluate("""(async () => { const ui = await import('/rivl/app/ui/components/index.js'); const { render } = await import('/rivl/app/core/html.js'); const d = document.createElement('div'); d.id = 'h2t'; document.body.appendChild(d);
+      const T = (s) => ({ id: s, short: s, abbr: s, name: s, color: '#123456' }); const g = { id: '1', href: '#', dayText: 'Dec 1', away: T('MEM'), home: T('LAL'), awayScore: 110, homeScore: 100, winner: 'away' };
+      render(ui.h2h({ away: T('MEM'), home: T('LAL'), awayWins: 1, homeWins: 0, games: [g], upcoming: [], series: 'Season series: MEM leads 1-0' }), d); })()""")
+    page.wait_for_timeout(100)
+    order = page.evaluate("[...document.querySelectorAll('#h2t .h2-g, #h2t .h2-series')].map(e => e.className.split(' ')[0])")
+    check(order == ['h2-g', 'h2-series'], t + ' item 5: meetings first, then the season series line (%s)' % order)
+    page.evaluate("document.getElementById('h2t').remove()")
 #R3MORE
     errors_clear(log, t)
     ctx.close()
