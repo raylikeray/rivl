@@ -6,22 +6,10 @@ import { logo, teamName, rowName, timeParts } from './util.js';
 import { avatar } from './avatar.js';
 import { glyph } from './glyphs.js';
 
-// The leagues' own marks. ESPN serves the NBA and WNBA logos; college and Unrivaled have no logo there, so their mark
-// is the league's short name set in the same slot.
-const LEAGUE_ART = {
-  nba: 'https://a.espncdn.com/i/teamlogos/leagues/500/nba.png',
-  wnba: 'https://a.espncdn.com/i/teamlogos/leagues/500/wnba.png',
-};
-const LEAGUE_WORD = { ncaam: 'NCAA', ncaaw: 'NCAA', unrivaled: 'UNR' };
+// League marks live in games.js (one helper for the whole app).
 const hide = (e) => { e.currentTarget.hidden = true; };
 
-/** leagueMark(lk, size): the league's logo, never a team's. */
-export function leagueMark(lk, size = 'flag') {
-  const src = LEAGUE_ART[lk];
-  return html`<span class=${'logo logo--' + size + ' lgm'} aria-hidden="true">${src
-    ? html`<img src=${src} alt="" loading="lazy" decoding="async" @error=${hide}>`
-    : html`<span class="lgm-w">${LEAGUE_WORD[lk] || ''}</span>`}</span>`;
-}
+export { leagueMark } from './games.js';
 
 /** dayHead(text, kicker): FotMob's date line inside a fixtures card, with the competition label on the right. */
 export const dayHead = (text, kicker = null) => html`<div class="dh"><span class="dh-t">${text}</span>${kicker ? html`<span class="dh-k">${kicker}</span>` : nothing}</div>`;

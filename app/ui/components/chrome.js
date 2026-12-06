@@ -23,14 +23,16 @@ export function navBar({ back = null, title = null, actions = [], trailing = not
     <span class="nav-act">${actions.map((a) => iconButton(a))}${trailing}</span></div>`;
 }
 
-/** gamesBar({day, onCalendar}): the Games top bar. Wordmark left; settings, search and calendar right (FotMob Matches). */
-export function gamesBar({ day = 5, onCalendar = null, settingsHref = '#settings', searchHref = '#search' }) {
+/** gamesBar({day, onCalendar, title, picker}): the Games top bar. Wordmark left (the screen's h1 says the title to screen
+    readers); settings, search and calendar right (FotMob Matches). picker: an html result laid over the calendar icon
+    (a native date input), so a tap opens the phone's own date picker. */
+export function gamesBar({ day = 5, onCalendar = null, settingsHref = '#settings', searchHref = '#search', title = null, picker = null }) {
   return html`<header class="gb">
-    <span class="gb-mark" aria-label="RIVL">RIVL</span>
+    <span class="gb-mark" aria-hidden="true">RIVL</span>${title ? html`<h1 class="vh">${title}</h1>` : nothing}
     <span class="nav-act">
       ${iconButton({ icon: 'gear', label: 'Settings', href: settingsHref })}
       ${iconButton({ icon: 'find', label: 'Search', href: searchHref })}
-      ${iconButton({ day, label: 'Pick a date', onClick: onCalendar })}
+      ${picker ? html`<span class="ib gb-cal">${calendarGlyph(day)}${picker}</span>` : iconButton({ day, label: 'Pick a date', onClick: onCalendar })}
     </span></header>`;
 }
 
@@ -42,15 +44,19 @@ export function pageHeader({ title, actions = [] }) {
 }
 
 /** tabRow(tabs, selected, {onPick, onBand}): text tabs with a 3 px underline under the selected label. */
-export function tabRow(tabs, selected, { onPick = null, onBand = false, label = 'Sections' } = {}) {
-  return html`<div class=${'tabs' + (onBand ? ' tabs--band' : '')} role="tablist" aria-label=${label}>${tabs.filter((t) => t.available !== false).map((t) => key(t.key, html`
+export function tabRow(tabs, selected, { onPick = null, onBand = false, label = 'Sections', cls = '' } = {}) {
+  return html`<div class=${'tabs' + (onBand ? ' tabs--band' : '') + (cls ? ' ' + cls : '')} role="tablist" aria-label=${label}>${tabs.filter((t) => t.available !== false).map((t) => key(t.key, html`
     <button type="button" role="tab" class="tab" aria-selected=${t.key === selected ? 'true' : 'false'}
       @click=${onPick ? () => onPick(t.key) : null}><span class="tab-l">${t.label}</span></button>`))}</div>`;
 }
 
-/** dateRow({days:[{key,label}], selected, onPick}): Yesterday / Today / Tomorrow with dates either side. */
+/** dateRow({days:[{key,label,href}], selected, onPick}): Yesterday / Today / Tomorrow with dates either side. Days with an
+    href are links (so each day has an address); the selected day scrolls into the middle. */
 export function dateRow({ days, selected, onPick = null }) {
-  return tabRow(days, selected, { onPick, label: 'Day' });
+  if (!days.some((d) => d.href)) return tabRow(days, selected, { onPick, label: 'Day', cls: 'dr' });
+  return html`<div class="tabs dr" role="tablist" aria-label="Day">${days.map((d) => key(d.key, html`
+    <a role="tab" class="tab" href=${d.href} aria-selected=${d.key === selected ? 'true' : 'false'} aria-label=${d.long || d.label}
+      @click=${onPick ? (e) => { e.preventDefault(); onPick(d.key); } : null}><span class="tab-l">${d.label}</span></a>`))}</div>`;
 }
 
 /** leaguePills(pills, selected, onPick): All, NBA, WNBA, Men's, Women's, Unrivaled. FotMob's selection pills. */

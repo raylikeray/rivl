@@ -1045,6 +1045,22 @@ const PLAY_KIND = [['freeThrow', /free throw/i], ['shot', /shot|layup|dunk|jumpe
 const playKind = p => { const t = `${(p.type && p.type.text) || ''} ${p.text || ''}`; if (p.shootingPlay && !/free throw/i.test(t)) return 'shot'; const hit = PLAY_KIND.find(x => x[1].test(t)); return hit ? hit[0] : 'other'; };
 const ZONE_LABEL = { rim: 'At the rim', paint: 'In the paint', mid: 'Mid-range', three: 'Three-pointers' };
 const OUTISH = /out|doubt|suspen/i;
+/* A game header carries each team's current overall record: the one Games and the team page print. ESPN's game summary
+   stamps each side with its record as of that game, so an older game read 10-2 while the team stood 17-5 everywhere else.
+   Of the two records the one with more games in it is the newer (the standings can trail a final by a few minutes, and
+   then the summary's, which already counts tonight, is kept). byId: team id to "W-L". */
+const recGames = t => { const m = /^(\d+)-(\d+)/.exec(String(t || '')); return m ? +m[1] + +m[2] : -1; };
+function newerRecord(a, b) { return recGames(b) > recGames(a) ? b : (a || b || null); }
+function currentRecords(vm, byId) {
+  if (!vm || !vm.header || !byId) return vm;
+  ['home', 'away'].forEach(s => { const t = vm.header[s]; if (t && t.id && byId[t.id]) t.record = newerRecord(t.record, byId[t.id]); });
+  return vm;
+}
+function fxRecords(league) {
+  const st = root.RVFIX && root.RVFIX.vm && root.RVFIX.vm.standings && root.RVFIX.vm.standings[league]; if (!st) return null; const out = {};
+  (st.groups || []).forEach(g => (g.rows || []).forEach(r => { if (r.team && r.team.id && r.wins != null && r.losses != null) out[String(r.team.id)] = `${r.wins}-${r.losses}`; }));
+  return out;
+}
 PX.game = function (vm, L, d, x) {
   if (!vm || vm.empty || !d) return vm; const ctx = x.ctx, g0 = vm.header; const H = g0.home, A = g0.away; const side = id => (String(id) === H.id ? 'home' : String(id) === A.id ? 'away' : null);
   const boxPlayers = {}; ['home', 'away'].forEach(s => (vm.box[s].players || []).forEach(r => { if (r.player && r.player.id) boxPlayers[r.player.id] = { player: r.player, side: s }; }));
@@ -1090,6 +1106,7 @@ PX.game = function (vm, L, d, x) {
   /* the matchup, side by side (what the old game page called "why"), and the win chance's reasons in plain words */
   vm.matchup = null; vm.winChanceReasons = [];
   const f = x.forecast || null; const rH = cur && cur[H.id], rA = cur && cur[A.id];
+  if (cur) currentRecords(vm, Object.fromEntries(Object.entries(cur).filter(([, r]) => r && r.w != null && r.l != null).map(([id, r]) => [String(id), `${r.w}-${r.l}`])));
   if (rH || rA || f) {
     const pct = v => { const m = /^(\d+)-(\d+)/.exec(String(v || '')); return m && +m[1] + +m[2] ? +m[1] / (+m[1] + +m[2]) : null; };
     const better = (a, h) => (a == null || h == null || a === h ? null : a > h ? 'away' : 'home');
@@ -1374,7 +1391,7 @@ async function today(opts) {
   } catch (e) { return fail('today', null, e); }
 }
 async function game(league, id) {
-  await FX.ready; if (FX.on) return fxGet('game', isEmptyAsk(league, id) ? 'empty' : `${league}/${id}`);
+  await FX.ready; if (FX.on) return currentRecords(fxGet('game', isEmptyAsk(league, id) ? 'empty' : `${league}/${id}`), fxRecords(league));
   const L = LEAGUES[league]; if (!L || !id) return finish(emptyOf('game', { league: league || null, id: id == null ? null : String(id) }, 'not-found', 'Game not found.'));
   try {
     const [d, ctx, hub, feed, stories] = await Promise.all([HW.jSoft(`${HW.API(L)}/summary?event=${encodeURIComponent(id)}`, 20000), baseCtx([league]), dataFile('leaders.json'), dataFile('feed.json'), dataFile('stories.json')]);
@@ -1612,7 +1629,7 @@ const RV = {
   required: REQUIRED, check, strays,
   _shape: shape, _util: { pickLogos, photoOf, headshotUrl, clean, clipIndex, clipFromFeed, clipFromPost, teamModel, perGameMargin, cellsFrom, lineFromHub, emptyOf, indexFrom, todayYmd, addDays, EMPTY,
     /* for next/search.js, which adds RV.search */
-    ready: () => FX.ready, fxGet, finish, fail, soft, stamp, realToday, nowMs, dataFile, teamsIndex, baseCtx, readFollows, hasTeam, hasPlayer, teamByAbbr, hubPlayer, playerMini, fromEspnTeam, pickGames, lastBlock, resultFor, injuryRow, ppgMap, recruitRow, clipIndex, statDef, fmtStat, personName, str, num, LEAGUE_LABEL, genderOf, COMMON_REQUIRED: COMMON, TILE_REQUIRED: TILE }
+    ready: () => FX.ready, fxGet, newerRecord, currentRecords, finish, fail, soft, stamp, realToday, nowMs, dataFile, teamsIndex, baseCtx, readFollows, hasTeam, hasPlayer, teamByAbbr, hubPlayer, playerMini, fromEspnTeam, pickGames, lastBlock, resultFor, injuryRow, ppgMap, recruitRow, clipIndex, statDef, fmtStat, personName, str, num, LEAGUE_LABEL, genderOf, COMMON_REQUIRED: COMMON, TILE_REQUIRED: TILE }
 };
 root.RV = RV;
 })(typeof window !== 'undefined' ? window : globalThis);

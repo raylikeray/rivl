@@ -65,4 +65,4 @@ export const teamName = (t) => (t ? t.displayName || t.name || t.short : 'To be 
 
 /** The label for a team inside a game: the nickname for a pro team ("Lakers"), the school with Men or Women for a
     college ("USC Women"), so a men's and a women's team can never be mistaken. */
-export const rowName = (t) => (!t ? 'To be decided' : t.gender ? t.displayName : t.short || t.displayName);
+export const rowName = (t) => (!t ? 'To be decided' : t.gender ? t.displayName || t.name : t.short || t.displayName || t.name);

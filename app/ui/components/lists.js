@@ -25,21 +25,7 @@ export function g(name, cls = 'gly') {
 }
 
 /* ---------- league marks: the league's own logo, never a team's ---------- */
-const LEAGUE_LOGO = {
-  nba: 'https://a.espncdn.com/i/teamlogos/leagues/500/nba.png',
-  wnba: 'https://a.espncdn.com/i/teamlogos/leagues/500/wnba.png',
-  ncaam: 'https://a.espncdn.com/i/espn/misc_logos/500/ncaa.png',
-  ncaaw: 'https://a.espncdn.com/i/espn/misc_logos/500/ncaa.png',
-};
-const hide = (e) => { e.currentTarget.hidden = true; };
-/** leagueMark('nba', 'flag'|'table'|'list'): NBA, WNBA and NCAA logos; Unrivaled has no public league logo file, so it
-    gets a drawn "U" crest in ink. */
-export function leagueMark(lk, size = 'flag') {
-  const src = LEAGUE_LOGO[lk];
-  if (src) return html`<span class=${'logo lm logo--' + size} aria-hidden="true"><img src=${src} alt="" loading="lazy" decoding="async" @error=${hide}></span>`;
-  return html`<span class=${'logo lm lm--u logo--' + size} aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 3h16v10.5c0 4.4-3.6 7.6-8 8.5-4.4-.9-8-4.1-8-8.5Z"></path>
-    <path class="lm-u" d="M8.2 7h2.2v6.2a1.6 1.6 0 0 0 3.2 0V7h2.2v6.2a3.8 3.8 0 0 1-7.6 0Z"></path></svg></span>`;
-}
+export { leagueMark } from './games.js';
 
 /* ---------- the dropdown pill (FotMob's season and "Overall" pills) ---------- */
 /** menuPill({label, value, options:[{key, label}], onPick}): a native picker dressed as FotMob's pill with a chevron. */
