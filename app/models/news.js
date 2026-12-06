@@ -7,7 +7,7 @@
 
    news(input, opts)
      input: {feeds: {nba, wnba, ncaam, ncaaw: ESPN news list answers ({articles:[...]})}, full: {id: full article answer},
-             injuries: RV.injuries() answer, recruits: [RV.recruits() answers], recruitsBefore: [the same, from an earlier
+             playerTeams: {'<league>:<athlete id>': RV team} (a tagged player's own team), injuries: RV.injuries() answer, recruits: [RV.recruits() answers], recruitsBefore: [the same, from an earlier
              visit], follows: RV.follows.all(), teams: [RV team objects, for names and logos of tagged teams]}
      opts:  {section ('forYou' | 'latest' | 'injuries' | 'recruiting' | a league key), now (ms)}
    ->
@@ -15,7 +15,7 @@
       forYou:[article] (tagged with a followed team or player; by follow order, then newest),
       latest:[article] (every league, newest first), byLeague:{nba:[article], ...} (newest first),
       wire:[wire] (ESPN's short news posts, newest first),
-      injuries:{items:[injuryItem]} (injury, return and lineup wire posts plus injury report changes, newest first),
+      injuries:{items:[injuryItem]} (injury news only, see injuryOf, plus injury report changes, newest first),
       recruiting:{changes:[change], articles:[article]},
       article(id) -> the full article model for the reader (story text when the full answer is in input.full),
       missing}
@@ -23,7 +23,8 @@
              sourceName ('ESPN'), byline, published (iso), publishedText ("8 hours ago"), dayText, tags:[{kind (team,
              player, league), id, league, label, logo, href, followed}], story:{available, paragraphs:[text] or null,
              apiUrl (fetch this for the full text), webUrl}, premium, game:{id, href} or null, related:[{id, headline,
-             publishedText, href}] (3), href ('#news/<league>/<id>'), followRank}
+             publishedText, href}] (3), href ('#news/<league>/<id>'), followRank,
+             subject:{player: tag or null, team: tag or null} (who the row is about: subjectOf), injury:{status} or null}
    wire: {id, league, kind (injury | lineup | signing | trade | other), kindText, headline, description, players, teams,
           publishedText, href}
    Dropped on purpose: betting pieces (the feed files them under the "Sports Betting" league), ESPN+ pieces (premium:
@@ -75,6 +76,60 @@ function followIndex(f) {
 }
 /* ESPN's logo address for a team id, the engine's rule (college by id; a pro team is always in the team index) */
 const teamLogo = (lk, id) => (/^ncaa/.test(lk) && /^\d+$/.test(String(id)) ? 'https://a.espncdn.com/i/teamlogos/ncaa/500/' + id + '.png' : null);
+/* ---------- who a story row is about (round 5, item 1)
+   ESPN's categories list every athlete and every team the story touches, in no useful order: a Celtics win over the
+   Pistons came tagged [Pistons, Payton Pritchard, ...], and the row took the first athlete and the first team, so it read
+   "Payton Pritchard, Detroit Pistons" on a Jayson Tatum story. The rule now:
+     player: the tagged athlete the headline names (else the description), earliest mention first; none named, no player.
+     team:   that player's own team: the roster data (input.playerTeams, from data/leaders.json), else a tagged team the
+             text puts right before the name ("Pistons' Cade Cunningham", "Boston Celtics forward Jayson Tatum"), else the
+             one tagged team the text names when it is not named as the opponent; never just another team from the game.
+             With no named player: the tagged team the headline names (else the description), else none (the league). */
+const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[‘’]/g, "'").toLowerCase();
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function teamNames(t, desc, shortName) {
+  const out = new Set(); const add = (x) => { const v = fold(x).trim(); if (v.length > 2) out.add(v); };
+  [t && t.displayName, t && t.name, t && t.short, t && t.location, t && t.nickname, desc, shortName].forEach(add);
+  const d = fold(desc).trim().split(' '); if (d.length > 1) { add(d.slice(0, -1).join(' ')); add(d[d.length - 1]); }
+  return [...out].sort((a, b) => b.length - a.length);
+}
+/* where in text a word or name stands (whole words only), else -1 */
+const at = (text, name) => { const m = new RegExp('(^|[^a-z0-9])' + esc(name) + "(?![a-z0-9])").exec(text); return m ? m.index + m[1].length : -1; };
+const playerNames = (label) => { const f = fold(label).replace(/\s+(jr\.?|sr\.?|ii|iii|iv)$/, '').trim(); const parts = f.split(' '); return parts.length > 1 && parts[parts.length - 1].length > 3 ? [f, parts[parts.length - 1]] : [f]; };
+const OPPONENT = /(vs\.?|versus|against|over|beat|beats|past|tops?|defeats?|edges?|routs?|faces?|visits?|hosts?|at|to) $/;
+export function subjectOf(tags, headline, description, playerTeams, lk) {
+  const texts = [fold(headline), fold(description)];
+  const teams = tags.filter((t) => t.kind === 'team');
+  let player = null; let where = null;
+  for (const text of texts) {
+    let best = null;
+    tags.filter((t) => t.kind === 'player').forEach((p) => {
+      const names = playerNames(p.label); const i = names.map((n) => at(text, n)).find((x) => x >= 0);
+      if (i != null && i >= 0 && (!best || i < best.i)) best = { p, i, names };
+    });
+    if (best) { player = best.p; where = { text, ...best }; break; }
+  }
+  const tagOf = (t) => ({ kind: 'team', id: String(t.id), league: lk, label: t.label || t.displayName || t.name, short: t.short || null, logo: t.logo || null, color: t.color || null, altColor: t.altColor || null, href: t.href || href.team(lk, t.id), followed: !!t.followed });
+  if (player) {
+    const own = playerTeams && playerTeams[lk + ':' + player.id];
+    if (own) return { player, team: tagOf(own) };
+    /* a team put right before the name: "Pistons' Cade Cunningham", "Boston Celtics forward Jayson Tatum" */
+    const near = teams.find((t) => (t.names || []).some((n) => where.names.some((pn) => new RegExp('(^|[^a-z0-9])' + esc(n) + "(?:'s|')?(?:\\s+[a-z-]+){0,2}\\s+" + esc(pn) + '(?![a-z0-9])').test(where.text))));
+    if (near) return { player, team: near };
+    const named = teams.filter((t) => texts.some((tx) => (t.names || []).some((n) => at(tx, n) >= 0)));
+    if (named.length === 1) {
+      const t = named[0]; const tx = texts.find((x) => (t.names || []).some((n) => at(x, n) >= 0));
+      const i = Math.min(...(t.names || []).map((n) => at(tx, n)).filter((x) => x >= 0));
+      if (!OPPONENT.test(tx.slice(Math.max(0, i - 12), i))) return { player, team: t };
+    }
+    return { player, team: null };
+  }
+  for (const text of texts) {
+    const hit = teams.map((t) => ({ t, i: Math.min(...(t.names || []).map((n) => at(text, n)).filter((x) => x >= 0).concat(Infinity)) })).filter((r) => isFinite(r.i)).sort((a, b) => a.i - b.i)[0];
+    if (hit) return { player: null, team: hit.t };
+  }
+  return { player: null, team: null };
+}
 /* The feed tags a college team twice (the team, "UConn Huskies", and the school, "University of Connecticut", same
    teamId): one tag per team and per player, the team's own name first (M6: Categories listed UConn Women twice). */
 function tagsOf(a, lk, tIdx, fIdx) {
@@ -83,7 +138,8 @@ function tagsOf(a, lk, tIdx, fIdx) {
   cats.forEach((c) => {
     if (c.type === 'team') {
       const id = String(c.teamId || (c.team && c.team.id) || ''); if (!id || seen.has('t' + id)) return; seen.add('t' + id); const t = tIdx[lk + ':' + id]; const tm = t ? teamOf(t, lk) : null;
-      tags.push({ kind: 'team', id, league: lk, label: tm ? tm.name : clean(c.description), logo: (tm && tm.logo) || teamLogo(lk, id), color: (tm && tm.color) || null, altColor: (tm && tm.altColor) || null, href: href.team(lk, id), followed: ('team:' + lk + ':' + id) in fIdx });
+      tags.push({ kind: 'team', id, league: lk, label: tm ? tm.name : clean(c.description), short: (tm && tm.short) || (c.team && c.team.shortDisplayName) || null, logo: (tm && tm.logo) || teamLogo(lk, id), color: (tm && tm.color) || null, altColor: (tm && tm.altColor) || null, href: href.team(lk, id), followed: ('team:' + lk + ':' + id) in fIdx,
+        names: teamNames(t, c.description, c.team && c.team.shortDisplayName) });
     } else if (c.type === 'athlete') {
       const id = String(c.athleteId || (c.athlete && c.athlete.id) || ''); if (!id || seen.has('p' + id)) return; seen.add('p' + id);
       tags.push({ kind: 'player', id, league: lk, label: clean(c.description), logo: null, photo: headshot(lk, id), href: href.player(lk, id), followed: ('player:' + lk + ':' + id) in fIdx });
@@ -164,6 +220,7 @@ function articleOf(a, lk, x) {
   const full = x.full && x.full[id]; const fa = full && ((full.headlines && full.headlines[0]) || full.article || full);
   const story = paragraphs(fa && fa.story);
   const tags = tagsOf(a, lk, x.tIdx, x.fIdx);
+  const subject = subjectOf(tags, clean(a.headline), clean(a.description), x.playerTeams, lk);
   const ranks = tags.map((t) => x.fIdx[t.kind + ':' + lk + ':' + t.id]).filter((n) => n != null);
   return {
     id, league: lk, leagueLabel: LEAGUE_LABEL[lk], type: a.type || null, typeText: TYPE_TEXT[a.type] || null,
@@ -172,18 +229,50 @@ function articleOf(a, lk, x) {
     sortMs: Date.parse(a.published || a.lastModified || '') || 0, tags,
     story: { available: !!story, paragraphs: story, apiUrl: (a.links && a.links.api && ((a.links.api.self && a.links.api.self.href) || (a.links.api.news && a.links.api.news.href))) || null, webUrl: (a.links && a.links.web && a.links.web.href) || null },
     premium: !!a.premium, wire: isWire(a), game: gameOf(a, lk), related: [], href: '#article/' + lk + '/' + id,
-    followRank: ranks.length ? Math.min(...ranks) : null,
+    followRank: ranks.length ? Math.min(...ranks) : null, subject, injury: injuryOf(a),
   };
 }
 const WIRE_KIND = [['injury', /injur|surgery|mri|sprain|strain|fracture|torn|tear|concussion|out (for|indefinitely)|ruled out|sidelined|return(s|ing)? (to|from)|day-to-day|questionable|illness|soreness/i, 'Injury'],
   ['lineup', /start(s|ing)? (lineup|in place)|lineup|bench(ed)?|rest(ing)?|minutes restriction|will start|to start/i, 'Lineup'],
   ['trade', /trade[ds]?\b|deal (sends|with)|acquire[sd]?/i, 'Trade'],
   ['signing', /sign(s|ed|ing)?\b|contract|extension|waive[sd]?|release[sd]?|two-way|re-sign/i, 'Signing']];
+/* ---------- Injuries is injury news only (round 5, item 2)
+   A story goes in Injuries only when it is about an injury or a player's availability:
+     - ESPN files it as one (an "injuries" topic or type in its categories), or
+     - its headline says so: injury words (injury, injured, surgery, sprain, strain, fracture, torn, concussion, MRI,
+       soreness, illness) or a status (out, ruled out, will miss, sidelined, questionable, doubtful, probable,
+       day-to-day, return from injury, nears return, back at practice, cleared, activated), or
+     - its description gives a current status (ruled out, out for, will miss, sidelined, questionable, doubtful,
+       day-to-day, will undergo or underwent a procedure, MRI). A description that only mentions an old injury in passing
+       ("since rupturing his Achilles", "in his return from surgery") does not count: a big night or a podcast is not
+       injury news.
+   Lineup posts ("will start Vanderbilt in place of injured forward") stay out unless the headline gives a status, and so
+   do signing and season-schedule posts (they are all in Latest). The chip says the status where the words give
+   one: Out, Doubtful, Questionable, Day-to-day, Probable, Returning; else Injury. */
+const INJ_WORDS = /\binjur(y|ies|ed)\b|\bsurger(y|ies)\b|\bsprain(s|ed)?\b|\bstrain(s|ed)?\b|\bfractur(e|es|ed)\b|\btorn\b|\bconcussion\b|\bmri\b|\bsoreness\b|\billness\b/i;
+const INJ_STATUS = /\bruled out\b|\bout (for|indefinitely|with|at least|\d+|until|again|vs|against|tonight|(mon|tues|wednes|thurs|fri|satur|sun)day)\b|\bwill miss\b|\bto miss\b|\bmiss(es)? (at least|\d|the rest|time|game)|\bsidelined\b|\bquestionable\b|\bdoubtful\b|\bprobable\b|\bday-to-day\b|\breturn(s|ing)? (from|after) (injury|surgery)|\bnears? return\b|\bback at practice\b|\bcleared (to|for)\b|\bactivated\b/i;
+const INJ_DESC = /\bruled out\b|\bout (for|indefinitely|with|at least|\d+)\b|\bwill miss\b|\bsidelined\b|\bquestionable\b|\bdoubtful\b|\bday-to-day\b|\b(will|to) undergo\b|\bunderwent\b|\bmri\b/i;
+const STATUS_OF = [['Questionable', /\bquestionable\b/i], ['Doubtful', /\bdoubtful\b/i], ['Day-to-day', /\bday-to-day\b/i], ['Probable', /\bprobable\b/i],
+  ['Out', /\bruled out\b|\bout (for|indefinitely|with|at least|\d+|until|again|vs|against|tonight|(mon|tues|wednes|thurs|fri|satur|sun)day)\b|\bwill miss\b|\bto miss\b|\bmiss(es)? (at least|\d|the rest|time|game)|\bsidelined\b|season-ending/i],
+  ['Returning', /\breturn(s|ing)?\b|\bback at practice\b|\bcleared (to|for)\b|\bactivated\b/i]];
+const LINEUP = /\bstart(s|ing)? (lineup|in place|five)\b|\blineup\b|\bwill start\b|\bto start\b|\bstarting five\b|\bbench(ed)?\b/i;
+/** injuryOf(feed article) -> {status ('Out' ... or 'Injury')} when the story is injury news, else null */
+export function injuryOf(a) {
+  const espn = (a.categories || []).some((c) => /injur/i.test((c.type === 'topic' && c.description) || '')) || /injur/i.test(a.type || '');
+  const h = String(a.headline || ''); const d = String(a.description || '');
+  if (!(espn || INJ_WORDS.test(h) || INJ_STATUS.test(h) || INJ_DESC.test(d))) return null;
+  /* a lineup post ("will start X in place of injured forward") is lineup news unless it gives someone's status */
+  if (!espn && LINEUP.test(h) && !INJ_STATUS.test(h)) return null;
+  const s = STATUS_OF.find(([, re]) => re.test(h)) || STATUS_OF.slice(0, 5).find(([, re]) => re.test(d));
+  return { status: s ? s[0] : 'Injury' };
+}
 function wireOf(art) {
   const words = (art.headline || '') + ' ' + (art.description || '');
   const k = WIRE_KIND.find(([, re]) => re.test(words));
+  /* the one player and the one team the post is about (subjectOf), never every tag */
+  const sub = art.subject || { player: null, team: null };
   return { id: art.id, league: art.league, kind: k ? k[0] : 'other', kindText: k ? k[2] : 'News', headline: art.headline, description: art.description,
-    players: art.tags.filter((t) => t.kind === 'player'), teams: art.tags.filter((t) => t.kind === 'team'), publishedText: art.publishedText, sortMs: art.sortMs, href: art.href };
+    players: sub.player ? [sub.player] : [], teams: sub.team ? [sub.team] : [], injury: art.injury, publishedText: art.publishedText, sortMs: art.sortMs, href: art.href };
 }
 
 function newsModel(input, opts) {
@@ -193,7 +282,7 @@ function newsModel(input, opts) {
     storyInList: 'The league news lists carry headline, description, pictures, tags and links but not the story text. The full text comes from each article\'s links.api.self (content.core.api.espn.com/v1/sports/news/<id>), one call per story, passed as input.full.',
     sourceName: 'The feed names the writer (byline) but not a publisher; every article is ESPN\'s, so sourceName is "ESPN".',
   };
-  const x = { now, full: input.full || {}, tIdx: teamIndex(input.teams), fIdx: followIndex(input.follows) };
+  const x = { now, full: input.full || {}, tIdx: teamIndex(input.teams), fIdx: followIndex(input.follows), playerTeams: input.playerTeams || null };
   const seen = new Set(); const all = []; const byLeague = {};
   let dropped = { betting: 0, premium: 0, media: 0 };
   NEWS_LEAGUES.forEach((lk) => {
@@ -229,8 +318,8 @@ function newsModel(input, opts) {
   if (!input.follows) missing.forYou = 'Pass RV.follows.all() as input.follows for For you.';
   const wire = latest.filter((a) => a.wire).map(wireOf);
 
-  /* injuries: injury, return and lineup posts from the wire, plus report entries first seen or changed in the last three days */
-  const items = wire.filter((w) => w.kind === 'injury' || w.kind === 'lineup').map((w) => Object.assign({ source: 'wire' }, w));
+  /* injuries: injury news only (injuryOf above), plus report entries first seen or changed in the last three days */
+  const items = latest.filter((a) => a.injury).map((a) => Object.assign({ source: 'wire' }, wireOf(a), { kind: 'injury', kindText: 'Injury', status: a.injury.status }));
   const I = input.injuries;
   if (I && Array.isArray(I.rows)) {
     const cut = (now == null ? Date.now() : now) - 3 * 864e5;

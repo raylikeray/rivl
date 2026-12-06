@@ -144,4 +144,19 @@
 [data-page="watch"] .tabbar a[aria-current="page"] { color: var(--white); }
 @layer components {
   .ir-lg { display: grid; place-items: center; flex: none; width: var(--av-m); height: var(--av-m); }
+  /* round 5: a team or league mark stands on the same soft disc a photo does */
+  .ir-lg { border-radius: var(--r-round); background: var(--badge-bg); }
+}
+/* Round 5, stream E: the matchup header (components/news.js matchupTop). Two team-colour halves meet on a diagonal;
+   each logo stands whole and centred in its own half, the team's name under it. */
+@layer components {
+  .art-img.art-vs { position: relative; overflow: hidden; animation: none; background: var(--skel); }
+  .art-vs-h { position: absolute; inset: var(--s0); display: flex; align-items: center; background: var(--team); color: var(--team-ink); }
+  .art-vs-h--a { justify-content: flex-start; clip-path: polygon(0 0, var(--art-vs-cut-a) 0, var(--art-vs-cut-b) 100%, 0 100%); }
+  .art-vs-h--b { justify-content: flex-end; clip-path: polygon(var(--art-vs-cut-a) 0, 100% 0, 100% 100%, var(--art-vs-cut-b) 100%); }
+  .art-vs-s { display: flex; flex-direction: column; align-items: center; gap: var(--s2); width: 50%; padding-top: var(--s6); text-align: center; }
+  .art-vs-lg { display: block; width: var(--art-vs-logo); height: var(--art-vs-logo); object-fit: contain; }
+  .art-vs-n { max-width: var(--art-vs-name-w); font-size: var(--art-vs-name); line-height: var(--art-vs-name-lh); font-weight: var(--w-bold); overflow-wrap: anywhere; }
+  .art-vs-seam { position: absolute; inset: var(--s0); background: var(--art-vs-seam-c);
+    clip-path: polygon(calc(var(--art-vs-cut-a) - var(--art-vs-seam) / 2) 0, calc(var(--art-vs-cut-a) + var(--art-vs-seam) / 2) 0, calc(var(--art-vs-cut-b) + var(--art-vs-seam) / 2) 100%, calc(var(--art-vs-cut-b) - var(--art-vs-seam) / 2) 100%); }
 }

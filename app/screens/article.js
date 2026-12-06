@@ -29,6 +29,25 @@ function share(a) {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).catch(() => {});
 }
 
+/* Round 5, item 4: a game story with no photo of its own (ESPN's automatic previews and recaps, "William & Mary Tribe
+   (7-3) at Ole Miss Rebels (7-1)", come with ESPN's two-logo graphic, which a 300 px tall header crops to two cut-off,
+   blurry halves) gets RIVL's own matchup header: the two teams' colours on a diagonal, each logo whole at 112 px. It
+   applies when the story has no picture, its picture is ESPN's logo art, or it is one of those automatic game stories
+   (no byline; the description is "Team (record) at Team (record)"), and two teams are known. */
+const AUTO = /^.+\(\d+-\d+[^)]*\)\s+(at|vs\.?)\s+.+\(\d+-\d+[^)]*\)\.?$/i;
+const LOGO_ART = /combiner\/i\?img=.*teamlogos|\/teamlogos\/|matchup/i;
+/* ESPN's logo art at 500 px, so a 112 px logo stays sharp at three device pixels a point */
+const art500 = (u) => (u ? String(u).replace(/(\/i\/teamlogos\/[a-z]+\/)\d+(-dark)?\//, '$1500$2/').replace(/([?&])(w|h)=\d+/g, '$1$2=500') : null);
+function matchupOf(a, header, tags) {
+  const auto = !a.byline && AUTO.test(String(a.description || '').trim());
+  if (a.image && !LOGO_ART.test(a.image.url || '') && !auto) return null;
+  const side = (t) => (t ? { logo: art500(t.logo), logoDark: art500(t.logoDark), name: t.short || t.name || t.label, color: t.color || null, altColor: t.altColor || null } : null);
+  let away = null; let home = null;
+  if (header && header.home && header.away) { away = side(header.away); home = side(header.home); }
+  else { const ts = tags.filter((t) => t.kind === 'team'); if (ts.length >= 2) { away = side(ts[0]); home = side(ts[1]); } }
+  return away && home && away.name && home.name ? { away, home } : null;
+}
+
 function followOf(t) {
   if (t.kind === 'team') return { on: follows.hasTeam(t.league, t.id), toggle: () => follows.toggleTeam(t.league, t.id) };
   if (t.kind === 'player') return { on: follows.hasPlayer(t.league, t.id), toggle: () => follows.togglePlayer({ lk: t.league, id: String(t.id), name: t.label, short: t.label, img: t.photo || '' }) };
@@ -89,7 +108,7 @@ export function view(route, app) {
       following: f ? f.on : null, onToggle: f ? () => { f.toggle(); app.update(); } : null };
   }).filter((c) => c.label);
   return ui.articlePage({
-    image: a.image ? a.image.url : null, headline: a.headline, source: a.byline ? a.byline + ', ESPN' : 'ESPN', when: stamp(a.published),
+    image: a.image ? a.image.url : null, matchup: matchupOf(a, game && game.game, tags), headline: a.headline, source: a.byline ? a.byline + ', ESPN' : 'ESPN', when: stamp(a.published),
     body, loading: !a.story.available && !failed && full.status === 'loading', readMore: !a.story.available && failed ? a.story.webUrl : null,
     game, clip, categories: cats, related: a.related.map((r) => ({ image: r.image, headline: r.headline, source: 'ESPN', when: r.publishedText, href: r.href })),
     onBack: back, onShare: () => share(a),

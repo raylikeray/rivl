@@ -2940,6 +2940,59 @@ def r4_shell_games(browser):
     ctx.close()
 
 
+def r5_news(browser):
+    """Round 5, stream E (Ray, Dec 6): a News row names the player the headline names and his own team, never the first
+    tag (the Tatum story said "Payton Pritchard, Detroit Pistons"); Injuries holds injury news only, titled Injuries, the
+    chip saying the status; a row with no photo shows a logo on a disc, never an empty grey circle; a game story with no
+    photo gets a matchup header with each logo whole and sharp, at 360 and 390, light and dark."""
+    for w in [360, 390]:
+        for theme in ['light', 'dark']:
+            tag = '[r5 news %d %s]' % (w, theme)
+            ctx = browser.new_context(viewport={'width': w, 'height': 800}, device_scale_factor=3, reduced_motion='reduce')
+            ctx.add_init_script("try { localStorage.setItem('hw:v5:theme', JSON.stringify(%r)) } catch (e) {}" % theme)
+            log = []
+            page = new_page(ctx, log)
+            page.goto(BASE + '#news/injuries')
+            settle(page)
+            page.wait_for_selector('[data-tab=news] .ir')
+            o = page.evaluate("""() => { const card = document.querySelector('[data-tab=news] .nw-cards .card');
+              const rows = [...card.querySelectorAll('.ir')].map((r) => ({ name: r.querySelector('.ir-n').textContent.trim(), team: (r.querySelector('.ir-tm') || {}).textContent || null,
+                st: (r.querySelector('.ir-st') || {}).textContent || null, note: (r.querySelector('.ir-note') || {}).textContent || '',
+                photo: !!r.querySelector('.av img.shot'), lead: !!r.querySelector('.ir-lg img'), face: !!r.querySelector('.av .face, .av [class*=face]') }));
+              return { title: card.querySelector('h2, .card-t, [class*=title]') ? card.querySelector('h2, .card-t, [class*=title]').textContent.trim() : '', rows }; }""")
+            check(o['title'] == 'Injuries', tag + ' the card is titled Injuries (%r)' % o['title'])
+            notes = ' | '.join(r['note'] for r in o['rows'])
+            check(not re.search(r"big step|starting five|WNBA season|Vanderbilt", notes), tag + ' no lineup or general news in Injuries (%s)' % notes[:200])
+            cade = [r for r in o['rows'] if r['name'] == 'Cade Cunningham']
+            check(cade and cade[0]['team'] == 'Detroit Pistons' and cade[0]['st'] == 'Out', tag + ' Cade Cunningham, Detroit Pistons, Out (%s)' % cade)
+            check(all(r['st'] != 'Lineup' for r in o['rows']), tag + ' no Lineup chip')
+            vet = [r for r in o['rows'] if r['name'].startswith('Veteran guard')]
+            check(vet and vet[0]['lead'], tag + ' a post with no player shows the league mark on a disc (%s)' % vet)
+            check(all(r['photo'] or r['lead'] or r['face'] for r in o['rows']), tag + ' no empty grey circle')
+            # Latest: the Tatum story's tile is the Celtics (his own team), not the Pistons it was tagged with
+            page.goto(BASE + '#news')
+            settle(page)
+            src = page.evaluate("(() => { const i = document.querySelector('[data-tab=news] a[href=\"#article/nba/990105\"] .na-tint img'); return i ? i.getAttribute('src') : null; })()")
+            check(src is not None and '/bos' in src, tag + ' Tatum story tile shows the Celtics logo (%s)' % src)
+            # the matchup header of a game story with no photo
+            page.goto(BASE + '#article/ncaam/990303')
+            settle(page)
+            page.wait_for_selector('.art-vs')
+            h = page.evaluate("""() => { const top = document.querySelector('.art-vs').getBoundingClientRect();
+              const lg = [...document.querySelectorAll('.art-vs-lg')].map((i) => { const r = i.getBoundingClientRect(); return { x: r.left, r: r.right, y: r.top, b: r.bottom, w: r.width, src: i.getAttribute('src') }; });
+              return { w: top.width, h: top.height, lg, names: [...document.querySelectorAll('.art-vs-n')].map((n) => n.textContent.trim()),
+                ow: document.documentElement.scrollWidth - document.documentElement.clientWidth }; }""")
+            lg = h['lg']
+            check(len(lg) == 2 and h['names'] == ['Duke', 'Kentucky'], tag + ' two logos, away then home, names under them (%s)' % h['names'])
+            check(all(96 <= x['w'] <= 120 for x in lg), tag + ' logos 96 to 120 px (%s)' % [x['w'] for x in lg])
+            check(len(lg) == 2 and lg[0]['x'] >= 0 and lg[0]['r'] <= h['w'] / 2 and lg[1]['x'] >= h['w'] / 2 and lg[1]['r'] <= h['w'] and all(x['y'] >= 0 and x['b'] <= h['h'] for x in lg),
+                  tag + ' each logo whole inside its own half (%s)' % lg)
+            check(all('/500/' in (x['src'] or '') for x in lg), tag + " ESPN's 500 px art (%s)" % [x['src'] for x in lg])
+            check(h['ow'] <= 0, tag + ' no sideways overflow')
+            errors_clear(log, tag)
+            ctx.close()
+
+
 
 
 def r5_d(browser):
@@ -3351,6 +3404,7 @@ def main():
         r5_d(b)
         r5_c(b)
         r5_speed(b)
+        r5_news(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

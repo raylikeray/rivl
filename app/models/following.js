@@ -146,7 +146,8 @@ function followingModel(input, opts) {
     const fy = forYouFeed(input.news, { now: opts.now });
     stories = fy.items.slice(0, fy.mineCount).map((a) => {
       const tag = a.tags.find((x) => x.followed && x.kind === 'team') || a.tags.find((x) => x.followed) || null;
-      const tm = (a.teams || []).find((x) => x.logo) || a.tags.find((x) => x.kind === 'team' && x.logo) || null;
+      /* the story's own team (models/news.js subjectOf), never the first team ESPN tags */
+      const tm = a.subject ? (a.subject.team && a.subject.team.logo ? a.subject.team : null) : ((a.teams || []).find((x) => x.logo) || a.tags.find((x) => x.kind === 'team' && x.logo) || null);
       return { id: a.id, league: a.league || (tag && tag.league) || null, headline: a.headline, image: a.image ? a.image.url : null, team: tm, tagText: tag ? tag.label : a.leagueLabel || null, whenText: a.publishedText, href: a.href };
     });
   } else missing.stories = 'Stories need the news model (models/news.js) as input.news.';
