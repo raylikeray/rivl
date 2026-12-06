@@ -803,3 +803,17 @@
   .tab { --t-tab: 1.03125rem; --lh-tab: 1.375rem; }   /* page tabs 16.5 (Details, Season) */
   .sb-r, .sb-pill { --t-lead: 0.875rem; --lh-lead: 1.1875rem; }  /* a standings row and its pills are 14 px */
 }
+
+/* Round 5, stream Y: the team and player header glow (profile.css .sh--tc). A deep dark base, the team colour glowing
+   from the upper left behind the logo and a softer second glow at the upper right, as Sofascore's team page. Strengths
+   are how much colour goes into the base before the glow fades out; a light identity colour (yellow, gold) goes in less
+   so white text stays at 4.5:1 or more. */
+@layer tokens {
+  :root {
+    --sh-base: #0B0C0F; --sh-lift: #17191E;
+    --sh-p1: 80%; --sh-p1-bright: 34%;
+    --sh-p2: 62%; --sh-p2-bright: 38%; --sh-p2-mono: 46%;
+    --sh-r1: 120% 150%; --sh-at1: 2% 40%;
+    --sh-r2: 75% 115%; --sh-at2: 100% 0%;
+  }
+}

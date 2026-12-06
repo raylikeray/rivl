@@ -3820,13 +3820,29 @@ def r5_v(browser):
             page.goto(BASE + route); settle(page); page.wait_for_timeout(300)
             h = page.evaluate("""(() => { const rgb = %s; const h = document.querySelector('[data-child] .sh'); const cs = getComputedStyle(h);
               const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; const L = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
-              const bg = rgb(cs.backgroundColor), ink = rgb(cs.color), slate = rgb(getComputedStyle(document.documentElement).getPropertyValue('--sh-bg').trim());
-              const k = (Math.max(L(bg), L(ink)) + 0.05) / (Math.min(L(bg), L(ink)) + 0.05);
-              const tabs = [...h.querySelectorAll('.tab')].map(t => { const c = rgb(getComputedStyle(t).color); return (Math.max(L(bg), L(c)) + 0.05) / (Math.min(L(bg), L(c)) + 0.05); });
+              const ink = rgb(cs.color), tabs = [...h.querySelectorAll('.tab')].map(t => rgb(getComputedStyle(t).color)), r = h.getBoundingClientRect();
               const imgs = [...h.querySelectorAll('.logo img')].map(i => i.getAttribute('src') || '');
-              return { tc: h.classList.contains('sh--tc'), slate: bg.join() === slate.join(), k: Math.round(k * 100) / 100, tabs: Math.min(...tabs), dark: imgs.filter(x => /500-dark/.test(x)).length, imgs: imgs.length }; })()""" % V_RGB)
-            check(h['tc'] and not h['slate'], '%s %s header paints the team colour, not the slate %s' % (tag, kind, h))
-            check(h['k'] >= 4.5 and h['tabs'] >= 4.5, '%s %s header: white ink %.2f:1, tabs %.2f:1 (4.5 or more)' % (tag, kind, h['k'], h['tabs']))
+              return { tc: h.classList.contains('sh--tc'), grad: (cs.backgroundImage.match(/radial-gradient/g) || []).length, inkL: L(ink), tabL: Math.min(...tabs.map(L)),
+                box: [r.left, r.top, r.width, r.height], dark: imgs.filter(x => /500-dark/.test(x)).length, imgs: imgs.length }; })()""" % V_RGB)
+            # round 5 Y: the header is a glow (two radial gradients on a deep dark base), so read its painted pixels with
+            # the words, icons and pictures hidden: at least two clearly different colours, all dark, white ink at 4.5:1
+            from PIL import Image
+            import io
+            page.add_style_tag(content='[data-child] .sh * { color: transparent !important; visibility: hidden !important; }')
+            x0, y0, bw, bh = h['box']
+            img = Image.open(io.BytesIO(page.screenshot(clip={'x': x0, 'y': y0, 'width': bw, 'height': bh}))).convert('RGB')
+            page.evaluate("document.head.lastElementChild.remove()")
+            lin = lambda v: v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+            lum = lambda c: 0.2126 * lin(c[0] / 255) + 0.7152 * lin(c[1] / 255) + 0.0722 * lin(c[2] / 255)
+            W, H = img.size
+            px = [img.getpixel((min(W - 1, int(W * i / 11)), min(H - 1, int(H * j / 7)))) for i in range(12) for j in range(8)]
+            ul, lr = img.getpixel((int(W * .06), int(H * .4))), img.getpixel((W - 3, H - 3))
+            far = max(sum(abs(a - b) for a, b in zip(p, q)) for p in px for q in px)
+            top = max(lum(c) for c in px)
+            k = (h['inkL'] + 0.05) / (top + 0.05); kt = (h['tabL'] + 0.05) / (top + 0.05)
+            check(h['tc'] and h['grad'] >= 2, '%s %s header paints the team colour as a glow (%d radial gradients), not the slate' % (tag, kind, h['grad']))
+            check(far >= 40 and sum(abs(a - b) for a, b in zip(ul, lr)) >= 24, '%s %s header: the glow shows at least two colours (upper left %s, lower right %s, widest gap %d)' % (tag, kind, ul, lr, far))
+            check(top <= 0.18 and k >= 4.5 and kt >= 4.5, '%s %s header: every sampled pixel dark (top luminance %.3f), white ink %.2f:1, tabs %.2f:1 (4.5 or more)' % (tag, kind, top, k, kt))
             check(h['dark'] == 0, '%s %s header logos are the full-colour art (%d of %d dark-page art)' % (tag, kind, h['dark'], h['imgs']))
         ph = page.evaluate("""(() => { const rgb = %s; const p = document.querySelector('[data-child] .sh-ph'); const r = p.getBoundingClientRect(), n = document.querySelector('[data-child] .sh-name').getBoundingClientRect(); const cs = getComputedStyle(p);
           return { w: Math.round(r.width), h: Math.round(r.height), round: parseFloat(cs.borderTopLeftRadius) >= r.width / 2, white: rgb(cs.backgroundColor).join(), left: r.right <= n.left, btn: p.tagName }; })()""" % V_RGB)

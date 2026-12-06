@@ -367,6 +367,31 @@ a.sq:active, a.lr:active, a.ij:active { background: var(--row-hi); }
   .sh.sh--tc.is-bright { --sh-m: var(--gh-band-bright); }
 }
 
+/* Round 5, stream Y: Ray found the flat band static. Now a glow, as Sofascore's team page but richer: on a deep dark base
+   the team colour glows from the upper left behind the logo and fades to near black at the lower right; the second colour
+   (color.js headGlow: the alternate, or the team colour again) glows softly at the upper right. Many stops on an eased
+   fade so the dark ramp shows no bands. One paint on the header element, the tabs on it, so no seam. */
+@layer components {
+  .sh.sh--tc { --sh-2nd: var(--team-2nd-l); --sh-q1: var(--sh-p1); --sh-q2: var(--sh-p2);
+    --sh-g1: color-mix(in oklab, var(--team) var(--sh-q1), var(--sh-base)); --sh-g2: color-mix(in oklab, var(--sh-2nd) var(--sh-q2), var(--sh-base));
+    background-color: var(--sh-base);
+    background-image:
+      radial-gradient(ellipse var(--sh-r1) at var(--sh-at1), var(--sh-g1) 0%, color-mix(in oklab, var(--sh-g1) 93%, transparent) 10%,
+        color-mix(in oklab, var(--sh-g1) 80%, transparent) 21%, color-mix(in oklab, var(--sh-g1) 64%, transparent) 32%,
+        color-mix(in oklab, var(--sh-g1) 47%, transparent) 43%, color-mix(in oklab, var(--sh-g1) 31%, transparent) 54%,
+        color-mix(in oklab, var(--sh-g1) 18%, transparent) 65%, color-mix(in oklab, var(--sh-g1) 8%, transparent) 77%,
+        color-mix(in oklab, var(--sh-g1) 2%, transparent) 89%, transparent 100%),
+      radial-gradient(ellipse var(--sh-r2) at var(--sh-at2), color-mix(in oklab, var(--sh-g2) 70%, transparent) 0%,
+        color-mix(in oklab, var(--sh-g2) 58%, transparent) 14%, color-mix(in oklab, var(--sh-g2) 42%, transparent) 30%,
+        color-mix(in oklab, var(--sh-g2) 26%, transparent) 46%, color-mix(in oklab, var(--sh-g2) 13%, transparent) 62%,
+        color-mix(in oklab, var(--sh-g2) 4%, transparent) 80%, transparent 100%),
+      linear-gradient(160deg, var(--sh-lift), var(--sh-base) 70%); }
+  [data-theme="dark"] .sh.sh--tc { --sh-2nd: var(--team-2nd-d); }
+  .sh.sh--tc.is-bright { --sh-q1: var(--sh-p1-bright); }
+  .sh.sh--tc.is-mono { --sh-q2: var(--sh-p2-mono); }
+  .sh.sh--tc.is-2nd-bright { --sh-q2: var(--sh-p2-bright); }
+}
+
 /* Round 5, stream V: the player's photo as Sofascore draws it: a 40 px round headshot on a white circle, the name and
    team to its right; a tap opens the photo full screen (.pv), dimmed backdrop, X at the top right. */
 @layer components {
