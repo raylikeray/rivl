@@ -237,5 +237,124 @@ function sectionsOf(games, conf) {
   return out;
 }
 
+/* ---------- round 4: the Games screen's own shape ---------- */
+
+/** the league pills' short names, so all six sit in one row at 360 */
+export const PILL_LABEL = { all: 'All', nba: 'NBA', wnba: 'WNBA', ncaam: 'NCAAM', ncaaw: 'NCAAW', unrivaled: 'Unrivaled' };
+/* college sections shown open: My teams, Top 25, then ACC, Big Ten, Big 12, SEC, Big East (ESPN conference ids); every
+   other conference sits behind the league's one "More games" row */
+const OPEN_CONF = ['2', '7', '8', '23', '4'];
+const isMine = (r) => !!(r.followed || (r.home && r.home.followed) || (r.away && r.away.followed));
+
+/** gamesView(m, {live, more}) -> what Games draws from today()'s answer m.
+    live: the Live pill is on (only live games). more: a Set (or list) of league keys whose "More games" row is open.
+    {
+      pills: [{key, label ("NCAAM"), gameCount, liveCount, hasLive, dimmed, failed}],
+      total (games under the picked pill), liveCount (live under it),
+      groups: [{key, label, gender, count, liveCount, failed, note, headText ("2 games", "7 of 31 shown", "1 live"),
+                games (flat: followed teams' games first, then by stage),
+                sections (college on a busy day, else null): [{key ('my', 'top25', 'conf:<id>', 'other'), label, count, countText, liveCount, games}] shown open,
+                more: null or {count, label ("More games (24)"), open, sections: [...]}}]
+               No separate Following card: a followed team's game leads its own league (and, in a college card with
+               sections, sits under "My teams").
+      next: the next game to tip among those listed (or null), nextText ("Next tip is at 2:30 PM"), nextTitle ("Suns at
+            Rockets"), nextSub ("NBA, Toyota Center")
+    } */
+export function gamesView(m, opts) {
+  opts = opts || {};
+  const moreOpen = opts.more instanceof Set ? opts.more : new Set(opts.more || []);
+  const out = { pills: [], total: 0, liveCount: 0, groups: [], next: null, nextText: null, nextTitle: null, nextSub: null };
+  if (!m) return out;
+  out.pills = (m.pills || []).map((p) => ({ key: p.key, label: PILL_LABEL[p.key] || p.label, gameCount: p.count, liveCount: p.live, hasLive: !!p.hasLive, dimmed: !!p.dimmed, failed: !!p.failed }));
+  const fol = (m.groups || []).find((g) => g.key === 'following');
+  const mineBy = {}; ((fol && fol.games) || []).forEach((r) => { (mineBy[r.league] = mineBy[r.league] || []).push(r); });
+  const all = [];
+  for (const g of m.groups || []) {
+    if (g.key === 'following') continue;
+    const mine = (mineBy[g.key] || []).slice().sort(byStage); delete mineBy[g.key];
+    let games = mine.concat(g.games.filter((r) => !mine.includes(r)));
+    all.push(...games);
+    if (opts.live) games = games.filter((r) => r.isLive);
+    const live = games.filter((r) => r.isLive).length;
+    const sec = (key, label, list) => ({ key, label, count: list.length, countText: plural(list.length, 'game'), liveCount: list.filter((r) => r.isLive).length, games: list });
+    let sections = null, more = null, shown = games.length;
+    if (g.sections && !opts.live) {
+      const every = (mine.length ? [sec('my', 'My teams', mine)] : []).concat(g.sections.map((x) => sec(x.key, x.label, x.games)));
+      const rank = (x) => (x.key === 'my' ? 0 : x.key === 'top25' ? 1 : OPEN_CONF.includes(x.key.slice(5)) ? 2 + OPEN_CONF.indexOf(x.key.slice(5)) : -1);
+      sections = every.filter((x) => rank(x) >= 0).sort((a, b) => rank(a) - rank(b));
+      const rest = every.filter((x) => rank(x) < 0);
+      const n = rest.reduce((t, x) => t + x.count, 0);
+      if (!sections.length) { sections = rest; }   // nothing from the open list today: the conferences show as they are
+      else if (n) { more = { count: n, label: `More games (${n})`, open: moreOpen.has(g.key), sections: rest }; }
+      shown = more && !more.open ? games.length - n : games.length;
+    }
+    if (opts.live && !games.length) continue;
+    out.groups.push({ key: g.key, label: g.label, gender: g.gender, count: games.length, liveCount: live, failed: g.failed,
+      note: g.inFollowing && !g.count ? null : g.note, games, sections, more,
+      headText: opts.live ? live + ' live' : shown < games.length ? `${shown} of ${games.length} shown` : plural(games.length, 'game') });
+  }
+  /* a followed game whose league has no card of its own (never the case in today()'s answer, kept so no game is lost) */
+  Object.keys(mineBy).forEach((lk) => { const games = opts.live ? mineBy[lk].filter((r) => r.isLive) : mineBy[lk]; all.push(...mineBy[lk]); if (!games.length) return;
+    out.groups.push({ key: lk, label: LEAGUE_LABEL[lk] || lk, gender: null, count: games.length, liveCount: games.filter((r) => r.isLive).length, failed: false, note: null, games, sections: null, more: null, headText: plural(games.length, 'game') }); });
+  out.groups.sort((a, b) => leagueRank(a.key) - leagueRank(b.key));
+  out.total = all.length; out.liveCount = all.filter((r) => r.isLive).length;
+  const next = all.filter((r) => r.isPre && !r.timeTbd && r.start && r.start.time).sort((a, b) => a.sortMs - b.sortMs)[0] || null;
+  if (next) {
+    const nm = (t) => (t ? t.short || t.name : 'TBD');
+    out.next = next; out.nextText = 'Next tip is at ' + next.timeText; out.nextTitle = `${nm(next.away)} ${next.neutral ? 'vs' : 'at'} ${nm(next.home)}`;
+    out.nextSub = [next.leagueLabel || LEAGUE_LABEL[next.league], next.venueText ? next.venueText.split(',')[0] : null].filter(Boolean).join(', ');
+  }
+  return out;
+}
+
+/** dayTabs(selectedYmd, nowMs) -> [{key (ymd), label, sub, selected, extra}]: Yesterday, Today, Tomorrow with the date
+    under each; any other day picked (from the calendar) is a fourth, selected label until another tab is tapped. */
+export function dayTabs(selectedYmd, nowMs) {
+  const ds = dateSwitch(selectedYmd, nowMs);
+  const out = ds.items.map((i) => ({ key: i.ymd, label: i.label, sub: i.sub, selected: i.selected, extra: false, long: dayOf(i.ymd, basketballDay(nowMs)).long }));
+  if (ds.isOther) { const d = dayOf(ds.selected, basketballDay(nowMs)); const it = { key: ds.selected, label: d.short, sub: d.long.split(',')[0], selected: true, extra: true, long: d.long };
+    if (ds.selected < out[0].key) out.unshift(it); else out.push(it); }
+  return out;
+}
+
+/** monthGrid(ym, {today, selected, games, mine, min, max}) -> the calendar sheet's month.
+    ym: 'YYYY-MM'. games / mine: Sets (or lists) of ymd with games, and with a followed team's game.
+    {ym, title ("December 2026"), prev, next (ym, or null past the range), heads: ['S','M',...],
+     cells: [{ymd, day, off (another month's day), today, selected, games, mine, disabled, label ("Saturday, December 12, games, your teams play")}]} whole weeks, Sunday first */
+export function monthGrid(ym, o) {
+  o = o || {};
+  const has = (s, k) => (s instanceof Set ? s.has(k) : Array.isArray(s) ? s.includes(k) : false);
+  const y = +ym.slice(0, 4), mo = +ym.slice(5, 7);
+  const first = new Date(Date.UTC(y, mo - 1, 1, 12)); const dow = first.getUTCDay();
+  const dim = new Date(Date.UTC(y, mo, 0, 12)).getUTCDate();
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const cells = []; const n = Math.ceil((dow + dim) / 7) * 7;
+  for (let i = 0; i < n; i++) {
+    const d = new Date(Date.UTC(y, mo - 1, 1 - dow + i, 12)); const ymd = iso(d); const off = d.getUTCMonth() !== mo - 1;
+    const g = has(o.games, ymd) || has(o.mine, ymd), mine = has(o.mine, ymd);
+    const long = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
+    cells.push({ ymd, day: d.getUTCDate(), off, today: ymd === o.today, selected: ymd === o.selected, games: g, mine,
+      disabled: !!((o.min && ymd < o.min) || (o.max && ymd > o.max)),
+      label: long + (ymd === o.today ? ', today' : '') + (mine ? ', your teams play' : g ? ', games' : '') });
+  }
+  const ymOf = (d) => d.toISOString().slice(0, 7);
+  const prev = ymOf(new Date(Date.UTC(y, mo - 2, 1, 12))), next = ymOf(new Date(Date.UTC(y, mo, 1, 12)));
+  return { ym, title: first.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }),
+    prev: o.min && prev < o.min.slice(0, 7) ? null : prev, next: o.max && next > o.max.slice(0, 7) ? null : next,
+    heads: ['S', 'M', 'T', 'W', 'T', 'F', 'S'], cells };
+}
+
+/** calendarDays({scoreboards, schedules, today, todayHasGames}) -> {games: [ymd], mine: [ymd]} sorted.
+    scoreboards: raw ESPN scoreboard answers (each lists its league's game days in leagues[0].calendar, a day per entry,
+    stamped at the start of the US day); schedules: RV.team() answers of followed teams (schedule[].game.start).
+    A calendar ESPN sends as date ranges (not days) is left out: it cannot say which days have games. */
+export function calendarDays(o) {
+  o = o || {}; const games = new Set(), mine = new Set();
+  (o.scoreboards || []).forEach((d) => { const L = d && d.leagues && d.leagues[0]; ((L && L.calendar) || []).forEach((c) => { if (typeof c === 'string' && /^\d{4}-\d\d-\d\d/.test(c)) games.add(c.slice(0, 10)); }); });
+  (o.schedules || []).forEach((t) => ((t && t.schedule) || []).forEach((s) => { const g = s && s.game; if (!g || g.status === 'postponed' || g.status === 'cancelled') return; const w = whenOf(g.start, o.today); if (w && w.ymd) { mine.add(w.ymd); games.add(w.ymd); } }));
+  if (o.todayHasGames && o.today) games.add(o.today);
+  return { games: [...games].sort(), mine: [...mine].sort() };
+}
+
 export const today = memo(todayModel);
 export { whenOf };

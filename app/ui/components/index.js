@@ -14,3 +14,4 @@ export { dayHead, nextCard, teamForm, logTable, seasonTable, squadRow, injuryRow
 export { bandShell } from './headers.js';
 export { wglyph, watchSlide, watchTop, storyView } from './watch.js';
 export { teamTile, h2h, statRows, leaderRows, lineScore, infoRows, playRow, injuryRow as matchInjuryRow, sideToggle } from './match.js';
+export { dayTabs } from './chrome.js';   // round 4, stream A

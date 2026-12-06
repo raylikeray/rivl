@@ -221,3 +221,35 @@
     --d-sheet: 220ms;
   }
 }
+
+/* Round 4, stream A: shell (bottom bar, search sheet, calendar) and Games (top bar, day tabs, league pills, cards) */
+@layer tokens {
+  :root {
+    --bar-bold: 3;
+    --wm-w: 41px; --wm-h: 20px;
+    --livep-h: 30px; --livep-dot: 8px; --livep-pad: 12px; --livep-gap: 6px;
+    --go: #0E9F4F; --go-ink: #FFFFFF;                 /* the Live pill when on, the live dot on a league pill */
+    --day-ul-in: 28%;
+    --lp-h: 30px; --lp-gap: 3px; --lp-pad: 5px; --lp-fs: 0.71875rem;        /* 11.5: six pills in one row at 390 */
+    --lp-pad-1: 4px; --lp-fs-1: 0.6875rem;                                 /* 11: at 360, or long counts */
+    --lp-gap-2: 2px; --lp-pad-2: 3px; --lp-fs-2: 0.65625rem;
+    --lp-pad-3: 2px; --lp-fs-3: 0.59375rem;
+    --lp-dot: 9px; --lp-dot-up: -3px; --lp-dot-in: 6px;
+    --lg-nba: #1D428A; --lg-wnba: #F0531C; --lg-ncaam: #0A8F6A; --lg-ncaaw: #C2318A; --lg-unrivaled: #7B4BE0;
+    --lc-edge: 4px; --more-h: 48px; --live-bar-w: 3px; --live-bar-in: 20px; --track-sub: .02em;
+    --nolive-i: 56px;
+    --ss-edge: 8px; --ss-r: 14px; --ss-f-h: 56px; --ss-chip-h: 32px; --ss-tag-h: 34px; --ss-ri: 36px;
+    --ss-shadow: 0 12px 40px rgb(0 0 0 / .5);
+    --ss-dim: rgb(0 0 0 / .4);
+    --ss-rise: 8px;
+    --cal-r: 18px; --cal-cell: 50px; --cal-n: 36px; --cal-nav: 44px; --cal-nav-d: 36px; --cal-dot: 4px; --cal-key-dot: 6px; --cal-gap: 3px;
+    --cal-grab-w: 36px; --cal-grab-h: 5px; --t-cal: 1.125rem; --lh-cal: 1.5rem; --t-cal-d: 1rem;
+    --cal-sel-ink: #FFFFFF;
+    --off: .5;
+  }
+  [data-theme="dark"] {
+    --go: #1FC466; --go-ink: #04240F;
+    --ss-dim: rgb(0 0 0 / .62);
+    --cal-sel-ink: #06122B;
+  }
+}
