@@ -27,7 +27,7 @@ VERBOSE = '-v' in sys.argv
 PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=')
 GAME = ('nba', '401909453')   # the live game in the set (MEM at POR, NBA Cup quarterfinal)
 ROUTES = ['#today', '#today/nba', f'#game/nba/{GAME[1]}', f'#game/nba/{GAME[1]}/box', f'#game/nba/{GAME[1]}/stats',
-          '#team/nba/22', '#team/nba/29', '#watch', '#stats', '#news']
+          '#team/nba/22', '#team/nba/29', '#watch', '#stats', '#news', '#today?d=2026-12-06']
 if '--routes' in sys.argv: ROUTES = sys.argv[sys.argv.index('--routes') + 1].split(',')
 WIDTHS = [int(x) for x in os.environ.get('RV_WIDTHS', '360,390,430').split(',')]
 THEMES = os.environ.get('RV_THEMES', 'light,dark').split(',')
