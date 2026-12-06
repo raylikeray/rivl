@@ -1955,6 +1955,25 @@ def off_season(browser):
     ctx.close()
 
 
+def last5_fit(browser):
+    """Minor: a player's Last 5 table fits the card at 360; the AST column keeps its right padding inside the card."""
+    tag = '[last 5 fit]'
+    ctx = browser.new_context(viewport={'width': 360, 'height': 780}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE + '#player/ncaaw/5315599')
+    settle(page)
+    for h in ['#player/ncaaw/5315599', '#player/nba/3945274']:
+        go(page, h); page.wait_for_timeout(300)
+        s = page.evaluate("""(() => { const t = [...document.querySelectorAll('[data-child]:not([hidden]) .gl')].find(x => /Last games/.test(x.querySelector('caption').textContent)); if (!t) return null;
+          const sc = t.querySelector('.tbl-s'), card = t.closest('.card').getBoundingClientRect(), th = [...t.querySelectorAll('thead th')].pop();
+          const rg = document.createRange(); rg.selectNodeContents(th); const r = rg.getBoundingClientRect();
+          return { label: th.textContent, over: sc.scrollWidth - sc.clientWidth, gap: Math.round(card.right - r.right) }; })()""")
+        check(s and s['label'] == 'AST' and s['over'] <= 0 and s['gap'] >= 12, tag + ' %s: the table fits and AST sits inside the card with its padding: %r' % (h, s))
+    errors_clear(log, tag)
+    ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -1993,6 +2012,7 @@ def main():
         r2_feeds(b)
         hide_scores(b)
         off_season(b)
+        last5_fit(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

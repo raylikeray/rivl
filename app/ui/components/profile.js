@@ -65,7 +65,8 @@ export function logTable({ caption, columns, rows, keys = null }) {
   const idx = (keys ? keys.map((k) => columns.findIndex((c) => c.key === k)) : columns.map((c, i) => i)).filter((i) => i >= 0);
   const res = rows.some((r) => r.resultText);
   const hid = (r) => r.resultText && hidden(r.gameId);
-  return html`<div class="tbl tb gl"><div class="tbl-s" tabindex="0" role="region" aria-label=${caption}><table><caption class="vh">${caption}</caption>
+  /* a few columns (Last 5: MIN, PTS, REB, AST) fit the card at 360 with the last column's padding inside it, no sideways scroll */
+  return html`<div class=${'tbl tb gl' + (keys ? ' gl--fit' : '')}><div class="tbl-s" tabindex="0" role="region" aria-label=${caption}><table><caption class="vh">${caption}</caption>
     <thead><tr class="tb-h"><th scope="col" class="tb-name">Game</th>${res ? html`<th scope="col" class="gl-res">Result</th>` : nothing}${idx.map((i) => html`<th scope="col">${columns[i].label}</th>`)}</tr></thead>
     <tbody>${rows.map((r) => html`<tr class=${rowCls(r.href)} @click=${rowTap(r.href)}>
       <th scope="row" class="tb-name"><a class="gl-g" href=${r.href || null}>${logo(r.opponent, 'table')}<span class="gl-t"><span class="gl-o">${r.opponentText || ''}</span><span class="gl-d">${r.dayText || ''}</span></span></a></th>
