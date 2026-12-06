@@ -1,11 +1,14 @@
-/* Player page (#player/<lk>/<id>[/<section>]), FotMob's player page: team colour band with the photo, name, team chip
-   and Follow, text tabs Profile, Games, Stats, Career (Videos when there are clips). Header option A, B or C comes from
-   html.hdr-a|b|c. page() is shared with Unrivaled players (screens/unrivaled.js). */
+/* Player page (#player/<lk>/<id>[/<section>]): header Option A (round 4: the whole band in the team's colour, the cut-out
+   large at the right, the jersey number ghosted behind, the season line and the tabs in the band), text tabs Profile,
+   Games, Stats, Career (Videos when there are clips). Profile carries the Player traits hexagon for the NBA and the WNBA
+   (models/player.js traits). page() is shared with Unrivaled players (screens/unrivaled.js). */
 import { html, nothing } from '../core/html.js';
 import { query, peek } from '../core/data.js';
 import * as follows from '../core/follows.js';
 import * as ui from '../ui/components/index.js';
-import { player as playerModel } from '../models/player.js';
+import { player as playerModel, traits as traitsModel, TRAIT_LEAGUES } from '../models/player.js';
+import { playerHeaderA } from '../ui/components/playerhead.js';
+import { traitsCard } from '../ui/components/traits.js';
 
 const ALIAS = { overview: 'profile', bio: 'profile', gamelog: 'games', log: 'games', schedule: 'games', videos: 'videos' };
 export const sectionOf = (s) => ALIAS[s] || s || 'profile';
@@ -90,7 +93,8 @@ function profile(m, ctx) {
   return html`
     ${ui.card({ body: ui.factsGrid(facts(id)) })}
     ${seasonCard(m, ctx)}
-    ${m.rating && m.rating.overallText ? ui.statCard({ title: 'RIVL rating', items: [{ label: 'Overall', value: m.rating.overallText, pill: true }, ...(m.rating.traits || []).slice(0, 2).map((t) => ({ label: t.label, value: t.percentile != null ? ui.ordinal(t.percentile) : '-', sub: 'percentile' }))], href: ctx.sectionHref('stats') }) : nothing}
+    ${traitsCard({ traits: ctx.traits || null, team: id.team, open: !!(ctx.getState && ctx.getState('traitsTip')), onToggle: () => { ctx.setState({ traitsTip: !ctx.getState('traitsTip') }); ctx.update(); } })}
+    ${m.rating && m.rating.overallText ? ui.statCard({ title: 'RIVL rating', items: [{ label: 'Overall', value: m.rating.overallText, pill: true }], href: ctx.sectionHref('stats') }) : nothing}
     ${lastGames(m, ctx)}
     ${gameCard(m)}
     ${m.injury ? injuryCard(m.injury) : nothing}
@@ -154,6 +158,10 @@ export function errorPage(back, text) {
     <div class="stack">${ui.card({ body: ui.empty(text) })}</div></div>`;
 }
 
+/* the season line in the band: PTS, REB, AST, FG% (only what the feed has) */
+const BAND = [['pts', 'PTS'], ['reb', 'REB'], ['ast', 'AST'], ['fgPct', 'FG%']];
+const bandStats = (m) => BAND.map(([k, label]) => { const x = m.season.main.find((s) => s.key === k); return x ? { label, text: String(x.text).replace(/%$/, '') } : null; }).filter(Boolean);   // the label says percent
+
 /** page(model, ctx): ctx {section, onSection(key), sectionHref(key), back, following, onFollow, getState, setState, update} */
 export function page(m, ctx) {
   const id = m.identity;
@@ -161,7 +169,7 @@ export function page(m, ctx) {
   const sel = secs.some((s) => s.key === ctx.section && s.available !== false) ? ctx.section : 'profile';
   const body = sel === 'games' ? games(m) : sel === 'stats' ? stats(m) : sel === 'career' ? career(m, ctx) : sel === 'videos' ? videos(m) : profile(m, ctx);
   return html`<div class="pf">
-    ${ui.playerHeader({ player: face(id.player), team: id.team, sections: secs, selected: sel, onPick: ctx.onSection, following: ctx.following, onFollow: ctx.onFollow, back: ctx.back })}
+    ${playerHeaderA({ player: face(id.player), team: id.team, position: id.position, number: id.number, stats: bandStats(m), sections: secs, selected: sel, onPick: ctx.onSection, following: ctx.following, onFollow: ctx.onFollow, back: ctx.back })}
     <div class="stack">${body}</div></div>`;
 }
 
@@ -174,7 +182,10 @@ export function view(route, app) {
   if (!m.identity) return errorPage(back, 'No player found');
   const raw = q.data.header;
   const section = sectionOf(route.params.section);
+  /* the comparison group for Player traits: every qualified player in the league (one cached answer per league) */
+  const pool = TRAIT_LEAGUES.includes(lk) ? query('leaders', lk, { stat: 'min', limit: 2000 }) : null;
   return page(m, {
+    traits: pool && pool.data ? traitsModel(pool.data, { league: lk, id: String(id) }) : null,
     section, back,
     onSection: (k) => app.navigate(app.href('player', { league: lk, id, section: k === 'profile' ? undefined : k }), { replace: true }),
     sectionHref: (k) => app.href('player', { league: lk, id, section: k }),

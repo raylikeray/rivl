@@ -233,3 +233,116 @@ export const unrivaledPlayer = memo(function unrivaledPlayerModel(u, opts) {
     updatedText: u.updatedAt ? u.updatedAt.text : null, empty: false, error: u.error || null, missing,
   };
 });
+
+/* ---------- Player traits (round 4, stream C) ----------
+
+   traits(leadersAnswer, {league, id}) -> null or
+     {position ('G'), groupWord ('guards'), groupText ('Compared with other NBA guards, 2026-27'), count (players in the group),
+      qualifierText, areas:[{key, label, percentile (1 to 99), tone ('good' | 'low' | null), valueText, statText}]} in the
+      chart's order (clockwise from the top right: Shooting, Playmaking, Ball security, Defense, Rebounding, Scoring).
+
+   leadersAnswer is RV.leaders(league, {stat: 'min', limit: large}): every qualified player in the league (RIVL's own
+   qualifier: half of the most games played and 12 minutes a game), each row with the player's position and season line.
+   The comparison group is the qualified players at the same position (guards, forwards or centers) in the same league
+   and season. The player must be in that group; a player short of the qualifier gets no card.
+
+   The stat behind each area, all from the season line (per game numbers, so rates are per 36 minutes):
+     Scoring        points per 36 minutes
+     Shooting       true shooting percentage: points / (2 x (field goal attempts + 0.44 x free throw attempts))
+     Playmaking     assists per 36 minutes
+     Rebounding     rebounds per 36 minutes
+     Defense        steals plus blocks per 36 minutes (the only defense a box score counts)
+     Ball security  turnovers per 100 plays used (shots, free throw trips, assists and turnovers); fewer is better, so
+                    the percentile is the share of the group that turns it over MORE often
+   A percentile is the share of the other players in the group this player beats, ties counted as half, 1 to 99.
+
+   Leagues: NBA and WNBA only. data/leaders.json holds every NBA and WNBA player; for college it holds only ESPN's
+   statistical leaders (about 990 players from some 220 of 360 teams), which is not the league, and Unrivaled has no
+   position pool. Those leagues get no card. */
+export const TRAIT_LEAGUES = ['nba', 'wnba'];
+const TRAIT_MIN_GROUP = 20;
+const GROUP_WORD = { G: 'guards', F: 'forwards', C: 'centers' };
+const TRAIT_ORDER = [['shooting', 'Shooting'], ['playmaking', 'Playmaking'], ['security', 'Ball security'], ['defense', 'Defense'], ['rebounding', 'Rebounding'], ['scoring', 'Scoring']];
+const TRAIT_STAT = {
+  scoring: 'Points per 36 minutes', shooting: 'True shooting, which counts threes and free throws', playmaking: 'Assists per 36 minutes',
+  rebounding: 'Rebounds per 36 minutes', defense: 'Steals and blocks per 36 minutes', security: 'Turnovers per 100 plays, fewer is better',
+};
+/** 'PG' and 'SG' are guards, 'SF' and 'PF' forwards, 'C' a center; 'G-F' takes its first letter. */
+export const traitGroup = (pos) => { const p = String(pos || '').toUpperCase(); if (!p) return null; if (p === 'C') return 'C'; const m = /[GFC]/.exec(p.length === 2 && p[1] !== '-' ? p[1] : p); return m ? m[0] : null; };
+const attempts = (s) => { const m = /^([\d.]+)-([\d.]+)$/.exec(String(s == null ? '' : s)); return m ? +m[2] : null; };
+
+/** The six raw values from one season line ({min, pts, reb, ast, stl, blk, to, fg: 'm-a', ft: 'm-a'}), or null when the
+    line cannot give all six. */
+export function traitValues(line) {
+  if (!line) return null;
+  const n = (k) => (isNum(line[k]) ? +line[k] : null);
+  const min = n('min'), pts = n('pts'), reb = n('reb'), ast = n('ast'), stl = n('stl'), blk = n('blk'), to = n('to'), fga = attempts(line.fg), fta = attempts(line.ft);
+  if ([min, pts, reb, ast, stl, blk, to, fga, fta].some((v) => v == null) || min <= 0) return null;
+  const shots = fga + 0.44 * fta, plays = shots + ast + to;
+  if (shots <= 0 || plays <= 0) return null;
+  const per36 = (v) => (v / min) * 36;
+  return { scoring: per36(pts), shooting: (100 * pts) / (2 * shots), playmaking: per36(ast), rebounding: per36(reb), defense: per36(stl + blk), security: (100 * to) / plays };
+}
+
+const pctIn = (v, others, lowerIsBetter) => {
+  if (!others.length) return null;
+  let beat = 0; others.forEach((o) => { if (o === v) beat += 0.5; else if (lowerIsBetter ? o > v : o < v) beat += 1; });
+  return Math.max(1, Math.min(99, Math.round((100 * beat) / others.length)));
+};
+
+export const traits = memo(function traitsModel(L, opts) {
+  const league = opts && opts.league, id = opts && opts.id;
+  if (!TRAIT_LEAGUES.includes(league) || !L || !Array.isArray(L.rows) || L.league !== league) return null;
+  const rows = L.rows.map((r) => ({ id: String(r.player && r.player.id), group: traitGroup(r.player && r.player.position), v: traitValues(r.line) })).filter((r) => r.group && r.v);
+  const me = rows.find((r) => r.id === String(id));
+  if (!me) return null;
+  const others = rows.filter((r) => r.group === me.group && r.id !== me.id);
+  if (others.length + 1 < TRAIT_MIN_GROUP) return null;
+  const one = (x) => (Math.round(x * 10) / 10).toFixed(1);
+  const areas = TRAIT_ORDER.map(([key, label]) => {
+    const p = pctIn(me.v[key], others.map((o) => o.v[key]), key === 'security');
+    return { key, label, percentile: p, tone: p >= 80 ? 'good' : p < 20 ? 'low' : null, valueText: one(me.v[key]) + (key === 'shooting' ? '%' : ''), statText: TRAIT_STAT[key] };
+  });
+  const word = GROUP_WORD[me.group];
+  return { position: me.group, groupWord: word, count: others.length + 1, season: L.season || null,
+    groupText: ['Compared with other ' + (L.label || league.toUpperCase()) + ' ' + word, L.season].filter(Boolean).join(', '),
+    qualifierText: L.qualifier && L.qualifier.text ? L.qualifier.text : null, areas };
+});
+
+/* ---------- Player quick card (round 4, stream C) ----------
+
+   quickCard(model) takes the player model (player() above) and returns what the bottom sheet shows:
+     {id, league, href, name, first, last, player (the model's player, for the photo), team, metaText ('F, #8, POR' parts),
+      bodyText ('6\'8", 228 lb, 25 yrs' parts), seasonText ('2026-27 season'), stats:[{key, label, text}] (PTS REB AST FG%),
+      about:[{label, text}] (pros: College, Birthplace, Draft, Experience; college: Class, Hometown, High school,
+      Conference; only what the feed has), table:{columns:[label], rows:[{season, current, cells:[text]}]} (up to 5 seasons,
+      newest first: GP MIN PTS REB AST)}
+   Nothing is filled in: a fact or a number the feed lacks is left out. */
+const QC_STATS = ['pts', 'reb', 'ast', 'fgPct'];
+const QC_COLS = [['gp', 'GP'], ['min', 'MIN'], ['pts', 'PTS'], ['reb', 'REB'], ['ast', 'AST']];
+const QC_LABEL = { pts: 'PTS', reb: 'REB', ast: 'AST', fgPct: 'FG%' };
+export const quickCard = memo(function quickCardModel(m) {
+  if (!m || !m.identity) return null;
+  const id = m.identity; const college = /^ncaa/.test(m.league || '');
+  const fact = (k) => { const f = (id.facts || []).find((x) => x.key === k); return f ? f.text : null; };
+  const pos = id.player && id.player.position && id.player.position.length <= 3 ? id.player.position : id.position;
+  const teamShort = id.team ? (college ? id.team.short || id.team.name : id.team.abbr || id.team.short) : null;
+  const about = (college
+    ? [['Class', id.classText], ['Hometown', id.hometown], ['High school', fact('highSchool')], ['Conference', fact('conference')]]
+    : [['College', id.collegeText], ['Birthplace', id.hometown], ['Draft', id.draftText ? String(id.draftText).replace(/\s*\([A-Z]+\)$/, '').replace(/\bPk\b/, 'Pick') : null], ['Experience', id.experienceText]])
+    .filter((x) => x[1]).map(([label, text]) => ({ label, text }));
+  const by = {}; m.season.averages.forEach((a) => { by[a.key] = a.text; });
+  const cols = m.career.columns.map((c) => c.key);
+  const rows = m.career.seasons.map((s) => ({ season: s.season, teamText: s.teamText, cells: QC_COLS.map(([k]) => { const i = cols.indexOf(k); return i < 0 ? null : s.cells[i]; }) }));
+  /* the career feed lists finished seasons; the season being played comes from the season line, on top */
+  if (m.season.label && by.gp != null && !rows.some((r) => r.season === m.season.label)) rows.unshift({ season: m.season.label, teamText: teamShort, cells: QC_COLS.map(([k]) => (by[k] == null ? null : by[k])) });
+  const seen = {}; rows.forEach((r) => { seen[r.season] = (seen[r.season] || 0) + 1; });
+  const top = rows.slice(0, 5).map((r, i) => ({ season: seen[r.season] > 1 && r.teamText ? r.season + ' ' + r.teamText : r.season, current: i === 0 && r.season === m.season.label, cells: r.cells }));
+  return {
+    id: m.id, league: m.league, href: m.href, name: id.name, first: id.first, last: id.last, player: id.player, team: id.team,
+    metaText: [pos, id.number, teamShort].filter(Boolean), bodyText: [[id.heightText, id.weightText].filter(Boolean).join(', '), college ? id.classText : id.ageText ? id.ageText + ' yrs' : null].filter(Boolean),
+    seasonText: m.season.label ? m.season.label + ' season' : null,
+    stats: QC_STATS.map((k) => { const x = m.season.main.find((s) => s.key === k); return x ? { key: k, label: QC_LABEL[k], text: String(x.text).replace(/%$/, '') } : null; }).filter(Boolean),
+    about, table: { columns: QC_COLS.map((c) => c[1]), rows: top },
+  };
+});
