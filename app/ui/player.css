@@ -30,7 +30,10 @@
 .pha.is-nocut .pha-disc { display: block; }
 .pha.is-nocut .pha-cut { display: none; }
 .pha-disc .av { width: var(--pha-disc); height: var(--pha-disc); }
-.pha-disc .av .face-num { font-size: var(--pha-disc-t); color: var(--ink2); }
+.pha-disc .av .face-num { font-size: var(--pha-disc-t); color: var(--pha-disc-ink); }
+/* the fallback disc (no cut-out photo): the ghosted jersey number is hidden, so the disc never sits on top of it and the
+   number never runs under the name; the number still shows in the line under the name ("Guard · #77") */
+.pha.is-nocut .pha-big { display: none; }
 .pha-disc .av .face .logo { width: 50%; height: 50%; }
 .pha-foot { position: relative; z-index: 2; background: var(--pha-shade); padding-top: var(--s-10); }
 .pha-qs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; text-align: center; padding-bottom: var(--s1); }

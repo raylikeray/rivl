@@ -739,8 +739,15 @@ def games_screens(browser, motion):
         check(not per_game, t + ' Games makes no per-game win chance request (%d: %s)' % (len(per_game), per_game[:2]))
         pct = page.evaluate("[...document.querySelectorAll('[data-tab=today] .mr, [data-tab=today] .lp, [data-tab=today] .sty')].map(e => e.textContent).filter(x => /\\d+%/.test(x)).slice(0, 2)")
         check(not pct, t + ' no percent on any Games row or card (%s)' % pct)
-        if page.locator('[data-tab=today] button.sty').count():
-            page.click('[data-tab=today] button.sty >> nth=0')
+        # round 4 fix: the story circles moved from Games to the top of Following
+        check(page.locator('[data-tab=today] .sty').count() == 0, t + ' Games has no story circles (they live on Following)')
+        go(page, '#following')
+        page.wait_for_selector('[data-tab=following] .fw-h1')
+        page.wait_for_timeout(300)
+        if page.locator('[data-tab=following] button.sty').count():
+            order = page.evaluate("[...document.querySelectorAll('[data-tab=following] .fw-h1, [data-tab=following] .fw-circles, [data-tab=following] .fw-st-t')].map(e => e.classList.contains('fw-circles') ? 'circles' : e.textContent.trim()).slice(0, 3)")
+            check(order[:2] == ['Following', 'circles'], t + ' the story circles sit under the Following title, above My teams (%s)' % order)
+            page.click('[data-tab=following] button.sty >> nth=0')
             page.wait_for_timeout(400)
             check(page.evaluate("!!document.querySelector('[aria-modal=true]')"), t + ' a story circle opens the story viewer')
             page.keyboard.press('Escape')
@@ -750,7 +757,9 @@ def games_screens(browser, motion):
                 page.wait_for_timeout(300)
             check(not page.evaluate("!!document.querySelector('[aria-modal=true]')"), t + ' the story viewer closes')
         else:
-            check(False, t + ' Games shows story circles in the fixtures')
+            check(False, t + ' Following shows story circles in the fixtures')
+        go(page, '#today')
+        page.wait_for_selector('[data-tab=today] .lc .mr')
         row = page.evaluate("""(() => { const r = document.querySelector('[data-tab=today] .lc .mr[data-game="401910201"]');
           return r && { first: r.querySelector('.mr-t .mr-n').textContent.trim(), recs: [...r.querySelectorAll('.mr-rec')].map(e => e.textContent.trim()),
             midFirst: r.querySelector('.mr-mid').firstElementChild.className, left: !!r.querySelector('.mr-l') }; })()""")
@@ -1103,7 +1112,10 @@ def feeds_fixes(browser, motion):
         check(not tr['small'] and not tr['dash'], t + ' busy night: no text under 11 px, no em dash (%s)' % tr)
         page.click('[data-tab=today] .pills .pill:has-text("All")')
         settle(page)
-        names = page.evaluate("[...document.querySelectorAll('[data-tab=today] .sty-name')].map(e => e.textContent)")
+        go(page, '#following')
+        page.wait_for_selector('[data-tab=following] .sty-name')
+        names = page.evaluate("[...document.querySelectorAll('[data-tab=following] .sty-name')].map(e => e.textContent)")
+        go(page, '#today')
         check('Duke Men' in names, t + ' a college story circle says Men or Women (%s)' % names)
         # calendar: a past date
         page.click('[data-tab=today] .gb-cal')
@@ -1422,15 +1434,15 @@ def overlays_back(browser):
     settle(page)
     s = page.evaluate(OVL)
     check(s['open'] == 0 and s['hash'] == '#following', tag + ' Back from that page lands on Following, sheet closed: %r' % s)
-    # the story viewer from the Games circles: Back, X, Go to game
-    go(page, '#today')
-    circle = page.locator('[data-tab=today] [aria-label=Stories] > *').first
+    # the story viewer from the Following circles (moved from Games): Back, X, Go to game
+    go(page, '#following')
+    circle = page.locator('[data-tab=following] [aria-label="Story circles"] .sty').first
     circle.click()
     page.wait_for_selector('.ly .sv')
     page.go_back()
     page.wait_for_timeout(300)
     s = page.evaluate(OVL)
-    check(s['open'] == 0 and not s['lyOn'] and s['hash'] == '#today', tag + ' Back closes the story viewer and stays on Games: %r' % s)
+    check(s['open'] == 0 and not s['lyOn'] and s['hash'] == '#following', tag + ' Back closes the story viewer and stays on Following: %r' % s)
     check(page.evaluate("[...document.querySelectorAll('video')].every(v => v.paused)"), tag + ' no clip plays after Back')
     circle.click()
     page.wait_for_selector('.ly .sv')
@@ -1448,7 +1460,7 @@ def overlays_back(browser):
         page.go_back()
         settle(page)
         s = page.evaluate(OVL)
-        check(s['open'] == 0 and s['hash'] == '#today', tag + ' Back from that game lands on Games: %r' % s)
+        check(s['open'] == 0 and s['hash'] == '#following', tag + ' Back from that game lands on Following: %r' % s)
     # the story viewer from an article's highlight
     page.goto(BASE + '#article/nba/12345')
     settle(page)
@@ -1461,8 +1473,8 @@ def overlays_back(browser):
         s = page.evaluate(OVL)
         check(s['open'] == 0 and s['page'] == 'article', tag + ' Back closes the article highlight and stays on the article: %r' % s)
     # a route change by any other path closes every overlay (none outlives its page)
-    go(page, '#today')
-    circle = page.locator('[data-tab=today] [aria-label=Stories] > *').first
+    go(page, '#following')
+    circle = page.locator('[data-tab=following] [aria-label="Story circles"] .sty').first
     circle.click()
     page.wait_for_selector('.ly .sv')
     page.evaluate("location.hash = '#stats'")
@@ -1795,7 +1807,13 @@ def r2_feeds(browser):
         check(not nm['cut'], t + ' no name cut on Games (%s)' % nm['cut'])
         check(any('South Carolina' in x for x in nm['two']) or w == 430, t + ' South Carolina wraps to two lines, never "South C..." (%s)' % nm['two'])
         check(len(nm['mids']) == 1, t + ' every match row centres its score column on one line (%s)' % nm['mids'])
-        check(all('college' not in x for x in nm['stories']) and "Men's" in nm['stories'], t + ' league story labels are short: Men\'s, Women\'s (%s)' % nm['stories'])
+        go(page, '#following')
+        page.wait_for_selector('[data-tab=following] .sty-name')
+        fs = page.evaluate(R2_NAMES)
+        check(all('college' not in x for x in fs['stories']) and "Men's" in fs['stories'], t + ' league story labels are short: Men\'s, Women\'s (%s)' % fs['stories'])
+        check(not [x for x in fs['cut'] if x in fs['stories']], t + ' no story circle name is cut on Following (%s)' % fs['cut'])
+        go(page, '#today')
+        page.wait_for_selector('[data-tab=today] .lc .mr')
         hit = page.evaluate("""(() => { const p = document.querySelector('[data-tab=today] .pills .pill').getBoundingClientRect(); const a = document.elementFromPoint(p.left + 8, p.top - 5), b = document.elementFromPoint(p.left + 8, p.bottom + 5);
           return !!(a && a.closest('.pill')) && !!(b && b.closest('.pill')); })()""")
         check(hit, t + ' a league pill answers a 44 px tall touch (M9)')
@@ -2370,14 +2388,19 @@ def r4_player(browser):
             rings: c.querySelectorAll('polygon.trc-grid').length, dots: c.querySelectorAll('circle').length, shape: getComputedStyle(c.querySelector('.trc-shape')).fill,
             inside: tx.every((r) => r.left >= b.left - 0.5 && r.right <= b.right + 0.5 && r.top >= s.top - 0.5 && r.bottom <= s.bottom + 0.5), tip: !!c.querySelector('.trc-tip') }; })()""")
         check(t and sorted(t['labels']) == ['Ball security', 'Defense', 'Playmaking', 'Rebounding', 'Scoring', 'Shooting'] and all(re.match(r'^\d{1,2}%$', x) for x in t['pcts']) and len(t['pcts']) == 6, where + ' traits: six areas with percentiles: %r' % t)
-        check(t['rings'] == 1 and t['dots'] == 0 and t['inside'] and t['note'].startswith('Compared with other NBA guards') and not t['tip'], where + ' traits: one middle ring, no dots, labels inside the card')
+        check(t['rings'] == 1 and t['dots'] == 0 and t['inside'] and t['note'].startswith('Compared with NBA guards') and not t['tip'], where + ' traits: one middle ring, no dots, labels inside the card')
         page.click('.trc-q'); page.wait_for_timeout(150)
         tip = page.evaluate("(document.querySelector('[data-child]:not([hidden]) .trc-tip') || {}).textContent || ''")
         check('How to read this' in tip and 'Turnovers per 100 plays' in tip and 'guards are compared' in tip, where + ' traits: the ? opens the explainer with the stat behind each area')
+        check('not the RIVL rating' in tip, where + ' traits: the explainer says these are not the RIVL rating traits')
+        go(page, '#player/nba/3945274/stats'); page.wait_for_timeout(300)
+        rt = page.evaluate("(() => { const c = [...document.querySelectorAll('[data-child]:not([hidden]) .card')].find((x) => (x.querySelector('.card-t') || {}).textContent === 'RIVL rating'); return c ? { about: (c.querySelector('[data-rating-about]') || {}).textContent || '', traits: (c.querySelector('[data-rating-traits]') || {}).textContent || '', rows: c.querySelectorAll('.lr').length, hex: document.querySelectorAll('[data-child]:not([hidden]) .trc').length } : null; })()")
+        check(rt and 'built from the box score' in rt['about'] and 'not the Player traits chart' in rt['traits'] and rt['rows'] >= 6, where + ' Stats tab: RIVL rating says what it measures and its traits are labelled apart from Player traits: %r' % rt)
         go(page, '#player/ncaaw/5315599'); page.wait_for_timeout(300)
-        c = page.evaluate("(() => { const c = document.querySelector('[data-child]:not([hidden])'); const p = c.querySelector('.pha'); return { trc: c.querySelectorAll('.trc').length, nocut: p.classList.contains('is-nocut'), disc: getComputedStyle(p.querySelector('.pha-disc')).display, ln: p.querySelector('.pha-ln').textContent, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()")
+        c = page.evaluate("(() => { const c = document.querySelector('[data-child]:not([hidden])'); const p = c.querySelector('.pha'); return { trc: c.querySelectorAll('.trc').length, nocut: p.classList.contains('is-nocut'), disc: getComputedStyle(p.querySelector('.pha-disc')).display, ghost: p.querySelector('.pha-big') ? getComputedStyle(p.querySelector('.pha-big')).display : 'none', meta: p.querySelector('.pha-meta').textContent, ln: p.querySelector('.pha-ln').textContent, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()")
         check(c['trc'] == 0, where + ' traits: hidden for college (no whole-league comparison group)')
         check(c['nocut'] and c['disc'] == 'block' and c['ln'] == 'Proctor' and c['over'] <= 0, where + ' header fallback: a disc when there is no clean cut-out: %r' % c)
+        check(c['ghost'] == 'none' and '#12' in c['meta'], where + ' header fallback: the ghosted number is hidden behind the disc and the number stays in the line under the name: %r' % c)
         # quick card from the stats leaders
         go(page, '#stats/nba'); page.wait_for_timeout(300)
         page.click('a[href="#player/nba/3945274"]'); page.wait_for_selector('.ov--qc.is-in .qc'); page.wait_for_timeout(300)
@@ -2461,6 +2484,22 @@ def r4_following(browser):
             titles = page.locator(V + '.fw-st-t').all_inner_texts()
             check(titles == ['My teams', 'My players', 'Coming up', 'Stories', 'Injuries on my teams'], '%s sections in the approved order: %s' % (tag, titles))
             check(page.locator(V + '.fw-h1').inner_text() == 'Following' and page.locator(V + '.fw-edit').count() == 1, tag + ' title with Edit')
+            top = page.evaluate("""(() => { const q = (s) => [...document.querySelectorAll('main > section:not([hidden]) ' + s)];
+              const c = q('.fw-circles')[0], h = q('.fw-lt')[0], st = q('.fw-st')[0]; const r = (e) => e.getBoundingClientRect();
+              return { n: q('.fw-circles .sty').length, under: !!c && r(c).top >= r(h).bottom - 1 && r(c).bottom <= r(st).top + 1, icons: q('.fw-top .ib').map(e => e.getAttribute('aria-label')),
+                gear: (q('.fw-top .ib[aria-label=Settings] path')[0] || { getAttribute() {} }).getAttribute('d') }; })()""")
+            check(top['n'] >= 1 and top['under'], '%s story circles under the title and above My teams: %r' % (tag, {k: top[k] for k in ('n', 'under')}))
+            check(top['icons'] == ['Search', 'Settings'], '%s top right: search then settings (%s)' % (tag, top['icons']))
+            if w == 390 and theme == 'dark':
+                page.evaluate("location.hash = '#today'"); settle(page)
+                cog = page.evaluate("document.querySelector('[data-tab=today] .gb .ib[aria-label=Settings] path').getAttribute('d')")
+                check(cog and cog == top['gear'], tag + ' one settings gear: Following draws the Games bar glyph')
+                for h2 in ['#stats', '#news', '#watch']:
+                    page.evaluate("location.hash = %r" % h2); settle(page)
+                    check(page.locator(V + '[aria-label=Search]').count() >= 1, '%s %s has the search magnifier' % (tag, h2))
+                    pl = page.evaluate("(() => { const r = document.querySelector('main > section:not([hidden]) .pills--lg'); return r ? { t: [...r.children].map(c => c.textContent.trim()), n: r.querySelectorAll('.lp-n').length, fit: r.scrollWidth <= r.clientWidth + 1 } : null; })()")
+                    check(pl and pl['t'] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW', 'Unrivaled'] and pl['n'] == 0 and pl['fit'], '%s %s uses the Games pill row, short labels, no counts, no sideways scroll: %r' % (tag, h2, pl))
+                page.evaluate("location.hash = '#following'"); settle(page)
             info = page.evaluate("""(() => { const q = (s) => [...document.querySelectorAll('main > section:not([hidden]) ' + s)];
               const cut = (e) => e.scrollWidth > e.clientWidth + 1;
               return { tiles: q('.fw-tt').length, live: q('.fw-tt .fw-live').length, strips: q('.fw-tt-g').map(e => e.textContent.trim()),

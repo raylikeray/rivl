@@ -32,7 +32,7 @@ export function traitsChart(areas) {
 export function traitsCard({ traits: t, team = null, open = false, onToggle = null }) {
   if (!t) return nothing;
   const best = t.areas.slice().sort((a, b) => b.percentile - a.percentile)[0];
-  return html`<section class=${'card trc tc' + (teamColors(team) ? '' : ' is-noteam')} style=${teamStyle(team)} aria-label="Player traits">
+  return html`<section class=${'card trc tc' + (teamColors(team) ? '' : ' is-noteam')} style=${teamStyle(team)} aria-label=${'Player traits, ' + t.groupText.charAt(0).toLowerCase() + t.groupText.slice(1)}>
     <div class="trc-h"><h2 class="card-t">Player traits</h2>
       <button type="button" class="trc-q" aria-expanded=${open ? 'true' : 'false'} aria-label="How to read player traits" @click=${onToggle}><span aria-hidden="true">?</span></button></div>
     <p class="trc-n">${t.groupText}</p>
@@ -40,6 +40,7 @@ export function traitsCard({ traits: t, team = null, open = false, onToggle = nu
     ${open ? html`<div class="trc-tip"><p class="trc-tt">How to read this</p>
       <p>Each number is a percentile. ${best.percentile}% in ${best.label} means better than ${best.percentile} of every 100 ${t.groupWord}. A bigger shape is a better all around player. Ball security is low when a player turns it over a lot.</p>
       <dl class="trc-dl">${ORDER.map((k) => t.areas.find((x) => x.key === k)).filter(Boolean).map((a) => html`<div><dt>${a.label}</dt><dd>${a.statText}</dd></div>`)}</dl>
-      <p>${t.count} ${t.groupWord} are compared${t.qualifierText ? ': ' + t.qualifierText.charAt(0).toLowerCase() + t.qualifierText.slice(1) : ''}.</p></div>` : nothing}
+      <p>${t.count} ${t.groupWord} are compared${t.qualifierText ? ': ' + t.qualifierText.charAt(0).toLowerCase() + t.qualifierText.slice(1) : ''}.</p>
+      <p>These are not the RIVL rating's traits (Stats tab). The rating blends more stats and last season, so its numbers can differ.</p></div>` : nothing}
   </section>`;
 }

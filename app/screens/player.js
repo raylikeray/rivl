@@ -121,6 +121,8 @@ function stats(m) {
     parts.push(ui.card({ title: 'RIVL rating', aside: r.scale ? 'Scale ' + r.scale : null, body: html`
       <dl class="sc"><div class="sc-i"><dd class="sc-v sc-pill">${r.overallText || '-'}</dd><dt class="sc-l">Overall</dt></div>${r.position ? html`<div class="sc-i"><dd class="sc-v">${r.position.charAt(0).toUpperCase() + r.position.slice(1)}</dd><dt class="sc-l">Position</dt></div>` : nothing}</dl>
       ${r.summary ? html`<p class="pf-note">${r.summary}</p>` : nothing}
+      <p class="pf-note" data-rating-about>RIVL's own rating: one number${r.scale ? ' from ' + r.scale : ''}, built from the box score. It blends this season with last season and holds small samples near the position average.</p>
+      ${r.traits.length ? html`<p class="pf-note" data-rating-traits>Rating traits: the parts of the rating, each a percentile. They are not the Player traits chart on Profile, which uses this season's numbers only, so the two can differ.</p>` : nothing}
       ${r.traits.map((t) => ui.listRow({ title: t.label, trail: t.text || '-' }))}` }));
   }
   if (sp.rows.length) {

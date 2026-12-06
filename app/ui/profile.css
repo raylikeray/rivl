@@ -20,6 +20,8 @@
 .pf { padding-bottom: var(--s6); }
 .pf .stack { padding-top: var(--gap); }
 .pf-note { padding: var(--s0) var(--pad); font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--ink3); }
+.pf-note + .pf-note { margin-top: var(--s2); }
+.pf-note + .lr { margin-top: var(--s1); }
 .pf-pills { padding-top: var(--s1); }
 
 /* date line inside a fixtures card */

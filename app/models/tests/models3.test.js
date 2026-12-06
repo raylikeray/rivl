@@ -22,7 +22,7 @@ test('traits: six percentiles against qualified players at the same position in 
   ok(t, 'Luka Doncic has a traits card');
   eq(t.areas.map((a) => a.label).join(), 'Shooting,Playmaking,Ball security,Defense,Rebounding,Scoring', 'the chart order, clockwise from the top right');
   ok(t.areas.every((a) => Number.isInteger(a.percentile) && a.percentile >= 1 && a.percentile <= 99), 'every percentile is 1 to 99');
-  eq(t.position, 'G'); ok(/^Compared with other NBA guards/.test(t.groupText), t.groupText);
+  eq(t.position, 'G'); ok(/^Compared with NBA guards(, \d{4}-\d{2} season| this season)$/.test(t.groupText), t.groupText);
   const guards = pool.nba.rows.filter((r) => traitGroup(r.player.position) === 'G' && traitValues(r.line));
   eq(t.count, guards.length, 'the group is every qualified guard');
   /* worked by hand for one area: the share of the other guards scoring fewer points per 36 minutes */

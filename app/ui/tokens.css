@@ -263,6 +263,7 @@
     --pha-disc: 136px; --pha-disc-x: 20px; --pha-disc-b: 30px; --pha-disc-t: 2.5rem;
     --pha-shade: rgb(0 0 0 / .28); --pha-shade-soft: rgb(0 0 0 / .1); --pha-chip: rgb(0 0 0 / .26); --pha-chip-soft: rgb(0 0 0 / .1);
     --pha-qs: 1.375rem; --pha-qs-lh: 1.625rem; --pha-chip-h: 26px;
+    --pha-disc-ink: #6B6B6B;   /* initials on the white disc, the same in dark and light (the disc is white in both) */
     --trc-l: 13.5px; --trc-p: 15px; --trc-edge-w: 1.5; --trc-line-w: 2.5; --trc-q: 20px; --trc-fill-o: .9;
     --qc-r: 22px; --qc-r-box: 14px; --qc-r-tbl: 12px; --qc-gap: 8px; --qc-max: 480px;
     --qc-hero-h: 204px; --qc-wedge-w: 214px; --qc-wedge: polygon(66px 0, 100% 0, 100% 100%, 0 100%);

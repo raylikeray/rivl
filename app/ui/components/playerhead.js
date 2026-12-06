@@ -2,7 +2,8 @@
 // right (not a circle), the jersey number ghosted behind it, first name small over the last name large, position and
 // number, the team chip, then the season line (PTS, REB, AST, FG%) and the tabs on a darker strip.
 // Fallbacks: a photo that is not a clean cut-out (college, Unrivaled) or no photo at all stands in a large disc (photo,
-// initials, number or logo: avatar's own order); a cut-out that fails to load switches to that disc. No team colour:
+// initials, number or logo: avatar's own order) and the ghosted number is hidden; a cut-out that fails to load switches
+// to that disc. No team colour:
 // color.js gives the neutral band. A light team colour takes black ink (color.js) and a lighter strip.
 import { html, nothing } from '../../core/html.js';
 import { teamStyle, teamColors } from '../../ui/color.js';

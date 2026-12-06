@@ -1,4 +1,5 @@
-/* Following tab (#following), round 4 mockup section 6. Everything personal in one place, in this order: My teams
+/* Following tab (#following), round 4 mockup section 6. Everything personal in one place, in this order: the story
+   circles (video only, nothing when there are none), My teams
    (each with its live or next game), My players (large photos, the last game line), Coming up (the next games of my
    teams, by date), Stories (about my teams and players), Injuries (my teams), with Edit at the top (reorder, remove)
    and an empty state that helps add teams and players.
@@ -12,6 +13,8 @@ import { hidden } from '../core/spoiler.js';
 import { following as followingModel, moved } from '../models/following.js';
 import { newsModel } from './news.js';
 import { openSheet } from '../ui/overlay.js';
+import { storyCircles } from '../models/watch.js';
+import { openStory } from './watch.js';
 
 export const title = 'Following';
 
@@ -62,6 +65,26 @@ function edit(app, current) {
   sheet = openSheet(paint, { label: 'Edit following' });
 }
 
+/* ---------- story circles (video only), under the title; moved here from Games ---------- */
+function readSeen() { try { return JSON.parse(localStorage.getItem('hw:v5:storyseen') || '{}') || {}; } catch (e) { return {}; } }
+/* team names kept in follows storage (each followed player's snapshot names his team), for a story circle whose team
+   name has not loaded yet: 'lk:id' -> short name */
+function teamNames() {
+  const o = {};
+  follows.players().forEach((p) => { if (p && p.lk && p.teamId && p.team) o[p.lk + ':' + p.teamId] = p.team; });
+  return o;
+}
+/* nothing at all when there are no circles (no title, no gap) */
+function circleRow(app) {
+  const st = query('stories').data; const w = query('watch').data;
+  const circles = st || w ? storyCircles(st || {}, { watch: w, seen: readSeen(), teamNames: teamNames() }).circles : [];
+  if (!circles.length) return nothing;
+  return html`<div class="fw-circles">${ui.strip(circles.map((c, i) => key(c.key, ui.storyCircle({ name: c.kind === 'player' ? c.short.split(' ').slice(-1)[0] : c.short, unseen: c.unseen,
+    onOpen: () => openStory(circles, i, { app }),
+    player: c.kind === 'player' ? { name: { full: c.label, short: c.short }, photo: c.image } : null,
+    team: { logo: c.image, color: c.color }, mark: c.kind === 'league' ? ui.leagueMark(c.league, 'band') : null }))), 'Story circles')}</div>`;
+}
+
 /* ---------- sections ---------- */
 function teamTile(t) {
   const hid = (t.state === 'live' || t.state === 'last') && t.gameId && hidden(t.gameId);
@@ -86,7 +109,7 @@ export function view(route, app) {
   const top = html`<header class="fw-top"><span class="nav-act">${ui.iconButton({ icon: 'find', label: 'Search', href: '#search' })}${ui.iconButton({ icon: 'gear', label: 'Settings', href: '#settings' })}</span></header>`;
 
   if (m.empty) {
-    return html`<div class="fw fw--empty">${top}${ui.followingTitle({})}${ui.followEmpty({})}</div>`;
+    return html`<div class="fw fw--empty">${top}${ui.followingTitle({})}${circleRow(app)}${ui.followEmpty({})}</div>`;
   }
   const loading = !tq.data;
   const failed = !tq.data && tq.status === 'error';
@@ -95,6 +118,7 @@ export function view(route, app) {
   const injRows = S.allInjuries ? inj : inj.slice(0, INJURIES);
   return html`<div class="fw">${top}
     ${ui.followingTitle({ onEdit: () => edit(app, current) })}
+    ${circleRow(app)}
 
     ${ui.followingSection('My teams', { aside: plural(m.counts.teams, 'team') })}
     ${failed ? ui.card({ body: ui.failNote({ text: 'Could not load your teams', busy: !!tq.promise, onRetry: () => { refresh((e) => e.fn === 'today'); app.update(); } }) })

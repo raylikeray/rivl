@@ -1,17 +1,14 @@
 /* Games tab root (#today, #today/<lk>): FotMob's Matches page for basketball (round 4).
    Top bar (RIVL wordmark, Live pill, calendar, search, settings), three day tabs (Yesterday, Today, Tomorrow, the date
    under each; a day picked in the calendar is a fourth label until another tab is tapped), the six league pills in one
-   row, story circles (video only), then one card per league: followed teams' games first, and in a college card My
+   row, then one card per league: followed teams' games first, and in a college card My
    teams, Top 25 and the big conferences open with everything else behind one "More games" row. My teams and My players
-   live on the Following tab. Every string comes from app/models (today, watch). */
+   and the story circles live on the Following tab. Every string comes from app/models (today). */
 import { html, key, nothing } from '../core/html.js';
 import { query, refresh } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
 import { today as todayModel, dateItem, gamesView, dayTabs } from '../models/today.js';
-import { storyCircles } from '../models/watch.js';
-import { openStory } from './watch.js';
 import { openCalendar } from './calendar.js';
-import { players as followedPlayers } from '../core/follows.js';
 import { addDays, basketballDay } from '../models/util.js';
 
 export const title = 'Games';
@@ -19,15 +16,6 @@ export const title = 'Games';
 /* screen state, kept across tab switches: the day shown, the Live pill, which league cards are closed, which "More games" rows are open */
 const S = { ymd: null, live: false, closed: new Set(), allClosed: false, touch: null, flipped: new Set(), more: new Set() };   // flipped: sections closed by hand ('<league>:<section key>')
 const LEAGUE_NAMES = { nba: 'NBA', wnba: 'WNBA', ncaam: "Men's college", ncaaw: "Women's college", unrivaled: 'Unrivaled' };
-
-function readSeen() { try { return JSON.parse(localStorage.getItem('hw:v5:storyseen') || '{}') || {}; } catch (e) { return {}; } }
-/* team names kept in follows storage (each followed player's snapshot names his team), for a story circle whose team
-   name has not loaded yet: 'lk:id' -> short name */
-function teamNames() {
-  const o = {};
-  followedPlayers().forEach((p) => { if (p && p.lk && p.teamId && p.team) o[p.lk + ':' + p.teamId] = p.team; });
-  return o;
-}
 
 /* another day is never "live only": picking a day turns the Live pill off */
 function pick(app, ymd) { S.ymd = ymd === basketballDay() ? null : ymd; if (S.ymd) S.live = false; app.update(); }
@@ -57,8 +45,6 @@ export function view(route, app) {
   const q = query('today', sel === ref ? (league === 'all' ? {} : { league }) : Object.assign({ date: sel }, league === 'all' ? {} : { league }));
   const m = q.data ? todayModel(q.data, { league }) : null;
   const v = gamesView(m, { live: S.live, more: S.more });
-  const st = query('stories').data; const w = query('watch').data;
-  const circles = !S.live && (st || w) ? storyCircles(st || {}, { watch: w, seen: readSeen(), teamNames: teamNames() }).circles : [];
   const d = dateItem(sel);
   const groups = v.groups;
   const anyGames = groups.some((g) => g.games.length);
@@ -76,10 +62,6 @@ export function view(route, app) {
     </div>
     <div class="stack">
       ${v.pills.length ? ui.leaguePills(v.pills, league, (k) => app.navigate(k === 'all' ? '#today' : '#today/' + k, { replace: true })) : nothing}
-      ${circles.length ? ui.strip(circles.map((c, i) => key(c.key, ui.storyCircle({ name: c.kind === 'player' ? c.short.split(' ').slice(-1)[0] : c.short, unseen: c.unseen,
-          onOpen: () => openStory(circles, i, { app }),
-          player: c.kind === 'player' ? { name: { full: c.label, short: c.short }, photo: c.image } : null,
-          team: { logo: c.image, color: c.color }, mark: c.kind === 'league' ? ui.leagueMark(c.league, 'band') : null }))), 'Stories') : nothing}
       ${!m ? ui.card({ body: ui.skeleton('match', 4) }) : nothing}
       ${m && q.status === 'error' && !groups.length ? ui.card({ body: ui.failNote({ text: 'Could not load games', busy: !!q.promise, onRetry: retry }) }) : nothing}
       ${m && S.live && !groups.length && q.status !== 'error' ? noLive(v) : nothing}

@@ -34,7 +34,6 @@ const STROKE = {
   bell: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.8h-15ZM10 20.5a2 2 0 0 0 4 0',
   share: 'M12 3v12M8 6.5 12 3l4 3.5M8.5 10H6.5v10.5h11V10h-2',
   sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
-  gear: 'M12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6ZM10.6 3h2.8l.5 2.4 1.6.9 2.3-.8 1.4 2.4-1.8 1.6v1.9l1.8 1.6-1.4 2.4-2.3-.8-1.6.9-.5 2.4h-2.8l-.5-2.4-1.6-.9-2.3.8-1.4-2.4 1.8-1.6v-1.9L4.8 7.9l1.4-2.4 2.3.8 1.6-.9Z',
   history: 'M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.2h3.2M12 8v4.3l2.8 1.7',
   find: 'M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13ZM15.2 15.2 20 20',
   /* round 4 (shell): the back arrow and X of the search sheet, the month arrows, the clock of the empty Live state, and
@@ -46,6 +45,7 @@ const STROKE = {
   clock: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM12 7v5l3.2 2',
   cog: 'M10.13 2.79h3.74l.83 2.64.03.02 2.46-1.28 2.64 2.64-1.28 2.46.02.03 2.64.83v3.74l-2.64.83-.02.03 1.28 2.46-2.64 2.64-2.46-1.28-.03.02-.83 2.64h-3.74l-.83-2.64-.03-.02-2.46 1.28-2.64-2.64 1.28-2.46-.02-.03-2.64-.83v-3.74l2.64-.83.02-.03-1.28-2.46 2.64-2.64 2.46 1.28.03-.02ZM12 8.9a3.1 3.1 0 1 0 0 6.2 3.1 3.1 0 0 0 0-6.2Z',
 };
+STROKE.gear = STROKE.cog;   // one settings gear everywhere: 'gear' draws the round 4 cog (Games bar, Following header)
 
 /** glyph(name, {label, cls}) */
 export function glyph(name, { label = null, cls = 'gly' } = {}) {

@@ -237,7 +237,7 @@ export const unrivaledPlayer = memo(function unrivaledPlayerModel(u, opts) {
 /* ---------- Player traits (round 4, stream C) ----------
 
    traits(leadersAnswer, {league, id}) -> null or
-     {position ('G'), groupWord ('guards'), groupText ('Compared with other NBA guards, 2026-27'), count (players in the group),
+     {position ('G'), groupWord ('guards'), groupText ('Compared with NBA guards, 2026-27 season'), count (players in the group),
       qualifierText, areas:[{key, label, percentile (1 to 99), tone ('good' | 'low' | null), valueText, statText}]} in the
       chart's order (clockwise from the top right: Shooting, Playmaking, Ball security, Defense, Rebounding, Scoring).
 
@@ -305,7 +305,7 @@ export const traits = memo(function traitsModel(L, opts) {
   });
   const word = GROUP_WORD[me.group];
   return { position: me.group, groupWord: word, count: others.length + 1, season: L.season || null,
-    groupText: ['Compared with other ' + (L.label || league.toUpperCase()) + ' ' + word, L.season].filter(Boolean).join(', '),
+    groupText: 'Compared with ' + (L.label || league.toUpperCase()) + ' ' + word + (L.season ? ', ' + L.season + ' season' : ' this season'),
     qualifierText: L.qualifier && L.qualifier.text ? L.qualifier.text : null, areas };
 });
 
