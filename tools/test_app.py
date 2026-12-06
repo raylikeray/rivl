@@ -340,14 +340,12 @@ def stats_search_settings(browser, motion):
     page.goto(BASE + '#settings')
     settle(page)
     page.wait_for_selector('[data-child] .set')
-    page.click('[data-child] .ck:has-text("Dark")')
+    page.click('[data-child] #set-look .seg-i:has-text("Dark")')
     page.wait_for_timeout(200)
     check(page.evaluate("document.documentElement.dataset.theme") == 'dark', tag + ' Settings: Dark turns the app dark')
-    page.click('[data-child] .ck:has-text("Light")')
-    page.click('[data-child] .seg-i:has-text("B")')
+    page.click('[data-child] #set-look .seg-i:has-text("Light")')
     page.wait_for_timeout(200)
-    check(page.evaluate("document.documentElement.classList.contains('hdr-b')"), tag + ' Settings: header option B applies')
-    page.click('[data-child] .seg-i:has-text("A")')
+    check(page.evaluate("document.documentElement.dataset.theme") == 'light', tag + ' Settings: Light turns the app light')
     errors_clear(log, tag + ' settings')
 
 
@@ -575,11 +573,10 @@ def news_watch(browser, motion):
     page.goto(BASE + '#news')
     settle(page)
     page.wait_for_selector('[data-tab=news] .na-hero')
-    check(page.locator('[data-tab=news] .tab[aria-selected=true]').inner_text() == 'For you', tag + ' For you is the first section')
-    check(page.locator('[data-tab=news] .st-t').first.inner_text() == 'Trending', tag + ' For you opens with Trending')
-    page.click('[data-tab=news] .tab >> text=Latest')
-    settle(page)
-    check(state(page)['hash'] == '#news/latest', tag + ' Latest has its own address')
+    # round 4: For you and its filter moved to the Following tab; Latest is the first section
+    check(page.locator('[data-tab=news] .tab[aria-selected=true]').inner_text() == 'Latest', tag + ' Latest is the first section')
+    check(page.locator('[data-tab=news] .tab').all_inner_texts() == ['Latest', 'Injuries', 'Recruiting'], tag + ' News sections: Latest, Injuries, Recruiting')
+    check(page.locator('[data-tab=news] [aria-label="Filter For you"]').count() == 0, tag + ' no For you filter on News')
     n_all = page.locator('[data-tab=news] .na-row').count()
     page.click('[data-tab=news] .pills .pill >> text=WNBA')
     page.wait_for_timeout(200)
@@ -592,17 +589,12 @@ def news_watch(browser, motion):
     page.click('[data-tab=news] .tab >> text=Recruiting')
     settle(page)
     check(page.locator('[data-tab=news] .tr').count() > 0, tag + ' Recruiting shows commitment cards')
-    page.click('[data-tab=news] .tab >> text=For you')
+    page.click('[data-tab=news] .tab >> text=Latest')
     settle(page)
-    page.click('[data-tab=news] [aria-label="Filter For you"]')
-    page.wait_for_selector('.ov .sheet')
-    rows = page.locator('.ov .chk').count()
-    check(rows > 0, '%s the filter sheet lists the follows (%d)' % (tag, rows))
-    page.locator('.ov .chk').first.click()
-    check(page.locator('.ov .chk').first.get_attribute('aria-checked') == 'false', tag + ' a follow switches off in the filter')
-    page.locator('.ov .chk').first.click()
-    page.keyboard.press('Escape')
-    page.wait_for_selector('.ov', state='detached')
+    check(state(page)['hash'] == '#news', tag + ' Latest is the News address')
+    page.goto(BASE + '#news/foryou')
+    settle(page)
+    check(page.locator('[data-tab=news] .tab[aria-selected=true]').inner_text() == 'Latest', tag + ' an old #news/foryou address opens Latest')
     errors_clear(log, tag + ' news')
 
     # the reader: full story from the content answer, game card, Categories, Related news
@@ -1384,18 +1376,18 @@ def overlays_back(browser):
     page = new_page(ctx, log)
     page.goto(BASE + '#today')
     settle(page)
-    go(page, '#news')
-    sheet = '[data-tab=news] [aria-label="Filter For you"]'
-    # the filter sheet: Back
+    go(page, '#following')   # round 4: the sheet under test is Following's Edit sheet (the News filter is gone)
+    sheet = 'main > section:not([hidden]) [aria-label="Edit following"]'
+    # the Edit sheet: Back
     page.click(sheet)
     page.wait_for_selector('.ov .sheet')
     page.go_back()
     page.wait_for_timeout(450)
     s = page.evaluate(OVL)
-    check(s['open'] == 0 and s['hash'] == '#news' and s['page'] == 'news', tag + ' Back closes the filter sheet and stays on News: %r' % s)
+    check(s['open'] == 0 and s['hash'] == '#following' and s['page'] == 'following', tag + ' Back closes the Edit sheet and stays on Following: %r' % s)
     page.go_back()
     settle(page)
-    check(page.evaluate(OVL)['hash'] == '#today', tag + ' the next Back leaves News')
+    check(page.evaluate(OVL)['hash'] == '#today', tag + ' the next Back leaves Following')
     page.go_forward()
     settle(page)
     # Done pops the entry: the next Back leaves the page
@@ -1407,23 +1399,23 @@ def overlays_back(browser):
     page.go_forward()
     page.wait_for_timeout(450)
     s = page.evaluate(OVL)
-    check(s['open'] == 0 and s['hash'] == '#news' and s['ov'] is None, tag + ' Forward over a closed sheet stays on News: %r' % s)
+    check(s['open'] == 0 and s['hash'] == '#following' and s['ov'] is None, tag + ' Forward over a closed sheet stays on Following: %r' % s)
     page.go_back()
     settle(page)
-    check(page.evaluate(OVL)['hash'] == '#today', tag + ' after Done, Back leaves News')
-    # a link in the sheet: the sheet closes, Back from the new page returns to News with no sheet
-    go(page, '#news')
+    check(page.evaluate(OVL)['hash'] == '#today', tag + ' after Done, Back leaves Following')
+    # a link in the sheet: the sheet closes, Back from the new page returns to Following with no sheet
+    go(page, '#following')
     page.click(sheet)
     page.wait_for_selector('.ov .sheet')
-    page.click('.ov .sheet-note a')
+    page.click('.ov .fw-es-add')
     settle(page)
     page.wait_for_timeout(300)
     s = page.evaluate(OVL)
-    check(s['open'] == 0 and s['page'] == 'settings', tag + ' a link in the sheet closes it and opens the page: %r' % s)
+    check(s['open'] == 0 and s['page'] == 'search', tag + ' a link in the sheet closes it and opens the page: %r' % s)
     page.go_back()
     settle(page)
     s = page.evaluate(OVL)
-    check(s['open'] == 0 and s['hash'] == '#news', tag + ' Back from that page lands on News, sheet closed: %r' % s)
+    check(s['open'] == 0 and s['hash'] == '#following', tag + ' Back from that page lands on Following, sheet closed: %r' % s)
     # the story viewer from the Games circles: Back, X, Go to game
     go(page, '#today')
     circle = page.locator('[data-tab=today] [aria-label=Stories] > *').first
@@ -1730,14 +1722,14 @@ def tap_targets(browser):
             go(page, h)
             small = page.evaluate(HIT)
             check(not small, '%s %s: hit areas 44 px or more %s' % (tag, h, small))
-        go(page, '#news')
-        page.click('[data-tab=news] [aria-label="Filter For you"]')
+        go(page, '#following')
+        page.click('main > section:not([hidden]) [aria-label="Edit following"]')
         page.wait_for_selector('.ov .sheet')
         page.wait_for_timeout(300)
         d = page.evaluate("""(() => { const el = document.querySelector('.ov .sheet-done'); const r = el.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
           const hit = (y) => { const e = document.elementFromPoint(cx, y); return !!e && (e === el || el.contains(e)); }; let up = 0, dn = 0;
           while (up < 30 && hit(cy - up - 1)) up++; while (dn < 30 && hit(cy + dn + 1)) dn++; return up + dn + 1; })()""")
-        check(d >= 43.5, '%s the filter sheet Done takes a tap over %d px' % (tag, d))
+        check(d >= 43.5, '%s the Edit sheet Done takes a tap over %d px' % (tag, d))
         page.keyboard.press('Escape')
         errors_clear(log, tag)
         ctx.close()
@@ -1777,9 +1769,9 @@ def r2_feeds(browser):
         check(page.evaluate("document.querySelector('#set-scores .tg-in').checked") != sw['on'], t + ' a tap on the switch changes Hide scores')
         page.mouse.click(sw['x'], sw['y'])
         page.wait_for_timeout(200)
-        seg = page.evaluate("""(() => { const b = document.querySelector('#set-header .seg-i').getBoundingClientRect(); const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2 - 20); const f = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2 + 20);
+        seg = page.evaluate("""(() => { const b = document.querySelector('#set-look .seg-i').getBoundingClientRect(); const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2 - 20); const f = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2 + 20);
           return !!(e && e.closest('.seg-i')) && !!(f && f.closest('.seg-i')); })()""")
-        check(seg, t + ' each header option answers a 44 px tall touch (M9)')
+        check(seg, t + ' each theme option answers a 44 px tall touch (M9)')
         errors_clear(log, t + ' settings')
         # M1 on Games: long names on two lines, nothing cut, every centre column on one line
         go(page, '#today')
@@ -2128,6 +2120,232 @@ def r3_data(browser):
     ctx.close()
 
 
+# ---------- round 4, stream B: Following, Settings, News and Watch without personal sections, tab swipe ----------
+def touch_swipe(page, x1, y1, x2, y2, steps=6, pause=12):
+    """One finger from (x1, y1) to (x2, y2): real TouchEvents made in the page and sent to the element under the first
+    point, as a phone targets them (the context needs has_touch). The browser's own scrolling is not driven by these;
+    core/swipe.js listens passively and never blocks it."""
+    page.evaluate("""async ([x1, y1, x2, y2, steps, pause]) => { const el = document.elementFromPoint(x1, y1) || document.body;
+      const fire = (type, x, y, end) => { const t = new Touch({ identifier: 7, target: el, clientX: x, clientY: y, pageX: x + scrollX, pageY: y + scrollY });
+        el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, composed: true, touches: end ? [] : [t], targetTouches: end ? [] : [t], changedTouches: [t] })); };
+      fire('touchstart', x1, y1);
+      for (let i = 1; i <= steps; i++) { await new Promise((r) => setTimeout(r, pause)); fire('touchmove', x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps); }
+      fire('touchend', x2, y2, true); }""", [x1, y1, x2, y2, steps, pause])
+    page.wait_for_timeout(350)
+
+
+FREE_Y = """(() => { const sec = document.querySelector('main > section:not([hidden])'); const bar = document.getElementById('tabbar').getBoundingClientRect().top;
+  const free = (x, y) => { let e = document.elementFromPoint(x, y); if (!e || !sec.contains(e) || e.closest('input, .shc, [data-noswipe]')) return false;
+    for (; e && e !== sec; e = e.parentElement) { if (e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX)) return false; } return true; };
+  for (let y = Math.min(bar - 30, innerHeight - 90); y > 120; y -= 20) if (free(330, y) && free(80, y) && free(200, y)) return y; return null; })()"""
+SEL_TAB = "(() => { const t = document.querySelector('main > section:not([hidden]) [data-swipe] [aria-selected=true]'); return t ? t.textContent.trim() : null; })()"
+
+
+def r4_following(browser):
+    t = '[r4 following]'
+    V = 'main > section:not([hidden]) '
+    for w in WIDTHS:
+        for theme in ['dark', 'light']:
+            ctx = browser.new_context(viewport={'width': w, 'height': 844}, is_mobile=True, has_touch=True, reduced_motion='reduce', color_scheme=theme)
+            log = []
+            page = new_page(ctx, log)
+            page.goto(BASE + '#following')
+            settle(page)
+            page.wait_for_selector(V + '.fw-tt')
+            page.wait_for_timeout(400)
+            tag = '%s %d %s' % (t, w, theme)
+            s = state(page)
+            check(s['page'] == 'following' and s['overflow'] <= 0, '%s opens with no sideways overflow: %r' % (tag, s))
+            titles = page.locator(V + '.fw-st-t').all_inner_texts()
+            check(titles == ['My teams', 'My players', 'Coming up', 'Stories', 'Injuries on my teams'], '%s sections in the approved order: %s' % (tag, titles))
+            check(page.locator(V + '.fw-h1').inner_text() == 'Following' and page.locator(V + '.fw-edit').count() == 1, tag + ' title with Edit')
+            info = page.evaluate("""(() => { const q = (s) => [...document.querySelectorAll('main > section:not([hidden]) ' + s)];
+              const cut = (e) => e.scrollWidth > e.clientWidth + 1;
+              return { tiles: q('.fw-tt').length, live: q('.fw-tt .fw-live').length, strips: q('.fw-tt-g').map(e => e.textContent.trim()),
+                stripCut: q('.fw-tt-g').filter(e => e.scrollWidth > e.clientWidth + 1).length, tileW: q('.fw-tt').map(e => Math.round(e.getBoundingClientRect().width)),
+                players: q('.fw-pp').length, pics: q('.fw-pp-pic').map(e => Math.round(e.getBoundingClientRect().height)), lines: q('.fw-pp-l').map(e => e.textContent.trim()),
+                days: q('.card[aria-label="Coming up"] .dh-t').map(e => e.textContent.trim()), games: q('.card[aria-label="Coming up"] .mr').length,
+                stories: q('.fw-sto').length, storyCut: q('.fw-sto-m').filter(cut).length, inj: q('.fw-inj').length,
+                small: q('.fw-edit, .fw-st-a, .fw-er-b, .fw-more, .fw-tt, .fw-pp, .fw-sto, .fw-inj').filter(e => { const r = e.getBoundingClientRect(); const cx = r.left + Math.min(r.width, innerWidth - r.left) / 2;
+                  if (r.left >= innerWidth - 2 || cx > innerWidth) return false; const hit = (y) => { const x = document.elementFromPoint(cx, y); return !!x && (x === e || e.contains(x)); }; const cy = r.top + r.height / 2;
+                  if (cy < 0 || cy > innerHeight) return false; let up = 0, dn = 0; while (up < 30 && hit(cy - up - 1)) up++; while (dn < 30 && hit(cy + dn + 1)) dn++; return up + dn + 1 < 43.5; }).map(e => e.className) }; })()""")
+            check(info['tiles'] == 7 and info['live'] == 1, '%s My teams: a tile per followed team, one live (%s)' % (tag, info['strips']))
+            check(all(x for x in info['strips']) and not info['stripCut'], '%s every team tile has its game line, none cut (%s)' % (tag, info['strips']))
+            check(info['players'] == 3 and all(h >= 110 for h in info['pics']), '%s My players: large photos (%s)' % (tag, info['pics']))
+            check(len(info['lines']) == 3 and all(info['lines']), '%s every player has one line (%s)' % (tag, info['lines']))
+            check(info['games'] >= 3 and info['days'] and info['days'][0] == 'Today', '%s Coming up: next games by date (%s, %d games)' % (tag, info['days'], info['games']))
+            check(1 <= info['stories'] <= 3 and not info['storyCut'], '%s Stories about my teams and players (%d)' % (tag, info['stories']))
+            check(info['inj'] >= 1, '%s Injuries on my teams (%d)' % (tag, info['inj']))
+            check(not info['small'], '%s tap targets 44 px or more (%s)' % (tag, info['small']))
+            bad = page.evaluate(CONTRAST) if w == 390 else {}
+            check(not bad, '%s text contrast (%s)' % (tag, bad))
+            if w == 390:
+                # Edit: the sheet lists every follow with move and remove; Done closes it
+                page.click(V + '.fw-edit')
+                page.wait_for_selector('.ov .fw-es')
+                page.wait_for_timeout(300)
+                rows = page.locator('.ov .fw-er').count()
+                check(rows == 10, '%s Edit lists 6 teams, the club and 3 players (%d)' % (tag, rows))
+                check(page.locator('.ov .fw-er >> nth=0').locator('button').count() == 3, tag + ' each Edit row: up, down, remove')
+                over = page.evaluate("(() => { const s = document.querySelector('.ov .ov-sheet'); return s.scrollWidth - s.clientWidth; })()")
+                check(over <= 0, '%s the Edit sheet does not overflow sideways (%d)' % (tag, over))
+                page.click('.ov .sheet-done')
+                page.wait_for_selector('.ov', state='detached')
+            errors_clear(log, tag)
+            ctx.close()
+
+    # Hide scores: a live tile and a live player line say where it stands, never the score
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+    log = []
+    page = new_page(ctx, log)
+    page.add_init_script("localStorage.setItem('hw:app:prefs', JSON.stringify({ hideScores: true }))")
+    page.goto(BASE + '#following')
+    settle(page)
+    page.wait_for_selector(V + '.fw-tt')
+    live = page.locator(V + '.fw-tt:has(.fw-live) .fw-tt-g').inner_text()
+    check(not re.search(r'\d{2,3}\s*-\s*\d{2,3}', live) and page.locator(V + '.fw-tt:has(.fw-live) .sc-show').count() == 1, '%s Hide scores: the live tile hides its score (%r)' % (t, live))
+    errors_clear(log, t + ' hide scores')
+    ctx.close()
+
+    # real follows (storage): the empty state, then Edit reorders and removes through core/follows.js
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+    page = new_page(ctx, [])
+    page.add_init_script("if (!sessionStorage.getItem('s')) { sessionStorage.setItem('s', '1'); localStorage.setItem('hw:favs', JSON.stringify({ nba: [], wnba: [], ncaam: [], ncaaw: [] })); }")
+    page.goto(BASE.replace('fx=1', 'fx=real') + '#following')
+    settle(page)
+    page.wait_for_selector(V + '.fw-none')
+    check(page.locator(V + '.fw-none a.fw-btn').all_inner_texts() == ['Find teams', 'Find players'], t + ' empty state: Find teams and Find players')
+    check(page.locator(V + '.fw-st-t').count() == 0, t + ' empty state: no empty sections')
+    page.evaluate("""import('./core/follows.js').then((f) => { f.toggleTeam('nba', '13'); f.toggleTeam('nba', '2'); f.toggleTeam('nba', '25');
+      f.togglePlayer({ lk: 'nba', id: '3945274', name: 'Luka Doncic', short: 'L. Doncic', team: 'LAL', teamId: '13' }); })""")
+    page.wait_for_selector(V + '.fw-edit')
+    page.click(V + '.fw-edit')
+    page.wait_for_selector('.ov .fw-er')
+    page.wait_for_timeout(300)
+    first = page.locator('.ov .fw-er >> nth=0')
+    check(first.locator('button >> nth=0').is_disabled() and not first.locator('button >> nth=1').is_disabled(), t + ' Edit: the first team cannot move up, can move down')
+    first.locator('button >> nth=1').click()
+    page.wait_for_timeout(200)
+    order = page.evaluate("HW.favs.all().nba")
+    check(order == ['2', '13', '25'], '%s Edit: Move down reorders the stored teams (%s)' % (t, order))
+    page.locator('.ov .fw-er >> nth=0').locator('.fw-er-x').click()
+    page.wait_for_timeout(200)
+    order = page.evaluate("HW.favs.all().nba")
+    check(order == ['13', '25'] and page.locator('.ov .fw-er').count() == 3, '%s Edit: remove stops following (%s)' % (t, order))
+    page.locator('.ov .fw-er >> nth=2').locator('.fw-er-x').click()
+    page.wait_for_timeout(200)
+    check(page.evaluate("HW.store.get('v5:players', []).length") == 0, t + ' Edit: remove a player')
+    ctx.close()
+
+    # Settings: five groups, rows that work
+    for theme in ['dark', 'light']:
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, reduced_motion='reduce', color_scheme=theme)
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE + '#settings')
+        settle(page)
+        tag = t + ' settings ' + theme
+        heads = page.locator('[data-child] .sg2-h').all_inner_texts()
+        check([h.lower() for h in heads] == ['appearance', 'games', 'notifications', 'following', 'about'], '%s groups: %s' % (tag, heads))
+        rows = page.evaluate("[...document.querySelectorAll('[data-child] .sr2')].map(e => [e.querySelector('.sr2-t').textContent.trim(), Math.round(e.getBoundingClientRect().height), !!e.querySelector('.sr2-ic svg')])")
+        check(all(r[1] >= 44 and r[2] for r in rows), '%s every row 44 px or more with its icon (%s)' % (tag, rows))
+        names = [r[0] for r in rows]
+        check(all(n in names for n in ['Theme', 'Hide scores', 'Open Games on', 'My teams', 'My players', 'Use the old RIVL', 'Data sources']), '%s rows: %s' % (tag, names))
+        check(not page.evaluate(CONTRAST), '%s text contrast (%s)' % (tag, page.evaluate(CONTRAST)))
+        check(state(page)['overflow'] <= 0, tag + ' no sideways overflow')
+        page.click('[data-child] #set-scores .tg-s')
+        page.wait_for_timeout(150)
+        check(page.evaluate("document.documentElement.classList.contains('hide-scores')"), tag + ' Hide scores switches on')
+        page.click('[data-child] #set-scores .tg-s')
+        page.click('[data-child] #set-league')
+        page.wait_for_selector('.ov .fw-cs-r')
+        page.wait_for_timeout(300)
+        page.click('.ov .fw-cs-r:has-text("WNBA")')
+        page.wait_for_selector('.ov', state='detached')
+        check(page.locator('[data-child] #set-league .sr2-v').inner_text().strip() == 'WNBA' and page.evaluate("JSON.parse(localStorage.getItem('hw:app:prefs')).league") == 'wnba', tag + ' Open Games on: the sheet picks a league')
+        page.click('[data-child] #set-following a.sr2 >> nth=0')
+        settle(page)
+        check(state(page)['page'] == 'following', tag + ' My teams opens Following')
+        errors_clear(log, tag)
+        ctx.close()
+
+    # Watch keeps clips with team chips; the Following feed is gone
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE + '#watch')
+    settle(page)
+    page.wait_for_selector('[data-tab=watch] .wt-tab')
+    tabs = page.locator('[data-tab=watch] .wt-tab').all_inner_texts()
+    check('Following' not in tabs and len(tabs) >= 2, '%s Watch feeds without Following: %s' % (t, tabs))
+    check(page.locator('[data-tab=watch] .wv-team').count() >= 1, t + ' Watch clips keep their team chips')
+    errors_clear(log, t + ' watch')
+    ctx.close()
+
+
+def r4_swipe(browser):
+    """In-page tabs swipe left and right; sideways scrollers keep their own swipe; up and down still scrolls; the bottom
+    tabs never move."""
+    t = '[r4 swipe]'
+    for motion in ['no-preference', 'reduce']:
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, reduced_motion=motion)
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE + '#today')
+        settle(page)
+        for h, first in [('#player/nba/3945274', None), ('#team/nba/13', None), ('#game/nba/401909952', None), ('#news', 'Latest'), ('#stats', None)]:
+            go(page, h)
+            page.wait_for_selector('main > section:not([hidden]) [data-swipe] [aria-selected=true]')
+            page.wait_for_timeout(300)
+            tag = '%s %s %s' % (t, motion, h)
+            tabs = page.evaluate("[...document.querySelectorAll('main > section:not([hidden]) [data-swipe]')][0] ? [...document.querySelector('main > section:not([hidden]) [data-swipe]').querySelectorAll('[role=tab]')].map(e => e.textContent.trim()) : []")
+            a = page.evaluate(SEL_TAB)
+            check(a == tabs[0] and (first is None or a == first), '%s starts on the first tab (%s of %s)' % (tag, a, tabs))
+            bar = page.evaluate("[...document.querySelectorAll('#tabbar [aria-current=page]')].map(a => a.dataset.tab).join()")
+            y = page.evaluate(FREE_Y)
+            if not check(y is not None, tag + ' has room to swipe outside the sideways scrollers'):
+                continue
+            touch_swipe(page, 330, y, 80, y + 8)
+            settle(page)
+            b = page.evaluate(SEL_TAB)
+            check(b == tabs[1], '%s a swipe left opens the next tab (%s)' % (tag, b))
+            touch_swipe(page, 80, 620, 330, 612)   # anywhere: a table or carousel at its left edge passes a right swipe to the tabs
+            settle(page)
+            check(page.evaluate(SEL_TAB) == tabs[0], '%s a swipe right goes back (%s)' % (tag, page.evaluate(SEL_TAB)))
+            touch_swipe(page, 80, 620, 330, 612)
+            settle(page)
+            check(page.evaluate(SEL_TAB) == tabs[0], tag + ' a swipe right on the first tab stays')
+            y0 = page.evaluate('scrollY')
+            touch_swipe(page, 200, 700, 230, 300, steps=10)
+            check(page.evaluate(SEL_TAB) == tabs[0], tag + ' an up and down drag does not change the tab')
+            check(page.evaluate("[...document.querySelectorAll('#tabbar [aria-current=page]')].map(a => a.dataset.tab).join()") == bar, tag + ' the bottom tab does not move')
+            page.evaluate('scrollTo(0, 0)')
+            s = state(page)
+            check(s['overflow'] <= 0, tag + ' no sideways overflow after swiping')
+        # a swipe that starts on a sideways scroller scrolls it and leaves the tab alone
+        for h, sel in [('#news', '.nw-pills .pills'), ('#stats', '.pills'), ('#player/nba/3945274', '.tabs')]:
+            go(page, h)
+            page.wait_for_selector('main > section:not([hidden]) ' + sel)
+            page.wait_for_timeout(300)
+            page.set_viewport_size({'width': 320, 'height': 844})
+            page.wait_for_timeout(200)
+            r = page.evaluate("""(sel) => { const e = [...document.querySelectorAll('main > section:not([hidden]) ' + sel)].find(x => x.scrollWidth > x.clientWidth + 1 && x.getClientRects().length);
+              if (!e) return null; e.scrollLeft = 0; const b = e.getBoundingClientRect(); return { y: b.top + b.height / 2, w: e.scrollWidth - e.clientWidth }; }""", sel)
+            tag = '%s %s %s %s' % (t, motion, h, sel)
+            if check(r is not None, tag + ' has a sideways scroller at 320'):
+                a = page.evaluate(SEL_TAB)
+                touch_swipe(page, 280, r['y'], 60, r['y'] + 3)
+                settle(page)
+                check(page.evaluate(SEL_TAB) == a, '%s a swipe that starts on a scroller with room keeps the tab (%s)' % (tag, a))
+            page.set_viewport_size({'width': 390, 'height': 844})
+        # the Games day row opts out (Games moves by day with its own swipe)
+        go(page, '#today')
+        check(page.locator('[data-tab=today] [data-swipe]').count() == 0, '%s %s the Games day row is not a swipe tab row' % (t, motion))
+        errors_clear(log, '%s %s' % (t, motion))
+        ctx.close()
+
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -2172,6 +2390,8 @@ def main():
         last5_fit(b)
         player_ranks_news(b)
         r3_data(b)
+        r4_following(b)
+        r4_swipe(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

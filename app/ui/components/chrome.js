@@ -2,6 +2,9 @@
 // search field, bottom bar. FotMob's measures (spec.md).
 import { html, nothing, key } from '../../core/html.js';
 import { glyph, calendarGlyph } from './glyphs.js';
+import { installSwipe } from '../../core/swipe.js';
+
+installSwipe();   // in-page tab rows swipe left and right (core/swipe.js); a row opts out with swipe: false
 
 /** A bare icon control with a 44 px hit area. icon: a glyph name. */
 export function iconButton({ icon: name, label, href = null, onClick = null, day = null }) {
@@ -43,9 +46,10 @@ export function pageHeader({ title, actions = [] }) {
     <h1 class="ph-title">${title}</h1></header>`;
 }
 
-/** tabRow(tabs, selected, {onPick, onBand}): text tabs with a 3 px underline under the selected label. */
-export function tabRow(tabs, selected, { onPick = null, onBand = false, label = 'Sections', cls = '' } = {}) {
-  return html`<div class=${'tabs' + (onBand ? ' tabs--band' : '') + (cls ? ' ' + cls : '')} role="tablist" aria-label=${label}>${tabs.filter((t) => t.available !== false).map((t) => key(t.key, html`
+/** tabRow(tabs, selected, {onPick, onBand, swipe}): text tabs with a 3 px underline under the selected label. A sideways
+    swipe on the page picks the next or previous tab (core/swipe.js) unless swipe is false. */
+export function tabRow(tabs, selected, { onPick = null, onBand = false, label = 'Sections', cls = '', swipe = true } = {}) {
+  return html`<div class=${'tabs' + (onBand ? ' tabs--band' : '') + (cls ? ' ' + cls : '')} role="tablist" aria-label=${label} ?data-swipe=${swipe && !!onPick}>${tabs.filter((t) => t.available !== false).map((t) => key(t.key, html`
     <button type="button" role="tab" class="tab" aria-selected=${t.key === selected ? 'true' : 'false'}
       @click=${onPick ? () => onPick(t.key) : null}><span class="tab-l">${t.label}</span></button>`))}</div>`;
 }
@@ -53,7 +57,7 @@ export function tabRow(tabs, selected, { onPick = null, onBand = false, label = 
 /** dateRow({days:[{key,label,href}], selected, onPick}): Yesterday / Today / Tomorrow with dates either side. Days with an
     href are links (so each day has an address); the selected day scrolls into the middle. */
 export function dateRow({ days, selected, onPick = null }) {
-  if (!days.some((d) => d.href)) return tabRow(days, selected, { onPick, label: 'Day', cls: 'dr' });
+  if (!days.some((d) => d.href)) return tabRow(days, selected, { onPick, label: 'Day', cls: 'dr', swipe: false });
   return html`<div class="tabs dr" role="tablist" aria-label="Day">${days.map((d) => key(d.key, html`
     <a role="tab" class="tab" href=${d.href} aria-selected=${d.key === selected ? 'true' : 'false'} aria-label=${d.long || d.label}
       @click=${onPick ? (e) => { e.preventDefault(); onPick(d.key); } : null}><span class="tab-l">${d.label}</span></a>`))}</div>`;
