@@ -68,3 +68,11 @@
 :root .sr--x .sr-sc.is-live .sr-v { color: var(--live); font-weight: var(--w-bold); }
 :root .sr--x .sr-end { grid-column: 5; grid-row: 1 / 3; display: flex; align-items: center; justify-content: center; margin-left: var(--x-gap); }
 :root .sr--x .sc-show { white-space: normal; text-align: center; }
+
+/* ---------- 4. the bottom bar lives on the four tab roots only (Sofascore: none on a game, team or player page) ----------
+   A child page slides it down out of view; back on a tab root it slides up. Hidden, it takes no taps and no focus. */
+.tabbar { transition: transform var(--d-barhide) var(--ease-out), visibility 0s linear 0s; }
+html[data-page]:not([data-page="today"]):not([data-page="stats"]):not([data-page="following"]):not([data-page="watch"]) .tabbar {
+  transform: translateY(calc(var(--full) + var(--bb-low) + env(safe-area-inset-bottom))); visibility: hidden;
+  transition: transform var(--d-barhide) var(--ease-out), visibility 0s linear var(--d-barhide); }
+@media (prefers-reduced-motion: reduce) { .tabbar, html[data-page]:not([data-page="today"]):not([data-page="stats"]):not([data-page="following"]):not([data-page="watch"]) .tabbar { transition: none; } }
