@@ -148,3 +148,13 @@ button.sr2:active, a.sr2:active { background: var(--row-hi); }
 @layer base {
   html, body { overscroll-behavior-x: none; }
 }
+
+/* Round 5, stream D: Coming up. Each day is its own card under a strong day band; a small league row over each league's games. */
+@layer components {
+  .fw-cu { display: grid; gap: var(--s3); margin-top: var(--s-10); }
+  .fw-cu-day { margin-top: var(--s0); margin-bottom: var(--s0); overflow: hidden; padding-top: var(--s0); }
+  .fw-cu-h { padding: var(--s3) var(--pad); background: var(--card-head); font-size: var(--t-lead); line-height: var(--lh-lead); font-weight: var(--w-bold); color: var(--ink); box-shadow: inset 0 calc(-1 * var(--hair)) var(--line); }
+  .fw-cu-l { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--pad) var(--s1); font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-bold); color: var(--ink2); }
+  .fw-cu-l ~ .fw-cu-l { box-shadow: inset 0 var(--hair) var(--line); margin-top: var(--s1); }
+  .fw > .pills { margin-top: var(--s2); }
+}

@@ -166,3 +166,15 @@ export function choiceSheet({ title, items = [], onPick = null, onDone = null, n
       ${c.on ? glyph('check', { cls: 'gly chk-on' }) : html`<span class="chk-off" aria-hidden="true"></span>`}</button>`))}</div>` : nothing}
   </div>`;
 }
+
+/* ---------- round 5, stream D: Coming up (kept apart from the tiles above) ---------- */
+import { matchRow, leagueMark } from './games.js';
+
+/** comingUp({days:[{key, title, leagues:[{league, label, games}]}]}): each day is its own card under a strong day band
+    ("Today · Sun, Dec 6"); inside a day the games sit under a small league row (logo and name), in the Games order. */
+export function comingUp({ days = [] }) {
+  return html`<section class="fw-cu" aria-label="Coming up">${days.map((d) => key(d.key, html`<div class="card fw-cu-day">
+    <h3 class="fw-cu-h">${d.title}</h3>
+    ${d.leagues.map((L) => key(L.league, html`<div class="fw-cu-l">${leagueMark(L.league, 'table')}<span>${L.label}</span></div>
+      ${L.games.map((g) => key(g.id, matchRow(g, { href: g.href })))}`))}</div>`))}</section>`;
+}

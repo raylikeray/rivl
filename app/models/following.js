@@ -20,12 +20,18 @@
       missing}
    input: {today: RV.today() (all leagues), follows: RV.follows.all(), news: a models/news.js news() model or null,
            injuries: RV.injuries() or null, clubs: RV.unrivaled().clubs or null}
-   opts:  {now (ms, for tests)}
+   opts:  {now (ms, for tests), league ('all' or a pill league: every section holds that league only)}
+   Round 5 adds: pills [{key, label}] (All plus each league with a follow, in the Games order; empty when the follows
+   sit in one league), league (the pill in force; a league with no follows falls back to 'all'), and on each Coming up
+   day: title ("Today · Sun, Dec 6") and leagues [{league, label, games}] in the Games order. Unrivaled clubs and
+   players count under WNBA (there is no Unrivaled pill).
    Pure: same input, same output. Hide scores is the screen's business (core/spoiler.js); every line names its game. */
-import { basketballDay, gameRow, teamOf, playerOf, recordText, whenOf, dayOf, statText, injuryWord, injurySeverity, clean, href, LEAGUE_LABEL, leagueRank } from './util.js';
+import { basketballDay, gameRow, teamOf, playerOf, recordText, whenOf, dayOf, statText, injuryWord, injurySeverity, clean, href, LEAGUE_LABEL, LEAGUE_ORDER, PILL_LABEL, leagueRank } from './util.js';
 import { forYouFeed } from './news.js';
 
 const key = (lk, id) => lk + ':' + id;
+/* Unrivaled sits under WNBA: there is no Unrivaled pill */
+const bucket = (lk) => (lk === 'unrivaled' ? 'wnba' : lk);
 const oppOf = (row, id) => (row.home && String(row.home.id) === String(id) ? row.away : row.home);
 const isHome = (row, id) => !!(row.home && String(row.home.id) === String(id));
 const side = (row, id) => (isHome(row, id) ? row.home : row.away);
@@ -120,11 +126,19 @@ function followingModel(input, opts) {
   teams.forEach((x) => { if (x.state === 'next' && x.game && !seen.has(x.game.id)) { seen.add(x.game.id); rows.push(x.game); } });
   ((t && t.myTeams) || []).forEach((m) => { if (m.live && m.next) { const r = gameRow(m.next, ref); if (r && r.isPre && !seen.has(r.id)) { seen.add(r.id); rows.push(r); } } });
   rows.sort((a, b) => a.sortMs - b.sortMs || leagueRank(a.league) - leagueRank(b.league));
-  const comingUp = []; rows.forEach((r) => {
-    const ymd = r.start ? r.start.ymd : 'tbd'; let g = comingUp.find((x) => x.key === ymd);
-    if (!g) { g = { key: ymd, label: r.start ? r.start.day : 'Date to be set', games: [] }; comingUp.push(g); }
+  let comingUp = [];
+  const groupDays = (list) => { const out = []; list.forEach((r) => {
+    const ymd = r.start ? r.start.ymd : 'tbd'; let g = out.find((x) => x.key === ymd);
+    if (!g) {
+      const st = r.start; const full = st && st.weekday && st.short ? st.weekday + ', ' + st.short : null;
+      g = { key: ymd, label: st ? st.day : 'Date to be set', title: st ? (st.relative && full ? st.relative + ' \u00b7 ' + full : full || st.day) : 'Date to be set', games: [], leagues: [] };
+      out.push(g);
+    }
     g.games.push(r);
-  });
+    let L = g.leagues.find((x) => x.league === r.league);
+    if (!L) { L = { league: r.league, label: LEAGUE_LABEL[r.league] || r.league, games: [] }; g.leagues.push(L); g.leagues.sort((a, b) => leagueRank(a.league) - leagueRank(b.league)); }
+    L.games.push(r);
+  }); return out; };
 
   /* stories that tag a followed team or player */
   let stories = [];
@@ -133,7 +147,7 @@ function followingModel(input, opts) {
     stories = fy.items.slice(0, fy.mineCount).map((a) => {
       const tag = a.tags.find((x) => x.followed && x.kind === 'team') || a.tags.find((x) => x.followed) || null;
       const tm = (a.teams || []).find((x) => x.logo) || a.tags.find((x) => x.kind === 'team' && x.logo) || null;
-      return { id: a.id, headline: a.headline, image: a.image ? a.image.url : null, team: tm, tagText: tag ? tag.label : a.leagueLabel || null, whenText: a.publishedText, href: a.href };
+      return { id: a.id, league: a.league || (tag && tag.league) || null, headline: a.headline, image: a.image ? a.image.url : null, team: tm, tagText: tag ? tag.label : a.leagueLabel || null, whenText: a.publishedText, href: a.href };
     });
   } else missing.stories = 'Stories need the news model (models/news.js) as input.news.';
 
@@ -162,7 +176,17 @@ function followingModel(input, opts) {
         player: card ? card.player : { name: p.name || '', photo: p.photo || p.img || null }, remove: { kind: 'player', league: lk, id: String(p.id) } }; }),
   };
   const nTeams = edit.teams.length, nPlayers = edit.players.length;
-  return { empty: !nTeams && !nPlayers, counts: { teams: nTeams, players: nPlayers }, teams, players, comingUp, stories, injuries, edit, missing };
+  /* the league pills: All plus each league with a follow; Unrivaled counts under WNBA. One league only: no row. */
+  const has = new Set([...edit.teams, ...edit.players].map((x) => bucket(x.league)));
+  const leagues = LEAGUE_ORDER.filter((lk) => lk !== 'unrivaled' && has.has(lk));
+  const pills = leagues.length > 1 ? ['all', ...leagues].map((k) => ({ key: k, label: PILL_LABEL[k] })) : [];
+  const league = opts.league && opts.league !== 'all' && pills.some((x) => x.key === opts.league) ? opts.league : 'all';
+  const inL = (lk) => league === 'all' || bucket(lk) === league;
+  const fTeams = teams.filter((x) => inL(x.team.league)), fPlayers = players.filter((x) => inL(x.league));
+  comingUp = groupDays(rows.filter((r) => inL(r.league)));
+  return { empty: !nTeams && !nPlayers, league, pills, counts: { teams: league === 'all' ? nTeams : edit.teams.filter((x) => inL(x.league)).length, players: league === 'all' ? nPlayers : edit.players.filter((x) => inL(x.league)).length },
+    teams: fTeams, players: fPlayers, comingUp, stories: stories.filter((x) => league === 'all' || (x.league && inL(x.league))),
+    injuries: injuries ? injuries.filter((x) => inL(x.team.league)) : injuries, edit, missing };
 }
 
 export const following = followingModel;

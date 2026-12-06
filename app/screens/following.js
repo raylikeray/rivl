@@ -18,7 +18,7 @@ import { openStory } from './watch.js';
 
 export const title = 'Following';
 
-const S = { allStories: false, allInjuries: false };
+const S = { allStories: false, allInjuries: false, league: 'all' };   // league: the pill picked, kept while the app is open
 const STORIES = 3, INJURIES = 5;
 const plural = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
 const allFollows = () => (window.RV && window.RV.follows ? window.RV.follows.all() : { teams: [], players: [], clubs: [] });
@@ -27,8 +27,8 @@ const allFollows = () => (window.RV && window.RV.follows ? window.RV.follows.all
 let memo = { key: null, model: null };
 function modelOf(input) {
   const f = JSON.stringify(input.follows);
-  if (memo.today !== input.today || memo.news !== input.news || memo.injuries !== input.injuries || memo.clubs !== input.clubs || memo.f !== f) {
-    memo = { today: input.today, news: input.news, injuries: input.injuries, clubs: input.clubs, f, model: followingModel(input, {}) };
+  if (memo.today !== input.today || memo.news !== input.news || memo.injuries !== input.injuries || memo.clubs !== input.clubs || memo.f !== f || memo.league !== S.league) {
+    memo = { today: input.today, news: input.news, injuries: input.injuries, clubs: input.clubs, f, league: S.league, model: followingModel(input, { league: S.league }) };
   }
   return memo.model;
 }
@@ -75,9 +75,11 @@ function teamNames() {
   return o;
 }
 /* nothing at all when there are no circles (no title, no gap) */
-function circleRow(app) {
+function circleRow(app, league = 'all') {
   const st = query('stories').data; const w = query('watch').data;
-  const circles = st || w ? storyCircles(st || {}, { watch: w, seen: readSeen(), teamNames: teamNames() }).circles : [];
+  const every = st || w ? storyCircles(st || {}, { watch: w, seen: readSeen(), teamNames: teamNames() }).circles : [];
+  /* a league pill keeps that league's circles (Unrivaled counts under WNBA) */
+  const circles = league === 'all' ? every : every.filter((c) => (c.league === 'unrivaled' ? 'wnba' : c.league) === league);
   if (!circles.length) return nothing;
   return html`<div class="fw-circles">${ui.strip(circles.map((c, i) => key(c.key, ui.storyCircle({ name: c.kind === 'player' ? c.short.split(' ').slice(-1)[0] : c.short, unseen: c.unseen,
     onOpen: () => openStory(circles, i, { app }),
@@ -115,24 +117,31 @@ export function view(route, app) {
   const failed = !tq.data && tq.status === 'error';
   const stories = S.allStories ? m.stories.slice(0, 20) : m.stories.slice(0, STORIES);
   const inj = m.injuries || [];
+  /* league pills (round 5): only leagues with a follow, plus All; no row when the follows sit in one league. A picked
+     league hides the sections it has nothing for. */
+  const filtered = m.league !== 'all';
+  const pills = m.pills.length ? ui.leaguePills(m.pills.filter((p) => p.key !== 'unrivaled'), m.league, (k) => { S.league = k; S.allStories = false; S.allInjuries = false; app.update(); }) : nothing;
+  const noTeams = filtered && !m.counts.teams, noPlayers = filtered && !m.counts.players;
+  const none = noTeams && noPlayers ? ui.card({ body: html`<p class="fw-note">Nothing followed in this league yet. <a class="fw-st-a" href="#search">Find teams</a></p>` }) : nothing;
   const injRows = S.allInjuries ? inj : inj.slice(0, INJURIES);
   return html`<div class="fw">${top}
     ${ui.followingTitle({ onEdit: () => edit(app, current) })}
-    ${circleRow(app)}
+    ${pills}
+    ${circleRow(app, m.league)}
+    ${none}
 
-    ${ui.followingSection('My teams', { aside: plural(m.counts.teams, 'team') })}
+    ${noTeams ? nothing : ui.followingSection('My teams', { aside: plural(m.counts.teams, 'team') })}
     ${failed ? ui.card({ body: ui.failNote({ text: 'Could not load your teams', busy: !!tq.promise, onRetry: () => { refresh((e) => e.fn === 'today'); app.update(); } }) })
       : loading ? ui.card({ body: ui.skeleton('list', 2) })
       : m.teams.length ? ui.followRail(m.teams.map((t) => key(t.key, teamTile(t))), 'My teams')
-      : ui.card({ body: html`<p class="fw-note">No teams yet. <a class="fw-st-a" href="#search">Find teams</a></p>` })}
+      : noTeams ? nothing : ui.card({ body: html`<p class="fw-note">No teams yet. <a class="fw-st-a" href="#search">Find teams</a></p>` })}
 
-    ${ui.followingSection('My players', { aside: plural(m.counts.players, 'player') })}
-    ${loading && !failed ? ui.card({ body: ui.skeleton('list', 2) })
+    ${noPlayers ? nothing : ui.followingSection('My players', { aside: plural(m.counts.players, 'player') })}
+    ${noPlayers ? nothing : loading && !failed ? ui.card({ body: ui.skeleton('list', 2) })
       : m.players.length ? ui.followRail(m.players.map((p) => key(p.key, playerCard(p))), 'My players')
       : ui.card({ body: html`<p class="fw-note">No players yet. <a class="fw-st-a" href="#search">Find players</a></p>` })}
 
-    ${m.comingUp.length ? html`${ui.followingSection('Coming up')}
-      <section class="card" aria-label="Coming up">${m.comingUp.map((d) => key(d.key, html`${ui.dayHead(d.label)}${d.games.map((g) => key(g.id, ui.matchRow(g, { href: g.href })))}`))}</section>` : nothing}
+    ${m.comingUp.length ? html`${ui.followingSection('Coming up')}${ui.followComingUp({ days: m.comingUp })}` : nothing}
 
     ${stories.length ? html`${ui.followingSection('Stories', m.stories.length > STORIES ? { action: { label: S.allStories ? 'Show less' : 'See all', onClick: () => { S.allStories = !S.allStories; app.update(); } } } : {})}
       <section class="card" aria-label="Stories">${stories.map((s) => key(s.id, ui.followStory({ headline: s.headline, image: s.image, team: s.team, tag: s.tagText, when: s.whenText, href: s.href })))}</section>` : nothing}
