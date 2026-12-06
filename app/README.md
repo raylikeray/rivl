@@ -5,7 +5,7 @@ It loads the engine and the view model layer from the parent folder and never co
 `../config.js`, `../js/core.js`, `../js/rating.js`, `../next/vm.js` (classic deferred scripts, so `window.HW` and
 `window.RV` exist before `app.js` runs) and `../next/search.js` (loaded on first search).
 
-Add `?fx=1` to the address to answer from RV's fixtures (no network). Add `?set=a` or `?set=b` to force a design variant.
+Add `?fx=1` to the address to answer from RV's fixtures (no network). Add `?hdr=a`, `?hdr=b` or `?hdr=c` to force a team and player header option.
 
 ## Layout
 
@@ -18,9 +18,10 @@ Add `?fx=1` to the address to answer from RV's fixtures (no network). Add `?set=
 | `core/transition.js` | The only caller of `document.startViewTransition`. Never throws. |
 | `core/data.js` | View model cache around RV: time to live, one refresh timer, refresh on resume and on finals, shared in-flight requests. |
 | `core/follows.js` | The only writer of follows (`hw:favs`, `hw:v5:players`, `hw:v5:unrfav`), same shapes as the old app. |
-| `core/prefs.js` | Theme (shares `hw:v5:theme`), variant `set-a`/`set-b`, hide scores, clip sharpness, Today league. |
+| `core/prefs.js` | Theme (shares `hw:v5:theme`), header option `hdr-a`/`hdr-b`/`hdr-c`, hide scores, clip sharpness, Today league. |
 | `screens/*.js` | One module per route name. Stubs for now: today, stats, watch, search, game, team, player, recruit, unrivaled, settings. |
-| `ui/shell.css` | Structure only (hidden sections, sticky bar). The design system (`ui/tokens.css`, components) goes beside it. |
+| `ui/shell.css` | Structure only (hidden sections, sticky bar). |
+| `ui/tokens.css`, `ui/base.css`, `ui/components.css`, `ui/components/*.js` | The design system: FotMob's language for basketball, measured in `/home/claude/audit/fotmob/spec.md`. One design; team and player headers come in options A, B, C (`html.hdr-a/b/c`). `kit.html?fx=1` shows every component, light and dark. The bottom bar component has five tabs (Games, News, Stats, Watch, Search); the shell and router still have four until the News screen lands. |
 | `tests/` | Browser unit tests (`index.html?t=<suite>`), run by `tools/test_unit.py`. |
 
 ## Renderer: `core/html.js`

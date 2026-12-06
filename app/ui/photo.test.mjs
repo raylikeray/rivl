@@ -8,13 +8,10 @@ const tokens = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
 const tok = (name) => +tokens.match(new RegExp(`--${name}:\\s*(\\d+)px`))[1];
 
 test('boxes agree with tokens.css', () => {
-  assert.equal(BOX.tile.w, tok('tile-w'));
-  assert.equal(BOX.tile.h, tok('tile-h'));
-  assert.equal(BOX.tile.band, tok('tile-band'));
-  assert.equal(BOX['tile-sm'].w, tok('tile-sm-w'));
-  assert.equal(BOX['tile-sm'].h, tok('tile-sm-h'));
-  assert.equal(BOX.feature.h, tok('feature-h'));
-  assert.equal(BOX['stage-b'].h, tok('stage-player-b'));
+  assert.equal(BOX.top.w, tok('top-w'));
+  assert.equal(BOX.top.h, tok('top-block'));
+  assert.equal(BOX['band-b'].h, tok('band-b-h'));
+  assert.equal(BOX['band-b'].band, tok('tabs-h'));
 });
 
 for (const kind of Object.keys(BOX)) {
@@ -23,12 +20,12 @@ for (const kind of Object.keys(BOX)) {
   });
 }
 
-test('stage photo stands on the pills band at every phone width', () => {
-  for (const w of [360, 390, 430]) assert.deepEqual(check(place('stage-b', { ...BOX['stage-b'], w })), []);
+test('option B photo stands on the tab row at every phone width', () => {
+  for (const w of [360, 390, 430]) assert.deepEqual(check(place('band-b', { ...BOX['band-b'], w })), []);
 });
 
 test('a wrong placement is caught', () => {
-  const pl = place('tile');
+  const pl = place('top');
   assert.ok(check({ ...pl, bottom: pl.bottom - 20 }).length > 0);
   assert.ok(check({ ...pl, top: -40 }).length > 0);
 });

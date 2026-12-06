@@ -17,8 +17,8 @@
 //      alternate; if that is missing, colourless or still close, the away team's marks go neutral.
 
 // The sheet and ground values mirror tokens.css (the unit test checks they agree); the maths needs numbers.
-export const SHEET = { light: '#FFFFFF', dark: '#1E1F22' }; // lint-allow colour
-export const GROUND = { light: '#E2E3E6', dark: '#000000' }; // lint-allow colour
+export const SHEET = { light: '#FFFFFF', dark: '#1D1D1D' }; // lint-allow colour
+export const GROUND = { light: '#F5F5F5', dark: '#000000' }; // lint-allow colour
 const WHITE = '#FFFFFF'; // lint-allow colour
 const BLACK = '#000000'; // lint-allow colour
 const CLAMP = { light: [0.30, 0.60], dark: [0.36, 0.60] };

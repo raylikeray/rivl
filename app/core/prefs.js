@@ -1,15 +1,15 @@
 /* Preferences. Theme shares the old app's key (hw:v5:theme: 'system' | 'light' | 'dark') so both apps agree.
    Everything new lives under one key, hw:app:prefs:
-     set          'a' | 'b'   design variant (class set-a / set-b on <html>); ?set=a or ?set=b in the address overrides
+     hdr          'a' | 'b' | 'c'   team and player header option (class hdr-a / hdr-b / hdr-c on <html>); ?hdr=b in the address overrides
      hideScores   boolean
      clipSharp    'auto' | 'data' | 'sharp'
      league       today's league pill: 'all' | 'nba' | 'wnba' | 'ncaam' | 'ncaaw'
-   apply() puts the theme and variant on <html>: class set-a or set-b, data-theme="light" or "dark" (resolved from the
+   apply() puts the theme and header option on <html>: class hdr-a, hdr-b or hdr-c, data-theme="light" or "dark" (resolved from the
    phone when the choice is 'system'), and keeps following the phone. Changes dispatch `rivl:prefs` on document. */
 
 const KEY = 'hw:app:prefs';
 const THEME = 'hw:v5:theme';
-const DEFAULTS = { set: 'a', hideScores: false, clipSharp: 'auto', league: 'all' };
+const DEFAULTS = { hdr: 'a', hideScores: false, clipSharp: 'auto', league: 'all' };
 
 const read = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
@@ -27,7 +27,7 @@ export function set(k, v) {
 }
 
 function override() {
-  try { const s = new URLSearchParams(location.search).get('set'); return s === 'a' || s === 'b' ? s : null; } catch (e) { return null; }
+  try { const s = new URLSearchParams(location.search).get('hdr'); return s === 'a' || s === 'b' || s === 'c' ? s : null; } catch (e) { return null; }
 }
 
 const dark = () => { try { return window.matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { return false; } };
@@ -40,9 +40,8 @@ export function theme() {
 
 export function apply() {
   const root = document.documentElement;
-  const s = override() || get('set');
-  root.classList.toggle('set-a', s !== 'b');
-  root.classList.toggle('set-b', s === 'b');
+  const h = override() || get('hdr');
+  for (const k of ['a', 'b', 'c']) root.classList.toggle('hdr-' + k, h === k || (k === 'a' && !['b', 'c'].includes(h)));
   root.dataset.theme = theme();
   root.classList.toggle('hide-scores', !!get('hideScores'));
 }

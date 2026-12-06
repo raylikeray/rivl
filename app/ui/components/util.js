@@ -42,7 +42,7 @@ export function logo(team, size = 's', { onTeam = false, dim = false } = {}) {
     : nothing}</span>`;
 }
 
-/** Split "7:30 PM" into digits and unit so the digits can take the numeral face. */
+/** Split "7:30 PM" into digits and unit (FotMob stacks them in two lines). */
 export function timeParts(text) {
   const m = /^(\d{1,2}:\d{2})\s*(AM|PM)$/i.exec(text || '');
   return m ? { digits: m[1], unit: m[2].toUpperCase() } : null;

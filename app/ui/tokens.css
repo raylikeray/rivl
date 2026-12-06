@@ -1,186 +1,185 @@
 /* RIVL app tokens. The only file in app/ that holds raw values.
-   Source: research2/system.md 3.12, adjusted by the Dec 5 build brief:
-   light first, dark complete, neutral game stage that follows the theme, no Glow, no light drift,
-   score rows at least 72 px. Every other stylesheet and component uses var(--...) only.
+   Source: /home/claude/audit/fotmob/spec.md (FotMob measured from Ray's 3x screenshots, 1 pt = 1 CSS px).
+   One design: FotMob's language for basketball, RIVL blue in place of FotMob green, live stays red.
+   Light first; dark copies FotMob's dark screens (black ground, #1D1D1D cards and bands).
 
-   Contrast, measured with the WCAG 2.x formula:
-     sheet on ground      light 1.28   dark 1.27   (rule: at least 1.25)
-     ink2 on sheet        light 6.29   dark 6.69
-     ink2 on ground       light 4.90   dark 8.53
-     ink3 on sheet        light 3.32   dark 3.33   (digits 24 px and up only: the loser's score)
-     live on sheet        light 6.54   dark 5.58
-     edge on sheet        light 1.64   dark 1.78   (floating bars, outlined controls) */
+   Contrast, WCAG 2.x:
+     ink on card       light 15.3   dark 17.0
+     ink2 on card      light 5.33   dark 8.39
+     ink3 on card      light 2.95   dark 4.53   (unselected tabs and bar labels, as FotMob; never the only cue)
+     accent on card    light 5.42   dark 6.02
+     live on card      light 5.10   dark 5.61
+     white on W chip   3.66 (13 px bold letter, plus the letter itself) */
 
 @layer reset, tokens, base, components, state, motion-off;
 
-@font-face {
-  /* Roboto (Google, SIL OFL 1.1) instanced at wdth 75, wght 500, subset to digits . : % + - / and space.
-     Self hosted, 5.9 KB. Digits are equal width (1030 of 2048 units), so no tnum lookup is needed.
-     Drop a different face in by replacing the file; nothing else changes. */
-  font-family: "RIVL Numerals";
-  src: url("fonts/rivl-num.woff") format("woff");
-  font-weight: 100 900;
-  font-display: swap;
-  unicode-range: U+0020, U+0025, U+002B, U+002D-002F, U+0030-003A, U+2212;
-}
-
 @layer tokens {
   :root {
-    /* Type: five word sizes on the phone's font, three numeral sizes on the numeral face. */
+    /* Type: the phone's system font (SF Pro on iPhone, Roboto on Samsung), as FotMob. */
     --font-text: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --font-num: "RIVL Numerals", var(--font-text);
-    --num-stretch: 75%;          /* fallback width when the face is missing (honoured by variable system fonts) */
+    --font-num: var(--font-text);
 
-    --t-title: 1.75rem;   --lh-title: 2.125rem;   /* 28 / 34 */
-    --t-sec: 1.25rem;     --lh-sec: 1.5625rem;    /* 20 / 25 */
-    --t-body: 1.0625rem;  --lh-body: 1.375rem;    /* 17 / 22 */
-    --t-2: 0.9375rem;     --lh-2: 1.25rem;        /* 15 / 20 */
-    --t-cap: 0.8125rem;   --lh-cap: 1rem;         /* 13 / 16 */
-    --n-xl: 3.75rem;      /* 60 */
-    --n-fig: 2.25rem;     /* 36 */
-    --n-row: 1.5rem;      /* 24 */
-    --lh-num: 1;
-    --w-reg: 400; --w-semi: 600; --w-bold: 700;
-    --track-title: -0.01em; --track-sec: -0.005em; --track-cap: 0.01em; --track-0: 0;
+    --t-large: 2.125rem;  --lh-large: 2.5625rem;  /* 34 / 41  large page title (News, Search) */
+    --t-art: 1.75rem;     --lh-art: 2.1875rem;    /* 28 / 35  article headline */
+    --t-band: 1.375rem;   --lh-band: 1.75rem;     /* 22 / 28  name on a band */
+    --t-sec: 1.25rem;     --lh-sec: 1.5rem;       /* 20 / 24  section title on the ground */
+    --t-read: 1.0625rem;  --lh-read: 1.5625rem;   /* 17 / 25  article body, sheet rows */
+    --t-val: 1.0625rem;   --lh-val: 1.375rem;     /* 17 / 22  stat card value */
+    --t-lead: 1rem;       --lh-lead: 1.3125rem;   /* 16 / 21  hero headline, list row name */
+    --t-body: 0.9375rem;  --lh-body: 1.25rem;     /* 15 / 20  match names, card titles, facts */
+    --t-tab: 0.875rem;    --lh-tab: 1.125rem;     /* 14 / 18  tabs, table, pills */
+    --t-sm: 0.8125rem;    --lh-sm: 1.0625rem;     /* 13 / 17  labels, time, rank */
+    --t-xs: 0.75rem;      --lh-xs: 1rem;          /* 12 / 16  table head, source line, records */
+    --t-xxs: 0.6875rem;   --lh-xxs: 0.875rem;     /* 11 / 14  badge text, caps labels */
+    --t-bar: 0.6875rem;   --lh-bar: 0.8125rem;    /* 11 / 13  bottom bar labels */
+    --t-score: 2.5rem;    --lh-score: 3rem;       /* 40 / 48  match header score and time */
+    --t-top: 1.375rem;                            /* 22  top players value */
+    --t-topname: 1.125rem;                        /* 18  top players last name */
+    --w-reg: 400; --w-med: 500; --w-semi: 600; --w-bold: 700; --w-heavy: 800;
+    --track-large: 0.01em; --track-0: 0; --track-caps: 0.02em;
 
-    /* Space: 4 pt base, seven steps. */
+    /* Space */
     --s0: 0;
     --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
-    --gutter: 16px;
-    --sheet-lift: 24px;          /* the sheet rides this far up over a stage */
+    --s-half: 2px; --s-3q: 3px; --s-6: 6px; --s-10: 10px; --s-20: 20px;
+    --margin: 8px;               /* content cards */
+    --margin-list: 12px;         /* list cards (Suggested, Following) */
+    --margin-news: 15px;         /* news images */
+    --pad: 16px;                 /* inside a card */
+    --gap: 12px;                 /* between cards */
+    --tab-gap: 32px;             /* between tab labels */
 
     /* Shape */
-    --r-ctl: 8px; --r-panel: 20px; --r-round: 999px; --r-0: 0;
-    --r-bar: 2px;                /* top of a chart bar only */
-    --hair: 1px; --focus-w: 2px; --focus-gap: 2px; --story-ring: 3px; --chance-h: 8px; --chance-gap: 2px;
+    --r-card: 10px; --r-img: 8px; --r-chip: 4px; --r-round: 999px; --r-0: 0; --r-line: 1.5px; --r-sheet: 10px;
+    --hair: 1px; --line-w: 1px; --ring: 2px; --out: 1.5px; --ul: 3px; --zone-w: 3px; --focus-w: 2px; --focus-gap: 2px;
+    --shadow-card: 0 1px 10px rgb(0 0 0 / .07);
+    --shadow-seg: 0 1px 2px rgb(0 0 0 / .06);
+    --t-day: 8.5px;
 
     /* Sizes */
-    --ico-xs: 12px; --ico-s: 16px; --ico-m: 20px; --ico-l: 24px;
+    --status: 0px;               /* status bar is the phone's own; kit pages draw none */
+    --nav-h: 44px; --tabs-h: 44px; --ident-h: 123px;
+    --band-logo: 50px; --band-photo: 52px; --chip-h: 25px; --chip-logo: 16px;
+    --follow-w: 63px; --follow-h: 26px; --pill-h: 32px; --pill-list-w: 67px; --pill-list-h: 29px;
+    --seg-h: 36px; --seg-in: 3px; --hide-h: 44px;
+    --ico: 24px; --ico-s: 16px; --ico-xs: 12px; --ico-m: 20px; --ico-nav: 24px; --ico-bar: 26px;
     --tap: 44px;
-    --row-score: 72px; --row-list: 56px; --row-list2: 64px; --row-table: 44px;
-    --ctl-h: 44px; --pill-h: 36px; --seg-h: 36px;
-    --bar-h: 56px; --topbar-h: 56px;
-    --status-col: 84px;          /* status column of a score row */
-    --rank-col: 24px;
-    --logo-xs: 20px; --logo-s: 28px; --logo-m: 40px; --logo-l: 56px; --logo-xl: 72px;
-    --av-s: 32px; --av-m: 40px; --av-l: 56px; --av-xl: 80px;
-    --story: 64px;
-    --tile-w: 132px; --tile-h: 176px; --tile-band: 52px;
-    --tile-sm-w: 112px; --tile-sm-h: 148px;
-    --stage-player-b: 340px;
-    --feature-h: 168px;          /* No. 1 leader feature row */
-    --col-name: 8.5rem; --col-num: 44px; --col-pts: 52px; --fade-w: 24px; --more-w: 44px;
-    --chart-h: 96px; --flow-h: 64px; --bar-gap: 6px; --shot-dot: 8px; --shot-x: 8px; --shot-x-w: 2px;
-    --bar-label-h: 20px;
-    --dot: 8px;
-    --wm-size: 240px;            /* faint logo behind a Set B stage */
-    --wm-opacity: 0.14;
-    --dim: 0.45;                 /* loser logo */
-    --press-scale: 0.97;
+    --row-match: 60px; --row-head: 44px; --row-table: 45px; --row-list: 60px; --row-mini: 40px; --row-sheet: 50px;
+    --row-fact: 64px;
+    --logo-row: 24px; --logo-table: 20px; --logo-head: 48px; --logo-flag: 16px; --logo-xs: 16px; --logo-list: 26px;
+    --av-xs: 22px; --av-s: 26px; --av-m: 40px; --av-l: 52px; --av-xl: 64px; --av-top: 84px;
+    --badge: 26px; --mr-side: 36px; --mr-mid: 56px;
+    --chip: 22px; --chip-gap: 6px; --chip-ul-w: 14px;
+    --rank-col: 28px; --num-col: 26px; --num-col-w: 34px; --pts-col: 30px; --name-min: 7rem;
+    --top-w: 268px; --top-block: 129px; --band-b-h: 211px;
+    --hero-h: 216px; --list-img-w: 130px; --list-img-h: 83px; --art-img: 300px; --news-ico: 19px; --src-logo: 12px; --src-logo-l: 20px;
+    --check: 24px; --grabber-w: 36px; --grabber-h: 5px;
+    --story: 64px; --story-ring: 2px; --story-gap: 3px;
+    --wc-bar: 6px; --wc-gap: 2px;
+    --bar-h: 49px;
+    --live-dot: 6px;
     --skel-w1: 40%; --skel-w2: 64%; --skel-w3: 24%;
     --full: 100%;
-    --face-num: 0.45;            /* jersey number size as a share of its disc */
     --kit-w: 390px;
-    --sec-gap: var(--s6);
-    --panel-inset: var(--gutter);
+    --face-num: 0.42;
+    --dim: 0.45;
+    --press: 0.6;
 
-    /* Motion: three durations, two easings. */
-    --d-press: 100ms; --d-state: 200ms; --d-move: 400ms; --d-pulse: 2s; --d-skel: 1.2s;
+    /* Motion */
+    --d-press: 100ms; --d-state: 200ms; --d-move: 300ms; --d-pulse: 1.6s; --d-skel: 1.2s;
     --ease-out: cubic-bezier(.22, 1, .36, 1);
-    --spring: linear(0, .044, .147, .275, .405, .527, .635, .725, .798, .856, .900, .933, .957, .974, .986, .994, .999, 1.002, 1.003, 1.004, 1.004, 1.003, 1.003, 1.002, 1.002);
-    --roll-from: 0.6em;
-    --photo-rise: 8px;
 
     /* Layers */
     --z-sticky: 10; --z-bar: 20; --z-sheet: 30;
 
+    /* Fixed colours (both themes) */
+    --accent-l: #1D5FE0; --accent-d: #5B93FF;
+    --win: #009A61; --loss: #E5383B; --draw: #8A8A8A; --on-chip: #FFFFFF;
+    --zone-top: #2AD570; --zone-mid: #0048A5; --zone-low: #F2464A;
+    --white: #FFFFFF; --white-2: rgb(255 255 255 / .6); --white-3: rgb(255 255 255 / .8); --white-line: rgb(255 255 255 / .35);
+    --chip-shade: rgb(0 0 0 / .24);
+    --scrim: linear-gradient(rgb(0 0 0 / .35), rgb(0 0 0 / 0) 40%);
+    --scrim-b: linear-gradient(rgb(0 0 0 / 0) 40%, rgb(0 0 0 / .6));
+
     color-scheme: light dark;
   }
 
-  @media (min-width: 400px) { :root { --gutter: 20px; } }
-
-  /* Light, the default. */
   :root, [data-theme="light"] {
     color-scheme: light;
-    --ground: #E2E3E6;
-    --sheet: #FFFFFF;
-    --raised: #F3F3F5;
-    --ink: #000000;
-    --ink2: #5E6066;
-    --ink3: #8B8D93;
-    --line: #E3E4E7;
-    --edge: #C9CACF;
-    --live: #B3261E;
-    --on-live: #FFFFFF;
-    --stage: var(--sheet);       /* the neutral game stage follows the theme */
-    --on-stage: var(--ink);
-    --field: #E9EAED;            /* search field and quiet controls: a fill, never an outline */
-    --chip: #FFFFFF;
-    --chip-on: #000000;
-    --on-chip-on: #FFFFFF;
-    --mark-neutral: #8B8D93;     /* chart mark for a team with no usable colour (3.32 on sheet) */
-    --team-none: #5E6066;        /* stage for a team with no colour (white ink 6.29) */
-    --team-none-ink: #FFFFFF;
-    --team-none-deep: #4A4C51;
-    --skel: #E9EAED;
+    --ground: #F5F5F5;
+    --ground-news: #FFFFFF;      /* the News list sits on white, as FotMob */
+    --ground-art: #F6F6F6;       /* article page */
+    --card: #FFFFFF;
+    --card-head: #F8F8F8;
+    --band-neutral: #FFFFFF;     /* match header */
+    --ink: #262626;
+    --ink2: #6B6B6B;
+    --ink3: #969696;
+    --ink-soft: #555555;
+    --line: #EDEDED;
+    --row-hi: #EFEFEF;
+    --seg-track: #E4E4E4;
+    --seg-on: #FFFFFF;
+    --seg-on-ink: #262626;
+    --pill: #F6F6F6;
+    --pill-line: #E0E0E0;
+    --hide: #E8E8E8;
+    --badge-bg: #F2F2F2;
+    --bar: #FAFAFA;
+    --bar-line: #E3E3E3;
+    --bar-off: #999999;
+    --bar-on: var(--ink);
+    --accent: var(--accent-l);
+    --ul-band: var(--white);     /* underline on a band */
+    --ul-white: var(--ink);      /* underline on white */
+    --live: #D4302B;
+    --skel: #EDEDED;
     --selection: #C9D7F2;
-    --float: 0 1px 0 var(--edge), 0 8px 24px rgb(0 0 0 / .08);
-    --on-photo-wm: #FFFFFF;
+    --check-off: #CCCCCC;
+    --team-none: #4A4C51;
+    --team-none-ink: #FFFFFF;
+    --team-none-deep: #393A3F;
+    --mark-neutral: #8B8D93;
+    --ico-knock: var(--card);
   }
 
   [data-theme="dark"] {
     color-scheme: dark;
     --ground: #000000;
-    --sheet: #1E1F22;
-    --raised: #2A2B2F;
+    --ground-news: #000000;
+    --ground-art: #000000;
+    --card: #1D1D1D;
+    --card-head: #232323;
+    --band-neutral: #1D1D1D;
     --ink: #FFFFFF;
-    --ink2: #A3A5AB;
-    --ink3: #6E7076;
-    --line: #34353A;
-    --edge: #46474D;
-    --live: #FF6159;
-    --on-live: #000000;
-    --stage: var(--sheet);
-    --on-stage: var(--ink);
-    --field: #2A2B2F;
-    --chip: #1E1F22;
-    --chip-on: #FFFFFF;
-    --on-chip-on: #000000;
-    --mark-neutral: #6E7076;
-    --team-none: #46474D;
-    --team-none-ink: #FFFFFF;
-    --team-none-deep: #393A3F;
-    --skel: #2A2B2F;
+    --ink2: #A8A8A8;
+    --ink3: #7A7A7A;
+    --ink-soft: #DDDDDD;
+    --line: #2C2C2C;
+    --row-hi: #2A2A2A;
+    --seg-track: #1D1D1D;
+    --seg-on: #464646;
+    --seg-on-ink: var(--accent-d);
+    --pill: #2A2A2A;
+    --pill-line: #3A3A3A;
+    --hide: #1D1D1D;
+    --badge-bg: #2A2A2A;
+    --bar: #1D1D1D;
+    --bar-line: #333333;
+    --bar-off: #7A7A7A;
+    --bar-on: var(--accent-d);
+    --accent: var(--accent-d);
+    --ul-band: var(--accent-d);
+    --ul-white: var(--accent-d);
+    --live: #FF5A52;
+    --skel: #2A2A2A;
     --selection: #2E4470;
-    --float: 0 0 0 1px var(--edge);
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      color-scheme: dark;
-      --ground: #000000;
-      --sheet: #1E1F22;
-      --raised: #2A2B2F;
-      --ink: #FFFFFF;
-      --ink2: #A3A5AB;
-      --ink3: #6E7076;
-      --line: #34353A;
-      --edge: #46474D;
-      --live: #FF6159;
-      --on-live: #000000;
-      --stage: var(--sheet);
-      --on-stage: var(--ink);
-      --field: #2A2B2F;
-      --chip: #1E1F22;
-      --chip-on: #FFFFFF;
-      --on-chip-on: #000000;
-      --mark-neutral: #6E7076;
-      --team-none: #46474D;
-      --team-none-ink: #FFFFFF;
-      --team-none-deep: #393A3F;
-      --skel: #2A2B2F;
-      --selection: #2E4470;
-      --float: 0 0 0 1px var(--edge);
-    }
+    --check-off: #555555;
+    --team-none: #1D1D1D;
+    --team-none-ink: #FFFFFF;
+    --team-none-deep: #2A2A2A;
+    --mark-neutral: #6E7076;
+    --zone-mid: #3D7BFF;
+    --ico-knock: var(--card);
   }
 }

@@ -13,21 +13,17 @@ export const ESPN = { aspect: 600 / 436, headTop: 0.05, shoulders: [0.07, 0.93] 
 
 // Box sizes in CSS px, mirrored from tokens.css (the unit test checks they agree).
 export const BOX = {
-  disc: { w: 1, h: 1 },                                  // any circle: avatars 32 to 80
-  tile: { w: 132, h: 176, band: 52 },                    // MLS roster and My players tile, name band laid over
-  'tile-sm': { w: 112, h: 148, band: 44 },
-  feature: { w: 358, h: 168 },                           // No. 1 leader row
-  'stage-b': { w: 390, h: 340, band: 52 },               // Set B player stage: photo stands on the pills band
+  disc: { w: 1, h: 1 },                                  // any circle: avatars 22 to 84
+  top: { w: 268, h: 129 },                               // top players card block: photo stands on its bottom edge, right
+  'band-b': { w: 390, h: 211, band: 44 },                // header option B: photo stands on the tab row's top edge
 };
 
 // Placement presets: fractions of the box. h is the picture's height, b its bottom offset (negative sinks it),
 // x its horizontal position measured from the anchor side.
 const PRESET = {
   disc: { h: 0.99, b: -0.04, anchor: 'center' },
-  tile: { h: 0.92, b: 0, anchor: 'center' },
-  'tile-sm': { h: 0.92, b: 0, anchor: 'center' },
-  feature: { h: 0.90, b: 0, anchor: 'left', x: 0.08 },
-  'stage-b': { h: 0.70, b: 0.1529, anchor: 'right', x: -0.15 },
+  top: { h: 0.72, b: 0, anchor: 'right', x: -0.02 },
+  'band-b': { h: 0.66, b: 0.2085, anchor: 'right', x: -0.06 },
 };
 
 // Where the picture lands, in box px, for checking.
@@ -61,10 +57,6 @@ export function check(pl) {
   const onEdge = edges.some((e) => Math.abs(pl.bottom - e) < 0.5) || pl.bottom > box.h;
   if (!onEdge) out.push(`${kind}: bottom cut at ${pl.bottom.toFixed(1)} is not on an edge (${edges.join(', ')})`);
   // A tile hides the shoulders under its band: the band must reach the picture's bottom.
-  if ((kind === 'tile' || kind === 'tile-sm') && pl.bottom !== box.h) out.push(`${kind}: picture must run under the band`);
-  // The face should be a face, not a thumbnail: at least 30 percent of the box width (feature and stage excepted).
-  const face = 0.28 * pl.w;
-  if ((kind === 'tile' || kind === 'tile-sm') && face / box.w < 0.3) out.push(`${kind}: face only ${(100 * face / box.w).toFixed(0)}% of the width`);
   return out;
 }
 
