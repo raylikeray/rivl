@@ -26,7 +26,12 @@ export function nextCard({ game: g, href = null }) {
     const t = g.start && g.start.time ? timeParts(g.start.time) : null;
     mid = html`<span class="nc-time">${t ? html`${t.digits}<span class="nc-unit">${t.unit}</span>` : 'TBD'}</span><span class="nc-st">${g.dayText || ''}</span>`;
   }
-  const side = (t) => html`<span class="nc-t">${logo(t && !t.tbd ? t : null, 'head')}<span class="nc-n">${t && !t.tbd ? rowName(t) : 'To be decided'}</span>${t && t.record ? html`<span class="nc-r">${t.record}</span>` : nothing}</span>`;
+  // a college shows its school's short name (two lines at most) with Men or Women in the grey line, as the score rows do
+  const side = (t) => {
+    const college = t && !t.tbd && t.gender;
+    const sub = [college ? t.gender : null, t && t.record].filter(Boolean).join(', ');
+    return html`<span class="nc-t">${logo(t && !t.tbd ? t : null, 'head')}<span class="nc-n">${!t || t.tbd ? 'To be decided' : college ? t.short || rowName(t) : rowName(t)}</span>${sub ? html`<span class="nc-r">${sub}</span>` : nothing}</span>`;
+  };
   const body = html`${side(g.away)}<span class="nc-mid">${mid}</span>${side(g.home)}`;
   return html`${href ? html`<a class="nc" href=${href}>${body}</a>` : html`<div class="nc">${body}</div>`}
     ${g.tvText || g.venueText || g.note ? html`<p class="nc-meta">${[g.note, g.tvText, g.venueText].filter(Boolean).join(', ')}</p>` : nothing}`;
@@ -41,6 +46,10 @@ export function teamForm(items) {
     ${logo(f.opponent, 'table')}</a>`)}</div>`;
 }
 
+/* A row that leads somewhere is tappable across the whole row (audit r2 M9); a tap on the link itself is left to it. */
+const rowTap = (href) => (href ? (e) => { if (!e.target.closest('a')) location.hash = href.replace(/^#/, ''); } : null);
+const rowCls = (href) => 'tb-r' + (href ? ' is-link' : '');
+
 /** logTable({caption, columns:[{key,label}], rows:[{href, dayText, opponent, opponentText, resultText, won, cells}], keys})
     A game log: date and opponent pinned on the left, the result pill, then the numbers. keys picks columns. */
 export function logTable({ caption, columns, rows, keys = null }) {
@@ -48,7 +57,7 @@ export function logTable({ caption, columns, rows, keys = null }) {
   const res = rows.some((r) => r.resultText);
   return html`<div class="tbl tb gl"><div class="tbl-s" tabindex="0" role="region" aria-label=${caption}><table><caption class="vh">${caption}</caption>
     <thead><tr class="tb-h"><th scope="col" class="tb-name">Game</th>${res ? html`<th scope="col" class="gl-res">Result</th>` : nothing}${idx.map((i) => html`<th scope="col">${columns[i].label}</th>`)}</tr></thead>
-    <tbody>${rows.map((r) => html`<tr class="tb-r">
+    <tbody>${rows.map((r) => html`<tr class=${rowCls(r.href)} @click=${rowTap(r.href)}>
       <th scope="row" class="tb-name"><a class="gl-g" href=${r.href || null}>${logo(r.opponent, 'table')}<span class="gl-t"><span class="gl-o">${r.opponentText || ''}</span><span class="gl-d">${r.dayText || ''}</span></span></a></th>
       ${res ? html`<td class="gl-res">${r.resultText ? html`<span class=${'gl-p ' + (r.won ? 'fc--W' : 'fc--L')}>${r.resultText}</span>` : '-'}</td>` : nothing}
       ${idx.map((i) => html`<td>${r.cells[i] == null ? '-' : r.cells[i]}</td>`)}</tr>`)}</tbody></table></div></div>`;
@@ -58,7 +67,7 @@ export function logTable({ caption, columns, rows, keys = null }) {
 export function seasonTable({ caption, columns, rows, total = null }) {
   return html`<div class="tbl tb gl"><div class="tbl-s" tabindex="0" role="region" aria-label=${caption}><table><caption class="vh">${caption}</caption>
     <thead><tr class="tb-h"><th scope="col" class="tb-name">Season</th>${columns.map((c) => html`<th scope="col">${c.label}</th>`)}</tr></thead>
-    <tbody>${rows.map((r) => html`<tr class="tb-r"><th scope="row" class="tb-name"><a class="gl-g" href=${r.team && r.team.href ? r.team.href : null}>${logo(r.team, 'table')}<span class="gl-t"><span class="gl-o">${r.season}</span><span class="gl-d">${r.teamText || ''}</span></span></a></th>
+    <tbody>${rows.map((r) => html`<tr class=${rowCls(r.team && r.team.href)} @click=${rowTap(r.team && r.team.href)}><th scope="row" class="tb-name"><a class="gl-g" href=${r.team && r.team.href ? r.team.href : null}>${logo(r.team, 'table')}<span class="gl-t"><span class="gl-o">${r.season}</span><span class="gl-d">${r.teamText || ''}</span></span></a></th>
       ${r.cells.map((c) => html`<td>${c == null ? '-' : c}</td>`)}</tr>`)}</tbody>
     ${total ? html`<tbody><tr class="tb-r is-total"><th scope="row" class="tb-name">${total.label}</th>${total.cells.map((c) => html`<td>${c == null ? '-' : c}</td>`)}</tr></tbody>` : nothing}</table></div></div>`;
 }

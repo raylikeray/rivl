@@ -4,7 +4,7 @@ import { today, dateSwitch, dateItem, CONFERENCES, BUSY } from '../today.js';
 import { game } from '../game.js';
 import { player, playerShots, rankShort } from '../player.js';
 import { team } from '../team.js';
-import { zone, byStage, pctOf, pctText } from '../util.js';
+import { zone, byStage, pctOf, pctText, injuryLine, untilText } from '../util.js';
 
 const RV = window.RV;
 await RV.useFixtures(true);
@@ -222,6 +222,19 @@ test('player: identity, season line, next game, awards null with reason', () => 
   eq(M.luka.awards, null); ok(M.luka.missing.awards); ok(M.luka.rating.overallText === '98');
   eq(M.mpj.identity.school.label, 'College'); eq(M.mpj.identity.collegeText, 'Missouri'); eq(M.mpj.identity.name, 'Michael Porter Jr.'); eq(M.mpj.identity.last, 'Porter');
   eq(M.mpj.injury.statusText, 'Day to day'); eq(M.mpj.injuries.length, 1);
+  eq(M.luka.identity.experienceText, '9th season', 'season in lower case (audit r2 minor 20)');
+});
+
+test('injury line: body part then return, no word twice, past returns dropped (audit r2 minor 9)', () => {
+  const ref = '2026-12-06', rd = (ymd) => ({ iso: null, ymd, timeTbd: true });
+  eq(injuryLine({ detail: 'Back', status: 'out', returnDate: rd('2026-12-12'), ref }), 'Back, out until Sat, Dec 12');
+  eq(injuryLine({ detail: null, status: 'out', returnDate: rd('2026-12-12'), ref }), 'Out until Sat, Dec 12');
+  eq(injuryLine({ detail: 'Back', status: 'out', returnDate: null, ref }), 'Back');
+  eq(injuryLine({ detail: 'Day-To-Day', status: 'day-to-day', returnDate: rd('2026-12-07'), ref }), 'Out until tomorrow');
+  eq(injuryLine({ detail: 'Ankle', status: 'out', returnDate: rd('2026-11-12'), ref }), 'Ankle');
+  eq(untilText(rd('2026-12-06'), ref), 'out until today'); eq(untilText(null, ref), null);
+  ok(!/Back, Back/.test(M.lakers.injuries.map((r) => r.line).join(' | ')));
+  M.lakers.injuries.forEach((r) => { ok(!r.returnText || /^out until /.test(r.returnText)); if (r.detail) ok(r.line.startsWith(r.detail)); });
 });
 
 test('player: game log, splits, career sorted newest first', () => {

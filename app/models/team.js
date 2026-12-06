@@ -19,10 +19,10 @@
      leaders: [{key, label, player, valueText, unit}] (RV order: PTS REB AST STL BLK 3PM FG%), leadersPartial,
      stats: {perGame:[{key, label, text}], groups:[{key, label, rows:[{key, label, text, rankText, rank, tied}]}],
              ratings: null or {offenseText, defenseText, netText, paceText, basis, ranks: null}, rankBasis, ofText},
-     splits: [{key, label, text}], injuries: [{player, statusText, detail, comment, returnText, ppgText}] (most serious first),
+     splits: [{key, label, text}], injuries: [{player, statusText, detail, comment, returnText, line ("Back, out until Sat, Dec 12"), ppgText}] (most serious first),
      news, sections, updatedText, empty, error, missing
    } */
-import { memo, gameRow, teamOf, playerOf, whenOf, basketballDay, statText, heightText, weightText, positionWord, injuryWord, injurySeverity, dateOnly, clean, isNum, href, ordinal, rankText, recordText, oneDec, signed } from './util.js';
+import { memo, gameRow, teamOf, playerOf, whenOf, basketballDay, statText, heightText, weightText, positionWord, injuryWord, injurySeverity, injuryLine, untilText, dateOnly, clean, isNum, href, ordinal, rankText, recordText, oneDec, signed } from './util.js';
 
 const jerseyNum = (p) => { const n = p && p.number ? parseInt(p.number.replace('#', ''), 10) : NaN; return isFinite(n) ? n : 1000; };
 
@@ -98,7 +98,7 @@ function teamModel(t, opts) {
 
   const injuries = (t.injuries || []).map((r) => ({
     player: playerOf(r.player, lk), statusText: injuryWord(r.status), severity: injurySeverity(r.status), detail: clean(r.detail), comment: clean(r.comment),
-    reportedText: r.date ? dateOnly(r.date, ref) : null, returnText: r.returnDate ? 'Out until ' + dateOnly(r.returnDate, ref) : null,
+    reportedText: r.date ? dateOnly(r.date, ref) : null, returnText: untilText(r.returnDate, ref), line: injuryLine({ detail: clean(r.detail), status: r.status, returnDate: r.returnDate, ref }),
     ppg: isNum(r.pointsPerGame) ? r.pointsPerGame : null, ppgText: isNum(r.pointsPerGame) ? oneDec(r.pointsPerGame) + ' PPG' : null,
   })).sort((a, b) => b.severity - a.severity || (b.ppg || 0) - (a.ppg || 0));
   if (lk === 'ncaam' || lk === 'ncaaw') missing.injuries = 'ESPN has no college injury report (parity X).';

@@ -475,6 +475,96 @@ def profiles(browser, motion):
         check(not re.search(r'\b(spread|odds|over/under|moneyline)\b', txt, re.I), '%s %s: no betting words' % (tag, h))
     errors_clear(log, tag)
 
+LONG_NAMES = [('Austin Reaves', 'Shai Gilgeous-Alexander'), ('"Reaves"', '"Gilgeous-Alexander"'), ('"Austin"', '"Shai"'),
+              ('Luka Doncic', 'Ivanna Wilson-Manyacka'), ('"Doncic"', '"Wilson-Manyacka"'), ('"Luka"', '"Ivanna"'),
+              ('"short":"Hawks"', '"short":"South Carolina"')]
+CLAMPED = "(s) => [...document.querySelectorAll(s)].filter(e => e.offsetParent && (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1)).map(e => e.textContent.trim())"
+HIT = """(s) => { const el = [...document.querySelectorAll(s)].find(e => e.offsetParent); if (!el) return null; const r = el.getBoundingClientRect();
+  const at = (x, y) => { const e = document.elementFromPoint(x, y); return !!(e && (e === el || el.contains(e))); };
+  return { h: r.height, top: at(r.left + r.width / 2, r.top + r.height / 2 - 21), bottom: at(r.left + r.width / 2, r.top + r.height / 2 + 21) }; }"""
+
+
+def profiles_r2(browser):
+    """Audit round 2 on team and player pages: header C keeps the team above the fold (M6); names wrap before they are
+    cut at 360 and 390 with the longest real names (M1); Follow has a 44 px hit area and game log rows tap across the
+    row (M9); team header B has no faint cropped circle (minor 15); the injury line reads "Back, out until ..." (minor 9)."""
+    for w in [360, 390]:
+        for theme in ['light', 'dark']:
+            tag = '[profiles r2 %d %s]' % (w, theme)
+            ctx = browser.new_context(viewport={'width': w, 'height': 780}, device_scale_factor=3, is_mobile=True, has_touch=True, reduced_motion='reduce')
+            ctx.add_init_script("try { localStorage.setItem('hw:v5:theme', JSON.stringify(%r)) } catch (e) {}" % theme)
+            log = []
+            page = new_page(ctx, log)
+
+            def longify(route):
+                r = route.fetch()
+                body = r.text()
+                for a, b in LONG_NAMES:
+                    body = body.replace(a, b)
+                route.fulfill(response=r, body=body)
+            page.route(re.compile(r'/next/fixtures/(team|player|today|game)\.js'), longify)
+
+            # M6: option C shows the name and, under it, the team (player) or the record line (team), above the fold
+            for h, want in [('#player/nba/4278073', 'Oklahoma City Thunder'), ('#player/nba/3945274', 'Los Angeles Lakers'), ('#team/nba/13', '17-5')]:
+                page.goto(BASE.replace('fx=1', 'fx=1&hdr=c') + h)
+                settle(page)
+                c = page.evaluate("""() => { const b = document.querySelector('[data-child] .band-c'); const l = b && b.querySelector('.band-cl'); const n = b && b.querySelector('.band-cn');
+                  return b && l && n ? { shown: !!b.offsetParent, line: l.innerText.trim(), bottom: l.getBoundingClientRect().bottom, name: n.innerText.trim(), cut: n.scrollHeight > n.clientHeight + 1 || l.scrollWidth > l.clientWidth + 1 } : null; }""")
+                check(c and c['shown'] and want in c['line'] and c['bottom'] < 200, '%s %s header C: team line under the name above the fold (%s)' % (tag, h, c))
+                check(c and not c['cut'], '%s %s header C: name and team line not cut (%s)' % (tag, h, c))
+                check(page.evaluate(STATE)['overflow'] <= 0, '%s %s header C: no sideways scroll' % (tag, h))
+
+            # minor 15: team header B shows its logo whole and opaque inside the band, no faint cropped circle
+            page.goto(BASE.replace('fx=1', 'fx=1&hdr=b') + '#team/nba/13')
+            settle(page)
+            b = page.evaluate("""() => { const band = document.querySelector('[data-child] .band'); const big = band.querySelector('.band-big');
+              const r = big.getBoundingClientRect(), br = band.getBoundingClientRect(); const id = band.querySelector('.band-id').getBoundingClientRect();
+              return { op: +getComputedStyle(big).opacity, inside: r.left >= br.left && r.right <= br.right + 0.5 && r.top >= br.top && r.bottom <= br.bottom, clear: id.right <= r.left + 1 }; }""")
+            check(b['op'] == 1 and b['inside'] and b['clear'], '%s team header B: logo whole, opaque, beside the name (%s)' % (tag, b))
+
+            # M1: the longest names wrap on profile pages, never cut, at 360 and 390
+            page.goto(BASE + '#team/nba/13')
+            settle(page)
+            rows = page.evaluate("[...document.querySelectorAll('[data-child] .tp-row-n')].map(e => e.textContent.trim())")
+            check('Shai Gilgeous-Alexander' in rows, '%s Top players lists the long name (%s)' % (tag, rows[:3]))
+            cut = page.evaluate(CLAMPED, '[data-child] .tp-row-n, [data-child] .tp-last, [data-child] .sq-n, [data-child] .ij-nm, [data-child] .band-name, [data-child] .nc-n')
+            check(not cut, '%s team overview: no long name cut (%s)' % (tag, cut))
+            tv = page.evaluate("[...document.querySelectorAll('[data-child] .tp')].filter(t => t.offsetParent).every(t => { const b = t.querySelector('.tp-b').getBoundingClientRect(), v = t.querySelector('.tp-v').getBoundingClientRect(); return v.bottom <= b.bottom + 0.5; })")
+            check(tv, tag + ' Top players: the value stays inside the block under a two-line last name')
+            check(all(e['h'] >= 44 for e in page.evaluate("[...document.querySelectorAll('[data-child] .tp-row')].filter(e => e.offsetParent).map(e => ({h: e.getBoundingClientRect().height}))")), tag + ' Top players rows at least 44 px tall')
+            for h in ['#team/nba/13/roster', '#player/nba/4278073', '#recruit/girls/2027/ivanna-wilson-manyacka']:
+                page.goto(BASE + h)
+                settle(page)
+                cut = page.evaluate(CLAMPED, '[data-child] .band-name, [data-child] .band-chip span, [data-child] .sq-n')
+                check(not cut, '%s %s: no name cut (%s)' % (tag, h, cut))
+                check(page.evaluate(STATE)['overflow'] <= 0, '%s %s: no sideways scroll' % (tag, h))
+
+            # a college in the Next game card: the school on two lines at most, Men or Women in the grey line, never cut
+            page.goto(BASE + '#team/ncaaw/2579')
+            settle(page)
+            nc = page.evaluate("[...document.querySelectorAll('[data-child] .nc-t')].map(t => [t.querySelector('.nc-n').textContent.trim(), (t.querySelector('.nc-r') || {}).textContent || ''])")
+            check(nc and nc[0][0] == 'South Carolina' and nc[0][1].startswith('Women'), '%s next game: school name, Women in the grey line (%s)' % (tag, nc))
+            check(not page.evaluate(CLAMPED, '[data-child] .nc-n'), tag + ' next game: school names not cut')
+
+            # M9: Follow keeps its 26 px look with a 44 px hit area; a game log row taps across the whole row
+            page.goto(BASE + '#player/nba/3945274/games')
+            settle(page)
+            hit = page.evaluate(HIT, '[data-child] .band-ab .fb')
+            check(hit and hit['h'] < 44 and hit['top'] and hit['bottom'], '%s Follow: 44 px hit area around the pill (%s)' % (tag, hit))
+            href = page.evaluate("document.querySelector('[data-child] .gl tbody tr.is-link .gl-g').getAttribute('href')")
+            page.locator('[data-child] .gl tbody tr.is-link').first.locator('td').last.tap()
+            settle(page)
+            check(page.evaluate('location.hash') == href, '%s a tap on a game log number opens the game (%s, %s)' % (tag, href, page.evaluate('location.hash')))
+
+            # minor 9: the injury line says the body part then the return, no word twice
+            page.goto(BASE + '#team/nba/13')
+            settle(page)
+            lines = page.evaluate("[...document.querySelectorAll('[data-child] .ij')].map(e => e.innerText.replace(/\\s+/g, ' '))")
+            check(lines and not any(re.search(r'\b(\w+),? \1\b', x, re.I) for x in lines) and not any(re.search(r'\bBack (Mon|Tue|Wed|Thu|Fri|Sat|Sun)', x) for x in lines), '%s injury lines (%s)' % (tag, lines))
+            errors_clear(log, tag)
+            ctx.close()
+
+
 def news_watch(browser, motion):
     """News sections, the For you filter sheet, the article reader (full story and the Read on ESPN fallback), the
     Watch pager (swipe to the next clip) and the story viewer (next, previous, close)."""
@@ -1799,6 +1889,8 @@ def main():
             feeds_fixes(b, motion)
 
         stats_round2(b)
+
+        profiles_r2(b)
         bottom_bar(b)
         bar_ownership(b)
         game_page(b)

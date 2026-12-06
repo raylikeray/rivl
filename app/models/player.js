@@ -8,7 +8,7 @@
                 ageText ("27"), bornText, hometown, school: {label ("College" or "Draft" or "Class"), text}, collegeText,
                 draftText, classText, experienceText, countryText, team, teamColor, altColor, leagueLabel, genderLabel,
                 photo, hasPhoto, photoGuessed, status, followed, facts:[{key, label, text}] (the facts grid, fixed order)},
-     injury: null or {statusText, detail, comment, reportedText, severity},
+     injury: null or {statusText, detail, comment, reportedText, returnText ("out until Sat, Dec 12"), line ("Back, out until Sat, Dec 12"), severity},
      injuries: [same] (the list form; one entry today),
      season: {label ("2026-27"), main:[{key, label, text, rankText}] (PTS REB AST, then FG% 3P% FT%),
               averages:[{key, label, long, text}] (every column, in RV order), ranksLabel},
@@ -24,7 +24,7 @@
    }
 
    opts: {now (ms), recruits (rows from RV.recruits() or RV.recruit(), any number of answers) } */
-import { memo, gameRow, teamOf, playerOf, whenOf, basketballDay, statText, heightText, weightText, positionWord, injuryWord, injurySeverity, dateOnly, clean, isNum, href, ordinal } from './util.js';
+import { memo, gameRow, teamOf, playerOf, whenOf, basketballDay, statText, heightText, weightText, positionWord, injuryWord, injurySeverity, injuryLine, untilText, dateOnly, clean, isNum, href, ordinal } from './util.js';
 
 const MAIN = ['pts', 'reb', 'ast', 'fgPct', 'tpPct', 'ftPct'];
 const FACTS = ['height', 'weight', 'age', 'born', 'birthplace', 'country', 'college', 'draft', 'class', 'experience', 'highSchool', 'shoots', 'debut', 'fullName'];
@@ -100,7 +100,7 @@ function playerModel(p, opts) {
 
   const inj = H.injury ? {
     statusText: injuryWord(H.injury.status), detail: clean(H.injury.detail), comment: clean(H.injury.comment),
-    reportedText: H.injury.date ? dateOnly(H.injury.date, ref) : null, returnText: H.injury.returnDate ? 'Out until ' + dateOnly(H.injury.returnDate, ref) : null, severity: injurySeverity(H.injury.status),
+    reportedText: H.injury.date ? dateOnly(H.injury.date, ref) : null, returnText: untilText(H.injury.returnDate, ref), line: injuryLine({ detail: clean(H.injury.detail), status: H.injury.status, returnDate: H.injury.returnDate, ref }), severity: injurySeverity(H.injury.status),
   } : null;
 
   const sa0 = p.seasonAverages || { stats: [] };

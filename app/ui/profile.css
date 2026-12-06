@@ -111,8 +111,50 @@ a.sq:active, a.lr:active, a.ij:active { background: var(--row-hi); }
 .hdr-b .band-ab > .band-id { position: relative; z-index: 1; margin-top: auto; bottom: auto; }
 .hdr-b .band:not(.is-nophoto) .band-ab:has(.band-photo) > .band-id { margin-right: 38%; }
 
-/* long names on a band: two lines, then clip */
-.band-name { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* option C (audit r2 M6): the name sits in the nav row with a small face or logo, as FotMob's collapsed header, and
+   the team chip's logo and name (or the team's record line) sit on one line under it, aligned with the name, so C keeps
+   what A and B show above the fold. A long name wraps to two lines in the row and the row grows. */
+.hdr-c .band-c .nav { height: auto; min-height: var(--nav-h); padding-block: var(--s1); }
+.band-c .nav-title { white-space: normal; overflow: visible; }
+.band-c .nav-title > .av, .band-c .nav-title > .logo { flex: none; width: var(--av-s); height: var(--av-s); }
+.band-cn { min-width: 0; line-height: var(--lh-val); overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.band-c .nav-title > .band-cn { text-overflow: clip; }
+.band-cl { display: flex; align-items: center; gap: var(--s-6); min-width: 0; padding: var(--s0) var(--pad) var(--s3) calc(var(--s1) + var(--tap) + var(--av-s) + var(--s2));
+  font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--white-3); }
+[data-theme="dark"] .band-cl { color: var(--ink2); }
+.band-cl > .logo { flex: none; }
+.band-cl > span:last-child { min-width: 0; }
+
+/* team option B (audit r2 minor 15): the logo stands large and whole at the right of the band, the team's counterpart
+   of option B's player photo; the small logo beside the name is not repeated. No faint cropped watermark. */
+.hdr-b .band-big { right: var(--pad); bottom: var(--s4); opacity: 1; }
+.hdr-b .band-big .logo--big { width: var(--band-b-logo); height: var(--band-b-logo); }
+.hdr-b .band:has(.band-big) .band-ab > .band-id { margin-right: calc(var(--band-b-logo) + var(--pad)); }
+.hdr-b .band:has(.band-big) .band-id > .logo { display: none; }
+
+/* tap targets (audit r2 M9): the band's Follow pill keeps FotMob's 26 px look with a 44 px hit area; every game log
+   and career row is tappable across the whole row (screens wire the tap; the link in the first cell stays for
+   keyboards and screen readers) */
+.band .fb--band { position: relative; }
+.band .fb--band::before { content: ""; position: absolute; inset: calc((var(--follow-h) - var(--tap)) / 2) calc(-1 * var(--s1)); }
+.gl tr.is-link { cursor: pointer; }
+.gl tr.is-link:active > * { background: var(--row-hi); }
+
+/* names on profile pages (audit r2 M1): a name wraps to two lines before it is cut, as FotMob's. The Top players card
+   grows with a two-line last name instead of pushing the value out of its block; its rows wrap and stay 44 px tall. */
+.nc-n { overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: var(--full); }
+.pf .tp-b { height: auto; min-height: var(--top-block); }
+.pf .tp-last { overflow-wrap: break-word; }
+.pf .tp-v { padding-top: var(--s1); }
+.pf .tp-row { height: auto; min-height: var(--tap); padding-block: var(--s1); }
+.pf .tp-row-n { white-space: normal; overflow-wrap: break-word; line-height: var(--lh-tab); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sq-n, .ij-nm, .gl-o { overflow-wrap: break-word; }
+.band-chip { height: auto; min-height: var(--chip-h); padding-block: var(--s-half); white-space: normal; }
+.band-chip > .logo { flex: none; }
+.band-chip span { line-height: var(--lh-body); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: break-word; }
+
+/* long names on a band: two lines, then clip; a name breaks at its hyphen or space, never inside a word that fits */
+.band-name { overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .band-chip span { overflow: hidden; text-overflow: ellipsis; }
 .band-chip { max-width: var(--full); }
 .band-sub { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
