@@ -161,13 +161,13 @@ export function dayRow({ live = null, prev, day, next, onPick, onCalendar }) {
     field reading "Search RIVL" (a link to #search, which the app opens as the search sheet) and Settings to its right.
     The page title is for screen readers only. A tab row on the band follows it in the page (bandTabs). */
 export function topBand({ title }) {
-  return html`<header class="tb"><h1 class="vh">${title}</h1><div class="tb-row">
-    <a class="tb-sf" href="#search" aria-label="Search RIVL">${glyph('search', { cls: 'gly tb-mag' })}<span class="tb-ph" aria-hidden="true">Search RIVL</span></a>
+  return html`<header class="topb"><h1 class="vh">${title}</h1><div class="topb-row">
+    <a class="topb-sf" href="#search" aria-label="Search RIVL">${glyph('search', { cls: 'gly topb-mag' })}<span class="topb-ph" aria-hidden="true">Search RIVL</span></a>
     ${iconButton({ icon: 'gear', label: 'Settings', href: '#settings' })}</div></header>`;
 }
 
 /** bandTabs(tabs, selected, opts): a tab row on the band colour, white text and a white underline (Sofascore's
     Events / Teams row). It sticks under the top of the screen while the page scrolls. */
 export function bandTabs(tabs, selected, opts = {}) {
-  return html`<div class="tb-tabs">${tabRow(tabs, selected, Object.assign({}, opts, { onBand: true }))}</div>`;
+  return html`<div class="topb-tabs">${tabRow(tabs, selected, Object.assign({}, opts, { onBand: true }))}</div>`;
 }

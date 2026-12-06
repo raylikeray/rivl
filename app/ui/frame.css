@@ -5,71 +5,74 @@
       page scrolls down (core/barshrink.js sets html[data-bar="s"]) and comes back on the way up. */
 
 /* ---------- 1. top band ---------- */
-.tb { background: var(--tb-bg); color: var(--tb-ink); padding-top: env(safe-area-inset-top); }
-.tb-row { display: flex; align-items: center; gap: var(--s1); height: var(--tb-row); padding: var(--s0) var(--s1) var(--s0) var(--s3); }
-.tb-sf { flex: 1; min-width: var(--s0); display: flex; align-items: center; gap: var(--s2); height: var(--tb-field-h); padding: var(--s0) var(--tb-field-pad);
+.topb { background: var(--tb-bg); color: var(--tb-ink); padding-top: env(safe-area-inset-top); }
+.topb-row { display: flex; align-items: center; gap: var(--s1); height: var(--tb-row); padding: var(--s0) var(--s1) var(--s0) var(--s3); }
+.topb-sf { flex: 1; min-width: var(--s0); display: flex; align-items: center; gap: var(--s2); height: var(--tb-field-h); padding: var(--s0) var(--tb-field-pad);
   border-radius: var(--r-round); background: var(--tb-field); color: var(--tb-field-ink); position: relative; }
-.tb-sf::after { content: ""; position: absolute; left: var(--s0); right: var(--s0); top: calc((var(--tb-field-h) - var(--tap)) / 2); bottom: calc((var(--tb-field-h) - var(--tap)) / 2); }
-.tb-sf:active { opacity: var(--press); }
-.tb-mag { flex: none; width: var(--tb-mag-s); height: var(--tb-mag-s); color: var(--tb-mag); }
-.tb-ph { min-width: var(--s0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-tb); line-height: var(--lh-body); }
-.tb .ib { color: var(--tb-ink); }
-.tb .ib .gly { width: var(--ico-top); height: var(--ico-top); }
+.topb-sf::after { content: ""; position: absolute; left: var(--s0); right: var(--s0); top: calc((var(--tb-field-h) - var(--tap)) / 2); bottom: calc((var(--tb-field-h) - var(--tap)) / 2); }
+.topb-sf:active { opacity: var(--press); }
+.topb-mag { flex: none; width: var(--tb-mag-s); height: var(--tb-mag-s); color: var(--tb-mag); }
+.topb-ph { min-width: var(--s0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-tb); line-height: var(--lh-body); }
+.topb .ib { color: var(--tb-ink); }
+.topb .ib .gly { width: var(--ico-top); height: var(--ico-top); }
 
 /* Games: the band and the day row stay at the top together (the band carries the safe area, so no gap above it) */
 .games-top { padding-top: var(--s0); }
 
 /* a tab row on the band colour (Stats, Following): white labels, a white underline; it sticks while the page scrolls */
-.tb-tabs { background: var(--tb-bg); }
-.tb-tabs .tabs, .tb-tabs .tabs--band { justify-content: space-between; gap: var(--s3); height: var(--tb-tabs-h); background: var(--tb-bg); box-shadow: none; }
-.tb-tabs .tabs--band .tab { color: var(--tb-ink-off); font-weight: var(--w-semi); }
-.tb-tabs .tabs--band .tab[aria-selected="true"] { color: var(--tb-ink); font-weight: var(--w-bold); }
-.tb-tabs .tabs--band .tab[aria-selected="true"]::after { background: var(--tb-ink); }
-.pg--stats > .tb-tabs { position: sticky; top: var(--s0); z-index: var(--z-sticky); }
-.fw-bar .tb-tabs { box-shadow: none; }
+.topb-tabs { background: var(--tb-bg); }
+.topb-tabs .tabs, .topb-tabs .tabs--band { justify-content: space-between; gap: var(--s3); height: var(--tb-tabs-h); background: var(--tb-bg); box-shadow: none; }
+.topb-tabs .tabs--band .tab { color: var(--tb-ink-off); font-weight: var(--w-semi); }
+.topb-tabs .tabs--band .tab[aria-selected="true"] { color: var(--tb-ink); font-weight: var(--w-bold); }
+.topb-tabs .tabs--band .tab[aria-selected="true"]::after { background: var(--tb-ink); }
+.pg--stats > .topb-tabs { position: sticky; top: var(--s0); z-index: var(--z-sticky); }
+.fw-bar .topb-tabs { box-shadow: none; }
 
 /* News sections drawn inside Stats and Following: on the page's own ground, no page height of their own */
 .nw.nw--in { min-height: var(--s0); background: none; }
 .pg--stats .nw--in .nw-body { padding-top: var(--s0); }
 
 /* Watch: the band over the clips, the pager under it */
-.wp-wrap > .tb { position: absolute; z-index: var(--z-sticky); inset: var(--s0) var(--s0) auto; }
+.wp-wrap > .topb { position: absolute; z-index: var(--z-sticky); inset: var(--s0) var(--s0) auto; }
 .wp-wrap > .wp { position: absolute; inset: calc(env(safe-area-inset-top) + var(--tb-row)) var(--s0) var(--s0); height: auto; }
 .wp-wrap > .wt { top: calc(env(safe-area-inset-top) + var(--tb-row)); padding-top: var(--s0); }
 .wp-wrap > .wt .wt-snd { top: var(--s0); }
 
 /* ---------- 2. bottom bar ---------- */
-.tabbar { --fb-w: min(calc(100vw - 2 * var(--fb-in)), var(--fb-max)); --bar-on: var(--fb-on); --bar-off: var(--fb-off); --bar-knock: var(--fb-cap);
-  left: var(--s0); right: var(--s0); bottom: calc(env(safe-area-inset-bottom) + var(--fb-low)); width: var(--fb-w); height: var(--fb-h); margin: var(--s0) auto;
+.tabbar { --bb-w: min(calc(100vw - 2 * var(--bb-in)), var(--bb-max)); --bar-on: var(--bb-on); --bar-off: var(--bb-off); --bar-knock: var(--bb-cap);
+  left: var(--s0); right: var(--s0); bottom: calc(env(safe-area-inset-bottom) + var(--bb-low)); width: var(--bb-w); height: var(--bb-h); margin: var(--s0) auto;
   padding: var(--s0); background: none; box-shadow: none; align-items: stretch; }
-.tabbar::before { content: ""; position: absolute; inset: var(--s0); border-radius: var(--fb-r); background: var(--fb-bg); box-shadow: var(--fb-shadow), inset 0 0 0 var(--hair) var(--fb-line);
+.tabbar::before { content: ""; position: absolute; inset: var(--s0); border-radius: var(--bb-r); background: var(--bb-bg); box-shadow: var(--bb-shadow), inset 0 0 0 var(--hair) var(--bb-line);
   transform-origin: 50% 100%; transition: transform var(--d-fb) var(--ease-out); }
-.tabbar a { position: relative; height: var(--fb-h); gap: var(--fb-gap); color: var(--fb-off); font-weight: var(--w-semi); transition: transform var(--d-fb) var(--ease-out); }
-.tabbar a::before { content: ""; position: absolute; inset: var(--fb-cap-in); border-radius: calc(var(--fb-r) - var(--fb-cap-in)); background: var(--fb-cap); opacity: 0;
+.tabbar a { position: relative; height: var(--bb-h); gap: var(--bb-gap); color: var(--bb-off); font-weight: var(--w-semi); transition: transform var(--d-fb) var(--ease-out); }
+.tabbar a::before { content: ""; position: absolute; inset: var(--bb-cap-in); border-radius: calc(var(--bb-r) - var(--bb-cap-in)); background: var(--bb-cap); opacity: 0;
   transition: transform var(--d-fb) var(--ease-out); }
 .tabbar a[aria-current="page"]::before { opacity: 1; }
 .tabbar a > * { position: relative; }
-.tabbar .gly { width: var(--fb-ico); height: var(--fb-ico); transition: transform var(--d-fb) var(--ease-out); }
+.tabbar .gly { width: var(--bb-ico); height: var(--bb-ico); transition: transform var(--d-fb) var(--ease-out); }
 .tabbar .tab-label { font-size: var(--t-fb); line-height: var(--lh-fb); transition: opacity var(--d-fb) var(--ease-out); }
-.tabbar a[aria-current="page"], .tabbar a[aria-current="page"] .gly { color: var(--fb-on); }
+.tabbar a[aria-current="page"], .tabbar a[aria-current="page"] .gly { color: var(--bb-on); }
 
 /* shrunk: a shorter, narrower pill with the icons alone. The pill shape scales from its bottom edge; each tab slides
    toward the middle by its share of the width lost; the labels fade. Every tab keeps its full 44 px plus hit area. */
-html[data-bar="s"] .tabbar::before { transform: scale(var(--fb-sx), var(--fb-sy)); }
+html[data-bar="s"] .tabbar::before { transform: scale(var(--bb-sx), var(--bb-sy)); }
 html[data-bar="s"] .tabbar .tab-label { opacity: 0; }
-html[data-bar="s"] .tabbar .gly { transform: translateY(var(--fb-ico-dy)); }
-html[data-bar="s"] .tabbar a::before { transform: translateY(calc(var(--fb-h) * (1 - var(--fb-sy)) / 2)) scale(var(--fb-sx), var(--fb-sy)); }
-html[data-bar="s"] .tabbar a:nth-child(1) { transform: translateX(calc(var(--fb-w) * (1 - var(--fb-sx)) * 3 / 8)); }
-html[data-bar="s"] .tabbar a:nth-child(2) { transform: translateX(calc(var(--fb-w) * (1 - var(--fb-sx)) / 8)); }
-html[data-bar="s"] .tabbar a:nth-child(3) { transform: translateX(calc(var(--fb-w) * (var(--fb-sx) - 1) / 8)); }
-html[data-bar="s"] .tabbar a:nth-child(4) { transform: translateX(calc(var(--fb-w) * (var(--fb-sx) - 1) * 3 / 8)); }
+html[data-bar="s"] .tabbar .gly { transform: translateY(var(--bb-ico-dy)); }
+html[data-bar="s"] .tabbar a::before { transform: translateY(calc(var(--bb-h) * (1 - var(--bb-sy)) / 2)) scale(var(--bb-sx), var(--bb-sy)); }
+html[data-bar="s"] .tabbar a:nth-child(1) { transform: translateX(calc(var(--bb-w) * (1 - var(--bb-sx)) * 3 / 8)); }
+html[data-bar="s"] .tabbar a:nth-child(2) { transform: translateX(calc(var(--bb-w) * (1 - var(--bb-sx)) / 8)); }
+html[data-bar="s"] .tabbar a:nth-child(3) { transform: translateX(calc(var(--bb-w) * (var(--bb-sx) - 1) / 8)); }
+html[data-bar="s"] .tabbar a:nth-child(4) { transform: translateX(calc(var(--bb-w) * (var(--bb-sx) - 1) * 3 / 8)); }
 
 /* Watch: the same pill on a dark surface over the clips */
-[data-page="watch"] .tabbar { inset: auto var(--s0) calc(env(safe-area-inset-bottom) + var(--fb-low)); background: none; box-shadow: none; --fb-bg: var(--fb-bg-w); --fb-line: var(--fb-line-w); --fb-cap: var(--fb-cap-w); --fb-on: var(--fb-on-w); --fb-off: var(--fb-off-w);
-  --bar-knock: var(--fb-cap-w); }
-[data-page="watch"] .tabbar a { color: var(--fb-off); }
-[data-page="watch"] .tabbar a[aria-current="page"], [data-page="watch"] .tabbar a[aria-current="page"] .gly { color: var(--fb-on); }
+[data-page="watch"] .tabbar { inset: auto var(--s0) calc(env(safe-area-inset-bottom) + var(--bb-low)); background: none; box-shadow: none; --bb-bg: var(--bb-bg-w); --bb-line: var(--bb-line-w); --bb-cap: var(--bb-cap-w); --bb-on: var(--bb-on-w); --bb-off: var(--bb-off-w);
+  --bar-knock: var(--bb-cap-w); }
+[data-page="watch"] .tabbar a { color: var(--bb-off); }
+[data-page="watch"] .tabbar a[aria-current="page"], [data-page="watch"] .tabbar a[aria-current="page"] .gly { color: var(--bb-on); }
 
 @media (prefers-reduced-motion: reduce) {
   .tabbar::before, .tabbar a, .tabbar a::before, .tabbar .gly, .tabbar .tab-label { transition: none; }
 }
+
+/* Following: the league pills' touch area clears the sticky tab row on the band above them */
+.fw-bar + .fw-pills { padding-top: var(--s2); }

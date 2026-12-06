@@ -176,7 +176,7 @@ export function view(route, app) {
   const pick = (k) => {
     if (k === S.tab) return; S.tab = k; S.edit = null; S.hold = false; S.pill = { show: false, up: true };
     if (k === 'games') S.anchor = true;
-    else { const t = document.querySelector(V + '.tb'); const stick = t ? t.getBoundingClientRect().bottom + scrollY : 0; if (scrollY > stick) window.scrollTo({ top: stick, behavior: 'instant' }); }
+    else { const t = document.querySelector(V + '.topb'); const stick = t ? t.getBoundingClientRect().bottom + scrollY : 0; if (scrollY > stick) window.scrollTo({ top: stick, behavior: 'instant' }); }
     app.update();
   };
   const pills = ui.leaguePills(m.pills, m.league, (k) => { S.league = k; S.anchor = true; app.update(); });

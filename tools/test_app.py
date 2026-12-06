@@ -179,7 +179,7 @@ def deep_links(browser, motion):
                 page.goto('about:blank')
                 page.goto(BASE + h)
                 settle(page)
-                got = page.evaluate("[location.hash, (document.querySelector('#main > section:not([hidden]) .tb-tabs [role=tab][aria-selected=true]') || {}).textContent, history.length]")
+                got = page.evaluate("[location.hash, (document.querySelector('#main > section:not([hidden]) .topb-tabs [role=tab][aria-selected=true]') || {}).textContent, history.length]")
                 check(got[0] == want and (got[1] or '').strip() == sec, '[%s] %s moves to %s, %s picked (%s)' % (motion, h, want, sec, got))
             errors_clear(log, '[%s] old News addresses' % motion)
         ctx.close()
@@ -604,8 +604,8 @@ def news_watch(browser, motion):
     page.goto(BASE + '#stats/news')
     settle(page)
     page.wait_for_selector(S + '.na-hero')
-    check(page.locator(S + '.tb-tabs .tab').all_inner_texts() == ['Leaders', 'Standings', 'Injuries', 'News', 'Recruits'], tag + ' Stats sections: Leaders, Standings, Injuries, News, Recruits')
-    check(page.locator(S + '.tb-tabs .tab[aria-selected=true]').inner_text() == 'News', tag + ' #stats/news opens the News section')
+    check(page.locator(S + '.topb-tabs .tab').all_inner_texts() == ['Leaders', 'Standings', 'Injuries', 'News', 'Recruits'], tag + ' Stats sections: Leaders, Standings, Injuries, News, Recruits')
+    check(page.locator(S + '.topb-tabs .tab[aria-selected=true]').inner_text() == 'News', tag + ' #stats/news opens the News section')
     n_all = page.locator(S + '.na-row').count()
     page.click(S + '.pills .pill >> text=WNBA')
     page.wait_for_timeout(300)
@@ -625,8 +625,8 @@ def news_watch(browser, motion):
     page.goto(BASE + '#following/news')
     settle(page)
     F = '[data-tab=following] '
-    check(page.locator(F + '.tb-tabs .tab').all_inner_texts() == ['Games', 'Teams', 'Players', 'Leagues', 'News'], tag + ' Following tabs end with News')
-    check(page.locator(F + '.tb-tabs .tab[aria-selected=true]').inner_text() == 'News', tag + ' #following/news opens the News tab')
+    check(page.locator(F + '.topb-tabs .tab').all_inner_texts() == ['Games', 'Teams', 'Players', 'Leagues', 'News'], tag + ' Following tabs end with News')
+    check(page.locator(F + '.topb-tabs .tab[aria-selected=true]').inner_text() == 'News', tag + ' #following/news opens the News tab')
     errors_clear(log, tag + ' news')
 
     # the reader from Stats News: full story from the content answer, game card, Categories, Related news
@@ -642,7 +642,7 @@ def news_watch(browser, motion):
     check(page.locator('[data-child] .rel .na-row').count() >= 1, tag + ' Related news')
     page.click('[data-child] .art-nav [aria-label=Back]')
     settle(page)
-    check(state(page)['visible'] == ['stats'] and page.locator(S + '.tb-tabs .tab[aria-selected=true]').inner_text() == 'News', tag + ' Back returns to Stats News')
+    check(state(page)['visible'] == ['stats'] and page.locator(S + '.topb-tabs .tab[aria-selected=true]').inner_text() == 'News', tag + ' Back returns to Stats News')
     page.goto(BASE + '#article/nba/50446131')
     settle(page)
     page.wait_for_selector('[data-child] .art-more')
@@ -774,10 +774,10 @@ def games_screens(browser, motion):
         # round 4 fix: the story circles moved from Games to the top of Following
         check(page.locator('[data-tab=today] .sty').count() == 0, t + ' Games has no story circles (they live on Following)')
         go(page, '#following')
-        page.wait_for_selector('[data-tab=following] .tb')
+        page.wait_for_selector('[data-tab=following] .topb')
         page.wait_for_timeout(300)
         if page.locator('[data-tab=following] button.sty').count():
-            order = page.evaluate("[...document.querySelectorAll('[data-tab=following] .tb h1, [data-tab=following] .fw-circles, [data-tab=following] .fw-st-t')].map(e => e.classList.contains('fw-circles') ? 'circles' : e.textContent.trim()).slice(0, 3)")
+            order = page.evaluate("[...document.querySelectorAll('[data-tab=following] .topb h1, [data-tab=following] .fw-circles, [data-tab=following] .fw-st-t')].map(e => e.classList.contains('fw-circles') ? 'circles' : e.textContent.trim()).slice(0, 3)")
             check(order[:2] == ['Following', 'circles'], t + ' the story circles sit under the band (its title for screen readers), at the top of Games (%s)' % order)
             page.click('[data-tab=following] button.sty >> nth=0')
             page.wait_for_timeout(400)
@@ -1708,9 +1708,9 @@ def contrast(browser):
               const bar = document.getElementById('tabbar'); const pill = getComputedStyle(bar, '::before').backgroundColor; const out = [];
               for (const a of bar.querySelectorAll('a')) { const on = a.getAttribute('aria-current') === 'page'; const bg = on ? getComputedStyle(a, '::before').backgroundColor : pill;
                 out.push(['bar ' + a.dataset.tab, R(getComputedStyle(a.querySelector('.tab-label')).color, bg)]); }
-              const sec = document.querySelector('#main > section:not([hidden])'); const tb = sec.querySelector('.tb'); const band = getComputedStyle(tb).backgroundColor;
-              out.push(['Search RIVL', R(getComputedStyle(tb.querySelector('.tb-ph')).color, getComputedStyle(tb.querySelector('.tb-sf')).backgroundColor)]);
-              for (const t of sec.querySelectorAll('.tb-tabs .tab')) out.push(['band tab ' + t.textContent.trim(), R(getComputedStyle(t).color, band)]);
+              const sec = document.querySelector('#main > section:not([hidden])'); const tb = sec.querySelector('.topb'); const band = getComputedStyle(tb).backgroundColor;
+              out.push(['Search RIVL', R(getComputedStyle(tb.querySelector('.topb-ph')).color, getComputedStyle(tb.querySelector('.topb-sf')).backgroundColor)]);
+              for (const t of sec.querySelectorAll('.topb-tabs .tab')) out.push(['band tab ' + t.textContent.trim(), R(getComputedStyle(t).color, band)]);
               return out; })()""")
             low = [p for p in pairs if p[1] < 4.5]
             check(not low, '%s %s: the bar and the band read at 4.5:1 or more %s' % (tag, h, low or pairs[:3]))
@@ -1734,12 +1734,12 @@ def safe_area(browser):
         return
     page.goto(BASE + '#today')
     settle(page)
-    for h in ['#today', '#stats', '#stats/news', '#following', '#following/news', '#watch', '#search', '#settings', '#game/nba/401909952', '#team/nba/13', '#player/nba/3945274', '#article/nba/12345', '#unr']:
+    for h in ['#today', '#stats', '#stats/news', '#search', '#settings', '#game/nba/401909952', '#team/nba/13', '#player/nba/3945274', '#article/nba/12345', '#unr', '#following', '#following/news', '#watch']:
         go(page, h)
         if h.startswith('#following'):
             page.evaluate('scrollTo(0, 0)'); page.wait_for_timeout(150)   # Following opens at today; its band is at the top of the page
         top = page.evaluate("""(() => { const sec = [...document.querySelectorAll('#main > section')].find(s => !s.hidden); let top = 1e9, who = '';
-          for (const e of sec.querySelectorAll('a, button, h1:not(.vh), .tb-sf, .tab')) { const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
+          for (const e of sec.querySelectorAll('a, button, h1:not(.vh), .topb-sf, .tab')) { const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
             const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || +cs.opacity === 0) continue; if (r.top < top) { top = r.top; who = String(e.className || e.tagName); } }
           return [Math.round(top), who.slice(0, 30)]; })()""")
         check(top[0] >= 59, '%s %s: the top bar clears the status bar (%s)' % (tag, h, top))
@@ -1857,7 +1857,7 @@ def tap_targets(browser):
           const hit = (x, y) => { const e = document.elementFromPoint(x, y); return !!e && (e === el || el.contains(e)); }; let u = 0, d = 0, l = 0, rr = 0;
           while (u < 40 && hit(cx, cy - u - 1)) u++; while (d < 40 && hit(cx, cy + d + 1)) d++; while (l < 60 && hit(cx - l - 1, cy)) l++; while (rr < 60 && hit(cx + rr + 1, cy)) rr++;
           return [(el.getAttribute('aria-label') || el.textContent).trim().slice(0, 12), u + d + 1, l + rr + 1]; }))"""
-        for sel in ['main > section:not([hidden]) .tb .tb-sf', 'main > section:not([hidden]) .tb .ib', '#tabbar a']:
+        for sel in ['main > section:not([hidden]) .topb .topb-sf', 'main > section:not([hidden]) .topb .ib', '#tabbar a']:
             got = page.evaluate('%s(%r)' % (BOX, sel))
             check(got and all(hh >= 43.5 and ww >= 43.5 for _, hh, ww in got), '%s %s: 44 by 44 px or more %s' % (tag, sel, got))
         page.wait_for_timeout(500); page.evaluate("scrollTo(0, 50)"); page.wait_for_timeout(60); page.evaluate("scrollTo(0, 400)"); page.wait_for_timeout(400)
@@ -2608,19 +2608,19 @@ def r4_following(browser):
             s = state(page)
             check(s['page'] == 'following' and s['overflow'] <= 0, '%s opens with no sideways overflow: %r' % (tag, s))
             check(page.locator(TAB).all_inner_texts() == ['Games', 'Teams', 'Players', 'Leagues', 'News'], '%s tabs Games, Teams, Players, Leagues, News (%s)' % (tag, page.locator(TAB).all_inner_texts()))
-            check(page.locator(V + '.tb h1').inner_text() == 'Following', tag + ' title (for screen readers, round 5 K)')
+            check(page.locator(V + '.topb h1').inner_text() == 'Following', tag + ' title (for screen readers, round 5 K)')
             top = page.evaluate("""(() => { const q = (s) => [...document.querySelectorAll('main > section:not([hidden]) ' + s)];
-              return { n: q('.fw-circles .sty').length, icons: q('.tb .tb-sf, .tb .ib').map(e => e.getAttribute('aria-label')),
-                gear: (q('.tb .ib[aria-label=Settings] path')[0] || { getAttribute() {} }).getAttribute('d') }; })()""")
+              return { n: q('.fw-circles .sty').length, icons: q('.topb .topb-sf, .topb .ib').map(e => e.getAttribute('aria-label')),
+                gear: (q('.topb .ib[aria-label=Settings] path')[0] || { getAttribute() {} }).getAttribute('d') }; })()""")
             check(top['n'] >= 1, '%s story circles at the top of Games (%d)' % (tag, top['n']))
             check(top['icons'] == ['Search RIVL', 'Settings'], '%s the band: the search field then Settings (round 5 K) (%s)' % (tag, top['icons']))
             if w == 390 and theme == 'dark':
                 page.evaluate("location.hash = '#today'"); settle(page)
-                cog = page.evaluate("document.querySelector('[data-tab=today] .tb .ib[aria-label=Settings] path').getAttribute('d')")
+                cog = page.evaluate("document.querySelector('[data-tab=today] .topb .ib[aria-label=Settings] path').getAttribute('d')")
                 check(cog and cog == top['gear'], tag + ' one settings gear: Following draws the Games bar glyph')
                 for h2 in ['#stats', '#stats/news', '#watch']:
                     page.evaluate("location.hash = %r" % h2); settle(page)
-                    check(page.locator(V + '.tb [aria-label="Search RIVL"]').count() >= 1, '%s %s has the search field' % (tag, h2))
+                    check(page.locator(V + '.topb [aria-label="Search RIVL"]').count() >= 1, '%s %s has the search field' % (tag, h2))
                     pl = page.evaluate("(() => { const r = document.querySelector('main > section:not([hidden]) .pills--lg'); return r ? { t: [...r.children].map(c => c.textContent.trim()), n: r.querySelectorAll('.lp-n').length, fit: r.scrollWidth <= r.clientWidth + 1 } : null; })()")
                     check(pl and pl['t'] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'] and pl['n'] == 0, '%s %s uses the Games pill row, short labels, no Unrivaled pill (round 5), no counts: %r' % (tag, h2, pl))
                 page.evaluate("location.hash = '#following'"); settle(page)
@@ -2848,7 +2848,7 @@ def r4_shell_games(browser):
         check(all(t[2] >= 44 for t in tabs), tag + ' tabs are 44 px tall or more')
         # 3. top band (round 5 K, Sofascore): the band colour, a rounded "Search RIVL" field, Settings to its right; no
         #    wordmark, no calendar icon (the day pill's label opens the calendar)
-        top = page.evaluate("""(() => { const tb = document.querySelector('[data-tab=today] .tb'); const sf = tb.querySelector('a.tb-sf[href="#search"]'), set = tb.querySelector('a[href="#settings"]');
+        top = page.evaluate("""(() => { const tb = document.querySelector('[data-tab=today] .topb'); const sf = tb.querySelector('a.topb-sf[href="#search"]'), set = tb.querySelector('a[href="#settings"]');
           const live = document.querySelector('[data-tab=today] .dr5 .livep'); const sz = (el) => { const r = el.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; };
           const hit = (el) => { const r = el.getBoundingClientRect(); const a = getComputedStyle(el, '::after'); return a.content !== 'none' ? Math.max(r.height, parseFloat(a.height) || 0) : r.height; };
           return { order: [Math.round(sf.getBoundingClientRect().left), Math.round(set.getBoundingClientRect().left)], text: sf.textContent.trim(), mag: !!sf.querySelector('svg'),
@@ -2954,7 +2954,7 @@ def r4_shell_games(browser):
             page.click('.cal-d.is-today'); page.wait_for_timeout(400)
             check(page.evaluate("document.querySelector('[data-tab=today] .dsw-l').textContent.trim()") == 'Today', tag + ' picking today in it comes back to Today')
         # 2. search sheet
-        page.click('[data-tab=today] .tb-sf'); page.wait_for_timeout(450)
+        page.click('[data-tab=today] .topb-sf'); page.wait_for_timeout(450)
         ss = page.evaluate("""(() => { const s = document.querySelector('.ss .ss-sheet'); if (!s) return null; const r = s.getBoundingClientRect();
           const chips = [...s.querySelectorAll('.ss-chip')].map(c => { const b = c.getBoundingClientRect(); return [c.textContent, Math.round(b.left - r.left), Math.round(r.right - b.right), c.scrollWidth <= c.clientWidth + 1, parseFloat(getComputedStyle(c, '::after').height)]; });
           return { hash: location.hash, page: document.documentElement.dataset.page, chips, back: !!s.querySelector('.ss-back'), focus: document.activeElement && document.activeElement.className, left: Math.round(r.left), right: Math.round(innerWidth - r.right), top: Math.round(r.top),
@@ -2979,7 +2979,7 @@ def r4_shell_games(browser):
             page.click('.ss-chip[data-chip="all"]'); page.wait_for_timeout(150)
             page.go_back(); page.wait_for_timeout(450)
             check(page.evaluate("!document.querySelector('.ss')") and state(page)['page'] == 'today', tag + ' Back closes the sheet and stays on Games')
-            page.click('[data-tab=today] .tb-sf'); page.wait_for_timeout(350)
+            page.click('[data-tab=today] .topb-sf'); page.wait_for_timeout(350)
             check(page.evaluate("document.querySelector('.ss-in').value") == '', tag + ' it opens with an empty field')
             page.fill('.ss-in', 'lakers'); page.wait_for_timeout(1300)
             page.click('.ss .sg[data-group="teams"] a[href^="#team/"]'); settle(page); page.wait_for_timeout(300)
@@ -2987,7 +2987,7 @@ def r4_shell_games(browser):
             check(st['page'] == 'team' and page.evaluate("!document.querySelector('.ss')") and st['current'] == ['today'], tag + ' a result opens its page and the sheet closes (%s)' % st['hash'])
             page.go_back(); settle(page); page.wait_for_timeout(300)
             check(state(page)['page'] == 'today', tag + ' Back from the result returns to Games')
-            page.click('[data-tab=today] .tb-sf'); page.wait_for_timeout(350)
+            page.click('[data-tab=today] .topb-sf'); page.wait_for_timeout(350)
             check(page.evaluate("[...document.querySelectorAll('.ss .ss-rec .lr-title')].map(h => h.textContent.trim())") == ['lakers'] and page.evaluate("!!document.querySelector('.ss .ss-clear')"), tag + ' the search that led to a result is under Recent, with Clear')
             page.keyboard.press('Escape'); page.wait_for_timeout(350)
             check(page.evaluate("!document.querySelector('.ss')"), tag + ' Escape closes the sheet')
@@ -2996,10 +2996,10 @@ def r4_shell_games(browser):
             page.click('#tabbar a[data-tab=%s]' % tab); settle(page); page.wait_for_timeout(300)
             st = state(page)
             check(st['current'] == [tab] and st['visible'] == [tab], tag + ' the %s tab opens its root' % tab)
-            has = page.evaluate("(() => { const f = document.querySelector('[data-tab=%s] .tb .tb-sf[href=\"#search\"]'); return !!f && f.textContent.trim() === 'Search RIVL' && !!f.parentElement.querySelector('a[href=\"#settings\"]'); })()" % tab)
+            has = page.evaluate("(() => { const f = document.querySelector('[data-tab=%s] .topb .topb-sf[href=\"#search\"]'); return !!f && f.textContent.trim() === 'Search RIVL' && !!f.parentElement.querySelector('a[href=\"#settings\"]'); })()" % tab)
             if True:
                 if check(has, tag + ' %s has the band: Search RIVL and Settings' % tab):
-                    page.click('[data-tab=%s] .tb-sf' % tab); page.wait_for_timeout(350)
+                    page.click('[data-tab=%s] .topb-sf' % tab); page.wait_for_timeout(350)
                     check(page.evaluate("!!document.querySelector('.ss .ss-sheet')") and state(page)['page'] == tab, tag + ' the magnifier on %s opens the sheet over it' % tab)
                     page.keyboard.press('Escape'); page.wait_for_timeout(350)
         page.goto(BASE + '#search'); page.reload(); settle(page); page.wait_for_timeout(300)
@@ -3576,8 +3576,8 @@ def r5_games(browser):
             bar: { a: h(a), ico: Math.round(a.querySelector('.gly').getBoundingClientRect().width), label: px(a.querySelector('.tab-label'), 'fontSize'), pad: Math.round(innerHeight - bar.getBoundingClientRect().bottom),
               on: getComputedStyle(bar.querySelector('[aria-current=page]')).color, onFill: getComputedStyle(bar.querySelector('[aria-current=page] circle')).fill, off: getComputedStyle(bar.querySelector('a:not([aria-current])')).color,
               offFill: getComputedStyle(bar.querySelector('a:not([aria-current]) rect')).fill, bodyPad: px(document.body, 'paddingBottom'), total: h(bar) },
-            top: { gb: h(root.querySelector('.tb-row')), field: [h(root.querySelector('.tb-sf')), px(root.querySelector('.tb-ph'), 'fontSize')], live: [h(root.querySelector('.livep')), px(root.querySelector('.livep'), 'fontSize')],
-              ico: Math.round(root.querySelector('.tb .ib .gly').getBoundingClientRect().width), day: [h(root.querySelector('.dsw')), px(root.querySelector('.dsw-l'), 'fontSize')], right: Math.round(root.querySelector('.tb .ib:last-child').getBoundingClientRect().right) } }; })()""")
+            top: { gb: h(root.querySelector('.topb-row')), field: [h(root.querySelector('.topb-sf')), px(root.querySelector('.topb-ph'), 'fontSize')], live: [h(root.querySelector('.livep')), px(root.querySelector('.livep'), 'fontSize')],
+              ico: Math.round(root.querySelector('.topb .ib .gly').getBoundingClientRect().width), day: [h(root.querySelector('.dsw')), px(root.querySelector('.dsw-l'), 'fontSize')], right: Math.round(root.querySelector('.topb .ib:last-child').getBoundingClientRect().right) } }; })()""")
         big = w >= 375
         check(m['first'] == 'Following' and len(m['folRows']) >= 1, tag + ' the Following card is the first thing (%s, %d games)' % (m['first'], len(m['folRows'])))
         lives = [l for _, l in m['folRows']]
@@ -3616,10 +3616,10 @@ def r5_games(browser):
         # Injuries: no college pills; a college pill picked elsewhere falls back to All there
         # (round 5 K: Injuries is a Stats section now)
         go(page, '#stats/ncaam'); page.wait_for_timeout(300)
-        page.click('[data-tab=stats] .tb-tabs .tab >> text=Injuries'); page.wait_for_timeout(300)
+        page.click('[data-tab=stats] .topb-tabs .tab >> text=Injuries'); page.wait_for_timeout(300)
         inj = page.evaluate("(() => { const r = document.querySelector('[data-tab=stats] .pills--lg'); return [[...r.querySelectorAll('.pill')].map(p => p.textContent.trim()), r.querySelector('[aria-selected=true]').textContent.trim()]; })()")
         check(inj == [['All', 'NBA', 'WNBA'], 'All'], tag + ' Injuries pills are All, NBA, WNBA and a college pick falls back to All %s' % inj)
-        page.click('[data-tab=stats] .tb-tabs .tab >> text=Leaders'); page.wait_for_timeout(200)
+        page.click('[data-tab=stats] .topb-tabs .tab >> text=Leaders'); page.wait_for_timeout(200)
         # an empty day: the next day with games, as a button that goes there
         go(page, '#today'); page.wait_for_timeout(300)
         page.click('[data-tab=today] .dsw-a >> nth=0'); page.wait_for_timeout(900)
