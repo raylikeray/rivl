@@ -350,6 +350,17 @@
     --t-gscore: clamp(2.5rem, 11.4vw, 3.25rem); --lh-gscore: 3.5rem; --t-gdash: 1.125rem;   /* 41 (360 wide) to 52 score: a 148 - 146 still clears both logos */
     --t-gname: 1.0625rem; --lh-gname: 1.375rem;   /* 17 / 22 team name */
     --t-gtab: 0.9375rem;                      /* 15 game tabs */
+    /* round 5, stream L: Sofascore's game header (muted team colours on a dark base, the collapse into the bar) */
+    --gh-mute: #24262C;                       /* the muted dark base each team colour is mixed into */
+    --gh-over: rgb(0 0 0 / .22);              /* the gentle dark veil over the whole band */
+    --gh-star: #FFC53D;                       /* a followed team's star */
+    --gh-live-ink: #FF6A60;                   /* the live clock on the band: 4.5:1 or more on the darkest band */
+    --gh-lo-ink: rgb(255 255 255 / .6);       /* the losing score */
+    --gh-ico: 24px; --gh-mini-logo: 28px;
+    --t-gmini: 1rem; --lh-gmini: 1.25rem;     /* 16 / 20 small score in the bar */
+    --gh-band: 46%; --gh-band-bright: 26%;    /* how much team colour goes into the muted base (a light colour less) */
+    --gh-logo: clamp(50px, 15.4vw, 64px);     /* the logos between the stars: 55 at 360, 60 at 390, 63 at 412 */
+    --t-gscore: clamp(1.875rem, 8.4vw, 2.25rem); --lh-gscore: 2.75rem;   /* 30 (360 wide) to 36 score: a 148 - 146 still clears both logos */
     --pn-w5: 98px; --pn-w5-in: 128px; --pn-w5-pg: 160px; --pn-sv: 24px; --pn-pos: rgb(0 0 0 / .42);   /* court player: width, one stat column, the position tag */
     --av-court: clamp(52px, 15.4vw, 62px); --av-bench: 48px; --av-out: 44px;   /* lineup photos: court, bench, out */
   }

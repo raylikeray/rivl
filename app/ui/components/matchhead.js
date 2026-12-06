@@ -1,27 +1,30 @@
-// The game header (round 4, approved mockup 7): both teams' colours behind the score, blended through a dark seam so two
-// colours never touch; a clock pill above the score (red while live, grey when final, quiet before tip); scoring by
-// period under it; the tab row in the same band. The band is dark in both themes and every word on it is white:
-//   - a team colour is mixed into the dark base (color.js already holds white ink at 4.5:1 on its fill; a light identity
-//     colour such as yellow, which takes black ink elsewhere, is mixed deeper: class is-bright)
+// The game header (round 5, stream L: Sofascore's match header). One dark band in both themes: the away team's colour on
+// the left blends into the home team's on the right, both muted and darkened, under a gentle dark veil so white always
+// reads. The band is painted by three pieces with the same sideways-only paint (a pinned backing behind the bar and the
+// tab row, the header, the tab row), so nothing can show a line where they meet (round 5 stream D's seam fix):
+//   - a team colour is mixed into a muted dark base (a light identity colour such as yellow is mixed less: is-bright)
 //   - two teams whose colours are too close (color.js gameColors, the pair rule): the away side takes its alternate, or
 //     goes neutral grey when it has none (classes is-alt-l / is-alt-d, per theme)
-//   - before tip the colours are turned down (gh--pre), so a game that has not started stays calm
-// The top bar, the header and the tab row are three pieces (the bar and the tabs stay pinned while the page scrolls); each
-// draws the same sideways blend, so they read as one band. Round 5: the header adds a soft pool of each team's colour
-// behind its logo and a darker centre behind the score; both fade to nothing at the header's edges, so the pieces match
-// where they meet. Logos sit at the outer edges with the name under each, the score between them.
+//   - before tip the colours are turned down (gh--pre)
+// Layout (Sofascore): back arrow left, bell and star right; a rounded date pill; a row with a follow star at each outer
+// edge, each team's logo with its short name and record under it (home prefixed "@ "), the big score centred (the
+// loser's grey) with the status word under it. The top bar is see-through over the pinned backing: as the page scrolls
+// (screens/game.js drives it from the scroll position) the logos and the score shrink and rise into the bar, everything
+// else fades, and the small copy in the bar takes over where they land; the tab row pins under the bar.
 import { html, nothing } from '../../core/html.js';
 import { gameColors, teamColors, sideStyle } from '../../ui/color.js';
 import { logo, shortName, timeParts } from './util.js';
 import { navBar, tabRow } from './chrome.js';
+import { glyph } from './glyphs.js';
+import { lineIcon } from './following.js';
 import { hides } from '../../core/spoiler.js';
+import { hasTeam, toggleTeam } from '../../core/follows.js';
 import { showScore } from './games.js';
 
 const bright = (t) => { const c = teamColors(t); return !!(c && c.light.inkName === 'black'); };
 
-/** The blend layer for one piece of the band: one opaque paint. The outer element carries the away team's colours, the
-    inner one the home team's, and the inner one draws both (game.css). One paint, not a stack of see-through layers:
-    stacked layers that end on a part pixel (pixel density 2.625) each cover it in part and leave a dark line. */
+/** The paint for one piece of the band: one opaque paint. The outer element carries the away team's colours, the inner
+    one the home team's, and the inner one draws both (game.css). */
 export function blend(away, home) {
   const c = gameColors(home, away);
   const a = 'gh-bg gh-c--a' + (away ? ' tc' : ' is-none') + (bright(away) ? ' is-bright' : '') + (c.note.light !== 'own' ? ' is-alt-l' : '') + (c.note.dark !== 'own' ? ' is-alt-d' : '');
@@ -29,70 +32,95 @@ export function blend(away, home) {
   return html`<span class=${a} style=${sideStyle(c, 'away')} aria-hidden="true"><i class=${b} style=${sideStyle(c, 'home')}></i></span>`;
 }
 
+const FOLLOW_LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw'];
+const canFollow = (g, t) => !!(t && !t.tbd && t.id && FOLLOW_LEAGUES.includes(g.league));
+
+/* the follow star at a row's outer edge (filled when followed); a quiet spacer when the team cannot be followed */
+function teamStar(g, t) {
+  if (!canFollow(g, t)) return html`<span class="mh-star mh-star--none" aria-hidden="true"></span>`;
+  const on = hasTeam(g.league, t.id);
+  return html`<button type="button" class=${'mh-star mh-fade' + (on ? ' is-on' : '')} aria-pressed=${on ? 'true' : 'false'} aria-label=${(on ? 'Unfollow ' : 'Follow ') + (t.name || shortName(t))}
+    @click=${(e) => { e.preventDefault(); e.stopPropagation(); toggleTeam(g.league, t.id); }}>${on ? glyph('star', { cls: 'gly' }) : lineIcon('star', 'gly')}</button>`;
+}
+
+/* the star in the top bar follows both teams (on when both are followed) */
+function gameStar(g, A, H) {
+  const ts = [A, H].filter((t) => canFollow(g, t));
+  if (!ts.length) return nothing;
+  const on = ts.every((t) => hasTeam(g.league, t.id));
+  return html`<button type="button" class=${'ib mh-gstar' + (on ? ' is-on' : '')} aria-pressed=${on ? 'true' : 'false'} aria-label=${on ? 'Unfollow both teams' : 'Follow both teams'}
+    @click=${() => ts.forEach((t) => { if (hasTeam(g.league, t.id) === on) toggleTeam(g.league, t.id); })}>${on ? glyph('star', { cls: 'gly' }) : lineIcon('star', 'gly')}</button>`;
+}
+
 function side(t, role, g, teamHref, hid) {
   const real = t && !t.tbd;
   const rec = real && !hid ? t.record : null;
-  const where = real && !t.gender && !g.neutral ? (role === 'away' ? 'Away' : 'Home') : null;
+  const sub = real ? [t.gender, rec].filter(Boolean).join(', ') : '';
+  const at = role === 'home' && real && !g.neutral ? '@ ' : '';
   return html`<a class=${'mh-team mh-team--' + role} href=${real && t.id ? (teamHref ? teamHref(t) : `#team/${g.league}/${t.id}`) : null}>
-    <span class="gh-lg">${logo(real ? t : null, 'head', { onTeam: true, darkBand: true })}</span>
-    <span class="mh-name">${shortName(t)}</span>
-    ${real && (t.gender || rec || where) ? html`<span class="mh-sub">${t.gender || rec ? html`<span class="mh-rec">${[t.gender, rec].filter(Boolean).join(', ')}</span>` : nothing}${where
-      ? html`<span class="mh-ha">${rec ? ' · ' : ''}${where}</span>` : nothing}</span>` : nothing}</a>`;
+    <span class="gh-lg mh-morph">${logo(real ? t : null, 'head', { onTeam: true, darkBand: true })}</span>
+    <span class="mh-name mh-fade">${at}${shortName(t)}</span>
+    ${sub ? html`<span class="mh-sub mh-fade"><span class="mh-rec">${sub}</span></span>` : nothing}</a>`;
 }
 
-/* scoring by period, in the band; the period being played is lit */
-function periodTable(p, cur) {
-  const lab = (l) => String(l).replace(/^Q(\d)$/, '$1').replace(/^(\d)H$/, '$1');
-  const row = (s) => html`<tr><th scope="row" class="ls-t">${s.team.abbr || s.team.short}</th>${s.cells.map((v, i) => html`<td class=${cur === i + 1 ? 'is-cur' : null}>${v == null ? '' : v}</td>`)}<td class="ls-tot">${s.total == null ? '' : s.total}</td></tr>`;
-  return html`<div class="ls mh-ls"><table aria-label="Scoring by period">
-    <thead><tr><th scope="col" class="ls-t"><span class="vh">Team</span></th>${p.labels.map((l, i) => html`<th scope="col" class=${cur === i + 1 ? 'is-cur' : null}>${lab(l)}</th>`)}</tr></thead>
-    <tbody>${row(p.away)}${row(p.home)}</tbody></table></div>`;
+/* "12/04/2026 • 6:00 PM" from the game's start (its own calendar day, the time as the app shows it) */
+export function dateText(g) {
+  if (g.dateText) return g.dateText;
+  const s = g.start; const m = s && /^(\d{4})-(\d{2})-(\d{2})$/.exec(s.ymd || '');
+  if (!m) return null;
+  const t = !s.timeTbd && !g.timeTbd ? s.time || null : null;
+  return `${m[2]}/${m[3]}/${m[1]}` + (t ? ' • ' + t : '');
 }
 
 const OFF_WORDS = { postponed: 'Postponed', cancelled: 'Canceled', suspended: 'Suspended', delayed: 'Delayed' };
+/* "Finished", "Finished, OT" for a final */
+const finished = (g) => { const ot = /\b(\d?OT)\b/i.exec(g.statusText || ''); return 'Finished' + (ot ? ', ' + ot[1].toUpperCase() : ''); };
 
-/** matchHeader({game, sections, selected, onPick, back, note, line, actions, teamHref, periods, place}).
-    game: an RV game header or the game model's header. periods: the game model's scoring by period (shown in the band once
-    the game is on, unless scores are hidden). place: the small line in the top bar ("NBA · Moda Center"). */
-export function matchHeader({ game: g, sections = [], selected = null, onPick = null, back = '#today', note = null, line = null, actions = null, teamHref = null, periods = null, place = null }) {
+/** matchHeader({game, sections, selected, onPick, back, note, line, actions, teamHref}).
+    game: an RV game header or the game model's header. note: a small line under the date ("NBA Cup - Quarterfinals");
+    line: a line under the teams (a playoff series). Scoring by period lives in the Summary tab (round 5 stream L). */
+export function matchHeader({ game: g, sections = [], selected = null, onPick = null, back = '#today', note = null, line = null, actions = null, teamHref = null }) {
   const live = g.status === 'live', final = g.status === 'final';
   const hid = hides(g);
   const state = live ? 'live' : final ? 'final' : 'pre';
   const dot = html`<span class="gh-dot" aria-hidden="true"></span>`;
-  let mid, small;
+  const stEl = (text, isLive) => html`<span class=${'mh-st' + (isLive ? ' is-live' : '')}>${isLive ? dot : nothing}${text}</span>`;
+  let big, st, small;
   if (hid) {
-    mid = html`<span class=${'mh-st gh-pill' + (live ? ' is-live' : '')}>${live ? dot : nothing}${live ? 'Live' : 'Final'}</span>${showScore(g.id)}`;
-    small = live ? 'Live' : 'Final';
-    line = null; periods = null;
+    big = html`<span class="mh-score mh-score--hid">${showScore(g.id)}</span>`;
+    st = live ? 'Live' : 'Finished'; small = null;
+    line = null;
   } else if (live || final) {
-    const st = live ? g.pillText || (g.clock && g.clock.text) || g.clockText || g.statusText || 'Live' : g.statusText || 'Final';
-    const lo = (k) => (final && g[k] && g[k].winner === false && g[k === 'away' ? 'home' : 'away'] && g[k === 'away' ? 'home' : 'away'].winner ? ' is-lo' : '');
-    mid = html`<span class=${'mh-st gh-pill' + (live ? ' is-live' : '')}>${live ? dot : nothing}${st}</span>
-      <span class="mh-score"><span class=${'gh-n' + lo('away')}>${g.away.score}</span><span class="gh-dash"> - </span><span class=${'gh-n' + lo('home')}>${g.home.score}</span></span>`;
-    small = `${g.away.score} - ${g.home.score}`;
+    const lo = (k) => { const o = k === 'away' ? 'home' : 'away'; return final && g[k] && g[k].winner === false && g[o] && g[o].winner ? ' is-lo' : ''; };
+    big = html`<span class="mh-score"><span class=${'gh-n' + lo('away')}>${g.away.score}</span><span class="gh-dash"> - </span><span class=${'gh-n' + lo('home')}>${g.home.score}</span></span>`;
+    st = live ? g.pillText || (g.clock && g.clock.text) || g.clockText || g.statusText || 'Live' : finished(g);
+    small = html`<span class=${'gh-n' + lo('away')}>${g.away.score}</span><span class="gh-dash"> - </span><span class=${'gh-n' + lo('home')}>${g.home.score}</span>`;
   } else if (OFF_WORDS[g.status]) {
-    mid = html`<span class="mh-st gh-pill">${(g.start && (g.start.day || g.start.relative)) || OFF_WORDS[g.status]}</span><span class="mh-score mh-off">${OFF_WORDS[g.status]}</span>`;
-    small = OFF_WORDS[g.status];
-    periods = null;
+    big = html`<span class="mh-score mh-off">${OFF_WORDS[g.status]}</span>`;
+    st = (g.start && (g.start.day || g.start.relative)) || null; small = OFF_WORDS[g.status];
   } else {
     const t = g.start && !g.start.timeTbd && !g.timeTbd ? timeParts(g.start.time || g.start.timeText) : null;
-    mid = html`<span class="mh-st gh-pill">${(g.start && (g.start.day || g.start.relative)) || g.dayText || 'Upcoming'}</span>
-      <span class="mh-score mh-time">${t ? html`${t.digits}<span class="mh-unit">${t.unit}</span>` : 'TBD'}</span>`;
+    big = html`<span class="mh-score mh-time">${t ? html`${t.digits}<span class="mh-unit">${t.unit}</span>` : 'TBD'}</span>`;
+    st = (g.start && (g.start.day || g.start.relative)) || g.dayText || 'Upcoming';
     small = t ? `${t.digits} ${t.unit}` : 'TBD';
-    periods = null;
   }
   const A = g.away && !g.away.tbd ? g.away : null, H = g.home && !g.home.tbd ? g.home : null;
   const bg = () => blend(A, H);
-  const mini = html`<span class="gh-title">${place ? html`<span class="mh-place">${place}</span>` : nothing}<span class="mh-mini" aria-hidden="true">${logo(A, 'xs', { onTeam: true, darkBand: true })}<span class="mh-mini-s">${small}</span>${logo(H, 'xs', { onTeam: true, darkBand: true })}</span></span>`;
-  /* round 5: one sticky backing sits behind the pinned bar and tab row, and the header's own paint laps under both, so no
-     gap between the pieces can show the page behind at any scroll position or pixel density */
+  const date = dateText(g);
+  /* the small copy in the bar: where the big logos and score land once the header has collapsed */
+  const mini = html`<span class="mh-mini" aria-hidden="true"><span class="mh-mini-lg">${logo(A, 'xs', { onTeam: true, darkBand: true })}</span>
+    <span class="mh-mini-m">${small ? html`<span class="mh-mini-s">${small}</span>` : nothing}${st ? html`<span class=${'mh-mini-st' + (live && !hid ? ' is-live' : '')}>${st}</span>` : nothing}</span>
+    <span class="mh-mini-lg">${logo(H, 'xs', { onTeam: true, darkBand: true })}</span></span>`;
+  const acts = actions || [{ icon: 'bell', label: 'Notifications', onClick: () => {} }];
+  /* the pinned backing paints the bar and the tab row; the bar itself is see-through, so the logos and the score can
+     rise into it, and the header's paint laps under both, so no gap between the pieces can show the page behind */
   return html`<span class=${'gh-back gh-p gh--' + state + (sections.length ? '' : ' gh-back--bar')} aria-hidden="true">${bg()}</span>
-    <div class=${'mh-top gh-p gh--' + state}>${bg()}${navBar({ back, title: mini, actions: actions || [{ icon: 'bell', label: 'Notifications', onClick: () => {} }] })}</div>
+    <div class=${'mh-top gh-p gh--' + state}>${navBar({ back, actions: acts, trailing: gameStar(g, A, H) })}${mini}</div>
     <header class=${'mh gh-p gh--' + state}>${bg()}
-    ${note ? html`<p class="mh-note"><span>${note}</span></p>` : nothing}
-    <div class="mh-row">${side(g.away, 'away', g, teamHref, hid)}<div class="mh-mid">${mid}</div>${side(g.home, 'home', g, teamHref, hid)}</div>
-    ${line ? html`<p class="mh-line">${line}</p>` : nothing}
-    ${periods ? periodTable(periods, live ? g.livePeriod || null : null) : nothing}
+    ${date ? html`<p class="mh-date mh-fade"><span>${date}</span></p>` : nothing}
+    ${note ? html`<p class="mh-note mh-fade"><span>${note}</span></p>` : nothing}
+    <div class="mh-row">${teamStar(g, g.away)}${side(g.away, 'away', g, teamHref, hid)}<div class="mh-mid mh-morph">${big}${st ? stEl(st, live && !hid) : nothing}</div>${side(g.home, 'home', g, teamHref, hid)}${teamStar(g, g.home)}</div>
+    ${line ? html`<p class="mh-line mh-fade">${line}</p>` : nothing}
   </header>
   <span class="mh-anchor" aria-hidden="true"></span>
   ${sections.length ? html`<div class=${'gh-tabs gh-p gh--' + state}>${bg()}${tabRow(sections, selected, { onPick, onBand: true, label: 'Game sections', cls: 'mh-tabs' })}</div>` : nothing}`;
