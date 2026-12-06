@@ -18,10 +18,10 @@
 .gh-c--a.is-bright, .gh-c--b.is-bright { --gh-m: var(--gh-band-bright); }
 .gh-c--a.is-none, .gh-c--b.is-none { --gh-src: var(--gh-mute); }
 /* two teams too close in colour: the away side takes its alternate (or neutral grey), mixed less */
-.gh-c--a.is-alt-l { --gh-src: var(--team-chart); --gh-m: var(--gh-band-bright); }
+.gh-c--a.is-alt-l { --gh-src: var(--team-chart); --gh-m: var(--gh-band-alt); }
 [data-theme="dark"] .gh-c--a.is-alt-l { --gh-src: var(--team); --gh-m: var(--gh-band); }
 [data-theme="dark"] .gh-c--a.is-bright { --gh-m: var(--gh-band-bright); }
-[data-theme="dark"] .gh-c--a.is-alt-d { --gh-src: var(--team-chart); --gh-m: var(--gh-band-bright); }
+[data-theme="dark"] .gh-c--a.is-alt-d { --gh-src: var(--team-chart); --gh-m: var(--gh-band-alt); }
 .gh-c { --gh-veil: var(--gh-shade-0);
   background: linear-gradient(var(--gh-veil), var(--gh-veil)), linear-gradient(var(--gh-over), var(--gh-over)),
     linear-gradient(90deg, var(--gh-a1) 0%, var(--gh-a1) var(--gh-hold), var(--gh-b1) calc(100% - var(--gh-hold)), var(--gh-b1) 100%); }
@@ -61,7 +61,7 @@
 .mh-star { display: inline-grid; place-items: center; width: var(--tap); height: var(--tap); margin-top: calc((var(--gh-logo) - var(--tap)) / 2); color: var(--white); border-radius: var(--r-round); }
 .mh-star:active { opacity: var(--press); }
 .gh-p .mh-team { overflow: visible; display: flex; flex-direction: column; align-items: center; gap: var(--s0); text-align: center; min-width: 0; }
-.gh-lg { display: grid; place-items: center; width: var(--gh-logo); height: var(--gh-logo); margin-bottom: var(--s2); }
+.gh-lg { display: grid; place-items: center; width: var(--gh-logo); height: var(--gh-logo); margin-bottom: var(--s3); }
 .gh-p .mh-team .logo--head { width: var(--gh-logo); height: var(--gh-logo); filter: drop-shadow(var(--gh-logo-sh)); }
 .gh-p .mh-name { font-size: var(--t-gname); line-height: var(--lh-gname); font-weight: var(--w-bold); white-space: nowrap; }
 .mh-sub { font-size: var(--t-gname); line-height: var(--lh-gname); color: var(--white); font-weight: var(--w-bold); white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }

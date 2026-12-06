@@ -358,9 +358,9 @@
     --gh-lo-ink: rgb(255 255 255 / .6);       /* the losing score */
     --gh-ico: 24px; --gh-mini-logo: 28px;
     --t-gmini: 1rem; --lh-gmini: 1.25rem;     /* 16 / 20 small score in the bar */
-    --gh-band: 46%; --gh-band-bright: 26%;    /* how much team colour goes into the muted base (a light colour less) */
+    --gh-band: 46%; --gh-band-bright: 26%; --gh-band-alt: 38%;   /* how much team colour goes into the muted base (a light colour less, an alternate between) */
     --gh-logo: clamp(50px, 15.4vw, 64px);     /* the logos between the stars: 55 at 360, 60 at 390, 63 at 412 */
-    --t-gscore: clamp(1.875rem, 8.4vw, 2.25rem); --lh-gscore: 2.75rem;   /* 30 (360 wide) to 36 score: a 148 - 146 still clears both logos */
+    --t-gscore: clamp(1.875rem, 8.4vw, 2.25rem); --lh-gscore: 2.5rem;   /* 30 (360 wide) to 36 score: a 148 - 146 still clears both logos */
     --pn-w5: 98px; --pn-w5-in: 128px; --pn-w5-pg: 160px; --pn-sv: 24px; --pn-pos: rgb(0 0 0 / .42);   /* court player: width, one stat column, the position tag */
     --av-court: clamp(52px, 15.4vw, 62px); --av-bench: 48px; --av-out: 44px;   /* lineup photos: court, bench, out */
   }
