@@ -1971,6 +1971,18 @@ def r3_data(browser):
     page.evaluate("RV.player = window.__pv")
     bad = [x for x in (tp or []) if not x[0] or x[1] != '%.1f' % (10 + (int(x[0].rsplit('/', 1)[1]) % 97) / 10)]
     check(tp and not bad, t + ' (c) Top players show each player\'s own season line (%s)' % (bad or tp))
+    # (d) college teams are named by school in and around a game, as in the rows: "UConn", "Women" on the small line
+    sn = page.evaluate("""(async () => { const ui = await import('/rivl/app/ui/components/index.js'); const { render } = await import('/rivl/app/core/html.js');
+      const uc = { id: '41', league: 'ncaaw', gender: 'Women', name: 'UConn Huskies', short: 'Huskies', nickname: 'Huskies', location: 'UConn', displayName: 'Huskies Women', abbr: 'CONN', record: '9-0', color: '#000e2f' };
+      const md = { id: '120', league: 'ncaaw', gender: 'Women', name: 'Maryland Terrapins', short: 'Terrapins', location: 'Maryland', displayName: 'Terrapins Women', abbr: 'MD', record: '8-1', color: '#e03a3e' };
+      const row = { short: 'Maryland', nickname: 'Terrapins', location: 'Maryland', gender: 'Women', name: 'Maryland Terrapins' }; const lal = { short: 'Lakers', nickname: 'Lakers', location: 'Los Angeles', name: 'Los Angeles Lakers' };
+      const d = document.createElement('div'); document.body.appendChild(d);
+      const g = { id: '1', league: 'ncaaw', status: 'final', isFinal: true, statusText: 'Final', away: Object.assign({}, uc, { score: 80 }), home: Object.assign({}, md, { score: 70 }) };
+      render(ui.matchHeader({ game: g, sections: [], selected: null, back: () => {}, onPick: () => {} }), d);
+      const head = [...d.querySelectorAll('.mh-name')].map(e => e.textContent.trim()), sub = [...d.querySelectorAll('.mh-rec')].map(e => e.textContent.trim());
+      d.remove(); return { names: [ui.shortName(uc), ui.shortName(md), ui.shortName(row), ui.shortName(lal)], head, sub }; })()""")
+    check(sn['names'] == ['UConn', 'Maryland', 'Maryland', 'Lakers'], t + ' (d) one shared name: UConn, Maryland, never the mascot; pro teams keep the nickname (%s)' % sn['names'])
+    check(sn['head'] == ['UConn', 'Maryland'] and all(x.startswith('Women') for x in sn['sub']), t + ' (d) the game header says UConn and Maryland with Women under (%s)' % sn)
 #R3MORE
     errors_clear(log, t)
     ctx.close()

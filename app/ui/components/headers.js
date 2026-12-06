@@ -12,7 +12,7 @@
 import { html, nothing } from '../../core/html.js';
 import { teamStyle } from '../../ui/color.js';
 import { photoStyle, cutoutOk } from '../../ui/photo.js';
-import { logo, teamName, rowName, timeParts } from './util.js';
+import { logo, teamName, rowName, shortName, timeParts } from './util.js';
 import { navBar, tabRow, followButton } from './chrome.js';
 import { avatar } from './avatar.js';
 import { glyph } from './glyphs.js';
@@ -52,8 +52,8 @@ export function playerHeader({ player, team, sections = [], selected = null, onP
 function mhSide(t, role, g, teamHref) {
   return html`<a class=${'mh-team mh-team--' + role} href=${t && t.id && !t.tbd ? (teamHref ? teamHref(t) : `#team/${g.league}/${t.id}`) : null}>
     ${logo(t && !t.tbd ? t : null, 'head')}
-    <span class="mh-name">${t && t.tbd ? 'To be decided' : rowName(t)}</span>
-    ${t && t.record ? html`<span class="mh-rec">${t.record}</span>` : nothing}</a>`;
+    <span class="mh-name">${shortName(t)}</span>
+    ${t && !t.tbd && (t.gender || t.record) ? html`<span class="mh-rec">${[t.gender, t.record].filter(Boolean).join(', ')}</span>` : nothing}</a>`;
 }
 
 const OFF_WORDS = { postponed: 'Postponed', cancelled: 'Canceled', suspended: 'Suspended', delayed: 'Delayed' };
