@@ -9,7 +9,7 @@ export { card, secTitle, strip, listRow, followRow, factsGrid, statCard, topPlay
 export { standings, legend, statTable, formFromStreak } from './table.js';
 export { sourceLine, trending, heroArticle, listArticle, gameEmbed, clipEmbed, categoryRow, articlePage, filterSheet, injuryRow as newsInjuryRow, recruitCard, newsPills } from './news.js';
 export { lastGames, gameFlow, shotChart } from './charts.js';
-export { g as glyph2, menuPill, choicePills, toolRow, face, statRow, seeAll, footNote, setCard, checkRow, linkRow, toggle, chips, schoolPair, answerCard } from './lists.js';
+export { g as glyph2, menuPill, choicePills, toolRow, face, statRow, schoolMark, commitLine, seeAll, footNote, setCard, checkRow, linkRow, toggle, chips, schoolPair, answerCard } from './lists.js';
 export { dayHead, nextCard, teamForm, logTable, seasonTable, squadRow, injuryRow, schoolRow, commitCard, clipTile } from './profile.js';
 export { bandShell } from './headers.js';
 export { wglyph, watchSlide, watchTop, storyView } from './watch.js';

@@ -94,9 +94,22 @@ a.sp-c:active { background: var(--row-hi); }
 @layer components {
 /* ---------- screen bits ---------- */
 .crumb { display: inline-flex; align-items: center; gap: var(--s1); align-self: flex-start; padding: var(--s0) var(--pad); font-size: var(--t-body); font-weight: var(--w-semi); color: var(--accent); min-height: var(--tap); }
-.rc-c { display: inline-flex; flex-direction: column; align-items: center; gap: var(--s-half); max-width: var(--rc-w); }
-.rc-n { font-size: var(--t-xxs); line-height: var(--lh-xxs); color: var(--ink2); max-width: var(--full); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rc-o { font-size: var(--t-xs); color: var(--ink3); }
+/* M5: a commitment and "Uncommitted" in one style: mark and school name on one line (two when long), same size */
+.rc-c { display: inline-flex; align-items: flex-start; justify-content: flex-end; gap: var(--s-6); max-width: calc(var(--rc-w) * 1.6); text-align: left; font-weight: var(--w-reg); }
+.rc-c--o { justify-content: flex-end; text-align: right; }
+.rc-n { min-width: 0; font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink2); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.rc-c--o .rc-n { color: var(--ink3); }
+.rc-c > .scm { margin-top: calc((var(--lh-xs) - var(--logo-xs)) / 2); }
+.rc-s { display: inline-flex; align-items: center; gap: var(--s3); }
+/* a school's mark: logo over its first letter */
+.scm { position: relative; flex: none; display: inline-grid; place-items: center; width: var(--logo-xs); height: var(--logo-xs); border-radius: var(--r-round); }
+.scm--row { width: var(--logo-table); height: var(--logo-table); }
+.scm-i { display: none; font-size: var(--t-xxs); line-height: 1; font-weight: var(--w-semi); color: var(--ink2); }
+.scm.is-none { background: var(--badge-bg); }
+.scm.is-none .scm-i { display: block; }
+.scm-l { position: absolute; inset: var(--s0); width: var(--full); height: var(--full); object-fit: contain; }
+[data-theme="dark"] .scm:has(.logo-d:not([hidden])) .logo-l { display: none; }
+.lr-trail:has(.rc-c) { font-weight: var(--w-reg); }
 .pl-tr { display: inline-block; min-width: var(--s6); font-size: var(--t-xs); font-weight: var(--w-semi); color: var(--ink3); text-align: right; }
 .pl-tr.is-up { color: var(--win); } .pl-tr.is-down { color: var(--loss); }
 .pl-pts { display: inline-block; min-width: calc(var(--s7) + var(--s4)); margin-left: var(--s2); font-size: var(--t-xs); font-weight: var(--w-reg); color: var(--ink2); text-align: right; }
@@ -127,4 +140,6 @@ a.sp-c:active { background: var(--row-hi); }
 .st tbody tr.is-link { cursor: pointer; }
 .st tbody tr.is-link:active { background: var(--row-hi); }
 .st .st-team a { min-height: var(--row-table); }
+/* M1: a player's name wraps to a second line before it is cut (FotMob); the line under it stays one line */
+.sr-name { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 }

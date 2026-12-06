@@ -2,6 +2,7 @@
      hw:favs           {nba: ['13', ...], wnba: [...], ncaam: [...], ncaaw: [...]}   (team ids as strings, in the order kept)
      hw:v5:players     [{lk, id, name, short, team, teamId, img, color}]             (a snapshot taken the day it was made)
      hw:v5:unrfav      ['Club name', ...]                                             (Unrivaled clubs, by name)
+     hw:v5:recruits    ['girls-2027-jordyn-palmer', ...]                              (recruits, by row id; new app only)
    Writes go through HW.store (the engine's storage, which flags a browser that will not keep anything), then the iOS
    cookie carry is saved and `rivl:follow` is dispatched on document, as the old app does. */
 
@@ -114,6 +115,17 @@ export function toggleClub(name) {
   const on = !f.includes(name);
   store.set('v5:unrfav', on ? [...f, name] : f.filter((x) => x !== name));
   changed({ kind: 'club', name, on });
+  return on;
+}
+
+/* ---------- recruits (new app only): hw:v5:recruits ['girls-2027-jordyn-palmer', ...], the recruit row ids ---------- */
+export const recruits = () => store.get('v5:recruits', []) || [];
+export const hasRecruit = (id) => recruits().includes(String(id));
+export function toggleRecruit(id) {
+  const f = recruits(); id = String(id);
+  const on = !f.includes(id);
+  store.set('v5:recruits', on ? [...f, id] : f.filter((x) => x !== id));
+  changed({ kind: 'recruit', id, on });
   return on;
 }
 

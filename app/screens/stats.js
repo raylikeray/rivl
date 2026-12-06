@@ -249,8 +249,7 @@ function recruitsView(pill, app) {
     body: html`${m.empty ? ui.empty('No rankings for this class yet') : m.rows.map((r) => key(r.id || r.rank + r.name, ui.statRow({
       rank: r.rankText, player: { name: { full: r.name }, photo: r.photo, jersey: null }, team: null, title: r.name,
       sub: [r.position, r.heightText, r.school].filter(Boolean).join(', '), href: r.href,
-      value: r.commitment ? html`<span class="rc-c">${ui.logo(r.commitment.team || { logo: r.commitment.logo }, 'table')}<span class="rc-n">${r.commitment.name}</span></span>`
-        : html`<span class="rc-o">${r.statusText}</span>` })))}
+      value: ui.commitLine(r) })))}
       ${ui.footNote([m.sourceText, m.updatedText].filter(Boolean).join(', ') || null)}` })}`;
 }
 

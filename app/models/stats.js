@@ -261,11 +261,21 @@ function standingsModel(answer, opts) {
 /* ---------------------------------------------------------------- recruits */
 /* one way to name a school everywhere on Recruits: ESPN's location ("UConn", "Michigan State", "Ohio State"); a school ESPN
    does not list keeps the source's name without its nickname when the nickname is known */
+/* college nicknames, for a school the team list did not match (the list did not load, or the source spells the school its
+   own way): "Indiana Hoosiers" prints "Indiana", as a matched school would */
+const MASCOTS = ['Crimson Tide', 'Red Raiders', 'Blue Devils', 'Tar Heels', 'Fighting Irish', 'Golden Eagles', 'Golden Gophers', 'Nittany Lions', 'Sun Devils', 'Yellow Jackets',
+  'Demon Deacons', 'Horned Frogs', 'Fighting Illini', 'Scarlet Knights', 'Mountaineers', 'Boilermakers', 'Cornhuskers', 'Razorbacks', 'Commodores', 'Seminoles', 'Wolverines', 'Buckeyes',
+  'Hoosiers', 'Spartans', 'Wildcats', 'Bulldogs', 'Tigers', 'Bears', 'Huskies', 'Bluejays', 'Gators', 'Cougars', 'Rebels', 'Orange', 'Hawkeyes', 'Cyclones', 'Sooners', 'Gamecocks', 'Cardinal',
+  'Longhorns', 'Bruins', 'Hokies', 'Jayhawks', 'Cardinals', 'Volunteers', 'Terrapins', 'Hurricanes', 'Ducks', 'Trojans', 'Utes', 'Cavaliers', 'Badgers', 'Shockers', 'Mustangs', 'Billikens',
+  'Friars', 'Panthers', 'Aggies', 'Gaels', 'Cowboys', 'Owls', 'Rams', 'Flyers', 'Musketeers', 'Bonnies', 'Colonials', 'Patriots', 'Red Storm', 'Hilltoppers', 'Lions', 'Eagles', 'Knights', 'Beavers', 'Buffaloes'];
+const MASCOT_END = new RegExp(' (' + MASCOTS.map((m) => m.replace(/ /g, ' ')).join('|') + ')$');
 function schoolText(team, fallback) {
   if (team && team.location) return team.location;
   if (team && team.name && team.nickname && team.name.endsWith(' ' + team.nickname)) return team.name.slice(0, -team.nickname.length - 1);
-  return (team && (team.short || team.name)) || fallback || null;
+  const n = (team && (team.short || team.name)) || fallback || null;
+  return n ? n.replace(/ University$/, '').replace(MASCOT_END, '') || n : null;
 }
+const svcName = { 247: '247Sports', ON3: 'On3', ESPN: 'ESPN', RIVALS: 'Rivals' };
 function recruitModelRow(r, ref) {
   const name = r.name && typeof r.name === 'object' ? r.name.full : r.name;
   const c = r.committedTo; const ct = c && c.team ? teamOf(c.team) : null;
@@ -277,6 +287,9 @@ function recruitModelRow(r, ref) {
     heightText: heightText(r.height), weightText: weightText(r.weight), school: r.school || null, hometown: r.hometown || null, club: r.club || null,
     stars: isNum(r.stars) && r.stars > 0 ? r.stars : null, starsText: isNum(r.stars) && r.stars > 0 ? plural(r.stars, 'star') : null,
     status: r.committed ? 'committed' : 'uncommitted', statusText: r.committed ? 'Committed' : 'Uncommitted',
+    classText: r.cls ? 'Class of ' + r.cls : null, consensusRankText: isNum(r.consensusRank) ? 'No. ' + r.consensusRank : null,
+    services: (r.services || []).filter((x) => isNum(x.rank) || isNum(x.rating)).map((x) => ({ name: svcName[String(x.name).toUpperCase()] || x.name,
+      rankText: isNum(x.rank) ? 'No. ' + x.rank : null, ratingText: isNum(x.rating) ? String(x.rating) : null })),
     commitment: c ? { name: schoolText(c.team, c.name), fullName: c.name, logo: c.logo || (ct && ct.logo) || null, team: ct, href: ct ? ct.href : null, flip: !!r.flip, dayText: r.committedOn ? dateOnly(r.committedOn, ref) : null } : null,
     schools: r.committed ? [] : (r.offers || []).map((o) => { const t = o.team ? teamOf(o.team) : null; return { name: schoolText(o.team, o.name), logo: t ? t.logo : null, href: t ? t.href : null }; }),
     schoolsKind: r.committed ? null : r.offersKind === 'top schools' ? 'Top schools' : r.offersKind || null,

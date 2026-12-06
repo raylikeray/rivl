@@ -4,7 +4,7 @@
 import { html, nothing, key } from '../../core/html.js';
 import { glyph } from './glyphs.js';
 import { avatar } from './avatar.js';
-import { logo } from './util.js';
+import { logo, darkLogoOf } from './util.js';
 import { teamStyle } from '../../ui/color.js';
 
 /* ---------- glyphs these screens need (same 24 grid, solid with knocked-out detail) ---------- */
@@ -45,6 +45,25 @@ export function choicePills(items, selected, onPick = null, label = 'Show') {
 
 /** toolRow(left, right): the row of controls above a card (segmented beside a dropdown pill). */
 export const toolRow = (...parts) => html`<div class="tools">${parts.filter(Boolean)}</div>`;
+
+/* ---------- a school: its logo, or its first letter in a disc of the same size when no logo is known ---------- */
+/* a logo that fails leaves the letter disc showing */
+const noLogo = (e) => { const img = e.currentTarget; img.hidden = true; img.parentElement.classList.add('is-none'); };
+/** schoolMark({team, logo, name}, size): the school's logo straight on the surface (its dark-page art on a dark page);
+    with no logo, or one that fails, the school's first letter in a disc of the same size. */
+export function schoolMark({ team = null, logo: src = null, name = '' }, size = 'xs') {
+  const url = (team && team.logo) || src; const dark = team ? darkLogoOf(team) : null;
+  return html`<span class=${'scm scm--' + size + (url ? '' : ' is-none')} aria-hidden="true"><span class="scm-i">${String(name || '?').trim().charAt(0).toUpperCase()}</span>${url
+    ? html`<img class=${'scm-l' + (dark && dark !== url ? ' logo-l' : '')} src=${url} alt="" loading="lazy" decoding="async" @error=${noLogo}>${dark && dark !== url
+      ? html`<img class="scm-l logo-d" src=${dark} alt="" loading="lazy" decoding="async" @error=${(e) => { e.currentTarget.hidden = true; }}>` : nothing}` : nothing}</span>`;
+}
+/** commitLine({commitment} | {statusText}): a recruit's commitment, one style everywhere: school mark and school name
+    (no nickname), wrapping to two lines rather than cut; "Uncommitted" in the same size on the same line. */
+export function commitLine(r) {
+  const c = r.commitment;
+  return c ? html`<span class="rc-c">${schoolMark({ team: c.team, logo: c.logo, name: c.name })}<span class="rc-n">${c.name}</span></span>`
+    : html`<span class="rc-c rc-c--o"><span class="rc-n">${r.statusText}</span></span>`;
+}
 
 /* ---------- the leader row: FotMob's player stats list ---------- */
 /** face(player, team): the round photo with the team crest on its corner, as FotMob's top stats rows. */
