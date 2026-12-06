@@ -910,10 +910,12 @@
     --gr-flash: #FBE3E7; --d-flash: 9s;
     --fy-logo: 40px; --fy-mk: 22px; --fy-tile-h: 100px;
     --ls-mark: 26px;
+    --ls-ink-off: rgb(255 255 255 / .94); --tb-ink-off: rgb(255 255 255 / .94);   /* 5.4:1 on the red */
   }
   [data-theme="dark"] {
     --tb-bg: var(--red-deep); --tb-bg-2: var(--red-deep-2); --tb-field: rgb(0 0 0 / .24); --tb-field-ink: rgb(255 255 255 / .82); --tb-mag: #FFFFFF;
     --bb-on: var(--red-lift); --bb-cap: #3A1A20;
     --gr-flash: #4A1A1E;
+    --ls-ink-off: rgb(255 255 255 / .94); --tb-ink-off: rgb(255 255 255 / .94);
   }
 }
