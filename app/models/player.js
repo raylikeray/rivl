@@ -100,7 +100,7 @@ function playerModel(p, opts) {
 
   const inj = H.injury ? {
     statusText: injuryWord(H.injury.status), detail: clean(H.injury.detail), comment: clean(H.injury.comment),
-    reportedText: H.injury.date ? dateOnly(H.injury.date, ref) : null, returnText: H.injury.returnDate ? 'Back ' + dateOnly(H.injury.returnDate, ref) : null, severity: injurySeverity(H.injury.status),
+    reportedText: H.injury.date ? dateOnly(H.injury.date, ref) : null, returnText: H.injury.returnDate ? 'Out until ' + dateOnly(H.injury.returnDate, ref) : null, severity: injurySeverity(H.injury.status),
   } : null;
 
   const sa0 = p.seasonAverages || { stats: [] };

@@ -4,7 +4,7 @@
    and the live mark, My teams (FotMob's Following cards, compact), My players, then a FotMob league card per league with
    followed teams' games first, and Hide all / Show all. Every string comes from app/models (today, watch). */
 import { html, key, nothing } from '../core/html.js';
-import { query } from '../core/data.js';
+import { query, refresh } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
 import { today as todayModel, dateItem } from '../models/today.js';
 import { storyCircles } from '../models/watch.js';
@@ -47,6 +47,10 @@ function tile(m) {
   if (g && g.isLive) {
     return ui.teamTile({ team: t, live: true, href: g.href, game: g.id, line: `${g.away.abbr} ${g.away.score} - ${g.home.score} ${g.home.abbr}`, sub: g.statusText, label: `${t.name}, live, ${ui.describe(g)}` });
   }
+  if (g && g.isFinal) {   // another day: that day's result (minor 1)
+    return ui.teamTile({ team: t, href: g.href, game: g.id, line: `${g.away.abbr} ${g.away.score} - ${g.home.score} ${g.home.abbr}`, sub: g.statusText, label: `${t.name}, ${ui.describe(g)}` });
+  }
+  if (!g && m.noGame) return ui.teamTile({ team: t, href: t.href, line: m.noGameText, sub: m.dayText, label: `${t.name}, no game ${m.dayText}` });
   if (g) {
     const home = g.home && g.home.id === t.id; const opp = home ? g.away : g.home;
     /* one short line that fits the tile: "7:30 PM" today, "Sun 7:30 PM" another day (minor 7: "Today, 12:00 ..." was cut) */
@@ -85,6 +89,7 @@ export function view(route, app) {
   if (S.centred !== sel) { S.centred = sel; requestAnimationFrame(centreDay); }
   if (S.pill !== league) { S.pill = league; requestAnimationFrame(showPill); }
   const groups = m ? m.groups : [];
+  const anyGames = groups.some((g) => g.games.length);
   const isOpen = (k) => !S.allClosed && !S.closed.has(k);
   const toggle = (k) => () => { if (S.allClosed) { S.allClosed = false; S.closed = new Set(groups.map((g) => g.key).filter((x) => x !== k)); } else if (S.closed.has(k)) S.closed.delete(k); else S.closed.add(k); app.update(); };
   const quiet = m && league === 'all' ? m.pills.filter((p) => p.key !== 'all' && p.count === 0).map((p) => LEAGUE_NAMES[p.key]) : [];
@@ -107,14 +112,15 @@ export function view(route, app) {
       ${m && m.followedPlayers.length ? html`<section aria-label="My players">${ui.secTitle('My players')}${ui.strip(m.followedPlayers.map((p) => key(p.league + ':' + p.player.id,
           ui.playerCircle({ player: p.player, team: p.team, line: playerLine(p), live: p.state === 'live', href: p.gameHref || p.href, game: p.gameHref && p.game ? p.game.id : null }))), 'My players')}</section>` : nothing}
       ${!m ? ui.card({ body: ui.skeleton('match', 4) }) : nothing}
-      ${m && q.status === 'error' && !groups.length ? ui.card({ body: ui.empty('Scores did not load. Try again in a moment.') }) : nothing}
+      ${m && q.status === 'error' && !groups.length ? ui.card({ body: ui.failNote({ text: 'Could not load games', busy: !!q.promise, onRetry: () => { refresh((e) => e.fn === 'today'); app.update(); } }) }) : nothing}
       ${m && !groups.length && q.status !== 'error' ? ui.card({ body: ui.empty(`No games ${sel === ref ? 'today' : 'on ' + d.long}`) }) : nothing}
       ${groups.map((g) => key(g.key, ui.leagueCard({ title: g.key === 'following' ? 'Following' : LEAGUE_NAMES[g.key] || g.label, mark: ui.leagueMark(g.key), games: g.games, live: g.liveCount > 0,
-        open: isOpen(g.key), onToggle: toggle(g.key), body: g.note && !g.games.length ? ui.empty(g.note) : null,
+        open: anyGames ? isOpen(g.key) : true, onToggle: anyGames ? toggle(g.key) : null,   /* minor 3: with no games anywhere a card never sits collapsed behind Show all */
+        body: g.failed ? ui.failNote({ text: g.note, busy: !!q.promise, onRetry: () => { refresh((e) => e.fn === 'today'); app.update(); } }) : g.note && !g.games.length ? ui.empty(g.note) : null,
         gendered: g.key === 'ncaam' || g.key === 'ncaaw', sections: g.sections,
         isOpen: (k) => (g.sections.find((x) => x.key === k) || {}).open !== S.flipped.has(g.key + ':' + k),
         onSection: (k) => { const f = g.key + ':' + k; if (S.flipped.has(f)) S.flipped.delete(f); else S.flipped.add(f); app.update(); } })))}
-      ${groups.length ? ui.hideAll({ open: !S.allClosed, onToggle: () => { S.allClosed = !S.allClosed; S.closed.clear(); S.flipped.clear(); app.update(); }, note }) : nothing}
+      ${anyGames ? ui.hideAll({ open: !S.allClosed, onToggle: () => { S.allClosed = !S.allClosed; S.closed.clear(); S.flipped.clear(); app.update(); }, note }) : nothing}
     </div>
   </div>`;
 }

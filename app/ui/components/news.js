@@ -7,6 +7,7 @@ import { followButton } from './chrome.js';
 import { matchRow } from './games.js';
 import { secTitle } from './blocks.js';
 import { avatar } from './avatar.js';
+import { teamStyle } from '../../ui/color.js';
 
 const hide = (e) => { e.currentTarget.hidden = true; };
 const img = (src, cls) => (src ? html`<img class=${cls} src=${src} alt="" loading="lazy" decoding="async" @error=${hide}>` : html`<span class=${cls + ' is-none'}></span>`);
@@ -21,8 +22,12 @@ export const trending = (text = 'Trending') => secTitle(text, { icon: 'trend' })
 export const heroArticle = (a) => html`<a class="na-hero" href=${a.href || null}>${img(a.image, 'na-img')}
   <span class="na-hl">${a.headline}</span>${sourceLine(a)}</a>`;
 
-/** listArticle({image, headline, source, mark, when, href}): image left, headline right, source line at the bottom. */
-export const listArticle = (a) => html`<a class="na-row" href=${a.href || null}>${img(a.image, 'na-thumb')}
+/** listArticle({image, team, headline, source, mark, when, href}): image left, headline right, source line at the bottom.
+    No picture (minor 13): the story's team logo on a soft tint of its colour, as FotMob; with no team either, a text-only
+    row (never a grey box). */
+const thumb = (a) => (a.image ? img(a.image, 'na-thumb') : a.team && a.team.logo
+  ? html`<span class="na-thumb na-tint tc" style=${teamStyle(a.team)} aria-hidden="true">${logo(a.team, 'list')}</span>` : nothing);
+export const listArticle = (a) => html`<a class=${'na-row' + (a.image || (a.team && a.team.logo) ? '' : ' is-text')} href=${a.href || null}>${thumb(a)}
   <span class="na-txt"><span class="na-rhl">${a.headline}</span>${sourceLine(a)}</span></a>`;
 
 /** gameEmbed({game, kicker, label, href}): the article's game card ("Today", league label, match row). */

@@ -58,7 +58,7 @@ function vsText(isHome, opp) { if (!opp) return null; return (isHome ? 'vs ' : '
 function playerRow(mp, ymd, ref) {
   const player = playerOf(mp.player, mp.league); const team = teamOf(mp.team, mp.league);
   const base = { player, team, league: mp.league, leagueLabel: mp.leagueLabel || null, href: player && player.href };
-  if (mp.state === 'live' && mp.live && mp.live.game) {
+  if (mp.state === 'live' && mp.live && mp.live.game && ymd === ref) {   // another day never shows today's live line (minor 1)
     const row = gameRow(mp.live.game, ref); const isHome = row.home && team && row.home.id === team.id;
     return Object.assign(base, { state: 'live', game: row, gameHref: row.href, statusText: row.statusText, opponentText: vsText(isHome, isHome ? row.away : row.home), lineText: lineOf(mp.live.line), resultText: null, timeText: null, tvText: row.tvText, sortMs: row.sortMs });
   }
@@ -74,9 +74,15 @@ function playerRow(mp, ymd, ref) {
     }
   }
   /* not playing on this day: the last game, dated, so a line from another night is never read as this one's (M12) */
+  const lastYmd = mp.last && mp.last.when ? (mp.last.when.ymd && !mp.last.when.iso ? mp.last.when.ymd : (whenOf(mp.last.when, ref) || {}).ymd) : null;
+  /* an earlier day: a last game played after it is not that day's news (minor 1) */
+  if (ymd < ref && lastYmd && lastYmd > ymd) {
+    const dd = dayOf(ymd, ref);
+    return Object.assign(base, { state: 'idle', game: null, gameHref: null, statusText: 'No game', opponentText: null, lineText: null, lastText: 'No game ' + (dd.relative ? dd.relative.toLowerCase() : dd.short), resultText: null, timeText: null, tvText: null, sortMs: 0 });
+  }
   if (mp.last && (mp.last.text || mp.last.line)) {
     const r = mp.last.result || {}; const opp = teamOf(mp.last.opponent, mp.league); const d = mp.last.when ? (mp.last.when.ymd && !mp.last.when.iso ? dayOf(mp.last.when.ymd, ref) : whenOf(mp.last.when, ref)) : null;
-    const dateText = d ? (d.relative === 'Yesterday' ? 'Yesterday' : d.short) : null;
+    const dateText = d ? (d.relative || d.weekday + ' ' + d.short) : null;   // the day row's own form, "Thu Dec 3" (minor 2)
     const line = clean(mp.last.text) || lineOf(mp.last.line);
     return Object.assign(base, { state: 'last', game: null, gameHref: mp.last.gameId ? href.game(mp.league, mp.last.gameId) : null, statusText: 'Last game', dateText, opponentText: vsText(mp.last.isHome, opp), lineText: line,
       lastText: [dateText, line].filter(Boolean).join(': '), resultText: r.text || null, won: r.won === true, timeText: null, tvText: null, sortMs: d && d.ymd ? -Date.parse(d.ymd + 'T12:00:00Z') : 0 });
@@ -112,10 +118,10 @@ function todayModel(t, opts) {
   const unrL = (t.leagues || []).find((l) => l.league === 'unrivaled');
   const unrKnown = !!unrL || !t.league || t.league === 'all' || t.league === 'wnba' || t.league === 'unrivaled';
   const unrN = unrL ? (unrL.games || []).length : 0; const unrLive = unrL ? (unrL.games || []).filter((g) => g.status === 'live').length : 0;
-  const pill = (key, n, live, failed, known) => ({
+  const pill = (key, n, live, failed, known) => { known = known && !failed; return {
     key, label: LEAGUE_LABEL[key], count: known ? n : null, countText: known ? String(n) : null, live: known ? live : null, liveText: known && live ? live + ' live' : null,
-    hasGames: known && n > 0, hasLive: known && live > 0, dimmed: known ? n === 0 : false, failed: !!failed, selected: key === sel, href: key === 'all' ? '#today' : '#today/' + key,
-  });
+    hasGames: known && n > 0, hasLive: known && live > 0, dimmed: known ? n === 0 : false, failed: !!failed,   /* M3: a feed that failed has no count and is never dimmed as "no games" */ selected: key === sel, href: key === 'all' ? '#today' : '#today/' + key,
+  }; };
   const byKey = {}; (t.pills || []).forEach((p) => { byKey[p.key] = p; });
   out.pills = ['all', ...LEAGUE_ORDER].map((key) => {
     if (key === 'unrivaled') return pill(key, unrN, unrLive, unrL && unrL.failed, unrKnown);
@@ -139,11 +145,16 @@ function todayModel(t, opts) {
     const mine = rows.filter((r) => r.followed || (r.home && r.home.followed) || (r.away && r.away.followed));
     following.push(...mine);
     const rest = rows.filter((r) => !mine.includes(r)).sort(byStage);
-    leagues.push(group(L.league, L.label, L.gender, rest, L.inSeason === false || !rows.length ? clean(L.note) : null, L.failed, { followed: folConf }));
+    /* M3: a league whose scoreboard did not answer says so; it never reads as a day with no games */
+    const note = L.failed && !rows.length ? `Could not load ${LEAGUE_LABEL[L.league] || L.label} games` : L.inSeason === false || !rows.length ? clean(L.note) : null;
+    leagues.push(Object.assign(group(L.league, L.label, L.gender, rest, note, L.failed && !rows.length, { followed: folConf }), { inFollowing: mine.length }));
   }
   if (following.length) out.groups.push(group('following', 'Following', null, following.sort(byStage), null, false));
   out.liveStrip = out.groups.concat(leagues).flatMap((g) => g.games).filter((r) => r.isLive).sort(byStage);
-  out.groups.push(...leagues.filter((g) => g.count || (sel !== 'all' && (g.note || g.failed))));
+  /* a failed feed keeps its card (M3); a league whose games all sit in Following keeps its card too, saying so, so the
+     pill's count always matches what is on screen (minor 4) */
+  leagues.forEach((g) => { if (!g.count && g.inFollowing) g.note = `${plural(g.inFollowing, 'game')} in Following above`; });
+  out.groups.push(...leagues.filter((g) => g.count || g.failed || g.inFollowing || (sel !== 'all' && g.note)));
 
   /* followed players: who plays on this day */
   const pr = []; let elsewhere = 0;
@@ -151,22 +162,38 @@ function todayModel(t, opts) {
   out.followedPlayers = pr.sort((a, b) => (PLAYER_STAGE[a.state] - PLAYER_STAGE[b.state]) || (a.sortMs - b.sortMs) || String(a.player && a.player.name).localeCompare(String(b.player && b.player.name)));
   out.followedPlayersElsewhere = elsewhere;
 
-  /* my teams strip */
+  /* my teams strip. Today: the live game, else the next, else the last result. Another day (minor 1): that day's game
+     from the day's own scoreboard, so a past day shows its result and never today's live score; with no game that day,
+     the next game after it (a later day) or the last result before it (an earlier day), when RV's answer can tell, else
+     "No game" on that day. */
+  const other = ymd !== ref;
+  const dayGames = other ? (t.leagues || []).flatMap((L) => L.games || []) : [];
+  const ymdOfRow = (r) => (r && r.start && r.start.ymd) || null;
   out.myTeams = (t.myTeams || []).map((m) => {
-    const game = m.live ? gameRow(m.live, ref) : m.next ? gameRow(m.next, ref) : null;
-    const last = m.last && m.last.game ? m.last : null;
+    let game = m.live ? gameRow(m.live, ref) : m.next ? gameRow(m.next, ref) : null;
+    let last = m.last && m.last.game ? m.last : null; let none = false;
+    if (other) {
+      const tid = m.team && String(m.team.id); const tl = m.team && m.team.league;
+      const g = dayGames.find((x) => (!tl || !x.league || x.league === tl) && ((x.home && String(x.home.id) === tid) || (x.away && String(x.away.id) === tid)));
+      const nx = m.next ? gameRow(m.next, ref) : null; const lr = last ? gameRow(last.game, ref) : null;
+      if (g) { game = gameRow(g, ref); last = null; }
+      else if (ymd > ref && nx && ymdOfRow(nx) && ymdOfRow(nx) > ymd) { game = nx; last = null; }
+      else if (ymd < ref && lr && ymdOfRow(lr) && ymdOfRow(lr) < ymd) { game = null; }
+      else { game = null; last = null; none = true; }
+    }
     return {
-      team: teamOf(m.team), record: recordText(m.record), state: m.state || (m.live ? 'live' : m.next ? 'upcoming' : 'idle'),
-      stateText: m.live ? game.statusText : game ? (game.start && game.start.relative === 'Today' ? game.timeText : game.dayText) : null,
+      noGame: none, noGameText: none ? 'No game' : null, dayText: d.relative || d.weekday + ' ' + d.short,
+      team: teamOf(m.team), record: recordText(m.record), state: other ? (game ? (game.isLive ? 'live' : game.isFinal ? 'final' : 'upcoming') : last ? 'last' : 'idle') : m.state || (m.live ? 'live' : m.next ? 'upcoming' : 'idle'),
+      stateText: game && game.isLive ? game.statusText : game ? (game.start && game.start.relative === 'Today' ? game.timeText : game.dayText) : null,
       game, lastText: last ? [last.text, last.opponent ? vsText(last.game && last.game.home && m.team && last.game.home.id === m.team.id, teamOf(last.opponent)) : null].filter(Boolean).join(' ') : null,
-      lastHref: last ? href.game(last.game.league, last.game.id) : null, sortMs: game ? (game.isLive ? -Infinity : game.sortMs) : Infinity,
+      lastHref: last ? href.game(last.game.league, last.game.id) : null, sortMs: game ? (game.isLive ? -Infinity : game.sortMs) : Infinity, isFinal: !!(game && game.isFinal),
     };
   }).sort((a, b) => a.sortMs - b.sortMs);
 
   /* who is out on followed teams or followed players (needs RV.injuries()) */
   if (opts.injuries && Array.isArray(opts.injuries.rows)) {
     out.injuries = opts.injuries.rows.filter((r) => (r.player && r.player.followed) || (r.team && r.team.followed))
-      .map((r) => ({ player: playerOf(r.player, r.league), team: teamOf(r.team, r.league), statusText: injuryWord(r.statusWord || r.status), severity: injurySeverity(r.status), detail: clean(r.detail), returnText: r.returnDate ? 'Back ' + dateOnly(r.returnDate, ref) : null }))
+      .map((r) => ({ player: playerOf(r.player, r.league), team: teamOf(r.team, r.league), statusText: injuryWord(r.statusWord || r.status), severity: injurySeverity(r.status), detail: clean(r.detail), returnText: r.returnDate ? 'out until ' + dateOnly(r.returnDate, ref) : null }))
       .sort((a, b) => b.severity - a.severity || String(a.player && a.player.name).localeCompare(String(b.player && b.player.name)));
   } else missing.injuries = 'Who is out on your teams comes from RV.injuries(); pass it as opts.injuries.';
 

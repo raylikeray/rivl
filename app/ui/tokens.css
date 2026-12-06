@@ -69,7 +69,7 @@
     --logo-plate-pad: 14%;
     --logo-row: 24px; --logo-table: 20px; --logo-head: 48px; --logo-flag: 16px; --logo-xs: 16px; --logo-list: 26px;
     --av-xs: 22px; --av-s: 26px; --av-m: 40px; --av-l: 52px; --av-xl: 64px; --av-top: 84px;
-    --badge: 26px; --mr-side: 36px; --mr-mid: 56px;
+    --badge: 26px; --mr-side: 36px; --mr-mid: 56px; --mr-mid-w: 80px;
     --chip: 22px; --chip-gap: 6px; --chip-ul-w: 14px;
     --rank-col: 28px; --num-col: 26px; --num-col-w: 38px; --pts-col: 30px; --name-min: 7rem; --name-full: 9.5rem; --form-col: 9.5rem;
     --toggle-w: 51px; --toggle-h: 31px; --toggle-knob: 27px; --set-ico: 26px; --set-col: 68px; --row-top: 44px; --badge-logo: 14px; --sp-h: 128px; --rc-w: 72px; --search-h: 40px;

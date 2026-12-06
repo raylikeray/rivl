@@ -5,7 +5,7 @@ export { avatar, playerCircle, initialsOf } from './avatar.js';
 export { iconButton, navBar, gamesBar, pageHeader, tabRow, dateRow, leaguePills, segmented, hideAll, followButton, bottomBar, searchField } from './chrome.js';
 export { teamHeader, playerHeader, matchHeader } from './headers.js';
 export { matchRow, describe, liveMark, leagueCard, leagueMark, clockParts, formChips, whoWillWin } from './games.js';
-export { card, secTitle, strip, listRow, followRow, factsGrid, statCard, topPlayers, storyCircle, empty, skeleton } from './blocks.js';
+export { card, secTitle, strip, listRow, followRow, factsGrid, statCard, topPlayers, storyCircle, empty, failNote, skeleton } from './blocks.js';
 export { standings, legend, statTable, formFromStreak } from './table.js';
 export { sourceLine, trending, heroArticle, listArticle, gameEmbed, clipEmbed, categoryRow, articlePage, filterSheet, injuryRow as newsInjuryRow, recruitCard, newsPills } from './news.js';
 export { lastGames, gameFlow, shotChart } from './charts.js';

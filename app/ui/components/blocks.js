@@ -87,6 +87,10 @@ export function storyCircle({ name, player = null, team, unseen = true, href = n
 /** empty(text): FotMob's quiet card text. */
 export const empty = (text) => html`<p class="empty">${text}</p>`;
 
+/** failNote({text, onRetry, busy}): a feed that did not answer (M3): the quiet line and a Try again button, never "no games". */
+export const failNote = ({ text, onRetry = null, busy = false }) => html`<div class="fail" role="status"><p class="fail-t">${text}</p>
+  ${onRetry ? html`<button type="button" class="fail-b" ?disabled=${busy} @click=${onRetry}>${busy ? 'Loading' : 'Try again'}</button>` : nothing}</div>`;
+
 /** skeleton(kind, n): grey bars with the final geometry. kind: match | list | card */
 export function skeleton(kind = 'match', n = 3) {
   const one = kind === 'match'

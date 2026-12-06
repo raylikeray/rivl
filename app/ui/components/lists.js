@@ -122,7 +122,7 @@ export function schoolPair({ school, sides, asked = null }) {
     ? html`<a class=${'sp-c' + (asked === label ? ' is-asked' : '')} href=${s.href}>
         <span class="sp-l">${label}</span>${logo(s.team, 'list')}
         <span class="sp-rec">${[s.rankText, s.recordText].filter(Boolean).join(', ') || ' '}</span>
-        ${s.stateText ? html`<span class="sp-st">${s.stateText}</span>` : nothing}</a>`
+        ${s.stateText || s.emptyText ? html`<span class="sp-st">${s.stateText || s.emptyText}</span>` : nothing}</a>`
     : html`<span class="sp-c is-none"><span class="sp-l">${label}</span><span class="sp-st">No team</span></span>`);
   return html`<div class="sp"><p class="sp-h">${school}</p><div class="sp-row">${cell(sides[0], 'Men')}${cell(sides[1], 'Women')}</div></div>`;
 }

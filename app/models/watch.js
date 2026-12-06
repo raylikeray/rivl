@@ -117,6 +117,8 @@ function watchModel(a, opts) {
   };
 }
 
+/* a league circle's label under the NCAA mark: one short word, never "Men's colle..." (M1) */
+const STORY_SHORT = { ncaam: "Men's", ncaaw: "Women's" };
 function storyCirclesModel(s, opts) {
   opts = opts || {}; const ref = basketballDay(opts.now); const map = opts.seen || null; const missing = {};
   const seenOf = (key) => new Set((map && map[key]) || []);
@@ -140,7 +142,7 @@ function storyCirclesModel(s, opts) {
     const by = {}; w.clips.forEach((c) => { if (used.has(c.id) || !c.league) return; (by[c.league] = by[c.league] || []).push(c); });
     Object.keys(by).sort((p, q) => leagueRank(p) - leagueRank(q)).forEach((lk) => {
       const clips = by[lk].slice().sort((p, q) => Date.parse((q.at && q.at.iso) || 0) - Date.parse((p.at && p.at.iso) || 0)).slice(0, 12);
-      circles.push(circle({ key: 'league:' + lk, kind: 'league', league: lk, label: LEAGUE_LABEL[lk], short: LEAGUE_LABEL[lk], image: null, color: null, href: href.stats(lk) }, clips));
+      circles.push(circle({ key: 'league:' + lk, kind: 'league', league: lk, label: LEAGUE_LABEL[lk], short: STORY_SHORT[lk] || LEAGUE_LABEL[lk], image: null, color: null, href: href.stats(lk) }, clips));
     });
     if (!by.unrivaled) missing.unrivaled = 'The clip library has no Unrivaled clips (ESPN files none).';
   } else missing.leagues = 'League circles come from an RV.watch() answer passed as opts.watch.';

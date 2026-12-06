@@ -33,7 +33,8 @@ export const offList = () => { try { return JSON.parse(localStorage.getItem(OFF)
 const setOff = (l) => { try { localStorage.setItem(OFF, JSON.stringify(l)); } catch (e) { /* not kept */ } };
 
 /* what a list row shows */
-const row = (a) => ({ image: a.image ? a.image.url : null, headline: a.headline, source: 'ESPN', when: a.publishedText, href: a.href });
+const teamOfRow = (a) => (a.teams || []).find((t) => t.logo) || ((a.tags || []).find((t) => t.kind === 'team' && t.logo)) || null;
+const row = (a) => ({ image: a.image ? a.image.url : null, team: teamOfRow(a), headline: a.headline, source: 'ESPN', when: a.publishedText, href: a.href });
 const byLeague = (list) => (st.league === 'all' ? list : list.filter((a) => a.league === st.league));
 
 function articleList(list, { trend = false } = {}) {

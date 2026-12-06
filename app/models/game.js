@@ -393,7 +393,7 @@ function meetingsOf(ss, h, ref) {
 function injuriesOf(inj, impact, lk, ref) {
   const list = (rows) => (rows || []).map((r) => ({
     player: playerOf(r.player, lk), statusText: injuryWord(r.status), severity: injurySeverity(r.status), detail: clean(r.detail),
-    comment: clean(r.comment), reportedText: r.date ? dateOnly(r.date, ref) : null, returnText: r.returnDate ? 'Back ' + dateOnly(r.returnDate, ref) : null,
+    comment: clean(r.comment), reportedText: r.date ? dateOnly(r.date, ref) : null, returnText: r.returnDate ? 'out until ' + dateOnly(r.returnDate, ref) : null,
     ppg: isNum(r.pointsPerGame) ? r.pointsPerGame : null, ppgText: isNum(r.pointsPerGame) ? oneDec(r.pointsPerGame) + ' PPG' : null,
   })).sort((a, b) => b.severity - a.severity || (b.ppg || 0) - (a.ppg || 0));
   const imp = (x) => (x ? { text: clean(x.text), pointsOutText: isNum(x.pointsOut) ? oneDec(x.pointsOut) + ' points a game out' : null, scoringLeftText: isNum(x.scoringLeftPct) ? x.scoringLeftPct + '% of scoring available' : null } : null);
