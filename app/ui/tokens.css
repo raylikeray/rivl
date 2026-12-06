@@ -486,3 +486,11 @@
     --g5-pill-bg: #1D1D1D; --g5-pill-mid: #222222; --g5-pill-shadow: 0 0 0 1px #333333; --g5-arr-shadow: rgb(0 0 0 / .5); --g5-star-ring: #3A3A3A;
   }
 }
+/* Round 5, stream J: Sofascore's calendar (slides down from the top) and the one-time swipe tip */
+@layer tokens {
+  :root, [data-theme="light"] {
+    --cal5-r: 16px; --cal5-bar: 56px; --cal5-dash-w: 10px; --cal5-dash-h: 3px; --t-cal5: 1.25rem; --t-cal5-m: 1.125rem; --t-cal5-w: 0.875rem;
+    --tip5-w: 320px; --tip5-i: 88px; --tip5-r: 16px; --t-tip5-n: 1.25rem; --tip5-stroke: 2px; --cal5-head-bg: #EEF1F6;
+  }
+  [data-theme="dark"] { --cal5-head-bg: #262626; }
+}

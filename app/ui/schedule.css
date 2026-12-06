@@ -173,3 +173,37 @@
 
 /* Following's Games: the same card and header */
 :root .fw-lg + .fw-lg { margin-top: var(--g5-gap); }
+
+/* ---------- Round 5, stream J: the calendar from the top and the swipe tip ---------- */
+:root .ov.ov--top { justify-content: flex-start; }
+:root .ov--top .ov-sheet { transform: translateY(calc(-1 * var(--full))); }
+:root .ov--top.is-in .ov-sheet { transform: none; }
+:root .cal.cal--top { padding: var(--s0) var(--s0) var(--s3); border-radius: var(--r-0) var(--r-0) var(--cal5-r) var(--cal5-r); overflow: hidden; }
+:root .cal-band { padding-top: env(safe-area-inset-top); background: var(--accent); color: var(--cal-sel-ink); }
+:root .cal-bar { display: flex; align-items: center; min-height: var(--cal5-bar); padding: var(--s0) var(--s1) var(--s0) var(--pad); }
+:root .cal-bt { flex: 1; margin: var(--s0); font-size: var(--t-cal5); line-height: var(--lh-cal); font-weight: var(--w-bold); }
+:root .cal-x { display: grid; place-items: center; width: var(--tap); height: var(--tap); color: inherit; }
+:root .cal--top .cal-h { padding: var(--s0) var(--s1) var(--s1); }
+:root .cal--top .cal-t { flex: 1; margin: var(--s0); text-align: center; font-size: var(--t-cal5-m); line-height: var(--lh-cal); font-weight: var(--w-bold); }
+:root .cal--top .cal-nav { color: inherit; }
+:root .cal--top .cal-nav::before { display: none; }
+:root .cal--top .cal-g { padding: var(--s0) var(--s2); }
+:root .cal--top .cal-w { margin: var(--s0) calc(-1 * var(--s2)) var(--s1); padding: var(--s2) var(--s0); background: var(--cal5-head-bg); color: var(--ink2); font-size: var(--t-cal5-w); font-weight: var(--w-med); }
+:root .cal--top .cal-d { font-weight: var(--w-semi); }
+:root .cal--top .cal-d.is-today .cal-n { background: var(--accent); color: var(--cal-sel-ink); box-shadow: none; font-weight: var(--w-bold); }
+:root .cal--top .cal-d.is-sel .cal-n { background: none; color: var(--ink); box-shadow: inset 0 0 0 var(--out) var(--accent); font-weight: var(--w-bold); }
+:root .cal--top .cal-d.is-today.is-sel .cal-n { background: var(--accent); color: var(--cal-sel-ink); }
+:root .cal--top .cal-dot--my { width: var(--cal5-dash-w); height: var(--cal5-dash-h); background: var(--accent); }
+:root .cal--top .cal-key { padding: var(--s3) var(--pad) var(--s0); }
+:root .cal-foot { display: flex; justify-content: center; padding: var(--s2) var(--pad) var(--s0); }
+:root .cal--top .cal-today { margin: var(--s0); padding: var(--s0) var(--pad); border-radius: var(--r-card); background: var(--accent); color: var(--cal-sel-ink); }
+:root .ov.ov--tip { justify-content: center; align-items: center; }
+:root .ov--tip .ov-sheet { width: var(--tip5-w); max-width: calc(var(--full) - 2 * var(--pad)); transform: scale(.96); opacity: 0; transition: transform var(--d-sheet) var(--ease-out), opacity var(--d-sheet) var(--ease-out); }
+:root .ov--tip.is-in .ov-sheet { transform: none; opacity: 1; }
+:root .tip5 { display: flex; flex-direction: column; align-items: center; gap: var(--s4); padding: var(--s5) var(--pad) var(--s2); border-radius: var(--tip5-r); background: var(--card); color: var(--ink); text-align: center; }
+:root .tip5-i { position: relative; display: grid; place-items: center; width: var(--tip5-i); height: var(--tip5-i); background: var(--accent); color: var(--cal-sel-ink); }
+:root .tip5-i svg { position: absolute; inset: var(--s3); fill: none; stroke: currentColor; stroke-width: var(--tip5-stroke); }
+:root .tip5-n { position: relative; margin-top: var(--s2); font-size: var(--t-tip5-n); font-weight: var(--w-heavy); }
+:root .tip5-t { margin: var(--s0); font-size: var(--t-body); line-height: var(--lh-body); }
+:root .tip5-b { align-self: flex-end; min-height: var(--tap); padding: var(--s0) var(--s3); color: var(--accent); font-size: var(--t-body); font-weight: var(--w-bold); }
+@media (prefers-reduced-motion: reduce) { :root .ov--tip .ov-sheet { transition: none; } }
