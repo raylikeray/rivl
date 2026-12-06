@@ -1,6 +1,6 @@
 /* Game page (#game/<lk>/<id>[/p/<pid>|/<section>]): FotMob's match page for basketball.
-   Header in both teams' colours (away left, home right, clock pill over the big score or tip time, records, scoring by
-   period), text tabs: Summary, Lineup, Box score,
+   Header in both teams' colours (Sofascore's: date pill, logos with names and records, the big score or tip time with
+   the status under it; it collapses into the top bar as the page scrolls), text tabs: Summary, Lineup, Box score,
    Plays, Shots, Team stats, Head to head once the game is on; Preview and Head to head before tip (and for a game that
    is postponed or canceled). Win chance in FotMob's "Who will win" card with its reasons in plain words, never a line.
    Every string comes from the game model (app/models/game.js). */
@@ -102,8 +102,8 @@ function flowCard(m) {
 
 /* ---------- sections ---------- */
 function summary(m) {
-  /* scoring by period sits in the header now (round 4), so Summary has no Scoring card */
-  const scoring = nothing;
+  /* scoring by period: a card here (round 5 stream L took it out of the header, Sofascore's clean header) */
+  const scoring = m.periods ? ui.card({ title: 'Scoring', flush: true, body: ui.lineScore(m.periods) }) : nothing;
   /* live: the chance leads, as FotMob's live match facts; final: the highlights and the box first, the old chance later */
   return m.isFinal
     ? html`${highlightsCard(m)}${scoring}${leadersCard(m)}${flowCard(m)}${chanceCard(m)}${injuriesCard(m)}${infoCard(m)}`
@@ -175,13 +175,51 @@ function headerSkeleton(app) {
   return html`<header class="mh">${ui.navBar({ back: () => app.back() })}<div class="mh-row mh-row--sk">${ui.skeleton('match', 1)}</div></header>`;
 }
 
-/* FotMob's match page: once the big score has scrolled under the pinned top bar, the bar shows a small score. One passive
-   scroll listener for the module; it only looks at the game page on screen. */
+/* Sofascore's collapse, tied to the scroll position: over the header's own height the logos and the score shrink and rise
+   into the top bar, everything else in the header fades, and at the end the small copy in the bar takes over where they
+   land (.is-mini). Paused Web Animations on transform and opacity only, their time set from the scroll position, so the
+   browser never lays the page out again while scrolling; measured once per draw. Reduced motion: the same fade, no
+   movement. One passive scroll listener for the module; it only looks at the game page on screen. */
 const onScreen = () => document.querySelector('[data-child]:not([hidden]) > .gp');
+const T = 1000;   // the animations' length: their time is the collapse progress in thousandths
+let C = null;     // {gp, mh, dist, anims}
+const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function morphFrames(el, to, sy, dist) {
+  const a = el.getBoundingClientRect(), b = to.getBoundingClientRect();
+  const k = b.height / (a.height || 1);
+  const dx = (b.left + b.width / 2) - (a.left + a.width / 2);
+  const dy = (b.top + b.height / 2) - (a.top + a.height / 2 + sy - dist);   // where it would sit once scrolled by dist
+  return [{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.94 }, { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${k})`, opacity: 0 }];
+}
+function setup() {
+  if (C) C.anims.forEach((a) => a.cancel());
+  C = null;
+  const gp = onScreen(); if (!gp) return;
+  const mh = gp.querySelector('.mh'), top = gp.querySelector('.mh-top'), mini = gp.querySelector('.mh-mini'); if (!mh || !top || !mini || !mh.animate) return;
+  const sy = window.scrollY;
+  const dist = Math.max(1, mh.offsetHeight);
+  const anims = []; const add = (el, frames) => { const a = el.animate(frames, { duration: T, fill: 'both', easing: 'linear' }); a.pause(); anims.push(a); };
+  const calm = still();
+  const lgs = [...mh.querySelectorAll('.mh-team .gh-lg')], mlg = [...mini.querySelectorAll('.mh-mini-lg')];
+  const mid = mh.querySelector('.mh-mid'), mm = mini.querySelector('.mh-mini-m');
+  if (calm) [...lgs, mid].forEach((el) => el && add(el, [{ opacity: 1 }, { opacity: 0, offset: 0.6 }, { opacity: 0 }]));
+  else {
+    lgs.forEach((el, i) => { if (mlg[i]) add(el, morphFrames(el, mlg[i], sy, dist)); });
+    if (mid && mm) add(mid, morphFrames(mid, mm, sy, dist));
+  }
+  mh.querySelectorAll('.mh-fade').forEach((el) => add(el, calm ? [{ opacity: 1 }, { opacity: 0, offset: 0.4 }, { opacity: 0 }]
+    : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translate3d(0, ${-dist * 0.08}px, 0)`, offset: 0.4 }, { opacity: 0, transform: `translate3d(0, ${-dist * 0.08}px, 0)` }]));
+  top.querySelectorAll('.nav-act').forEach((el) => add(el, [{ opacity: 1 }, { opacity: 0, offset: 0.35 }, { opacity: 0 }]));
+  add(mini, calm ? [{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }] : [{ opacity: 0 }, { opacity: 0, offset: 0.94 }, { opacity: 1 }]);
+  C = { gp, mh, dist, anims };
+}
 function checkMini() {
   const gp = onScreen(); if (!gp) return;
-  const top = gp.querySelector('.mh-top'), row = gp.querySelector('.mh-row'); if (!top || !row) return;
-  gp.classList.toggle('is-mini', row.getBoundingClientRect().bottom <= top.getBoundingClientRect().bottom);
+  if (!C || C.gp !== gp || !C.mh.isConnected) setup();
+  if (!C) return;
+  const k = Math.min(1, Math.max(0, window.scrollY / C.dist));
+  C.anims.forEach((a) => { a.currentTime = k * T; });
+  gp.classList.toggle('is-mini', k >= 1);
 }
 /* the selected tab is never cut off at the edge of the tab row */
 function showTab() {
@@ -189,13 +227,16 @@ function showTab() {
   const l = t.getBoundingClientRect().left - tabs.getBoundingClientRect().left + tabs.scrollLeft, r = l + t.offsetWidth, pad = 16;
   if (l - pad < tabs.scrollLeft) tabs.scrollLeft = Math.max(0, l - pad); else if (r + pad > tabs.scrollLeft + tabs.clientWidth) tabs.scrollLeft = r + pad - tabs.clientWidth;
 }
+/* measure again (a new draw, a new size): start from the header's resting state so the boxes measured are the real ones */
+function remeasure() { if (C) { C.anims.forEach((a) => a.cancel()); C = null; } }
 let watching = false;
 function watchScroll() {
   if (watching || typeof window === 'undefined') return;
   watching = true;
   let queued = false;
   window.addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; checkMini(); }); } }, { passive: true });
-  document.addEventListener('rivl:route', () => requestAnimationFrame(checkMini));
+  window.addEventListener('resize', () => requestAnimationFrame(() => { remeasure(); checkMini(); }), { passive: true });
+  document.addEventListener('rivl:route', () => requestAnimationFrame(() => { remeasure(); checkMini(); }));
 }
 /* after each draw: a tab row drawn anew, or another tab picked, shows its selected tab (once, so a row the person has
    scrolled sideways is left alone on a live refresh) */
@@ -203,7 +244,7 @@ function afterDraw(keyNow) {
   requestAnimationFrame(() => {
     const gp = onScreen(); const tabs = gp && gp.querySelector('.mh-tabs');
     if (tabs && tabs.dataset.shown !== keyNow) { tabs.dataset.shown = keyNow; showTab(); }
-    checkMini();
+    remeasure(); checkMini();
   });
 }
 
@@ -242,7 +283,7 @@ export function view(route, app) {
   /* the header names the competition ("NBA Cup - Quarterfinals") and only a real playoff series; ESPN's regular season
      head to head ("MEM leads series 1-0") is said once, in Head to head */
   return html`<div class="gp">
-    ${ui.matchHeader({ game: hg, sections: tabs, selected: sel, back: () => app.back(), note: h.note || null, line: h.seriesText || null, periods: m.periods, place: h.placeText,
+    ${ui.matchHeader({ game: hg, sections: tabs, selected: sel, back: () => app.back(), note: h.note || null, line: h.seriesText || null,
       onPick: (k) => pickSection(app, league, id, k, sel) })}
     <h1 class="vh">${h.away.name} at ${h.home.name}</h1>
     <div class="stack">${body}</div>

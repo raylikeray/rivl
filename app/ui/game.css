@@ -4,92 +4,87 @@
    `@layer motion-off` and never closes, so these rules live in that same layer; in `components` they would lose to it. */
 @layer motion-off {
 
-/* ---------- game header: both teams' colours ---------- */
-/* One opaque paint per piece (.gh-c, inside .gh-bg): the dark base, both teams' colours and the shading are one
-   background list. Stacked see-through layers that end on a part pixel (pixel density 2.625) each cover that row in
-   part and leave a dark line; one opaque paint over the same picture leaves none. */
+/* ---------- game header: Sofascore's band (round 5, stream L) ---------- */
+/* One opaque paint per piece (.gh-c, inside .gh-bg): the away colour on the left blends into the home colour on the
+   right, both mixed into a muted dark base, under a gentle dark veil. The paint changes only from side to side, never top
+   to bottom, so the backing, the header and the tab row are the same picture wherever they meet: no line at any scroll
+   position or pixel density (round 5 stream D's seam fix: one opaque paint per piece, the header lapping under both). */
 .gh-p { position: relative; color: var(--white); background: none; isolation: isolate; }
-.mh-top.gh-p { position: sticky; background: none; }
 .gh-bg { position: absolute; inset: var(--s0); z-index: -1; pointer-events: none; }
 .gh-c { position: absolute; inset: var(--s0); }
-/* away colours on the outer element, home colours on the inner one; each side names its two fills */
-.gh-c--a { --gh-m: var(--gh-mix); --gh-md: var(--gh-mix-deep); --gh-src: var(--team, var(--gh-base)); --gh-src2: var(--team-deep, var(--gh-base));
-  --gh-a1: color-mix(in oklab, var(--gh-src) var(--gh-m), var(--gh-base)); --gh-a2: color-mix(in oklab, var(--gh-src2) var(--gh-md), var(--gh-base)); }
-.gh-c--b { --gh-m: var(--gh-mix); --gh-md: var(--gh-mix-deep); --gh-src: var(--team, var(--gh-base)); --gh-src2: var(--team-deep, var(--gh-base));
-  --gh-b1: color-mix(in oklab, var(--gh-src) var(--gh-m), var(--gh-base)); --gh-b2: color-mix(in oklab, var(--gh-src2) var(--gh-md), var(--gh-base)); }
-.gh-c--a.is-bright, .gh-c--b.is-bright { --gh-m: var(--gh-mix-bright); --gh-md: var(--gh-mix-bright); }
-.gh-c--a.is-none, .gh-c--b.is-none { --gh-src: var(--gh-base); --gh-src2: var(--gh-base); }
-/* two teams too close in colour: the away side takes its alternate (or neutral grey), mixed deep so white still reads */
-.gh-c--a.is-alt-l { --gh-src: var(--team-chart); --gh-src2: var(--team-chart); --gh-m: var(--gh-mix-bright); --gh-md: var(--gh-mix-bright); }
-[data-theme="dark"] .gh-c--a.is-alt-l { --gh-src: var(--team); --gh-src2: var(--team-deep); --gh-m: var(--gh-mix); --gh-md: var(--gh-mix-deep); }
-[data-theme="dark"] .gh-c--a.is-bright { --gh-m: var(--gh-mix-bright); --gh-md: var(--gh-mix-bright); }
-[data-theme="dark"] .gh-c--a.is-alt-d { --gh-src: var(--team-chart); --gh-src2: var(--team-chart); --gh-m: var(--gh-mix-bright); --gh-md: var(--gh-mix-bright); }
-.gh-c { --gh-veil: var(--gh-shade-0); --gh-shade: var(--gh-shade-a);
-  --gh-x: linear-gradient(90deg, var(--gh-a2) 0%, var(--gh-a2) var(--gh-hold), var(--gh-base) 50%, var(--gh-b2) calc(100% - var(--gh-hold)), var(--gh-b2) 100%);
-  --gh-mid: linear-gradient(90deg, var(--gh-shade-0) 38%, var(--gh-seam) 50%, var(--gh-shade-0) 62%);
-  background: linear-gradient(var(--gh-veil), var(--gh-veil)), linear-gradient(var(--gh-shade), var(--gh-shade)), var(--gh-mid), var(--gh-x); }
+/* away colours on the outer element, home colours on the inner one */
+.gh-c--a { --gh-m: var(--gh-band); --gh-src: var(--team, var(--gh-mute)); --gh-a1: color-mix(in oklab, var(--gh-src) var(--gh-m), var(--gh-mute)); }
+.gh-c--b { --gh-m: var(--gh-band); --gh-src: var(--team, var(--gh-mute)); --gh-b1: color-mix(in oklab, var(--gh-src) var(--gh-m), var(--gh-mute)); }
+.gh-c--a.is-bright, .gh-c--b.is-bright { --gh-m: var(--gh-band-bright); }
+.gh-c--a.is-none, .gh-c--b.is-none { --gh-src: var(--gh-mute); }
+/* two teams too close in colour: the away side takes its alternate (or neutral grey), mixed less */
+.gh-c--a.is-alt-l { --gh-src: var(--team-chart); --gh-m: var(--gh-band-alt); }
+[data-theme="dark"] .gh-c--a.is-alt-l { --gh-src: var(--team); --gh-m: var(--gh-band); }
+[data-theme="dark"] .gh-c--a.is-bright { --gh-m: var(--gh-band-bright); }
+[data-theme="dark"] .gh-c--a.is-alt-d { --gh-src: var(--team-chart); --gh-m: var(--gh-band-alt); }
+.gh-c { --gh-veil: var(--gh-shade-0);
+  background: linear-gradient(var(--gh-veil), var(--gh-veil)), linear-gradient(var(--gh-over), var(--gh-over)),
+    linear-gradient(90deg, var(--gh-a1) 0%, var(--gh-a1) var(--gh-hold), var(--gh-b1) calc(100% - var(--gh-hold)), var(--gh-b1) 100%); }
 .gh--pre .gh-c { --gh-veil: var(--gh-calm-veil); }
-.gh-tabs .gh-c { --gh-shade: var(--gh-shade-b); }
-/* the header only: a pool of each team's colour behind its logo and a darker centre behind the score; all of it is gone
-   before the header's top and bottom edge, so the header matches the bar above it and the tab row under it */
-.mh .gh-c { background: linear-gradient(var(--gh-veil), var(--gh-veil)),
-  radial-gradient(ellipse var(--gh-vig-w) var(--gh-vig-h) at 50% var(--gh-pool-y), var(--gh-vig) 0%, var(--gh-shade-0) 100%),
-  linear-gradient(180deg, var(--gh-shade-a) 0%, var(--gh-shade-0) 30%, var(--gh-shade-0) 64%, var(--gh-shade-b) 100%), var(--gh-mid),
-  radial-gradient(ellipse var(--gh-pool-w) var(--gh-pool-h) at 0% var(--gh-pool-y), var(--gh-a1) 0%, var(--gh-shade-0) 100%),
-  radial-gradient(ellipse var(--gh-pool-w) var(--gh-pool-h) at 100% var(--gh-pool-y), var(--gh-b1) 0%, var(--gh-shade-0) 100%), var(--gh-x); }
-/* no seams: the backing stays pinned behind the bar and the tab row; the header's paint laps under both */
+/* the backing stays pinned behind the bar and the tab row; the header's paint laps under both */
 .gh-back.gh-p { display: block; position: sticky; top: var(--s0); z-index: var(--z-gh); pointer-events: none;
   height: calc(var(--nav-h) + var(--tabs-h) + env(safe-area-inset-top)); margin-bottom: calc(-1 * (var(--nav-h) + var(--tabs-h) + env(safe-area-inset-top))); }
 .gh-back--bar.gh-p { height: calc(var(--nav-h) + env(safe-area-inset-top)); margin-bottom: calc(-1 * (var(--nav-h) + env(safe-area-inset-top))); }
-/* a clean collapse: the bar's paint fades out just under the bar, so the score and the tables slide away under a soft
-   edge and are never cut off on a hard line */
-.mh-top > .gh-bg { bottom: calc(-1 * var(--gh-feather)); -webkit-mask-image: linear-gradient(180deg, var(--gh-mask) calc(100% - var(--gh-feather)), var(--gh-shade-0) 100%); mask-image: linear-gradient(180deg, var(--gh-mask) calc(100% - var(--gh-feather)), var(--gh-shade-0) 100%); }
-.mh.gh-p { z-index: var(--z-gh); }
+.mh.gh-p { z-index: var(--z-gh); background: none; padding-bottom: var(--s3); }
 .mh > .gh-bg { inset: calc(-1 * var(--gh-lap)) var(--s0); }
+/* the top bar is see-through over the backing: the logos and the score rise into it as the header collapses */
+.mh-top.gh-p { position: sticky; background: none; z-index: var(--z-sticky); }
+.mh-top .nav { position: relative; }
+.mh-gstar.is-on, .mh-star.is-on { color: var(--gh-star); }
+.mh-gstar .gly, .mh-star .gly { width: var(--gh-ico); height: var(--gh-ico); }
 
-.gh-title { display: grid; place-items: center; min-width: 0; }
-.gh-title > * { grid-area: 1 / 1; }
-.mh-place { font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-semi); color: var(--gh-ink2); max-width: var(--full); overflow: hidden; text-overflow: ellipsis; transition: opacity var(--d-state) var(--ease-out); }
-.gp.is-mini .mh-place { opacity: 0; }
+/* the small copy in the bar: centred on the screen, shown once the header has collapsed */
+.mh-top .mh-mini { position: absolute; left: 50%; bottom: var(--s0); height: var(--nav-h); translate: -50% 0; display: flex; align-items: center; gap: var(--s3);
+  visibility: visible; opacity: 0; pointer-events: none; transition: none; }
+.gp.is-mini .mh-top .mh-mini { opacity: 1; }
+.mh-mini-lg { display: grid; place-items: center; width: var(--gh-mini-logo); height: var(--gh-mini-logo); }
+.mh-mini-lg .logo { width: var(--gh-mini-logo); height: var(--gh-mini-logo); }
+.mh-mini-m { display: flex; flex-direction: column; align-items: center; }
+.mh-mini-s { font-size: var(--t-gmini); line-height: var(--lh-gmini); font-weight: var(--w-heavy); white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+.mh-mini-st { font-size: var(--t-xxs); line-height: var(--lh-xs); font-weight: var(--w-semi); color: var(--gh-ink2); white-space: nowrap; }
+.mh-mini-st.is-live { color: var(--gh-live-ink); }
 
-.mh.gh-p { background: none; padding-bottom: var(--s2); }
-.gh-p .mh-note span { background: var(--gh-pill); color: var(--gh-ink2); }
-/* logos at the outer edges with the name under each; the clock pill and the score sit between the logos */
-.gh-p .mh-row { position: relative; display: flex; justify-content: space-between; align-items: flex-start; padding: var(--s1) var(--pad) var(--s0); }
-.gh-p .mh-team { width: calc(50% - var(--s1)); gap: var(--s-half); align-items: flex-start; text-align: left; }
-.gh-p .mh-team--home { align-items: flex-end; text-align: right; }
-.gh-lg { display: grid; align-items: center; height: var(--gh-mid-h); }
+/* the date pill */
+.mh-date { display: flex; justify-content: center; padding-top: var(--s1); }
+.mh-date span { display: inline-flex; align-items: center; height: var(--gh-pill-h); padding: var(--s0) var(--s3); border-radius: var(--r-round); background: var(--gh-pill);
+  font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-semi); color: var(--white); white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+.gh-p .mh-note { padding-top: var(--s2); }
+.gh-p .mh-note span { background: none; padding: var(--s0); color: var(--gh-ink2); }
+
+/* star, team, score, team, star */
+.gh-p .mh-row { display: grid; grid-template-columns: var(--tap) minmax(0, 1fr) auto minmax(0, 1fr) var(--tap); align-items: start; padding: var(--s3) var(--s1) var(--s0); }
+.mh-star { display: inline-grid; place-items: center; width: var(--tap); height: var(--tap); margin-top: calc((var(--gh-logo) - var(--tap)) / 2); color: var(--white); border-radius: var(--r-round); }
+.mh-star:active { opacity: var(--press); }
+.gh-p .mh-team { overflow: visible; display: flex; flex-direction: column; align-items: center; gap: var(--s0); text-align: center; min-width: 0; }
+.gh-lg { display: grid; place-items: center; width: var(--gh-logo); height: var(--gh-logo); margin-bottom: var(--s3); }
 .gh-p .mh-team .logo--head { width: var(--gh-logo); height: var(--gh-logo); filter: drop-shadow(var(--gh-logo-sh)); }
-.gh-p .mh-name { font-size: var(--t-gname); line-height: var(--lh-gname); font-weight: var(--w-heavy); overflow-wrap: anywhere; text-wrap: balance; }
-.mh-sub { font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--gh-ink2); font-weight: var(--w-med); }
+.gh-p .mh-name { font-size: var(--t-gname); line-height: var(--lh-gname); font-weight: var(--w-bold); white-space: nowrap; }
+.mh-sub { font-size: var(--t-gname); line-height: var(--lh-gname); color: var(--white); font-weight: var(--w-bold); white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
 .gh-p .mh-rec { color: inherit; margin-top: var(--s0); font-size: inherit; line-height: inherit; }
-.gh-p .mh-mid { position: absolute; left: 50%; top: var(--s1); translate: -50% 0; height: var(--gh-mid-h); justify-content: center; padding: var(--s0); gap: var(--s1); }
-.gh-pill { height: var(--gh-pill-h); padding: var(--s0) var(--s3); border-radius: var(--r-round); background: var(--gh-pill); color: var(--white);
-  font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-bold); gap: var(--s-6); white-space: nowrap; }
-.gh-pill.is-live { background: var(--gh-live); color: var(--white); font-weight: var(--w-heavy); letter-spacing: var(--track-caps); text-transform: uppercase; }
-.gh-dot { width: var(--gh-dot); height: var(--gh-dot); border-radius: var(--r-round); background: var(--white); flex: none; animation: pulse var(--d-pulse) ease-in-out infinite; }
-.gh-p .mh-score { display: flex; align-items: center; gap: var(--s1); font-size: var(--t-gscore); line-height: var(--lh-gscore); font-weight: var(--w-heavy); letter-spacing: calc(-1 * var(--track-large)); font-variant-numeric: tabular-nums lining-nums; }
-.gh-dash { font-size: var(--t-gdash); font-weight: var(--w-med); color: var(--gh-ink3); white-space: pre; }
-.gh-n.is-lo { color: var(--gh-ink3); }
+.gh-p .mh-mid { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: var(--gh-logo); padding: var(--s0) var(--s1); gap: var(--s0); }
+.gh-p .mh-score { display: flex; align-items: center; gap: var(--s1); font-size: var(--t-gscore); line-height: var(--lh-gscore); font-weight: var(--w-heavy); letter-spacing: calc(-1 * var(--track-large)); white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+.gh-dash { font-weight: var(--w-heavy); color: var(--gh-ink3); white-space: normal; }
+.gh-n.is-lo { color: var(--gh-lo-ink); }
+.gh-p .mh-st { font-size: var(--t-body); line-height: var(--lh-body); font-weight: var(--w-semi); color: var(--white); gap: var(--s1); white-space: nowrap; }
+.gh-p .mh-st.is-live { color: var(--gh-live-ink); font-weight: var(--w-bold); }
+.gh-dot { width: var(--gh-dot); height: var(--gh-dot); border-radius: var(--r-round); background: currentColor; flex: none; animation: pulse var(--d-pulse) ease-in-out infinite; }
 .gh-p .mh-time { font-weight: var(--w-heavy); align-items: baseline; gap: var(--s0); }
 .gh-p .mh-unit { font-size: var(--t-sec); font-weight: var(--w-bold); margin-left: var(--s1); color: var(--gh-ink2); }
 .gh-p .mh-off { font-size: var(--t-sec); font-weight: var(--w-bold); color: var(--gh-ink2); }
+.gh-p .mh-hid { display: flex; align-items: center; min-height: var(--lh-gscore); }
 .gh-p .mh-line { color: var(--gh-ink2); margin-top: var(--s2); padding-bottom: var(--s0); }
 .gh-p .sc-show { color: var(--white); }
-
-.mh .mh-ls { width: min(var(--gh-ls-w), calc(var(--full) - 2 * var(--pad))); margin: var(--s3) auto var(--s0); padding: var(--s2) var(--s3); border-radius: var(--r-card); background: var(--gh-panel); }
-.mh .mh-ls table { width: var(--full); table-layout: auto; font-size: var(--t-tab); line-height: var(--lh-tab); border-collapse: collapse; }
-.mh .mh-ls th, .mh .mh-ls td { height: var(--gh-ls-row); width: var(--gh-ls-col); padding: var(--s0); text-align: center; font-weight: var(--w-reg); color: var(--white); }
-.mh .mh-ls thead th { height: var(--gh-ls-row); font-size: var(--t-xs); color: var(--gh-ink3); }
-.mh .mh-ls tbody tr { box-shadow: none; }
-.mh .mh-ls .ls-t { display: table-cell; width: auto; text-align: left; padding-left: var(--s0); font-weight: var(--w-bold); }
-.mh .mh-ls tbody th.ls-t { height: var(--gh-ls-row); }
-.mh .mh-ls .ls-tot { width: var(--gh-ls-tot); padding-right: var(--s0); font-weight: var(--w-heavy); }
-.mh .mh-ls .is-cur { color: var(--gh-cur); font-weight: var(--w-bold); }
+/* the parts that move as the header collapses are drawn on their own layer */
+.mh-morph, .mh-fade, .mh-top .mh-mini, .mh-top .nav-act { will-change: transform, opacity; }
 
 .gh-tabs { position: sticky; top: calc(var(--nav-h) + env(safe-area-inset-top)); z-index: var(--z-sticky); --team-ink: var(--white); }
 .gh-tabs .mh-tabs { position: static; }
-.gh-tabs .tab { color: var(--gh-ink3); font-size: var(--t-gtab); line-height: var(--lh-body); }
+.gh-tabs .tab { color: var(--gh-ink3); font-size: var(--t-gtab); line-height: var(--lh-body); font-weight: var(--w-semi); }
 .gh-tabs .tab[aria-selected="true"] { color: var(--white); }
 .gh-tabs .tab[aria-selected="true"]::after { background: var(--white); }
 

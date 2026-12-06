@@ -1294,12 +1294,12 @@ def game_page(browser):
             page.evaluate(INJECT)
             page.evaluate(CUP)
 
-            # M1: the status sits above the score (live, final, pregame)
+            # M1, round 5 stream L (Sofascore): the status sits under the score (live, final, pregame)
             for h in ['#game/nba/401910201', '#game/nba/401909952', '#game/nba/401910203']:
                 go(page, h)
                 o = page.evaluate("""(() => { const m = document.querySelector('[data-child] .mh-mid'); const st = m.querySelector('.mh-st'), sc = m.querySelector('.mh-score');
-                  return { first: m.firstElementChild.classList.contains('mh-st'), above: st.getBoundingClientRect().bottom <= sc.getBoundingClientRect().top + 1, st: st.textContent.trim() }; })()""")
-                check(o['first'] and o['above'], '%s %s: status above the score (%s)' % (t, h, o))
+                  return { last: m.lastElementChild.classList.contains('mh-st'), under: st.getBoundingClientRect().top >= sc.getBoundingClientRect().bottom - 1, st: st.textContent.trim() }; })()""")
+                check(o['last'] and o['under'] and o['st'], '%s %s: status under the score (%s)' % (t, h, o))
 
             # B8: the competition note in the header; ESPN's regular season series is not a header line; a playoff series is
             go(page, '#game/nba/cup1')
@@ -1614,7 +1614,7 @@ CONTRAST = r"""(() => {
   /* round 5: the match header paints its team colours on a backing element (.gh-bg, a child of the band), not as the
      band's own background: text on it is handed to contrast() in window.__painted, which samples the painted pixels */
   window.__painted = [];
-  const bgOf = (el) => { for (let e = el; e; e = e.parentElement) { if (e.querySelector(':scope > .gh-bg')) return { painted: e }; const cs = getComputedStyle(e); if (cs.backgroundImage !== 'none' && !/gradient/.test(cs.backgroundImage)) return null; const b = lum(cs.backgroundColor); if (b && b.a > .9) return { L: b.L, el: e }; } return { L: lum(getComputedStyle(document.body).backgroundColor).L }; };
+  const bgOf = (el) => { for (let e = el; e; e = e.parentElement) { if (e.querySelector(':scope > .gh-bg') || e.classList.contains('mh-top')) return { painted: e };   /* round 5 L: the bar is see-through over the pinned band */ const cs = getComputedStyle(e); if (cs.backgroundImage !== 'none' && !/gradient/.test(cs.backgroundImage)) return null; const b = lum(cs.backgroundColor); if (b && b.a > .9) return { L: b.L, el: e }; } return { L: lum(getComputedStyle(document.body).backgroundColor).L }; };
   const out = new Map(); const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
   while ((n = tw.nextNode())) { const t = n.nodeValue.trim(); if (!t) continue; const el = n.parentElement; if (!el || el.closest('[hidden],.tc,[style*="--team"],.wv,.ly,svg,.vh,.sr-only,.hl-d,.ce-d')) continue;
     const r = el.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight) continue; const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity < .9) continue;
@@ -2233,7 +2233,7 @@ def r4_game(browser):
                 """every word in the band is white or near white, and the band behind it holds 4.5:1 against white"""
                 page.evaluate('scrollTo(0, 0)')
                 box = page.evaluate("""(() => { const a = document.querySelector('[data-child] .mh-top').getBoundingClientRect(), b = document.querySelector('[data-child] .gh-tabs').getBoundingClientRect();
-                  const words = [...document.querySelectorAll('[data-child] .mh-name, [data-child] .mh-sub, [data-child] .mh-place, [data-child] .gh-tabs .tab, [data-child] .mh-ls th, [data-child] .mh-ls td')].map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
+                  const words = [...document.querySelectorAll('[data-child] .mh-name, [data-child] .mh-sub, [data-child] .mh-date span, [data-child] .mh-score, [data-child] .mh-st, [data-child] .gh-tabs .tab')].map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
                   return { top: a.top, bottom: b.bottom, words }; })()""")
                 page.add_style_tag(content='[data-child] .gh-p > :not(.gh-bg), #tabbar { visibility: hidden !important; }')
                 img = Image.open(io.BytesIO(page.screenshot(clip={'x': 0, 'y': box['top'], 'width': w, 'height': box['bottom'] - box['top']}))).convert('RGB')
@@ -2247,29 +2247,33 @@ def r4_game(browser):
                 check(worst >= 4.5, '%s %s: white holds 4.5:1 everywhere on the band (worst %.2f)' % (t, tag, worst))
                 return img
 
-            # ---- header: live
+            # ---- header: live (round 5 stream L: Sofascore's header: date pill, stars, logos, score with the status under it)
             go(page, '#game/nba/401910201')
             h = page.evaluate("""(() => { const d = document.querySelector('[data-child]:not([hidden])'); const q = (s) => d.querySelector(s); const rc = (e) => e.getBoundingClientRect();
-              const pill = q('.mh-mid .gh-pill'), sc = q('.mh-score'), ls = q('.mh .mh-ls'), row = q('.mh-row');
-              return { bgs: d.querySelectorAll('.mh-top > .gh-bg, .mh > .gh-bg, .gh-tabs > .gh-bg').length, pill: pill.textContent.trim(), live: pill.classList.contains('is-live'), above: rc(pill).bottom <= rc(sc).top + 1,
-                centred: Math.abs((rc(pill).left + rc(pill).right) / 2 - innerWidth / 2) <= 2 && Math.abs((rc(sc).left + rc(sc).right) / 2 - innerWidth / 2) <= 2,
-                pillBg: getComputedStyle(pill).backgroundColor, score: sc.textContent.trim(), cur: [...ls.querySelectorAll('.is-cur')].map(e => e.textContent.trim()), heads: [...ls.querySelectorAll('thead th')].map(e => e.textContent.trim()),
-                lsIn: rc(ls).left >= 0 && rc(ls).right <= innerWidth && rc(ls).top >= rc(row).bottom - 1, tabs: [...d.querySelectorAll('.mh-tabs .tab')].map(e => e.textContent.trim()),
-                place: q('.mh-place').textContent.trim(), sub: [...d.querySelectorAll('.mh-sub')].map(e => e.textContent.trim()), scoring: [...d.querySelectorAll('.card-t')].map(e => e.textContent.trim()),
-                namesFit: [...d.querySelectorAll('.mh-team')].every(e => rc(e).left >= 0 && rc(e).right <= innerWidth && e.scrollWidth <= e.clientWidth + 1),
+              const st = q('.mh-mid .mh-st'), sc = q('.mh-score'), date = q('.mh-date span'), row = q('.mh-row');
+              const mid = (e) => (rc(e).left + rc(e).right) / 2;
+              return { bgs: d.querySelectorAll('.gh-back > .gh-bg, .mh > .gh-bg, .gh-tabs > .gh-bg').length, st: st.textContent.trim(), live: st.classList.contains('is-live'), under: rc(st).top >= rc(sc).bottom - 1,
+                dateAbove: rc(date).bottom <= rc(sc).top, date: date.textContent.trim(), centred: Math.abs(mid(date) - innerWidth / 2) <= 2 && Math.abs(mid(sc) - innerWidth / 2) <= 2 && Math.abs(mid(st) - innerWidth / 2) <= 2,
+                stColor: getComputedStyle(st).color, score: sc.textContent.trim(), ls: d.querySelectorAll('.mh .mh-ls, .mh table').length, lsCard: [...d.querySelectorAll('.card')].filter(c => /Scoring/.test((c.querySelector('.card-t') || {}).textContent || '') && c.querySelector('.ls tbody tr')).length,
+                tabs: [...d.querySelectorAll('.mh-tabs .tab')].map(e => e.textContent.trim()), names: [...d.querySelectorAll('.mh-name')].map(e => e.textContent.trim()),
+                sub: [...d.querySelectorAll('.mh-sub')].map(e => e.textContent.trim()), stars: [...d.querySelectorAll('.mh-row > .mh-star')].map(e => [Math.round(rc(e).left), Math.round(innerWidth - rc(e).right), e.getAttribute('aria-label')]),
+                bar: [...d.querySelectorAll('.mh-top .nav-act [aria-label]')].map(e => e.getAttribute('aria-label')),
+                namesFit: [...d.querySelectorAll('.mh-name, .mh-sub')].every(e => rc(e).left >= 0 && rc(e).right <= innerWidth),
                 overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
-            check(h['bgs'] == 3, t + ' the top bar, the header and the tab row each draw the blend (%s)' % h['bgs'])
-            check(h['pill'].upper() == 'Q3 · 4:39' and h['live'] and h['above'] and h['centred'], t + ' live: the clock pill sits centred above the score (%s)' % h)
+            check(h['bgs'] == 3, t + ' the pinned backing, the header and the tab row each draw the band (%s)' % h['bgs'])
+            check(h['st'].upper() == 'Q3 · 4:39' and h['live'] and h['under'] and h['centred'] and (lambda c: c[0] > c[1] + 80 and c[0] > c[2] + 80)([int(v) for v in re.findall(r'\d+', h['stColor'])[:3]]), t + ' live: the clock in red under the centred score (%s)' % h)
+            check(h['dateAbove'] and re.match(r'^\d\d/\d\d/\d{4} • \d{1,2}:\d\d [AP]M$', h['date']), t + ' a centred date pill above the score (%s)' % h['date'])
             check(h['score'] == '83 - 76', t + ' live score (%s)' % h['score'])
-            check(h['cur'] == ['3', '15', '19'] and h['heads'][-1] == 'T' and h['lsIn'], t + ' scoring by period in the header, the period being played lit (%s)' % h)
+            check(h['ls'] == 0 and h['lsCard'] == 1, t + ' scoring by period out of the header, kept as a Scoring card in Summary (%s, %s)' % (h['ls'], h['lsCard']))
             check(h['tabs'][:3] == ['Summary', 'Lineup', 'Box score'], t + ' Lineup is the second tab (%s)' % h['tabs'])
-            check(h['place'] == 'NBA · State Farm Arena' and h['sub'] == ['17-5 · Away', '13-8 · Home'], t + ' league and arena, records with Away and Home (%s, %s)' % (h['place'], h['sub']))
-            check('Scoring' not in h['scoring'], t + ' no second Scoring card under the header')
+            check(h['names'] == ['Lakers', '@ Hawks'] and h['sub'] == ['17-5', '13-8'], t + ' short names (home with @) and records (%s, %s)' % (h['names'], h['sub']))
+            check(len(h['stars']) == 2 and h['stars'][0][0] <= 8 and h['stars'][1][1] <= 8 and 'Lakers' in h['stars'][0][2] and 'Hawks' in h['stars'][1][2] and h['bar'] == ['Notifications', 'Follow both teams'],
+                  t + ' a follow star at each outer edge, bell and star in the bar (%s %s)' % (h['stars'], h['bar']))
             check(h['namesFit'] and h['overflow'] <= 0, t + ' header fits the screen (%s)' % h)
             img = white_reads('live')
             lft = img.getpixel((4, img.height // 2)); rgt = img.getpixel((img.width - 5, img.height // 2)); mid = img.getpixel((img.width // 2, img.height // 2))
-            check(lft[2] > lft[1] + 20 and lft[0] > lft[1] and rgt[0] > rgt[1] + 40 and rgt[0] > rgt[2] + 40 and max(mid) < 60,
-                  t + ' live: Lakers purple on the left, Hawks red on the right, a dark seam between (%s %s %s)' % (lft, mid, rgt))
+            check(lft[2] > lft[1] + 15 and lft[0] > lft[1] and rgt[0] > rgt[1] + 25 and rgt[0] > rgt[2] + 25 and max(lft) < 130 and max(rgt) < 140 and max(mid) <= max(max(lft), max(rgt)),
+                  t + ' live: muted Lakers purple on the left blending into muted Hawks red on the right (%s %s %s)' % (lft, mid, rgt))
 
             # ---- game flow (live): one smooth line, fills, period labels, the four figures
             def flow(tag, through):
@@ -2301,13 +2305,13 @@ def r4_game(browser):
 
             # ---- header: final and before tip
             go(page, '#game/nba/401909952')
-            h = page.evaluate("""(() => { const d = document.querySelector('[data-child]:not([hidden])'); const pill = d.querySelector('.mh-mid .gh-pill'); const n = [...d.querySelectorAll('.mh-score .gh-n')];
-              return { pill: pill.textContent.trim(), live: pill.classList.contains('is-live'), lo: n.map(e => e.classList.contains('is-lo')), cur: d.querySelectorAll('.mh-ls .is-cur').length, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
-            check(h['pill'] == 'Final' and not h['live'] and h['lo'] == [False, True] and h['cur'] == 0 and h['overflow'] <= 0, t + ' final: grey Final pill, the losing score dims (%s)' % h)
+            h = page.evaluate("""(() => { const d = document.querySelector('[data-child]:not([hidden])'); const pill = d.querySelector('.mh-mid .mh-st'); const n = [...d.querySelectorAll('.mh-score .gh-n')];
+              return { pill: pill.textContent.trim(), live: pill.classList.contains('is-live'), lo: n.map(e => e.classList.contains('is-lo')), col: n.map(e => getComputedStyle(e).color), ls: d.querySelectorAll('.mh .mh-ls').length, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
+            check(h['pill'] == 'Finished' and not h['live'] and h['lo'] == [False, True] and h['col'][0] != h['col'][1] and h['ls'] == 0 and h['overflow'] <= 0, t + ' final: Finished under the score, the losing score grey, the winner white (%s)' % h)
             white_reads('final')
             flow('final', 'Score margin')
             go(page, '#game/nba/401910203')
-            h = page.evaluate("""(() => { const d = document.querySelector('[data-child]:not([hidden])'); return { pill: d.querySelector('.mh-mid .gh-pill').textContent.trim(), time: !!d.querySelector('.mh-time'), ls: !!d.querySelector('.mh-ls'),
+            h = page.evaluate("""(() => { const d = document.querySelector('[data-child]:not([hidden])'); return { pill: d.querySelector('.mh-mid .mh-st').textContent.trim(), time: !!d.querySelector('.mh-time'), ls: !!d.querySelector('.mh-ls'),
               calm: d.querySelector('.mh').classList.contains('gh--pre') && getComputedStyle(d.querySelector('.mh .gh-c')).getPropertyValue('--gh-veil').trim() !== getComputedStyle(document.querySelector('.gh-back')).getPropertyValue('--gh-shade-0').trim() ? '0.8' : '1', tabs: [...d.querySelectorAll('.mh-tabs .tab')].map(e => e.textContent.trim()) }; })()""")
             check(h['time'] and not h['ls'] and float(h['calm']) < 1 and h['tabs'] == ['Preview', 'Lineup', 'Head to head'], t + ' before tip: tip time, calm colours, no period scores, a Lineup tab (%s)' % h)
             white_reads('before tip')
@@ -3108,13 +3112,14 @@ def r5_d(browser):
               return { back: !!d.querySelector('.gh-back'), pieces: d.querySelectorAll('.gh-p > .gh-bg > .gh-c').length, logo: lg.map(r => Math.round(r.width)), logoEdge: [Math.round(lg[0].left), Math.round(innerWidth - lg[1].right)],
                 clear: lg[0].right <= rc(sc).left - 4 && lg[1].left >= rc(sc).right + 4, score: px(sc, 'fontSize'), name: nm.map(e => px(e, 'fontSize')), nameUnder: nm.every((e, i) => rc(e).top >= lg[i].bottom - 1 && rc(e).top >= mid.bottom - 1),
                 sub: [...d.querySelectorAll('.mh-sub')].map(e => px(e, 'fontSize')), tab: px(d.querySelector('.gh-tabs .tab'), 'fontSize'), tv: /ESPN|TNT|NBC|Prime|Peacock|ABC/.test(d.querySelector('.mh').textContent),
-                fits: [...d.querySelectorAll('.mh-team')].every(e => rc(e).left >= 0 && rc(e).right <= innerWidth && e.scrollWidth <= e.clientWidth + 1), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()"""
+                fits: [...d.querySelectorAll('.mh-name, .mh-sub')].every(e => rc(e).left >= 0 && rc(e).right <= innerWidth) && rc(nm[0]).right + 8 <= rc(nm[1]).left, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()"""
             for tag, h in [('live', '#game/nba/401910201'), ('final', '#game/nba/401909952'), ('before tip', '#game/nba/401910203')]:
                 go(page, h)
                 o = page.evaluate(HD)
-                check(o['back'] and o['pieces'] == 4, '%s %s: a pinned backing behind the bar and tabs, one opaque paint per piece (%s)' % (t, tag, o['pieces']))
-                check(all(x >= (56 if w < 390 else 62) for x in o['logo']) and o['logoEdge'][0] <= 20 and o['logoEdge'][1] <= 20 and o['clear'], '%s %s: big logos at the outer edges, clear of the score (%s)' % (t, tag, o))
-                check(o['score'] >= (41 if w < 390 else 44) and all(x >= 17 for x in o['name']) and all(x >= 13 for x in o['sub']) and o['tab'] >= 15, '%s %s: score 41 px or more (44 from 390 wide), names 17, records 13, tabs 15 (%s)' % (t, tag, o))
+                # round 5 stream L (Sofascore's layout): a follow star at each outer edge, the logo next to it
+                check(o['back'] and o['pieces'] == 3, '%s %s: a pinned backing behind the bar and tabs, one opaque paint per piece, the bar see-through over it (%s)' % (t, tag, o['pieces']))
+                check(all(x >= (54 if w < 390 else 58) for x in o['logo']) and o['logoEdge'][0] <= 72 and o['logoEdge'][1] <= 72 and o['clear'], '%s %s: big logos beside the edge stars, clear of the score (%s)' % (t, tag, o))
+                check(o['score'] >= (30 if w < 390 else 32) and all(x >= 17 for x in o['name']) and all(x >= 13 for x in o['sub']) and o['tab'] >= 15, '%s %s: score 30 px or more (32 from 390 wide), names 17, records 13, tabs 15 (%s)' % (t, tag, o))
                 check(o['nameUnder'] and o['fits'] and o['overflow'] <= 0 and not o['tv'], '%s %s: names under the logos and the score, nothing off screen, no where to watch in the header (%s)' % (t, tag, o))
             # a three digit score still clears the logos
             go(page, '#game/nba/401909952')
@@ -3125,11 +3130,49 @@ def r5_d(browser):
             page.reload()
             settle(page)
             del log[:]
-            # the collapse: the bar's paint fades out under the bar; the small score shows once the big one is gone
+            # the collapse (round 5 stream L, Sofascore): the bar is see-through over the pinned backing; tied to the scroll
+            # position the logos and the score shrink and rise into the bar while the rest fades, and the small copy in the
+            # bar takes over where they land; the tab row pins right under the bar
+            ctx_m = browser.new_context(viewport={'width': w, 'height': 844}, reduced_motion='no-preference')
+            ctx_m.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+            mp = new_page(ctx_m, log)
+            mp.goto(BASE + '#game/nba/401909952')
+            settle(mp)
+            mp.wait_for_timeout(250)
+            CL = """(() => { const d = document.querySelector('[data-child]:not([hidden])'); const rc = (e) => e.getBoundingClientRect(); const op = (e) => +getComputedStyle(e).opacity;
+              const lg = [...d.querySelectorAll('.mh-team .gh-lg')], ml = [...d.querySelectorAll('.mh-mini-lg')], top = d.querySelector('.mh-top');
+              return { barBg: d.querySelectorAll('.mh-top > .gh-bg').length, k: d.querySelector('.mh').offsetHeight, lw: lg.map(e => Math.round(rc(e).width)), lc: lg.map(e => Math.round(rc(e).top + rc(e).height / 2)),
+                lx: lg.map(e => Math.round(rc(e).left + rc(e).width / 2)), mw: ml.map(e => Math.round(rc(e).width)), mc: ml.map(e => Math.round(rc(e).top + rc(e).height / 2)), mx: ml.map(e => Math.round(rc(e).left + rc(e).width / 2)),
+                fade: Math.max(...[...d.querySelectorAll('.mh-fade')].map(op)), mini: op(d.querySelector('.mh-mini')), acts: op(d.querySelector('.mh-top .nav-act')), is: d.querySelector('.gp').classList.contains('is-mini'),
+                gap: rc(d.querySelector('.gh-tabs')).top - rc(top).bottom }; })()"""
+            c0 = mp.evaluate(CL)
+            check(c0['barBg'] == 0 and c0['fade'] == 1 and c0['mini'] == 0 and not c0['is'], '%s at rest: the bar see-through, everything shown, the small copy hidden (%s)' % (t, c0))
+            mp.evaluate('scrollTo(0, %d)' % (c0['k'] // 2))
+            mp.wait_for_timeout(120)
+            c1 = mp.evaluate(CL)
+            check(all(c0['lw'][i] > c1['lw'][i] > c0['mw'][i] for i in range(2)) and c1['fade'] < 0.05 and not c1['is'], '%s half way: the logos part shrunk, the names, records, date and stars faded (%s)' % (t, c1))
+            mp.evaluate('scrollTo(0, %d)' % (c0['k'] + 2))
+            mp.wait_for_timeout(120)
+            c2 = mp.evaluate(CL)
+            check(c2['is'] and c2['mini'] == 1 and c2['acts'] == 0 and abs(c2['gap']) < 1 and all(abs(c2['mc'][i] - c2['lc'][i]) <= 2 and abs(c2['mx'][i] - c2['lx'][i]) <= 2 for i in range(2)),
+                  '%s collapsed: the logos landed on the small ones in the bar, the small copy shown, the tab row right under the bar (%s)' % (t, c2))
+            mp.evaluate('scrollTo(0, 0)')
+            mp.wait_for_timeout(120)
+            c3 = mp.evaluate(CL)
+            check(c3['fade'] == 1 and c3['mini'] == 0 and c3['lw'] == c0['lw'], '%s back at the top: the header opens again the same way (%s)' % (t, c3))
+            # reduced motion: the same collapse as a plain fade, nothing moves
             go(page, '#game/nba/401909952')
-            c = page.evaluate("""(() => { const d = document.querySelector('[data-child]:not([hidden])'); const bg = d.querySelector('.mh-top > .gh-bg'), top = d.querySelector('.mh-top'); const cs = getComputedStyle(bg);
-              return { under: bg.getBoundingClientRect().bottom - top.getBoundingClientRect().bottom, mask: (cs.maskImage || cs.webkitMaskImage || '') }; })()""")
-            check(c['under'] >= 8 and 'gradient' in c['mask'], '%s the pinned bar ends in a soft edge, not a hard cut (%s)' % (t, c))
+            r0 = page.evaluate(CL)
+            page.evaluate('scrollTo(0, %d)' % (r0['k'] // 2))
+            page.wait_for_timeout(120)
+            r1 = page.evaluate(CL)
+            check(r1['lw'] == r0['lw'] and r1['fade'] < 0.05 and r1['mini'] == 0, '%s reduced motion: the header fades, the logos keep their size (%s)' % (t, r1))
+            page.evaluate('scrollTo(0, %d)' % (r0['k'] + 2))
+            page.wait_for_timeout(120)
+            r2 = page.evaluate(CL)
+            check(r2['is'] and r2['mini'] == 1, '%s reduced motion: the small copy fades in once collapsed (%s)' % (t, r2))
+            errors_clear(log, t + ' collapse')
+            ctx_m.close()
             page.evaluate('scrollTo(0, 400)')
             page.wait_for_function("document.querySelector('[data-child]:not([hidden]) .gp').classList.contains('is-mini')", timeout=3000)
             # ---- lineup and tables
