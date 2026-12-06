@@ -142,6 +142,9 @@ NET[`${SITE('nba')}/summary?event=${G_PRE}`] = { header: { id: G_PRE, season: { 
   rosters: [['6', 'DAL'], ['25', 'OKC']].map(([tid, ab]) => ({ team: { id: tid }, roster: hubTeam('nba', ab).slice(0, 8).map((p, i) => ({ starter: i < 5, athlete: { id: p.id, displayName: p.n, headshot: p.img ? { href: p.img } : undefined, position: { abbreviation: p.pos } } })) })),
   pickcenter: [{ provider: { name: 'ESPN BET' }, details: 'OKC -6.5', overUnder: 229.5, spread: 6.5, homeTeamOdds: { favorite: false, moneyLine: 215 }, awayTeamOdds: { favorite: true, moneyLine: -265 } }], predictor: { homeTeam: { gameProjection: '31.2' }, awayTeam: { gameProjection: '68.8' } } };
 
+/* ESPN's predictor for the pregame game, as the core API answers it (rows read this; the game page reads the same kept figure) */
+NET[`${HW.ESPN.core}sports/basketball/leagues/nba/events/${G_PRE}/competitions/${G_PRE}/predictor`] = { homeTeam: { statistics: [{ name: 'gameProjection', value: 31.2 }] }, awayTeam: { statistics: [{ name: 'gameProjection', value: 68.8 }] } };
+
 /* ---------- scoreboards for the anchor day ---------- */
 const liveHc = NET[`${SITE('nba')}/summary?event=${G_LIVE}`].header.competitions[0]; const lv = s => liveHc.competitors.find(c => c.homeAway === s);
 const NBA_BOARD = [

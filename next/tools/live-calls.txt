@@ -66,6 +66,7 @@
 200 https://site.web.api.espn.com/apis/common/v3/sports/basketball/womens-college-basketball/athletes/5315599/overview
 200 https://site.web.api.espn.com/apis/common/v3/sports/basketball/womens-college-basketball/athletes/5315599/stats
 200 https://sports.core.api.espn.com/v2/sports/basketball/leagues/mens-college-basketball/seasons/2027/types/2/teams/150/statistics
+200 https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/events/401910203/competitions/401910203/predictor
 200 https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/2027/types/2/teams/13/statistics
 200 https://sports.core.api.espn.com/v2/sports/basketball/leagues/womens-college-basketball/seasons/2027/types/2/teams/2579/statistics
 404 /tipoff/data/nba/params.json?d=2026-12-04
@@ -113,6 +114,9 @@
 404 https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byathlete?region=us&lang=en&contentorigin=espn&isqualified=false&limit=100&sort=offensive.avgPoints:desc&page=1
 404 https://site.web.api.espn.com/apis/common/v3/sports/basketball/wnba/statistics/byathlete?region=us&lang=en&contentorigin=espn&isqualified=false&limit=100&sort=offensive.avgPoints:desc&page=1
 404 https://site.web.api.espn.com/apis/common/v3/sports/basketball/womens-college-basketball/statistics/byathlete?region=us&lang=en&contentorigin=espn&isqualified=false&limit=100&sort=offensive.avgPoints:desc&page=1
+404 https://sports.core.api.espn.com/v2/sports/basketball/leagues/mens-college-basketball/events/401820301/competitions/401820301/predictor
+404 https://sports.core.api.espn.com/v2/sports/basketball/leagues/mens-college-basketball/events/401820303/competitions/401820303/predictor
+404 https://sports.core.api.espn.com/v2/sports/basketball/leagues/mens-college-basketball/events/401820304/competitions/401820304/predictor
 404 https://sports.core.api.espn.com/v2/sports/basketball/leagues/mens-college-basketball/seasons/2027/types/2/teams/2385/statistics
 404 https://sports.core.api.espn.com/v2/sports/basketball/leagues/mens-college-basketball/seasons/2027/types/2/teams/2579/statistics
 404 https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/athletes/3032977
@@ -120,5 +124,9 @@
 404 https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/athletes/3945274
 404 https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/athletes/4278073
 404 https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/athletes/4278104
+404 https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/events/401910201/competitions/401910201/predictor
+404 https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/events/401910204/competitions/401910204/predictor
+404 https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/events/401910206/competitions/401910206/predictor
 404 https://sports.core.api.espn.com/v2/sports/basketball/leagues/womens-college-basketball/athletes/5315599
+404 https://sports.core.api.espn.com/v2/sports/basketball/leagues/womens-college-basketball/events/401830402/competitions/401830402/predictor
 404 https://sports.core.api.espn.com/v2/sports/basketball/leagues/womens-college-basketball/seasons/2027/types/2/teams/150/statistics

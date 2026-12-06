@@ -270,8 +270,8 @@ test('the betting scan catches planted words, and the models drop betting prose'
   const planted = { a: { reasons: [{ text: 'Lakers -3.5 on the spread' }] }, b: { note: 'O/U 221' }, c: { name: 'Spreadbury Line', text: 'Spreadbury Line scores' } };
   const hits = bettingScan(planted); eq(hits.length, 2, hits.join('|'));
   const g = copy(A.live); g.winChanceReasons = [{ key: 'm', favors: 'away', text: 'Lakers are 3.5-point favorites on the line' }, { key: 'x', favors: 'away', text: 'Moneyline -150' }, { key: 'y', favors: 'home', text: 'Hawks play at home.' }];
-  const m = game(g, O); eq(m.winChance.reasons.map((r) => r.text).join('|'), 'Projected to win by 7|Hawks play at home.');
-  eq(m.winChance.reasons.map((r) => (r.against ? 'against:' : '') + r.teamShort).join('|'), 'Lakers|against:Hawks');
+  /* the betting lines go; what is left is one reason for the Hawks while the Lakers are favoured, so none is shown */
+  const m = game(g, O); eq(m.winChance.reasons.map((r) => r.text).join('|'), '');
 });
 
 /* The report that started this: the pregame fixture showed Thunder 58% with two reasons, both for the Mavericks. The win
@@ -286,6 +286,7 @@ const reasonsAgree = (w) => {
   if (con.length && w.reasons[w.reasons.length - 1] !== con[0]) return 'the reason against is not last';
   if (w.reasons.some((r) => r.against !== !!(r.favors && r.favors !== w.favorite))) return 'against flag wrong';
   if (w.reasons.some((r) => r.favors && !r.teamShort)) return 'a reason without its team';
+  if (w.reasons.some((r) => /\b(forecasts?|experts?|espn|bpi|predictor|projected|line|odds|spread|market)\b/i.test(r.text))) return 'a reason names an outside source';
   return null;
 };
 test('game: the reasons agree with the favourite in every fixture game, and on the old answer that showed the opposite', () => {
@@ -295,14 +296,18 @@ test('game: the reasons agree with the favourite in every fixture game, and on t
     ok(!why, k + ': ' + why + ' ' + JSON.stringify(w && w.reasons));
   }
   const p = game(A.pre, O).winChance;
-  eq(p.favorite, 'away'); eq(p.reasons[0].teamShort, 'Thunder'); ok(p.reasons.some((r) => r.against && r.teamShort === 'Mavericks'), JSON.stringify(p.reasons));
+  /* Thunder favoured by the line and ESPN; nothing of RIVL's own favours them, so no reasons (Ray, Dec 5) */
+  eq(p.favorite, 'away'); eq(p.reasons.length, 0, JSON.stringify(p.reasons));
   /* the answer as the report saw it: 42 to 58 from the older path, both reasons for the home side, no favourite field */
   const old = copy(A.pre); old.winChance = { homePct: 42, awayPct: 58, unit: 'pct', live: false, source: 'rivl', basis: 'margin', series: null, pregame: { homePct: 42, awayPct: 58 }, projected: { home: 114, away: 116, margin: -2.4 },
     reasons: [{ key: 'home', favors: 'home', text: 'Dallas Mavericks play at home.' }, { key: 'strength', favors: 'home', text: 'Dallas Mavericks have been the stronger team this season, by about 1 point a game.' }] };
   old.winChanceReasons = old.winChance.reasons;
   const o = game(old, O).winChance;
   eq(o.favorite, 'away'); ok(!reasonsAgree(o), reasonsAgree(o));
-  eq(o.reasons.map((r) => (r.against ? 'against:' : '') + r.teamShort + ': ' + r.text).join('|'), 'Thunder: Projected to win by 2|against:Mavericks: Dallas Mavericks play at home.');
+  eq(o.reasons.length, 0, JSON.stringify(o.reasons));
+  /* one for the favourite and one against: the favourite's first, the other marked; an outside source is never a reason */
+  const mixed = copy(old); mixed.winChanceReasons = [{ key: 'home', favors: 'home', text: 'Home court' }, { key: 'x', favors: 'away', text: 'Favoured by outside forecasts' }, { key: 'rest', favors: 'away', text: 'Mavericks played last night' }];
+  eq(game(mixed, O).winChance.reasons.map((r) => (r.against ? 'against:' : '') + r.teamShort + ': ' + r.text).join('|'), 'Thunder: Mavericks played last night|against:Mavericks: Home court');
   /* an even game keeps only reasons for neither side */
   const even = copy(A.pre); even.winChance = Object.assign({}, even.winChance, { homePct: 50, awayPct: 50, favorite: null, reasons: [{ key: 'even', favors: null, text: 'Even matchup' }] }); even.winChanceReasons = even.winChance.reasons;
   eq(game(even, O).winChance.reasons.map((r) => r.text).join('|'), 'Even matchup');
@@ -310,6 +315,26 @@ test('game: the reasons agree with the favourite in every fixture game, and on t
 
 test('a model is built once per answer (memo)', () => {
   ok(game(A.live, O) === M.live); ok(team(A.lakers, O) === M.lakers); ok(today(A.today, Object.assign({ league: 'ncaaw' }, O)) !== M.today);
+});
+
+
+/* One game, one number: every place a fixture shows a game's win chance (Games rows, My teams, My players' next and live
+   game, search, team and article cards) carries the same percent as that game's page. The live path is checked the
+   same way, in both orders, by tests/model/same-chance.mjs. */
+test('win chance: the same percent for a game on every surface as on its game page', () => {
+  const G = window.RVFIX.vm.game; const seen = []; const walk = (o, at, depth) => {
+    if (!o || typeof o !== 'object' || depth > 12) return;
+    if (o.id && o.league && o.winChance && !Array.isArray(o.winChance) && o.winChance.homePct != null && G[o.league + '/' + o.id] && at.indexOf('game.') !== 0) seen.push([at, o]);
+    for (const k of Object.keys(o)) walk(o[k], at + '.' + k, depth + 1);
+  };
+  for (const fn of Object.keys(window.RVFIX.vm)) if (fn !== 'game' && fn !== 'gameReel') walk(window.RVFIX.vm[fn], fn, 0);
+  ok(seen.length >= 4, 'surfaces found: ' + seen.length);
+  for (const [at, row] of seen) {
+    const page = game(G[row.league + '/' + row.id], O).winChance;
+    ok(page && page.homePct === row.winChance.homePct && page.awayPct === row.winChance.awayPct, at + ' ' + row.winChance.homePct + ' vs page ' + (page && page.homePct));
+  }
+  const rows = today(A.today, O); const pre = rows.groups.flatMap((l) => l.games).find((g) => g.id === '401910203');
+  ok(pre && pre.winChance && pre.winChance.awayText === game(A.pre, O).winChance.awayText, 'Games row model and game page model: ' + (pre && pre.winChance && pre.winChance.awayText));
 });
 
 run();

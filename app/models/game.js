@@ -9,8 +9,8 @@
               venueName, cityText, attendanceText ("15,561"), broadcastText, note, seriesText, neutral, joiner},
      winChance: null or {label ("Win chance", "Live win chance", "Before tip"), homePct, awayPct, homeText, awayText,
               favorite (home|away|null), favoriteName, headline ("Lakers 75%"), live, final, reasons:[{text, favors,
-              teamShort, against}] (the favourite's first; `against` marks one that favours the other side; never only
-              reasons against the favourite), confidence (low|normal|null), confidenceText, pregame ({homeText, awayText} or null),
+              teamShort, against}] (RIVL's own reasons only; the favourite's first; `against` marks one for the other
+              side; none when none favour the favourite), confidence (low|normal|null), confidenceText, pregame ({homeText, awayText} or null),
               projected ({awayText, homeText, text} or null), version},
      periods: null or {labels:[...,"T"], away:{team, cells, total}, home:{...}}       scoring by period
      box: {available, columns:[{key, label, long}], teams:[{side, team, starters:[row], bench:[row], dnp:[{player, reasonText}],
@@ -63,19 +63,17 @@ function header(g, ref, venue, tv) {
   });
 }
 
-/* The reasons as the card shows them: each names the side it favours; the favourite's come first and at most one for the
-   other side follows, marked `against`. A list where nothing favours the favourite would read as the opposite of the
-   number, so it is replaced by the projected margin when there is one, or dropped. */
-function reasonsFor(list, favorite, shortOf, margin) {
-  const all = list.map((r) => ({ text: clean(r.text), favors: r.favors || r.side || null })).filter((r) => r.text)
+/* The reasons as the card shows them: RIVL's own only (home court, form, rest, injuries, strength), each naming the side it
+   favours; the favourite's first and at most one for the other side, marked `against`. If none favour the favourite the
+   card shows none rather than reasons that read as the opposite of the number. Nothing that names an outside source
+   (the line, ESPN, experts, other forecasts) is ever a reason. */
+const OUTSIDE = /\b(forecasts?|experts?|espn|bpi|predictor|projected)\b/i;
+function reasonsFor(list, favorite, shortOf) {
+  const all = list.map((r) => ({ text: clean(r.text), favors: r.favors || r.side || null })).filter((r) => r.text && !OUTSIDE.test(r.text))
     .map((r) => ({ text: r.text, favors: r.favors, teamShort: shortOf(r.favors), against: !!(favorite && r.favors && r.favors !== favorite) }));
   if (!favorite) return all.filter((r) => !r.favors);
   const pro = all.filter((r) => r.favors === favorite), con = all.filter((r) => r.against);
-  if (!pro.length) {
-    const e = isNum(margin) ? Math.round(Math.abs(margin)) : 0;
-    if (e < 1) return all.filter((r) => !r.favors).slice(0, 1);
-    pro.push({ text: 'Projected to win by ' + e, favors: favorite, teamShort: shortOf(favorite), against: false });
-  }
+  if (!pro.length) return [];
   return [...pro.slice(0, con.length ? 2 : 3), ...con.slice(0, 1)];
 }
 
@@ -93,7 +91,7 @@ function winChanceOf(g, h) {
   const favorite = wc.favorite !== undefined && !final ? wc.favorite : homePct > awayPct ? 'home' : awayPct > homePct ? 'away' : null;
   const fav = favorite ? h[favorite] : null;
   const shortOf = (side) => (side && h[side] ? h[side].short : null);
-  const reasons = reasonsFor(reasonsIn, favorite, shortOf, isNum(wc.margin) ? wc.margin : wc.projected && wc.projected.margin);
+  const reasons = reasonsFor(reasonsIn, favorite, shortOf);
   const conf = wc.confidence || null;
   const showPre = !final && wc.live && wc.pregame && isNum(wc.pregame.homePct);
   /* the projected score is the pregame one: in a live game it would sit beside a live chance that has moved on from it */

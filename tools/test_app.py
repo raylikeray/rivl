@@ -617,7 +617,7 @@ def chance_card(page, t, away, home, away_abbr, home_abbr):
     fav = away if int(a['pct'][:-1]) > int(h['pct'][:-1]) else home if int(h['pct'][:-1]) > int(a['pct'][:-1]) else None
     check(a['fav'] == (fav == away) and h['fav'] == (fav == home), t + ' chance: only the favourite is marked (%s)' % c['sides'])
     rs = c['reasons']
-    check(len(rs) >= 1, t + ' chance: reasons shown')
+    check(not any(re.search(r'\b(forecasts?|experts?|espn|bpi|projected|line|odds|spread|market)\b', r['text'], re.I) for r in rs), t + ' chance: no reason names an outside source (%s)' % rs)
     if fav and rs:
         check(rs[0]['team'] == fav + ':' and not rs[0]['against'], t + ' chance: the first reason is the favourite\'s, by name (%s)' % rs)
         other = home if fav == away else away
@@ -707,7 +707,12 @@ def games_screens(browser, motion):
         c = chance_card(page, t + ' pregame', 'Thunder', 'Mavericks', '/okc.png', '/dal.png')
         if c:
             check(c['sides'][0]['pct'] == '60%' and c['sides'][1]['pct'] == '40%', t + ' pregame: Thunder 60, Mavericks 40 (%s)' % c['sides'])
-            check(any(r['against'] and r['team'] == 'Mavericks:' and 'Home court' in r['text'] for r in c['reasons']), t + ' pregame: home court is shown as the Mavericks\' (%s)' % c['reasons'])
+            check(c['reasons'] == [], t + ' pregame: nothing of RIVL\'s own favours the Thunder, so no reasons rather than the Mavericks\' (%s)' % c['reasons'])
+            go(page, '#today')
+            row = page.evaluate("(() => { const r = document.querySelector('[data-tab=today] .mr[data-game=\"401910203\"]'); return r ? r.textContent : null; })()")
+            if row and '%' in row:
+                check('60%' in row, t + ' pregame: the Games row shows the game page\'s 60%% (%s)' % row)
+            go(page, '#game/nba/401910203')
         page.evaluate(INJECT)
         go(page, '#game/nba/ot1')
         st = page.evaluate("document.querySelector('[data-child] .mh-st').textContent.trim()")

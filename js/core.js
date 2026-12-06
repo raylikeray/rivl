@@ -736,8 +736,8 @@ function fracLeft(L, g) {
      basis: 'model' | 'ratings' | 'estimate', confidence: 'normal' | 'low' }
    homePct + awayPct = 100, each 1 to 99. margin: the points the home side is expected to win by (negative: lose by), one
    decimal; in a game, the expected final margin. reasons: up to three short plain-language lines; the favourite's
-   strongest first, then at most one for the other side, each for the side named in `side` (see reasonsOf). They never
-   name the line or the market; what outside forecasts add reads "Favoured by outside forecasts". final: the game is over;
+   strongest first, then at most one for the other side, each for the side named in `side`; none when nothing of
+   RIVL's own favours the favourite (see reasonsOf). They never name the line, the market, ESPN or other forecasts. final: the game is over;
    the numbers are then the pregame call (for a hit or a miss). opts.espn (ESPN's pregame chance for the home side, 0 to 1)
    and opts.odds (a line from the game summary when the scoreboard had none) are optional; forecastExtras(summary) reads
    both from a game summary. Returns null for a game with an undecided side, a postponed or cancelled game, or no context. */
@@ -754,12 +754,12 @@ function liveWhen(L, g, frac) {
   if (per === L.periods && mins < 5 && mins > 0) { const m = Math.floor(mins), s = Math.round((mins - m) * 60); return `with ${m}:${String(s === 60 ? 59 : s).padStart(2, '0')} left`; }
   return name ? `in the ${name}` : '';
 }
-/* Why the number is what it is. Every input that moved the expected margin is a factor in points on the line scale,
-   signed for the home side: the rating gap, home court, rest, players out, recent form, a school outside Division I, and
-   what outside forecasts (the line and ESPN's number, folded in on the line scale, never named) added to RIVL's own
-   margin. The favourite's strongest factors come first; the strongest one for the other side follows, marked with that
-   side, so a card never lists only reasons that point at the team it does not favour. If the listed factors for the
-   other side outweigh the favourite's, they are dropped rather than shown as if they decided it. */
+/* Why the number is what it is, in RIVL's own terms only: the rating gap, home court, rest, players out, recent form, a
+   school outside Division I. Each is a factor in points on the line scale, signed for the home side. The line and ESPN's
+   number move the percent but are never a reason (Ray, Dec 5). The favourite's strongest factors come first, then at most
+   one for the other side, marked with that side. If none favour the favourite, no reasons are given rather than reasons
+   that read as the opposite of the number; if the listed ones for the other side outweigh the favourite's, they are
+   dropped. */
 function factorsOf(L, g, f) {
   const out = []; const tl = f.toLine || 1;
   const nm = s => { const t = s === 'home' ? g.home : g.away; return t.short || t.name || (s === 'home' ? 'The home team' : 'The away team'); };
@@ -779,19 +779,13 @@ function factorsOf(L, g, f) {
   });
   const form = (f.H.form || 0) - (f.A.form || 0);
   if (Math.abs(form) >= 0.9) { const T = form > 0 ? f.H : f.A; if (T.l10) { const [w, l] = T.l10.split('-').map(Number); if (w + l) add('form', form, `Won ${w} of the last ${w + l}`); } }
-  if (f.mkt != null || f.espn != null) {
-    const pm = (f.sdGame || 12) * PhiInv(f.pPre); const moved = pm - f.own;
-    if (Math.abs(moved) >= 1.5) add('outside', moved, 'Favoured by outside forecasts');
-  }
   return out;
 }
 function reasonsOf(L, g, f, favSide) {
   if (!favSide) return [{ key: 'even', text: 'Even matchup', side: null }];
   const all = factorsOf(L, g, f).sort((a, b) => b.pts - a.pts);
   const pro = all.filter(r => r.side === favSide), con = all.filter(r => r.side !== favSide);
-  const exp = Math.abs(f.live ? f.margin : (f.sdGame || 12) * PhiInv(f.pPre)); const e = Math.round(exp);
-  if (!pro.length && e >= 1) pro.push({ key: 'projected', text: `Projected to win by ${e}`, side: favSide, pts: exp });
-  if (!pro.length) return [{ key: 'even', text: 'Close to even', side: null }];
+  if (!pro.length) return [];
   const against = con.length ? con.slice(0, 1) : [];
   const forList = pro.slice(0, against.length ? 2 : 3);
   const sum = a => a.reduce((t, r) => t + r.pts, 0);
@@ -817,7 +811,7 @@ function winChance(L, g, ctx, opts) {
     const mine = side === 'home' ? lead : -lead;
     const scoreText = lead === 0 ? `Tied${when ? ' ' + when : ''}` : mine > 0 ? `Up ${mine}${when ? ' ' + when : ''}` : `Down ${-mine}${when ? ' ' + when : ''}`;
     const preSide = f.pPre > 0.5 ? 'home' : f.pPre < 0.5 ? 'away' : null;
-    const pre = side && preSide === side ? reasonsOf(L, g, Object.assign({}, f, { live: false }), side).filter(r => r.side === side && r.key !== 'projected' && r.key !== 'even') : [];
+    const pre = side && preSide === side ? reasonsOf(L, g, Object.assign({}, f, { live: false }), side).filter(r => r.side === side && r.key !== 'even') : [];
     reasons = [{ key: 'score', text: scoreText, side }, ...pre].slice(0, 3);
   } else reasons = reasonsOf(L, g, f, favorite);
   const lowInfo = f.source !== 'elo' || f.H.known === false || f.A.known === false;

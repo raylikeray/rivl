@@ -462,11 +462,41 @@ function wcModel(L, g, fctx, opts) {
   return { homePct: w.homePct, awayPct: w.awayPct, unit: 'pct', live: !!w.live, final: !!w.final, source: 'rivl', basis: str(w.basis), favorite: w.favorite || null, confidence: str(w.confidence), version: w.version || 2, margin: isFinite(w.margin) ? round1(w.margin) : null,
     reasons: (w.reasons || []).filter(r => r && r.text).map(r => ({ key: str(r.key), favors: r.side || null, text: String(r.text) })) };
 }
+/* ---------- the win chance: one source for every surface ----------
+   A game's chance is HW.winChance over three inputs: the day's forecast context (forecastCtxFor, cached per league and
+   day), ESPN's pregame number and the line. The last two are kept here per game, first write wins for ten minutes, and
+   every surface reads the same entry through chanceOf: Games rows, the team and player next game, search (which reads
+   RV.today), the article game card and the game page. So one game shows one number everywhere. An entry is filled from
+   ESPN's predictor (a small core API answer) for rows, or from the game summary when the game page gets there first; the
+   line is the game's own (the scoreboard's), else the summary's. A row that finds no entry writes one with no ESPN
+   number, so a later game page agrees with it instead of moving. */
+const XC = new Map(); const XC_MS = 10 * 60000;
+const xcKey = (L, g) => L.key + ':' + g.id;
+const xcHit = (L, g) => { const h = XC.get(xcKey(L, g)); return h && nowMs() - h.t < XC_MS ? h.v : null; };
+function xcPut(L, g, ex) { const hit = xcHit(L, g); if (hit) return hit; const v = { espn: ex && ex.espn != null && isFinite(ex.espn) ? +ex.espn : null, odds: (g && g.odds) || (ex && ex.odds) || null }; XC.set(xcKey(L, g), { t: nowMs(), v }); return v; }
+function espnFromPredictor(pr) {
+  const gp = t => { const x = t && (t.statistics || []).find(q => q.name === 'gameProjection'); const v = x ? parseFloat(x.value) : NaN; return isFinite(v) ? v : null; };
+  const h = pr ? gp(pr.homeTeam) : null, a = pr ? gp(pr.awayTeam) : null; const v = h != null ? h : a != null ? 100 - a : null;
+  return v != null && v > 0 && v < 100 ? v / 100 : null;
+}
+const predictorUrl = (L, id) => `${HW.ESPN.core}sports/basketball/leagues/${L.path.split('/')[1]}/events/${id}/competitions/${id}/predictor`;
+/* fill the entries for a list of games (rows), six requests at a time, within the soft limit; or for one game from its summary */
+async function chanceInputs(L, games, summary) {
+  const want = games.filter(g => g && g.id && !g.tbd && !xcHit(L, g) && (g.state === 'pre' || g.state === 'in'));
+  if (!want.length) return;
+  if (summary) { want.forEach(g => xcPut(L, g, typeof HW.forecastExtras === 'function' ? HW.forecastExtras(summary, g) : null)); return; }
+  let i = 0; const lane = async () => { while (i < want.length) { const g = want[i++]; const pr = await soft(HW.jSoft(predictorUrl(L, g.id), XC_MS), CFG.softMs); xcPut(L, g, { espn: espnFromPredictor(pr) }); } };
+  await soft(Promise.all([0, 1, 2, 3, 4, 5].map(lane)), CFG.softMs + 1000);
+}
+/* the one function every surface reads: the game's chance from its kept inputs (the line is always the kept one) */
+function chanceOf(L, g, fctx) { if (!fctx || !g || g.tbd) return null; const ex = xcHit(L, g) || xcPut(L, g, null); return wcModel(L, Object.assign({}, g, { odds: null }), fctx, ex); }
+function forecastOf(L, g, fctx) { const ex = xcHit(L, g) || xcPut(L, g, null); return HW.forecast(L, Object.assign({}, g, { odds: null }), fctx, ex); }
+
 shape.gameRow = function (L, g, ctx, fctx) {
   const status = statusOf(g); const final = status === 'final'; const start = when(g.date, { timeTbd: g.timeValid === false });
   const statusText = g.off ? g.off : status === 'live' ? (g.detail || 'Live') : final ? HW.finalWord(g) : (start && start.time ? start.time : 'Time TBD');
   let winChance = null;
-  if (fctx && !g.tbd && (status === 'pre' || status === 'live')) { if (hasWC()) winChance = wcModel(L, g, fctx); else { try { winChance = chanceFrom(HW.forecast(L, g, fctx)); } catch (e) { winChance = null; } } }
+  if (fctx && !g.tbd && (status === 'pre' || status === 'live')) { if (hasWC()) winChance = chanceOf(L, g, fctx); else { try { winChance = chanceFrom(forecastOf(L, g, fctx)); } catch (e) { winChance = null; } } }
   const shown = status === 'live' || final || ((status === 'delayed' || status === 'suspended') && (g.period || 0) > 0);
   const home = sideModel(L, g.home, g.away, final, ctx, shown), away = sideModel(L, g.away, g.home, final, ctx, shown);
   return { id: String(g.id), league: L.key, leagueLabel: LEAGUE_LABEL[L.key], status, statusText,
@@ -613,7 +643,7 @@ shape.game = function (L, id, d, x) {
   const reel = shape.gameReel(L, id, { ctx, clips: x.clips, summary: d, stories: x.stories, updated: x.clipsUpdated });
   let winChance = null; const wp = (d.winprobability || []).filter(q => q.homeWinPercentage != null);
   if (g.state !== 'pre' && wp.length) { const h = Math.round(wp[wp.length - 1].homeWinPercentage * 100); const step = Math.max(1, Math.floor(wp.length / 60)); winChance = { homePct: h, awayPct: 100 - h, unit: 'pct', live: g.state === 'in', source: 'espn', basis: 'play by play', series: wp.filter((_, i) => i % step === 0 || i === wp.length - 1).map(q => Math.round(q.homeWinPercentage * 1000) / 10) }; }
-  if (!winChance && g.state !== 'post' && x.fctx && !g.tbd) { try { winChance = chanceFrom(HW.forecast(L, g, x.fctx)); if (winChance) winChance.series = null; } catch (e) { winChance = null; } }
+  if (!winChance && g.state !== 'post' && x.fctx && !g.tbd && !hasWC()) { try { winChance = chanceFrom(forecastOf(L, g, x.fctx)); if (winChance) winChance.series = null; } catch (e) { winChance = null; } }
   if (!winChance && d.predictor && d.predictor.homeTeam && num(d.predictor.homeTeam.gameProjection) != null) { const h = Math.round(num(d.predictor.homeTeam.gameProjection)); winChance = { homePct: h, awayPct: 100 - h, unit: 'pct', live: false, source: 'espn', basis: 'predictor', series: null }; }
   header.winChance = winChance ? { homePct: winChance.homePct, awayPct: winChance.awayPct, unit: 'pct', live: winChance.live, source: winChance.source, basis: winChance.basis } : null;
   header.hasHighlights = !reel.empty;
@@ -1380,7 +1410,8 @@ async function today(opts) {
     /* a followed player who changed teams: the league list knows his team now; read that team's schedule too */
     const moved = mp.map(f => { const hp = (((hub && hub.leagues && hub.leagues[f.league]) || {}).players || []).find(p => String(p.id) === f.id); const t = hp && ctx.idx[f.league] && ctx.idx[f.league].byAbbr[String(hp.team || '').toUpperCase()]; return t ? f.league + ':' + t.id : null; }).filter(k => k && !(k in raw.scheds));
     if (moved.length) { const more = await Promise.all([...new Set(moved)].map(k => soft(schedOf(k), 6000))); [...new Set(moved)].forEach((k, i) => { raw.scheds[k] = more[i]; }); }
-    if (opts.winChance !== false) await Promise.all(lks.filter(lk => (raw.boards[lk] || []).some(g => g.state !== 'post') || myLks.includes(lk)).map(async lk => { raw.fctx[lk] = await forecastCtxFor(LEAGUES[lk], ymd); }));
+    if (opts.winChance !== false) await Promise.all(lks.filter(lk => (raw.boards[lk] || []).some(g => g.state !== 'post') || myLks.includes(lk)).map(async lk => { raw.fctx[lk] = await forecastCtxFor(LEAGUES[lk], ymd);
+      if (raw.fctx[lk]) await chanceInputs(LEAGUES[lk], raw.boards[lk] || []); }));
     const vm = shape.today(raw, ctx);
     vm.myPlayers = PX.myPlayers(raw, ctx);
     const counts = {}, failed = {}; vm.leagues.forEach(l => { counts[l.league] = { total: l.counts.total, live: l.counts.live }; failed[l.league] = !!l.failed; });
@@ -1400,13 +1431,12 @@ async function game(league, id) {
     const clips = clipIndex(feed, null); ctx.clipGames = clips.games;
     const x = { ctx, hub, fctx, clips, stories, clipsUpdated: feed && feed.updated, fetchedAt: Date.now() }; const vm = shape.game(L, id, d, x);
     /* the forecast behind the win chance, for its reasons, the pregame call and the matchup */
-    /* ESPN's own number and the summary's line, read once, so the percent, its reasons and the projected score all come
-       from the same forecast */
-    const ex = x.g && typeof HW.forecastExtras === 'function' ? HW.forecastExtras(d, x.g) : undefined;
-    if (x.g && fctx && !x.g.tbd) { try { x.forecast = HW.forecast(L, x.g, fctx, ex); const pre = HW.forecast(L, Object.assign({}, x.g, { state: 'pre' }), fctx, ex); const c = chanceFrom(pre); x.pregame = c ? { homePct: c.homePct, awayPct: c.awayPct } : null; } catch (e) { x.forecast = null; x.pregame = null; } }
-    /* the model (HW.winChance) with ESPN's own number folded in from the summary; ESPN's play by play trace stays for the chart */
-    if (x.g && fctx && hasWC()) { x.wc = wcModel(L, x.g, fctx, ex);
-      const pre = wcModel(L, Object.assign({}, x.g, { state: 'pre' }), fctx, ex); if (pre) x.pregame = { homePct: pre.homePct, awayPct: pre.awayPct }; }
+    /* the same inputs as the game's row (chanceOf): kept ones if a row got there first, else the summary's; the percent,
+       its reasons and the projected score all come from that one forecast. ESPN's play by play trace stays for the chart. */
+    if (x.g && fctx && !x.g.tbd) await chanceInputs(L, [x.g], d);
+    if (x.g && fctx && !x.g.tbd) { try { x.forecast = forecastOf(L, x.g, fctx); const pre = forecastOf(L, Object.assign({}, x.g, { state: 'pre' }), fctx); const c = chanceFrom(pre); x.pregame = c ? { homePct: c.homePct, awayPct: c.awayPct } : null; } catch (e) { x.forecast = null; x.pregame = null; } }
+    if (x.g && fctx && hasWC()) { x.wc = chanceOf(L, x.g, fctx);
+      const pre = chanceOf(L, Object.assign({}, x.g, { state: 'pre' }), fctx); if (pre) x.pregame = { homePct: pre.homePct, awayPct: pre.awayPct }; }
     return finish(PX.game(vm, L, d, x));
   } catch (e) { return fail('game', { league, id: String(id) }, e); }
 }
