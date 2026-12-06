@@ -774,11 +774,11 @@ def games_screens(browser, motion):
         # round 4 fix: the story circles moved from Games to the top of Following
         check(page.locator('[data-tab=today] .sty').count() == 0, t + ' Games has no story circles (they live on Following)')
         go(page, '#following')
-        page.wait_for_selector('[data-tab=following] .fw-h1')
+        page.wait_for_selector('[data-tab=following] .tb')
         page.wait_for_timeout(300)
         if page.locator('[data-tab=following] button.sty').count():
-            order = page.evaluate("[...document.querySelectorAll('[data-tab=following] .fw-h1, [data-tab=following] .fw-circles, [data-tab=following] .fw-st-t')].map(e => e.classList.contains('fw-circles') ? 'circles' : e.textContent.trim()).slice(0, 3)")
-            check(order[:2] == ['Following', 'circles'], t + ' the story circles sit under the Following title, at the top of Games (%s)' % order)
+            order = page.evaluate("[...document.querySelectorAll('[data-tab=following] .tb h1, [data-tab=following] .fw-circles, [data-tab=following] .fw-st-t')].map(e => e.classList.contains('fw-circles') ? 'circles' : e.textContent.trim()).slice(0, 3)")
+            check(order[:2] == ['Following', 'circles'], t + ' the story circles sit under the band (its title for screen readers), at the top of Games (%s)' % order)
             page.click('[data-tab=following] button.sty >> nth=0')
             page.wait_for_timeout(400)
             check(page.evaluate("!!document.querySelector('[aria-modal=true]')"), t + ' a story circle opens the story viewer')
@@ -1668,7 +1668,7 @@ def contrast(browser):
         page = new_page(ctx, log)
         page.goto(BASE + '#today')
         settle(page)
-        for h in ['#today', '#news', '#stats', '#stats/nba', '#standings', '#search', '#settings', '#game/nba/401909952', '#game/nba/401909952/box', '#game/nba/401910203', '#team/nba/13', '#player/nba/3945274']:
+        for h in ['#today', '#stats', '#stats/news', '#stats/injuries', '#following', '#following/news', '#stats/nba', '#standings', '#search', '#settings', '#game/nba/401909952', '#game/nba/401909952/box', '#game/nba/401910203', '#team/nba/13', '#player/nba/3945274']:
             go(page, h)
             for y in [0, 900]:
                 page.evaluate('scrollTo(0, %d)' % y)
@@ -1692,9 +1692,23 @@ def contrast(browser):
                         if worst < (3 if p['big'] else 4.5):
                             bad.append([p['k'], '%s %.2f' % (p['t'], worst)])
                     check(not bad, '%s %s at %d: text on the painted header holds 4.5:1 %s' % (tag, h, y, bad[:6]))
-        if dark:
-            c = page.evaluate("getComputedStyle(document.querySelector('#tabbar [aria-current=page]')).color")
-            check(c == 'rgb(255, 255, 255)', tag + ' minor 12: the selected tab is white (%s)' % c)
+        # round 5 K: the floating bar. The lit tab is the accent on its capsule, the others grey on the pill; the band's
+        # words (Search RIVL, the tab rows on the band) on the band colour. Each at 4.5:1 or more, light and dark.
+        for h in ['#today', '#stats', '#following', '#watch']:
+            go(page, h)
+            pairs = page.evaluate("""(() => { const P = (c) => { const m = c.match(/[\\d.]+/g).map(Number); return m; };
+              const L = (c) => { const [r, g, b] = P(c).slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+              const over = (fg, bg) => { const f = P(fg), b = P(bg); const a = f.length > 3 ? f[3] : 1; return 'rgb(' + [0, 1, 2].map(i => Math.round(f[i] * a + b[i] * (1 - a))).join(', ') + ')'; };
+              const R = (fg, bg) => { const a = L(over(fg, bg)), b = L(bg); return Math.round(100 * (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) / 100; };
+              const bar = document.getElementById('tabbar'); const pill = getComputedStyle(bar, '::before').backgroundColor; const out = [];
+              for (const a of bar.querySelectorAll('a')) { const on = a.getAttribute('aria-current') === 'page'; const bg = on ? getComputedStyle(a, '::before').backgroundColor : pill;
+                out.push(['bar ' + a.dataset.tab, R(getComputedStyle(a.querySelector('.tab-label')).color, bg)]); }
+              const sec = document.querySelector('#main > section:not([hidden])'); const tb = sec.querySelector('.tb'); const band = getComputedStyle(tb).backgroundColor;
+              out.push(['Search RIVL', R(getComputedStyle(tb.querySelector('.tb-ph')).color, getComputedStyle(tb.querySelector('.tb-sf')).backgroundColor)]);
+              for (const t of sec.querySelectorAll('.tb-tabs .tab')) out.push(['band tab ' + t.textContent.trim(), R(getComputedStyle(t).color, band)]);
+              return out; })()""")
+            low = [p for p in pairs if p[1] < 4.5]
+            check(not low, '%s %s: the bar and the band read at 4.5:1 or more %s' % (tag, h, low or pairs[:3]))
         errors_clear(log, tag)
         ctx.close()
 
@@ -1715,10 +1729,12 @@ def safe_area(browser):
         return
     page.goto(BASE + '#today')
     settle(page)
-    for h in ['#today', '#news', '#stats', '#search', '#settings', '#game/nba/401909952', '#team/nba/13', '#player/nba/3945274', '#article/nba/12345', '#unr']:
+    for h in ['#today', '#stats', '#stats/news', '#following', '#following/news', '#watch', '#search', '#settings', '#game/nba/401909952', '#team/nba/13', '#player/nba/3945274', '#article/nba/12345', '#unr']:
         go(page, h)
+        if h.startswith('#following'):
+            page.evaluate('scrollTo(0, 0)'); page.wait_for_timeout(150)   # Following opens at today; its band is at the top of the page
         top = page.evaluate("""(() => { const sec = [...document.querySelectorAll('#main > section')].find(s => !s.hidden); let top = 1e9, who = '';
-          for (const e of sec.querySelectorAll('a, button, h1, .gb-wm, .tab')) { const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
+          for (const e of sec.querySelectorAll('a, button, h1:not(.vh), .tb-sf, .tab')) { const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
             const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || +cs.opacity === 0) continue; if (r.top < top) { top = r.top; who = String(e.className || e.tagName); } }
           return [Math.round(top), who.slice(0, 30)]; })()""")
         check(top[0] >= 59, '%s %s: the top bar clears the status bar (%s)' % (tag, h, top))
@@ -1826,10 +1842,22 @@ def tap_targets(browser):
         page = new_page(ctx, log)
         page.goto(BASE + '#today')
         settle(page)
-        for h in ['#today', '#news', '#stats', '#standings', '#search', '#game/nba/401909952', '#game/nba/401909952/plays', '#team/nba/13', '#player/nba/3945274', '#watch']:
+        for h in ['#today', '#stats', '#stats/news', '#stats/injuries', '#following', '#following/news', '#standings', '#search', '#game/nba/401909952', '#game/nba/401909952/plays', '#team/nba/13', '#player/nba/3945274', '#watch']:
             go(page, h)
             small = page.evaluate(HIT)
             check(not small, '%s %s: hit areas 44 px or more %s' % (tag, h, small))
+        # round 5 K: the band's search field and Settings, and each bottom tab full and shrunk, take a 44 by 44 px tap
+        go(page, '#today')
+        BOX = """((sel) => [...document.querySelectorAll(sel)].filter(e => !e.closest('[hidden]')).map(el => { const r = el.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+          const hit = (x, y) => { const e = document.elementFromPoint(x, y); return !!e && (e === el || el.contains(e)); }; let u = 0, d = 0, l = 0, rr = 0;
+          while (u < 40 && hit(cx, cy - u - 1)) u++; while (d < 40 && hit(cx, cy + d + 1)) d++; while (l < 60 && hit(cx - l - 1, cy)) l++; while (rr < 60 && hit(cx + rr + 1, cy)) rr++;
+          return [(el.getAttribute('aria-label') || el.textContent).trim().slice(0, 12), u + d + 1, l + rr + 1]; }))"""
+        for sel in ['main > section:not([hidden]) .tb .tb-sf', 'main > section:not([hidden]) .tb .ib', '#tabbar a']:
+            got = page.evaluate('%s(%r)' % (BOX, sel))
+            check(got and all(hh >= 43.5 and ww >= 43.5 for _, hh, ww in got), '%s %s: 44 by 44 px or more %s' % (tag, sel, got))
+        page.evaluate("scrollTo(0, 50)"); page.wait_for_timeout(60); page.evaluate("scrollTo(0, 400)"); page.wait_for_timeout(400)
+        got = page.evaluate('%s(%r)' % (BOX, '#tabbar a'))
+        check(page.evaluate("document.documentElement.dataset.bar") == 's' and got and all(hh >= 43.5 and ww >= 43.5 for _, hh, ww in got), '%s the shrunk bar: every tab still 44 by 44 px %s' % (tag, got))
         go(page, '#settings')   # round 5 (stream H): a sheet's Done, on Settings' Open Games on (Following's Edit sheet is gone)
         page.click('main > section:not([hidden]) #set-league')
         page.wait_for_selector('.ov .sheet')
@@ -1923,9 +1951,9 @@ def r2_feeds(browser):
         settle(page)
         errors_clear(log, t + ' games')
         # minor 13: no grey box for a story with no picture
-        go(page, '#news/latest')
-        page.wait_for_selector('[data-tab=news] .na-row')
-        nw = page.evaluate("({ none: document.querySelectorAll('[data-tab=news] .is-none').length, tint: document.querySelectorAll('[data-tab=news] .na-tint .logo').length })")
+        go(page, '#stats/news')   # round 5 K: league news is a Stats section
+        page.wait_for_selector('[data-tab=stats] .na-row')
+        nw = page.evaluate("({ none: document.querySelectorAll('[data-tab=stats] .is-none').length, tint: document.querySelectorAll('[data-tab=stats] .na-tint .logo').length })")
         check(nw['none'] == 0 and nw['tint'] > 0, t + ' news rows with no picture show the team logo on a tint, never a grey box (%s)' % nw)
         # M1 and minor 17 in Search: names wrap; Duke shows record and next game for Men and Women
         go(page, '#search')
@@ -2574,20 +2602,20 @@ def r4_following(browser):
             tag = '%s %d %s' % (t, w, theme)
             s = state(page)
             check(s['page'] == 'following' and s['overflow'] <= 0, '%s opens with no sideways overflow: %r' % (tag, s))
-            check(page.locator(TAB).all_inner_texts() == ['Games', 'Teams', 'Players', 'Leagues'], '%s tabs Games, Teams, Players, Leagues (%s)' % (tag, page.locator(TAB).all_inner_texts()))
-            check(page.locator(V + '.fw-h1').inner_text() == 'Following', tag + ' title')
+            check(page.locator(TAB).all_inner_texts() == ['Games', 'Teams', 'Players', 'Leagues', 'News'], '%s tabs Games, Teams, Players, Leagues, News (%s)' % (tag, page.locator(TAB).all_inner_texts()))
+            check(page.locator(V + '.tb h1').inner_text() == 'Following', tag + ' title (for screen readers, round 5 K)')
             top = page.evaluate("""(() => { const q = (s) => [...document.querySelectorAll('main > section:not([hidden]) ' + s)];
-              return { n: q('.fw-circles .sty').length, icons: q('.fw-top .ib').map(e => e.getAttribute('aria-label')),
-                gear: (q('.fw-top .ib[aria-label=Settings] path')[0] || { getAttribute() {} }).getAttribute('d') }; })()""")
+              return { n: q('.fw-circles .sty').length, icons: q('.tb .tb-sf, .tb .ib').map(e => e.getAttribute('aria-label')),
+                gear: (q('.tb .ib[aria-label=Settings] path')[0] || { getAttribute() {} }).getAttribute('d') }; })()""")
             check(top['n'] >= 1, '%s story circles at the top of Games (%d)' % (tag, top['n']))
-            check(top['icons'] == ['Search', 'Settings'], '%s top right: search then settings (%s)' % (tag, top['icons']))
+            check(top['icons'] == ['Search RIVL', 'Settings'], '%s the band: the search field then Settings (round 5 K) (%s)' % (tag, top['icons']))
             if w == 390 and theme == 'dark':
                 page.evaluate("location.hash = '#today'"); settle(page)
-                cog = page.evaluate("document.querySelector('[data-tab=today] .gb .ib[aria-label=Settings] path').getAttribute('d')")
+                cog = page.evaluate("document.querySelector('[data-tab=today] .tb .ib[aria-label=Settings] path').getAttribute('d')")
                 check(cog and cog == top['gear'], tag + ' one settings gear: Following draws the Games bar glyph')
-                for h2 in ['#stats', '#news', '#watch']:
+                for h2 in ['#stats', '#stats/news', '#watch']:
                     page.evaluate("location.hash = %r" % h2); settle(page)
-                    check(page.locator(V + '[aria-label=Search]').count() >= 1, '%s %s has the search magnifier' % (tag, h2))
+                    check(page.locator(V + '.tb [aria-label="Search RIVL"]').count() >= 1, '%s %s has the search field' % (tag, h2))
                     pl = page.evaluate("(() => { const r = document.querySelector('main > section:not([hidden]) .pills--lg'); return r ? { t: [...r.children].map(c => c.textContent.trim()), n: r.querySelectorAll('.lp-n').length, fit: r.scrollWidth <= r.clientWidth + 1 } : null; })()")
                     check(pl and pl['t'] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'] and pl['n'] == 0, '%s %s uses the Games pill row, short labels, no Unrivaled pill (round 5), no counts: %r' % (tag, h2, pl))
                 page.evaluate("location.hash = '#following'"); settle(page)
@@ -2730,7 +2758,7 @@ def r4_swipe(browser):
         page = new_page(ctx, log)
         page.goto(BASE + '#today')
         settle(page)
-        for h, first in [('#player/nba/3945274', None), ('#team/nba/13', None), ('#game/nba/401909952', None), ('#news', 'Latest'), ('#stats', None)]:
+        for h, first in [('#player/nba/3945274', None), ('#team/nba/13', None), ('#game/nba/401909952', None), ('#following', 'Games'), ('#stats', None)]:   # round 5 K: no News tab
             go(page, h)
             page.wait_for_selector('main > section:not([hidden]) [data-swipe] [aria-selected=true]')
             page.wait_for_timeout(300)
@@ -2760,7 +2788,7 @@ def r4_swipe(browser):
             s = state(page)
             check(s['overflow'] <= 0, tag + ' no sideways overflow after swiping')
         # the league pill row (shared with Games) is one row with no sideways scroll, down to 320
-        for h in ['#news', '#stats', '#watch']:
+        for h in ['#stats/news', '#stats', '#watch']:
             go(page, h)
             page.wait_for_selector('main > section:not([hidden]) .pills--lg')
             page.set_viewport_size({'width': 320, 'height': 844})
@@ -3052,10 +3080,10 @@ def r5_news(browser):
             ctx.add_init_script("try { localStorage.setItem('hw:v5:theme', JSON.stringify(%r)) } catch (e) {}" % theme)
             log = []
             page = new_page(ctx, log)
-            page.goto(BASE + '#news/injuries')
+            page.goto(BASE + '#news/injuries')   # round 5 K: the old address opens Stats' Injuries
             settle(page)
-            page.wait_for_selector('[data-tab=news] .ir')
-            o = page.evaluate("""() => { const card = document.querySelector('[data-tab=news] .nw-cards .card');
+            page.wait_for_selector('[data-tab=stats] .ir')
+            o = page.evaluate("""() => { const card = document.querySelector('[data-tab=stats] .nw-cards .card');
               const rows = [...card.querySelectorAll('.ir')].map((r) => ({ name: r.querySelector('.ir-n').textContent.trim(), team: (r.querySelector('.ir-tm') || {}).textContent || null,
                 st: (r.querySelector('.ir-st') || {}).textContent || null, note: (r.querySelector('.ir-note') || {}).textContent || '',
                 photo: !!r.querySelector('.av img.shot'), lead: !!r.querySelector('.ir-lg img'), face: !!r.querySelector('.av .face, .av [class*=face]') }));
@@ -3070,9 +3098,10 @@ def r5_news(browser):
             check(vet and vet[0]['lead'], tag + ' a post with no player shows the league mark on a disc (%s)' % vet)
             check(all(r['photo'] or r['lead'] or r['face'] for r in o['rows']), tag + ' no empty grey circle')
             # Latest: the Tatum story's tile is the Celtics (his own team), not the Pistons it was tagged with
-            page.goto(BASE + '#news')
+            page.goto(BASE + '#stats/news')
             settle(page)
-            src = page.evaluate("(() => { const i = document.querySelector('[data-tab=news] a[href=\"#article/nba/990105\"] .na-tint img'); return i ? i.getAttribute('src') : null; })()")
+            page.wait_for_selector('[data-tab=stats] .na-list')
+            src = page.evaluate("(() => { const i = document.querySelector('[data-tab=stats] a[href=\"#article/nba/990105\"] .na-tint img'); return i ? i.getAttribute('src') : null; })()")
             check(src is not None and '/bos' in src, tag + ' Tatum story tile shows the Celtics logo (%s)' % src)
             # the matchup header of a game story with no photo
             page.goto(BASE + '#article/ncaam/990303')
