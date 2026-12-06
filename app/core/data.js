@@ -41,6 +41,10 @@ const TTL = {
   search: () => 5 * MIN,
 };
 
+/* loaders that are not RV functions (News reads ESPN's news lists and articles itself): define(fn, loader, ttl) */
+const LOCAL = {};
+export function define(fn, loader, ttl) { LOCAL[fn] = loader; if (ttl) TTL[fn] = ttl; }
+
 const entries = new Map();
 const subs = new Set();
 let inUse = new Set();
@@ -118,8 +122,9 @@ function start(e) {
     try {
       const RV = await whenReady();
       if (e.fn === 'search') await needSearch();
-      if (typeof RV[e.fn] !== 'function') throw new Error('RV.' + e.fn + ' does not exist');
-      out = await RV[e.fn](...e.args);
+      if (LOCAL[e.fn]) out = await LOCAL[e.fn](...e.args);
+      else if (typeof RV[e.fn] !== 'function') throw new Error('RV.' + e.fn + ' does not exist');
+      else out = await RV[e.fn](...e.args);
     } catch (err) {
       out = { error: { code: 'client', message: String((err && err.message) || err) } };
     }

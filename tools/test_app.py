@@ -40,7 +40,11 @@ ROUTES = [
     ('#stats/unrivaled/ast', 'stats', 'stats', True),
     ('#news', 'news', 'news', True),
     ('#news/injuries', 'news', 'news', True),
+    ('#news/latest', 'news', 'news', True),
+    ('#news/recruiting', 'news', 'news', True),
     ('#article/nba/12345', 'article', 'news', False),
+    ('#article/nba/990101', 'article', 'news', False),
+    ('#article/nba/50446131', 'article', 'news', False),
     ('#watch', 'watch', 'watch', True),
     ('#search', 'search', 'search', True),
     ('#game/nba/401910201', 'game', 'today', False),
@@ -118,6 +122,8 @@ def new_page(ctx, log):
         req = route.request
         if req.resource_type == 'image':
             return route.fulfill(status=200, content_type='image/png', body=PNG)
+        if req.resource_type == 'media':   # clips in Watch and stories: an empty answer (the player moves on to the next source)
+            return route.fulfill(status=200, content_type='video/mp4', body=b'')
         log.append('external request in fixture mode: ' + req.url)
         return route.abort()
     page.route(lambda url: not url.startswith('http://127.0.0.1:%d/' % PORT) and not url.startswith('data:'), external)
@@ -452,6 +458,91 @@ def profiles(browser, motion):
         check('\u2014' not in txt, '%s %s: no em dash' % (tag, h))
         check(not re.search(r'\b(spread|odds|over/under|moneyline)\b', txt, re.I), '%s %s: no betting words' % (tag, h))
     errors_clear(log, tag)
+
+def news_watch(browser, motion):
+    """News sections, the For you filter sheet, the article reader (full story and the Read on ESPN fallback), the
+    Watch pager (swipe to the next clip) and the story viewer (next, previous, close)."""
+    tag = '[%s news/watch]' % motion
+    ctx = browser.new_context(viewport={'width': 390, 'height': 760}, reduced_motion=motion)
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE + '#news')
+    settle(page)
+    page.wait_for_selector('[data-tab=news] .na-hero')
+    check(page.locator('[data-tab=news] .tab[aria-selected=true]').inner_text() == 'For you', tag + ' For you is the first section')
+    check(page.locator('[data-tab=news] .st-t').first.inner_text() == 'Trending', tag + ' For you opens with Trending')
+    page.click('[data-tab=news] .tab >> text=Latest')
+    settle(page)
+    check(state(page)['hash'] == '#news/latest', tag + ' Latest has its own address')
+    n_all = page.locator('[data-tab=news] .na-row').count()
+    page.click('[data-tab=news] .pills .pill >> text=WNBA')
+    page.wait_for_timeout(200)
+    n_w = page.locator('[data-tab=news] .na-row, [data-tab=news] .na-hero').count()
+    check(0 < n_w < n_all, '%s the WNBA pill narrows Latest (%d of %d)' % (tag, n_w, n_all))
+    page.click('[data-tab=news] .pills .pill >> text=All')
+    page.click('[data-tab=news] .tab >> text=Injuries')
+    settle(page)
+    check(page.locator('[data-tab=news] .ir').count() > 0, tag + ' Injuries shows report rows')
+    page.click('[data-tab=news] .tab >> text=Recruiting')
+    settle(page)
+    check(page.locator('[data-tab=news] .tr').count() > 0, tag + ' Recruiting shows commitment cards')
+    page.click('[data-tab=news] .tab >> text=For you')
+    settle(page)
+    page.click('[data-tab=news] [aria-label="Filter For you"]')
+    page.wait_for_selector('.ov .sheet')
+    rows = page.locator('.ov .chk').count()
+    check(rows > 0, '%s the filter sheet lists the follows (%d)' % (tag, rows))
+    page.locator('.ov .chk').first.click()
+    check(page.locator('.ov .chk').first.get_attribute('aria-checked') == 'false', tag + ' a follow switches off in the filter')
+    page.locator('.ov .chk').first.click()
+    page.keyboard.press('Escape')
+    page.wait_for_selector('.ov', state='detached')
+    errors_clear(log, tag + ' news')
+
+    # the reader: full story from the content answer, game card, Categories, Related news
+    page.click('[data-tab=news] .na-hero')
+    settle(page)
+    page.wait_for_selector('[data-child] .art-p >> nth=2')
+    check(state(page)['current'] == ['news'], tag + ' an article keeps News lit')
+    check(page.locator('[data-child] .ge').count() == 1, tag + ' the recap shows its game card')
+    check(page.locator('[data-child] .cat').count() >= 3, tag + ' Categories rows')
+    check(page.locator('[data-child] .rel .na-row').count() >= 1, tag + ' Related news')
+    page.click('[data-child] .art-nav [aria-label=Back]')
+    settle(page)
+    check(state(page)['visible'] == ['news'], tag + ' Back returns to News')
+    page.goto(BASE + '#article/nba/50446131')
+    settle(page)
+    page.wait_for_selector('[data-child] .art-more')
+    check('espn.com' in (page.get_attribute('[data-child] .art-more', 'href') or ''), tag + ' no story text: the description and Read on ESPN')
+    errors_clear(log, tag + ' article')
+
+    # Watch: one clip a screen, a swipe moves the player to the next clip
+    page.goto(BASE + '#watch')
+    settle(page)
+    page.wait_for_selector('[data-tab=watch] .wv-slot video')
+    first = page.evaluate("document.querySelector('[data-tab=watch] video').closest('.wv').dataset.i")
+    page.evaluate("(() => { const p = document.querySelector('[data-tab=watch] .wp'); p.scrollTop = p.clientHeight; })()")
+    page.wait_for_function("(() => { const v = document.querySelector('[data-tab=watch] .wv.is-on video'); return v && v.closest('.wv').dataset.i === '1'; })()", timeout=4000)
+    check(first == '0', tag + ' Watch starts on the first clip and moves to the next one on a swipe')
+    ov = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+    check(ov <= 0, tag + ' Watch has no sideways scroll')
+    page.click('#tabbar [data-tab=news]')
+    settle(page)
+    check(page.evaluate("[...document.querySelectorAll('video')].every(v => v.paused)"), tag + ' leaving Watch pauses the clip')
+
+    # the story viewer, as Games opens it
+    page.evaluate("""(async () => { const w = await import('./screens/watch.js'); const m = await import('./models/watch.js');
+      const c = m.storyCircles(await RV.stories(), { watch: await RV.watch({ feed: 'top' }) }); window.__sv = w.openStory(c.circles, 0, {}); })()""")
+    page.wait_for_selector('.ly .sv')
+    bars = page.locator('.ly .sv-bar').count()
+    page.click('.ly .sv-next')
+    check(page.locator('.ly .sv-bar.is-done').count() == 1 or bars == 1, tag + ' a tap on the right moves to the next clip')
+    page.click('.ly .sv-prev')
+    check(page.locator('.ly .sv-bar.is-done').count() == 0, tag + ' a tap on the left goes back')
+    page.keyboard.press('Escape')
+    page.wait_for_selector('.ly', state='detached')
+    check(not page.evaluate("document.documentElement.classList.contains('ly-on')"), tag + ' the story viewer closes')
+    errors_clear(log, tag + ' watch')
     ctx.close()
 
 
@@ -466,6 +557,8 @@ def main():
 
 
             profiles(b, motion)
+
+            news_watch(b, motion)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')
