@@ -111,7 +111,7 @@ export function matchHeader({ game: g, sections = [], selected = null, onPick = 
   const mini = html`<span class="mh-mini" aria-hidden="true"><span class="mh-mini-lg">${A ? bandLogo(A, 'xs') : logo(null, 'xs')}</span>
     <span class="mh-mini-m">${small ? html`<span class="mh-mini-s">${small}</span>` : nothing}${st ? html`<span class=${'mh-mini-st' + (live && !hid ? ' is-live' : '')}>${st}</span>` : nothing}</span>
     <span class="mh-mini-lg">${H ? bandLogo(H, 'xs') : logo(null, 'xs')}</span></span>`;
-  const acts = actions || [{ icon: 'bell', label: 'Notifications', onClick: () => {} }];
+  const acts = actions || [];   /* round 6 AD: no bell until alerts exist (it did nothing) */
   /* the pinned backing paints the bar and the tab row; the bar itself is see-through, so the logos and the score can
      rise into it, and the header's paint laps under both, so no gap between the pieces can show the page behind */
   return html`<span class=${'gh-back gh-p gh--' + state + (sections.length ? '' : ' gh-back--bar')} aria-hidden="true">${bg()}</span>

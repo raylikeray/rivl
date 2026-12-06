@@ -1,6 +1,7 @@
 /* Team page (#team/<lk>/<id>[/<section>]), FotMob's team page: team colour band with the logo, name, record line and
    Follow, text tabs Overview, Games, Standings, Roster, Stats. Header option A, B or C comes from html.hdr-a|b|c.
    page() is shared with Unrivaled clubs (screens/unrivaled.js). */
+import { clipHref } from '../core/cliplink.js';   // round 6 AD: a video card opens that clip in Watch
 import { html, nothing, key } from '../core/html.js';
 import { teamName } from '../ui/components/util.js';
 import { query, peek } from '../core/data.js';
@@ -138,7 +139,7 @@ function details(m, ctx) {
       : ui.card({ title: 'Next game', body: ui.empty(m.schedule.length ? 'No game left on the schedule' : 'No games on the schedule yet') })}
     ${form.length ? so.recentForm(form) : nothing}
     ${vids.length ? so.explore({ text: 'Explore videos, news, facts, and more about this team.', href: ctx.sectionHref('media'),
-      clips: vids.slice(0, 2).map((v) => ({ poster: v.poster, title: v.title, href: ctx.sectionHref('media') })), more: Math.max(0, vids.length - 2) }) : nothing}
+      clips: vids.slice(0, 2).map((v) => ({ poster: v.poster, title: v.title, href: clipHref(v) })), more: Math.max(0, vids.length - 2) }) : nothing}
     ${so.rowsCard('Info', info)}
     ${mine.length ? boardExcerpt(m, ctx)
       : ctx.standings && Array.isArray(ctx.standings) ? (() => { const gr = groupOf(ctx.standings, team.id); return gr ? standingsCard(m, gr, { excerpt: true, ctx }) : nothing; })() : nothing}
@@ -262,7 +263,7 @@ function media(m, ctx) {
   const vids = ctx.videos || [];
   const have = [{ key: 'all', label: 'All' }, vids.length ? { key: 'clips', label: 'Highlights' } : null, m.news.length ? { key: 'news', label: 'News' } : null].filter(Boolean);
   const sel = have.some((x) => x.key === ctx.getState('tmMedia')) ? ctx.getState('tmMedia') : 'all';
-  const v = sel !== 'news' ? vids.map((c) => so.mediaCard({ poster: c.poster, title: c.title, sub: c.dayText, href: '#watch' })) : [];
+  const v = sel !== 'news' ? vids.map((c) => so.mediaCard({ poster: c.poster, title: c.title, sub: c.dayText, href: clipHref(c) })) : [];
   const n = sel !== 'clips' ? m.news.map((x) => so.newsCard(Object.assign({ href: `#article/${m.league}/${x.id}` }, x))) : [];
   return html`${so.pills(have, sel, (k) => { ctx.setState({ tmMedia: k }); ctx.update(); }, 'Media')}<div class="stack">${v}${n}</div>`;
 }

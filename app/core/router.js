@@ -82,7 +82,7 @@ export function parse(hash) {
   /* the old app's other addresses (bookmarks, shared links, the design switch carrying the hash across): its team and
      player pickers are Search here, a clip address is Watch, a venue page has no screen of its own (Games) */
   if (h === 'teams' || h === 'players') return R('search');
-  if (/^watch\/./.test(h)) return R('watch');
+  if ((m = h.match(/^watch\/(.+)$/))) return R('watch', { clip: m[1] });   // round 6 AD: Watch at that clip
   return R('today');
 }
 
@@ -112,7 +112,7 @@ export function href(route, params) {
       if (STATS_VIEWS.includes(p.view)) return '#stats/' + p.view;
       return '#' + clean(['stats', p.league, p.league ? p.cat : null]);
     case 'article': return '#' + clean(['article', p.league, p.id]);
-    case 'watch': return '#watch';
+    case 'watch': return '#' + clean(['watch', p.clip]);
     case 'following': return '#' + clean(['following', p.tab]);
     case 'search': return '#search';
     case 'game': return '#' + clean(['game', p.league, p.id, p.player ? 'p/' + p.player : p.section]);

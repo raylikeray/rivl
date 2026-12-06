@@ -2363,8 +2363,8 @@ def r4_game(browser):
             check(h['ls'] == 0 and h['lsCard'] == 1, t + ' scoring by period out of the header, kept as a Scoring card in Summary (%s, %s)' % (h['ls'], h['lsCard']))
             check(h['tabs'][:3] == ['Summary', 'Lineup', 'Box score'], t + ' Lineup is the second tab (%s)' % h['tabs'])
             check(h['names'] == ['Lakers', '@ Hawks'] and h['sub'] == ['17-5', '13-8'], t + ' short names (home with @) and records (%s, %s)' % (h['names'], h['sub']))
-            check(len(h['stars']) == 2 and h['stars'][0][0] <= 8 and h['stars'][1][1] <= 8 and 'Lakers' in h['stars'][0][2] and 'Hawks' in h['stars'][1][2] and h['bar'] == ['Notifications', 'Follow both teams'],
-                  t + ' a follow star at each outer edge, bell and star in the bar (%s %s)' % (h['stars'], h['bar']))
+            check(len(h['stars']) == 2 and h['stars'][0][0] <= 8 and h['stars'][1][1] <= 8 and 'Lakers' in h['stars'][0][2] and 'Hawks' in h['stars'][1][2] and h['bar'] == ['Follow both teams'],
+                  t + ' a follow star at each outer edge, the star in the bar, no bell until alerts exist (round 6 AD) (%s %s)' % (h['stars'], h['bar']))
             check(h['namesFit'] and h['overflow'] <= 0, t + ' header fits the screen (%s)' % h)
             img = white_reads('live')
             lft = img.getpixel((4, img.height // 2)); rgt = img.getpixel((img.width - 5, img.height // 2)); mid = img.getpixel((img.width // 2, img.height // 2))
@@ -4352,7 +4352,7 @@ def r5_player_team(browser):
             over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
         check(h['name'] == 'Luka Doncic' and 'Los Angeles Lakers' in (h['team'] or ''), where + ' player header: name and full team name (%s)' % h)
         check(h['tabs'] == ['Season', 'Games', 'Career', 'Media', 'Info'] and h['sel'].strip() == 'Season', where + ' player tabs Season, Games, Career, Media, Info (%s)' % h['tabs'])
-        check(h['star'] and h['bell'] and h['cmp'] == '#compare/3945274' and not h['fb'] and not h['followers'], where + ' star, bell and compare; no Follow pill, no followers (%s)' % h)
+        check(h['star'] and not h['bell'] and h['cmp'] == '#compare/3945274' and not h['fb'] and not h['followers'], where + ' star and compare, no bell until alerts exist (round 6 AD); no Follow pill, no followers (%s)' % h)
         check(h['phH'] == 40 and h['phRound'] not in ('0px', None), where + ' the photo is a 40 px circle, as Sofascore (round 5 V, Ray) (%s, %s)' % (h['phH'], h['phRound']))
         check(page.evaluate("document.querySelector('[data-child] .sh').classList.contains('sh--tc')"), where + ' header paints the team colour, not the slate (round 5 V, Ray; contrast in r5_v) (%s)' % h['bg'])
         check(h['chips'][:3] == ['NBA', '2026/2027', 'All'] and h['selects'] >= 3, where + ' chips NBA, 2026/2027, All, each a real select (%s)' % h['chips'])

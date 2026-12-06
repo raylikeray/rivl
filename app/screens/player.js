@@ -2,6 +2,7 @@
    large at the right, the season line with the RIVL rating badge and the tabs in the band), text tabs Profile,
    Games, Stats, Career (Videos when there are clips). Profile carries the Player traits hexagon for the NBA and the WNBA
    (models/player.js traits). page() is shared with Unrivaled players (screens/unrivaled.js). */
+import { clipHref } from '../core/cliplink.js';   // round 6 AD: a video card opens that clip in Watch
 import { html, nothing, key } from '../core/html.js';
 import { query, peek, later, _entries } from '../core/data.js';
 import { leagueZones } from '../models/shotmap.js';
@@ -242,7 +243,7 @@ function media(m, ctx) {
   const sel = have.some((x) => x.key === ctx.getState('pfMedia')) ? ctx.getState('pfMedia') : (have[0] || {}).key;
   return html`${have.length > 1 ? so.pills(have, sel, (k) => { ctx.setState({ pfMedia: k }); ctx.update(); }, 'Media') : have.length ? so.pills(have, sel, () => {}, 'Media') : nothing}
     <div class="stack">${sel === 'news' ? m.news.map((n) => so.newsCard(Object.assign({ href: `#article/${m.league}/${n.id}` }, n)))
-      : m.videos.map((v) => so.mediaCard({ poster: v.poster, title: v.title, sub: v.dayText, href: '#watch' }))}</div>`;
+      : m.videos.map((v) => so.mediaCard({ poster: v.poster, title: v.title, sub: v.dayText, href: clipHref(v) }))}</div>`;
 }
 
 /* ---------- Info: the facts, the traits, recruiting, draft history and news ---------- */
@@ -255,7 +256,7 @@ function info(m, ctx) {
     ${ui.card({ body: ui.factsGrid(facts(id)) })}
     ${traitsCard({ traits: ctx.traits || null, team: id.team, open: !!(ctx.getState && ctx.getState('traitsTip')), onToggle: () => { ctx.setState({ traitsTip: !ctx.getState('traitsTip') }); ctx.update(); } })}
     ${m.videos.length && ctx.sectionHref ? so.explore({ text: 'Explore videos, news, facts, and more about this player.', href: ctx.sectionHref('media'),
-      clips: m.videos.slice(0, 2).map((v) => ({ poster: v.poster, title: v.title, href: ctx.sectionHref('media') })), more: Math.max(0, m.videos.length - 2) }) : nothing}
+      clips: m.videos.slice(0, 2).map((v) => ({ poster: v.poster, title: v.title, href: clipHref(v) })), more: Math.max(0, m.videos.length - 2) }) : nothing}
     ${draft ? html`<section class="card rwc" aria-label="Draft history"><h2 class="rwc-t rwc-t--c">Draft history</h2><div class="dh-r">${id.team ? ui.logo(id.team, 'table') : nothing}
       <span class="dh-tx"><b>${draft[4] || 'Drafted'}</b><span>${draft[1]}</span></span><span class="dh-p">Draft round ${draft[2]}, pick ${draft[3]}</span></div></section>` : nothing}
     ${gameCard(m)}

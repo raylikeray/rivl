@@ -27,7 +27,7 @@ export const starFollow = ({ on = false, name = '', onToggle }) => html`<button 
 
 /** sofaHead({back, name, lead, sub, tabs, selected, onPick, following, onFollow, compareHref, kind})
     lead: the picture (player cut-out or initials block, team logo); sub: the line under the name. */
-export function sofaHead({ back, name, lead, sub = nothing, tabs = [], selected = null, onPick = null, following = false, onFollow = null, compareHref = null, kind = 'player', noFollow = false, team = null, noBell = false }) {
+export function sofaHead({ back, name, lead, sub = nothing, tabs = [], selected = null, onPick = null, following = false, onFollow = null, compareHref = null, kind = 'player', noFollow = false, team = null, noBell = true })   /* round 6 AD: no bell until alerts exist (it did nothing) */ {
   const b = typeof back === 'function'
     ? html`<button type="button" class="ib nav-back back" aria-label="Back" @click=${back}>${glyph('back')}</button>`
     : html`<a class="ib nav-back back" href=${back || '#today'} aria-label="Back">${glyph('back')}</a>`;

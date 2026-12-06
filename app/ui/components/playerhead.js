@@ -27,7 +27,7 @@ export function playerHeaderA({ player, team = null, position = null, number = n
   const fb = noFollow ? nothing : followButton({ following, onToggle: onFollow, name: n.full || last, kind: 'band' });
   const noCut = (e) => { e.currentTarget.hidden = true; e.currentTarget.closest('.pha').classList.add('is-nocut'); };
   return html`<header class=${'pha tc' + (cut ? '' : ' is-nocut') + (light ? ' is-lightink' : '') + (team && c ? '' : ' is-noteam')} style=${teamStyle(team)}>
-    ${navBar({ back, actions: [{ icon: 'bell', label: 'Notifications', onClick: () => {} }], trailing: fb })}
+    ${navBar({ back, actions: [], trailing: fb })   /* round 6 AD: no bell until alerts exist */}
     <div class="pha-id">
       <div class="pha-tx">
         <h1 class=${'pha-name' + size} aria-label=${n.full || last}>${first ? html`<span class="pha-fn">${first}</span>` : nothing}<span class="pha-ln">${[last, n.suffix].filter(Boolean).join(' ')}</span></h1>
