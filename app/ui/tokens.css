@@ -617,3 +617,21 @@
     --zone-mid: #48CB3F;
   }
 }
+
+/* Round 5, stream Q: Sofascore's player compare (r5-video/v23). The better figure's box is Sofascore's light blue tint
+   with its blue figure (light: #374EF6 on #E3E8FF 5.0:1; dark: #C9D1FF on #27305F 9.6:1). The fields in the slate header
+   are white boxes on the slate (#222126 on #FFFFFF); the empty slot's field is a translucent white with white text.
+   The shot map court is Sofascore's sand with darker lines; the heat runs yellow to red. */
+@layer tokens {
+  :root {
+    /* measured from the video frames (1080 px wide, 2.77 device px to a CSS px): rows 41, the blue pill 24 high with 12 at
+       the sides, fields 32 high, headshots 40, card sides 8, the Add player button 33 high */
+    --cmp-face: 40px; --cmp-fld-h: 32px; --cmp-row-h: 41px; --cmp-best-x: 12px; --cmp-best-h: 24px; --cmp-rt-w: 48px; --cmp-rt-h: 24px; --cmp-ico: 16px; --cmp-add-h: 33px; --cmp-srow: 56px; --cmp-card-x: 8px; --cmp-card-r: 16px;
+    --cmp-head-ink: #FFFFFF; --cmp-fld: #FFFFFF; --cmp-fld-ink: #222126; --cmp-fld-off: rgb(255 255 255 / .14); --cmp-fld-off-ink: #FFFFFF; --cmp-fld-line: rgb(255 255 255 / .28);
+    --cmp-add: rgb(255 255 255 / .16); --cmp-add-ink: #FFFFFF; --cmp-noface: rgb(255 255 255 / .22);
+    --shm-floor: #F6D7A0; --shm-line: #B98D4E; --shm-hot1: #E3220E; --shm-hot2: #F7A21B; --shm-hot3: rgb(255 216 66 / 0);
+    --shm-hot1-o: .42; --shm-hot2-o: .3;
+  }
+  :root, [data-theme="light"] { --cmp-best: #E3E8FF; --cmp-best-ink: #374EF6; }
+  [data-theme="dark"] { --cmp-best: #27305F; --cmp-best-ink: #C9D1FF; --cmp-fld: #2A2D33; --cmp-fld-ink: #FFFFFF; --shm-floor: #D9BC86; --shm-line: #8C6A37; }
+}

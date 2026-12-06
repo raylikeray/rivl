@@ -3979,6 +3979,166 @@ def r5_standings(browser):
     ctx.close()
 
 
+def r5_compare(browser):
+    """Round 5, stream Q: Sofascore's player compare (#compare/<lk>/<id>[/<id2>]). Route loads with the slate header and
+    the empty Player 2 slot; the "Search player" sheet (Suggested from the league list, typing filters) picks player 2;
+    the better figure gets the blue box (higher wins, turnovers and personal fouls lower); the season dropdown switches a
+    side's numbers; the left name field replaces player 1; the shot map shows with shot data and its Made / Total /
+    Missed control filters; WNBA and college pairs; text at least Sofascore's size; dark mode 4.5:1; ?fx=real renders
+    from data/leaders.json. Screenshots at 390 light and dark."""
+    shots = '/home/claude/audit/r5-shots/q/'
+    os.makedirs(shots, exist_ok=True)
+    INFO = """(() => { const root = document.querySelector('[data-child]:not([hidden]) .pcx, .pcx'); if (!root) return null; const q = (s) => [...root.querySelectorAll(s)];
+      const lum = (c) => { const m = c.match(/[\\d.]+/g).map(Number); const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
+      const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const bgOf = (e) => { if (e.closest('.pcx-h') && !e.closest('.pcx-fld:not(.is-off):not(.is-empty)')) return 'rgb(41, 51, 60)'; while (e) { const b = getComputedStyle(e).backgroundColor; if (b && !/rgba\\(0, 0, 0, 0\\)|transparent/.test(b) && !/, 0\\.[0-9]+\\)$/.test(b)) return b; e = e.parentElement; } return 'rgb(255, 255, 255)'; };
+      const rows = {}; q('.pcx-r').forEach((r) => { const v = [...r.children]; rows[r.dataset.row] = { l: v[0].textContent.trim(), r: v[2].textContent.trim(), best: v[0].classList.contains('is-best') ? 'l' : v[2].classList.contains('is-best') ? 'r' : null }; });
+      return { hash: location.hash, names: q('.pcx-name .pcx-fld-t').map((e) => e.textContent.trim()), add: q('[data-add]').length, seasons: q('.pcx-season').map((s) => s.options[s.selectedIndex].text),
+        cards: q('[data-card]').map((c) => c.dataset.card), titles: q('h2.pcx-ct').map((e) => e.textContent.trim()), rows, heat: q('.shm-heat circle').length,
+        bestBg: q('.pcx-v.is-best')[0] ? getComputedStyle(q('.pcx-v.is-best')[0]).backgroundColor : null,
+        labelPx: q('.pcx-l')[0] ? parseFloat(getComputedStyle(q('.pcx-l')[0]).fontSize) : 0, valPx: q('.pcx-v')[0] ? parseFloat(getComputedStyle(q('.pcx-v')[0]).fontSize) : 0,
+        low: q('.pcx-v, .pcx-l, .pcx-tn, .pcx-ct, .pcx-fld-t, .pcx-season, .pcx-add span, .pcx-rt').filter((e) => e.textContent.trim() && ratio(getComputedStyle(e).color, bgOf(e)) < 4.5).map((e) => e.textContent.trim() + ' ' + ratio(getComputedStyle(e).color, bgOf(e)).toFixed(2)).slice(0, 5),
+        over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()"""
+    num = lambda t: float(re.match(r'[-+]?[\d.]+', t).group(0)) if re.match(r'[-+]?[\d.]+', t) else None
+
+    def best_ok(info, tag):
+        for k, r in info['rows'].items():
+            a, b = num(r['l']), num(r['r'])
+            if k in ('age', 'height', 'rating') or a is None or b is None:
+                continue
+            lower = k in ('to', 'pf')
+            want = None if a == b else (('l' if a < b else 'r') if lower else ('l' if a > b else 'r'))
+            check(r['best'] == want, '%s row %s: %s vs %s highlights %s, wants %s' % (tag, k, r['l'], r['r'], r['best'], want))
+
+    def wait_rows(page):
+        page.wait_for_function("document.querySelector('.pcx [data-card=games]')", timeout=15000)
+        page.wait_for_timeout(250)
+
+    for theme in ['light', 'dark']:
+        tag = '[r5 compare 390 %s]' % theme
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, color_scheme=theme)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify('%s'))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        # 1. one player: the empty Player 2 slot, no Add player yet
+        page.goto(BASE + '#compare/nba/3945274')
+        settle(page); wait_rows(page)
+        i = page.evaluate(INFO)
+        check(i and i['names'] == ['Luka Doncic', 'Player 2'], '%s names %s' % (tag, i and i['names']))
+        check(i['add'] == 0, '%s no Add player before player 2' % tag)
+        check(i['seasons'] and i['seasons'][0] == '26/27', '%s season field 26/27: %s' % (tag, i['seasons']))
+        check(state(page)['page'] == 'compare', '%s route is compare' % tag)
+        if theme == 'light':
+            page.screenshot(path=shots + 'one-player-%s.png' % theme)
+        # 2. the sheet: Suggested, then typing, then a pick fills player 2
+        page.click('[data-pick="1"]')
+        page.wait_for_selector('.ov--cmp [data-group="suggested"] .pcx-sp', timeout=8000)
+        page.wait_for_timeout(300)
+        sug = page.evaluate("[...document.querySelectorAll('.ov--cmp [data-group=suggested] .pcx-sp-n')].map(e => e.textContent)")
+        check(len(sug) >= 8 and 'Luka Doncic' not in sug, '%s Suggested lists the league stars without player 1: %s' % (tag, sug[:4]))
+        check(page.evaluate("document.querySelectorAll('.ov--cmp [data-group=suggested] .pcx-sp-s .logo').length") >= 8, '%s Suggested rows carry the team logo' % tag)
+        page.screenshot(path=shots + 'sheet-%s.png' % theme)
+        page.fill('.pcx-sin', 'brun')
+        page.wait_for_selector('.ov--cmp .pcx-sp[data-pid="3934672"]', timeout=5000)
+        page.click('.ov--cmp .pcx-sp[data-pid="3934672"]')
+        page.wait_for_function("location.hash === '#compare/nba/3945274/3934672'", timeout=5000)
+        wait_rows(page)
+        page.wait_for_timeout(400)
+        i = page.evaluate(INFO)
+        check(i['names'] == ['Luka Doncic', 'Jalen Brunson'], '%s player 2 picked: %s' % (tag, i['names']))
+        check(i['add'] == 1, '%s Add player shows once player 2 is chosen' % tag)
+        check(page.evaluate("document.querySelectorAll('.ov--cmp').length") == 0, '%s the sheet closes on a pick' % tag)
+        check(i['titles'][:5] == ['Games', 'Points (per game)', 'Rebounds (per game)', 'Other (per game)', 'Extra'], '%s card titles %s' % (tag, i['titles']))
+        for k in ['age', 'height', 'rating', 'gp', 'min', 'pts', 'ft', 'two', 'three', 'fg', 'reb', 'dreb', 'oreb', 'ast', 'to', 'stl', 'ato', 'blk', 'pf', 'dd', 'td']:
+            check(k in i['rows'], '%s row %s present' % (tag, k))
+        check('pm' not in i['rows'], '%s Plus/minus hidden (the feed has none)' % tag)
+        check(re.match(r'^[\d.]+ \(\d+%\)$', i['rows'].get('ft', {}).get('l', '')), '%s free throws read "8.4 (87%%)": %s' % (tag, i['rows'].get('ft')))
+        best_ok(i, tag)
+        check(i['rows']['pts']['best'] == 'l', '%s Luka scores more: left boxed' % tag)
+        to = i['rows']['to']; check(to['best'] == ('l' if num(to['l']) < num(to['r']) else 'r'), '%s turnovers: lower is boxed %s' % (tag, to))
+        check(i['bestBg'] and i['bestBg'] not in ('rgba(0, 0, 0, 0)', 'transparent'), '%s the better figure has a tinted box' % tag)
+        check(i['labelPx'] >= 13 and i['valPx'] >= 13, '%s text as big as Sofascore: label %s value %s' % (tag, i['labelPx'], i['valPx']))
+        check(not i['low'], '%s contrast 4.5:1: %s' % (tag, i['low']))
+        check(i['over'] <= 0, '%s no sideways overflow' % tag)
+        # 3. the shot map (Luka has shots in the fixtures): Made shows fewer marks than Total
+        check('shotmap' in i['cards'], '%s Season Shotmap card with shot data' % tag)
+        if 'shotmap' in i['cards']:
+            tot = i['heat']
+            page.click('[data-card=shotmap] .seg-i:has-text("Made")'); page.wait_for_timeout(150)
+            made = page.evaluate(INFO)['heat']
+            check(0 < made < tot, '%s Made filters the shot map: %s of %s' % (tag, made, tot))
+            page.click('[data-card=shotmap] .seg-i:has-text("Total")'); page.wait_for_timeout(150)
+        page.screenshot(path=shots + 'compare-%s.png' % theme)
+        page.screenshot(path=shots + 'compare-full-%s.png' % theme, full_page=True)
+        # 4. season switch: Luka's 2025-26 line
+        page.select_option('[data-season="0"]', '2026'); page.wait_for_timeout(250)
+        i2 = page.evaluate(INFO)
+        check(i2['seasons'][0] == '25/26' and i2['rows']['pts']['l'] == '33.5', '%s season switch: %s %s' % (tag, i2['seasons'], i2['rows'].get('pts')))
+        check('shotmap' not in i2['cards'], '%s no shot map for a past season' % tag)
+        best_ok(i2, tag + ' 25/26')
+        # 5. replace player 1 from its name field (the swap icon)
+        page.click('[data-pick="0"]')
+        page.wait_for_selector('.ov--cmp .pcx-sp[data-pid="4278073"]', timeout=8000)
+        page.click('.ov--cmp .pcx-sp[data-pid="4278073"]')
+        page.wait_for_function("location.hash === '#compare/nba/4278073/3934672'", timeout=5000)
+        wait_rows(page)
+        i3 = page.evaluate(INFO)
+        check(i3['names'] == ['Shai Gilgeous-Alexander', 'Jalen Brunson'], '%s player 1 replaced: %s' % (tag, i3['names']))
+        best_ok(i3, tag + ' SGA')
+        # Recent keeps the picks, with a remove button
+        page.click('[data-pick="1"]')
+        page.wait_for_selector('.ov--cmp [data-group="recent"] .pcx-rm', timeout=5000)
+        rec = page.evaluate("[...document.querySelectorAll('.ov--cmp [data-group=recent] .pcx-sp-n')].map(e => e.textContent)")
+        check('Jalen Brunson' in rec and 'Shai Gilgeous-Alexander' in rec, '%s Recent lists earlier picks: %s' % (tag, rec))
+        n0 = len(rec); page.click('.ov--cmp [data-group="recent"] .pcx-rm >> nth=0'); page.wait_for_timeout(150)
+        check(page.evaluate("document.querySelectorAll('.ov--cmp [data-group=recent] .pcx-sp').length") == n0 - 1, '%s Recent x removes one' % tag)
+        page.keyboard.press('Escape'); page.wait_for_timeout(300)
+        # 6. WNBA and college pairs
+        for hsh, lk in [('#compare/wnba/3149391', 'wnba'), ('#compare/ncaaw/5174674', 'ncaaw')]:
+            page.goto(BASE + hsh); settle(page); wait_rows(page)
+            page.click('[data-pick="1"]')
+            page.wait_for_selector('.ov--cmp [data-group="suggested"] .pcx-sp', timeout=8000)
+            pid = page.evaluate("document.querySelector('.ov--cmp [data-group=suggested] .pcx-sp').dataset.pid")
+            page.click('.ov--cmp [data-group="suggested"] .pcx-sp >> nth=0')
+            page.wait_for_function("location.hash.split('/').length === 4", timeout=5000)
+            wait_rows(page)
+            iw = page.evaluate(INFO)
+            check(len(iw['names']) == 2 and iw['names'][1] != 'Player 2' and 'pts' in iw['rows'], '%s %s pair: %s' % (tag, lk, iw['names']))
+            best_ok(iw, tag + ' ' + lk)
+            if theme == 'light' and lk == 'ncaaw':
+                page.screenshot(path=shots + 'college-%s.png' % theme)
+        errors_clear(log, tag)
+        ctx.close()
+    # 7. ?fx=real: the saved answers and data/leaders.json; the player feed is out of reach here, the page still draws
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844})
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE.replace('fx=1', 'fx=real') + '#compare/nba/3945274/4278073')
+    page.wait_for_function("document.querySelector('.pcx [data-card=games]')", timeout=20000)
+    page.wait_for_timeout(400)
+    i = page.evaluate(INFO)
+    check(i['names'] == ['Luka Doncic', 'Shai Gilgeous-Alexander'] and 'pts' in i['rows'] and 'dd' in i['rows'], '[r5 compare fx=real] draws from data/leaders.json: %s %s' % (i['names'], list(i['rows'])[:6]))
+    best_ok(i, '[r5 compare fx=real]')
+    page.select_option('[data-season="0"]', '2026'); page.wait_for_timeout(200)
+    check(page.evaluate(INFO)['seasons'][0] == '25/26', '[r5 compare fx=real] last season from the file')
+    check(not [l for l in log if not l.startswith('external request') and 'ERR_FAILED' not in l and 'Failed to load resource' not in l], '[r5 compare fx=real] no page errors: %s' % log[:3])
+    ctx.close()
+    # 8. Search: a two-player comparison links to the full compare screen
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844})
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE + '#search'); settle(page)
+    page.fill('[data-child]:not([hidden]) .ss-in', 'Tyrese Maxey vs Jaylen Brown')
+    page.wait_for_selector('[data-compare-link] a', timeout=8000)
+    hr = page.evaluate("document.querySelector('[data-compare-link] a').getAttribute('href')")
+    check(re.match(r'^#compare/nba/\d+/\d+$', hr or ''), '[r5 compare search] the comparison links to #compare: %s' % hr)
+    page.click('[data-compare-link] a')
+    page.wait_for_function("document.querySelector('.pcx [data-card=games]')", timeout=15000)
+    nm = page.evaluate(INFO)['names']
+    check(nm == ['Tyrese Maxey', 'Jaylen Brown'], '[r5 compare search] opens the pair: %s' % nm)
+    errors_clear(log, '[r5 compare search]')
+    ctx.close()
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -4038,6 +4198,7 @@ def main():
         r5_schedule(b)
         r5_live_lineup(b)
         r5_standings(b)
+        r5_compare(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')
