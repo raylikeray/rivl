@@ -1974,6 +1974,41 @@ def last5_fit(browser):
     ctx.close()
 
 
+PLAYER_FIX = r"""
+;(function () { var P = RVFIX.vm.player; var k = P['ncaaw/5315599'];
+  k.seasonRanks[1].rankText = 'Tied-1,539th'; k.seasonRanks[2].rankText = '163rd'; k.seasonRanks[0].rankText = 'Tied-36th';
+  k.news = [{ id: '91', headline: 'Sarah Strong leads UConn again', athletes: ['4433'], teams: ['41'] },
+    { id: '92', headline: 'Ten coaches to watch this winter', athletes: [], teams: [] },
+    { id: '93', headline: 'Colorado State names a new AD', athletes: [], teams: ['92'] },
+    { id: '94', headline: 'SIUE holds on at home', athletes: [], teams: ['9013'] }];
+  P['nba/3945274'].news = [{ id: '95', headline: 'League notebook: ten things', athletes: [], teams: [] }]; }());"""
+
+
+def player_ranks_news(browser):
+    """Player page (coordinator, Dec 6): (a) one rank style: past 150th reads "150+", ties "Tied-36th" only inside the
+    top 150 ("Tied-1,539th" read as 1st before); (b) News lists only stories tagged with the player, else the team; none,
+    and the section hides."""
+    tag = '[player ranks, news]'
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, reduced_motion='reduce')
+    log = []
+    page = new_page(ctx, log)
+
+    def fix(route):
+        r = route.fetch(); route.fulfill(response=r, body=r.text() + PLAYER_FIX)
+    page.route('**/next/fixtures/player.js*', fix)
+    page.goto(BASE + '#player/ncaaw/5315599')
+    settle(page); page.wait_for_timeout(300)
+    t = page.evaluate("document.querySelector('[data-child]:not([hidden])').textContent")
+    check('Tied-1,539th' not in t and 'Tied-1st' not in t and t.count('150+') >= 2 and 'Tied-36th' in t, tag + ' season ranks: "150+" past 150th, "Tied-36th" inside it')
+    heads = page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .na-list a, [data-child]:not([hidden]) .na-list [class]')].map(e => e.textContent).join(' | ')")
+    check('SIUE holds on at home' in heads and 'Sarah Strong' not in heads and 'coaches' not in heads and 'Colorado State' not in heads, tag + ' News: only the team\'s story when none names the player: %r' % heads[:200])
+    go(page, '#player/nba/3945274'); page.wait_for_timeout(300)
+    n = page.evaluate("(() => { const c = document.querySelector('[data-child]:not([hidden])'); return { list: c.querySelectorAll('.na-list').length, text: c.textContent.includes('League notebook') }; })()")
+    check(n['list'] == 0 and not n['text'], tag + ' News hides when no story is about the player or the team: %r' % n)
+    errors_clear(log, tag)
+    ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -2013,6 +2048,7 @@ def main():
         hide_scores(b)
         off_season(b)
         last5_fit(b)
+        player_ranks_news(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

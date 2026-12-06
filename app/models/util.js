@@ -112,6 +112,15 @@ export const wholePct = (v) => (isNum(v) ? Math.round(v) + '%' : null);
 export const signed = (v) => (isNum(v) ? (v > 0 ? '+' : v < 0 ? '-' : '') + (Number.isInteger(v) ? String(Math.abs(v)) : Math.abs(v).toFixed(1)) : null);
 export const oneDec = (v) => (isNum(v) ? (Number.isInteger(v) ? String(v) : v.toFixed(1)) : null);
 export const thousands = (v) => (isNum(v) ? v.toLocaleString('en-US') : null);
+/** statRank(v, tied): ESPN's league rank in one style for the player page and team stats: "36th", "Tied-36th" within
+    the top 150, "150+" past it (ESPN's own pages). v: ESPN's text ("Tied-1,539th", "Tied 12th", "19th") or a number. */
+export function statRank(v, tied = false) {
+  if (v == null || v === '') return null;
+  const n = typeof v === 'number' ? v : parseInt(String(v).replace(/[^\d]/g, ''), 10);
+  if (!isFinite(n) || n <= 0) return null;
+  if (n > 150) return '150+';
+  return (tied || (typeof v === 'string' && /^\s*tied/i.test(v)) ? 'Tied-' : '') + ordinal(n);
+}
 export function ordinal(n) { if (!isNum(n)) return null; const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
 /** a record as "17-5" from text or numbers */
 export function recordText(r) {
