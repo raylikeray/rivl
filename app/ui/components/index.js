@@ -8,3 +8,4 @@ export { matchRow, describe, liveMark, leagueCard, formChips, whoWillWin } from 
 export { card, secTitle, strip, listRow, followRow, factsGrid, statCard, topPlayers, storyCircle, empty, skeleton } from './blocks.js';
 export { standings, legend, statTable, formFromStreak } from './table.js';
 export { sourceLine, trending, heroArticle, listArticle, gameEmbed, clipEmbed, categoryRow, articlePage, filterSheet } from './news.js';
+export { lastGames, gameFlow, shotChart } from './charts.js';
