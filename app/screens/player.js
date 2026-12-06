@@ -67,7 +67,9 @@ function seasonCard(m, ctx) {
   const s = m.season;
   if (!s.main.length) return nothing;
   const lg = LEAGUE_SHORT[m.league];
-  return ui.statCard({ title: s.label && lg && s.label.includes(lg) ? s.label : [lg, s.label].filter(Boolean).join(' '), mark: ui.leagueMark(m.league), aside: s.gamesText, href: ctx.sectionHref('stats'),
+  // the season never breaks at its hyphen ("2026-" over "27" at 360): a no-break hyphen keeps "2026-27" whole
+  const title = (s.label && lg && s.label.includes(lg) ? s.label : [lg, s.label].filter(Boolean).join(' ')).replace(/(\d)-(\d)/g, '$1\u2011$2');
+  return ui.statCard({ title, mark: ui.leagueMark(m.league), aside: s.gamesText, href: ctx.sectionHref('stats'),
     items: s.main.map((x) => ({ label: MAIN_LABEL[x.key] || x.label, value: x.text, sub: x.rankText })) });
 }
 
