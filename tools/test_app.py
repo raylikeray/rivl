@@ -3122,8 +3122,8 @@ def r5_d(browser):
                 o = page.evaluate(HD)
                 # round 5 stream L (Sofascore's layout): a follow star at each outer edge, the logo next to it
                 check(o['back'] and o['pieces'] == 3, '%s %s: a pinned backing behind the bar and tabs, one opaque paint per piece, the bar see-through over it (%s)' % (t, tag, o['pieces']))
-                check(all(x >= (54 if w < 390 else 58) for x in o['logo']) and o['logoEdge'][0] <= 72 and o['logoEdge'][1] <= 72 and o['clear'], '%s %s: big logos beside the edge stars, clear of the score (%s)' % (t, tag, o))
-                check(o['score'] >= (30 if w < 390 else 32) and all(x >= 17 for x in o['name']) and all(x >= 13 for x in o['sub']) and o['tab'] >= 15, '%s %s: score 30 px or more (32 from 390 wide), names 17, records 13, tabs 15 (%s)' % (t, tag, o))
+                check(all(x >= 48 for x in o['logo']) and o['logoEdge'][0] <= 72 and o['logoEdge'][1] <= 72 and o['clear'], '%s %s: 48 px logos (Sofascore) beside the edge stars, clear of the score (%s)' % (t, tag, o))
+                check(o['score'] >= 28.5 and all(x >= 14 for x in o['name']) and all(x >= 14 for x in o['sub']) and o['tab'] >= 16.5, '%s %s: Sofascore sizes: score 28.5, names 14, records 14, tabs 16.5 (%s)' % (t, tag, o))
                 check(o['nameUnder'] and o['fits'] and o['overflow'] <= 0 and not o['tv'], '%s %s: names under the logos and the score, nothing off screen, no where to watch in the header (%s)' % (t, tag, o))
             # a three digit score still clears the logos
             go(page, '#game/nba/401909952')
@@ -3193,7 +3193,7 @@ def r5_d(browser):
             page.evaluate('scrollTo(0, 300)')
             page.wait_for_timeout(60)
             gap = page.evaluate("(() => { const d = document.querySelector('[data-child]:not([hidden])'); return d.querySelector('.gh-tabs').getBoundingClientRect().bottom - d.querySelector('.mh-top').getBoundingClientRect().bottom; })()")
-            check(abs(gap - 44) < 1, '%s lineup, header collapsed: the tab row sits right under the bar (%s)' % (t, gap))
+            check(abs(gap - 48) < 1, '%s lineup, header collapsed: the 48 px tab row sits right under the bar (%s)' % (t, gap))
             go(page, '#game/nba/401910201/box')
             B = page.evaluate("""(() => { const d = document.querySelector('[data-child]:not([hidden])'); const px = (e) => parseFloat(getComputedStyle(e).fontSize);
               return { cell: px(d.querySelector('.tb td')), head: px(d.querySelector('.tb .tb-h th:not(.tb-name)')), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
