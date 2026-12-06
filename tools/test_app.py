@@ -1134,7 +1134,9 @@ def feeds_fixes(browser, motion):
         go(page, '#watch')
         page.wait_for_selector('[data-tab=watch] .wv')
         fit = page.evaluate("[...document.querySelectorAll('[data-tab=watch] .wv-poster')].slice(0, 3).map(i => getComputedStyle(i).objectFit)")
-        check(fit and all(f == 'contain' for f in fit), t + ' Watch posters show the whole picture (%s)' % fit)
+        # round 5 (B6): every clip fills the screen from its first frame; only talk clips show the whole wide picture
+        fit = page.evaluate("[...document.querySelectorAll('[data-tab=watch] .wv')].slice(0, 6).filter(w => w.querySelector('.wv-poster')).map(w => [w.classList.contains('wv--talk'), getComputedStyle(w.querySelector('.wv-poster')).objectFit])")
+        check(fit and all(f == ('contain' if talk else 'cover') for talk, f in fit), t + ' Watch posters fill the screen, talk clips stay whole (%s)' % fit)
         check(page.evaluate("[...document.querySelectorAll('[data-tab=watch] video')].every(v => !v.hasAttribute('poster'))"), t + ' no video poster (it would take the cover crop)')
         # M7: a win chance question in plain words
         go(page, '#search')
@@ -2937,6 +2939,127 @@ def r4_shell_games(browser):
 
 
 
+def r5_speed(browser):
+    """Round 5, stream B: tabs draw in the tap's own task, pages slide (push, pop), follow is optimistic, in-page tabs and
+    the Games day row follow the finger, sheets swipe down to close, Watch clips fill the screen from the first frame."""
+    t = '[r5 speed]'
+    HOLD = """async ([x1, y1, x2, y2, end, wait]) => { const el = document.elementFromPoint(x1, y1) || document.body;
+      const fire = (type, x, y, last) => { const p = new Touch({ identifier: 9, target: el, clientX: x, clientY: y, pageX: x + scrollX, pageY: y + scrollY });
+        el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, composed: true, touches: last ? [] : [p], targetTouches: last ? [] : [p], changedTouches: [p] })); };
+      fire('touchstart', x1, y1);
+      for (let i = 1; i <= 8; i++) { await new Promise((r) => setTimeout(r, 16)); fire('touchmove', x1 + (x2 - x1) * i / 8, y1 + (y2 - y1) * i / 8); }
+      await new Promise((r) => setTimeout(r, wait || 120));
+      const mid = { ghost: document.querySelectorAll('.swg').length, ink: document.querySelectorAll('.swink').length, pager: document.documentElement.dataset.pager || null,
+        moving: document.getAnimations().filter((a) => a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('main, .swg, .ov, .ss')).length,
+        tab: (document.querySelector('main > section:not([hidden]) [data-swipe] [aria-selected=true], main > section:not([hidden]) [data-pager] [aria-selected=true]') || {}).textContent };
+      if (end) fire('touchend', x2, y2, true);
+      return mid; }"""
+    for motion in ['no-preference', 'reduce']:
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, reduced_motion=motion)
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE + '#today')
+        settle(page)
+        tag = '%s %s' % (t, motion)
+        # 1. a bottom tab is drawn in the same task as the tap (no capture frame first), with no slide
+        r = page.evaluate("""() => { document.querySelector('#tabbar a[data-tab=stats]').click(); const de = document.documentElement;
+          return new Promise((res) => queueMicrotask(() => queueMicrotask(() => queueMicrotask(() => res({ page: de.dataset.page, nav: de.dataset.nav || null, shown: !document.querySelector('[data-tab=stats]').hidden }))))); }""")
+        check(r['page'] == 'stats' and r['shown'], '%s a tab is drawn before the tap task ends (%r)' % (tag, r))
+        check(r['nav'] == ('tab' if motion == 'no-preference' else None), '%s a tab switch fades, never slides (%r)' % (tag, r['nav']))
+        settle(page)
+        # 2. opening a game is a push (the page slides in over the list); Back is a pop
+        go(page, '#today')
+        page.wait_for_selector('[data-tab=today] a[href^="#game/"]')
+        nav = page.evaluate("""() => { document.querySelector('[data-tab=today] a[href^="#game/"]').click(); return new Promise((res) => setTimeout(() => res(document.documentElement.dataset.nav || null), 30)); }""")
+        check(nav == ('push' if motion == 'no-preference' else None), '%s opening a game slides in as a push (%r)' % (tag, nav))
+        settle(page)
+        check(state(page)['page'] == 'game', tag + ' the game page is showing')
+        nav = page.evaluate("""() => { history.back(); return new Promise((res) => setTimeout(() => res(document.documentElement.dataset.nav || null), 60)); }""")
+        check(nav == ('pop' if motion == 'no-preference' else None), '%s Back slides out as a pop (%r)' % (tag, nav))
+        settle(page)
+        # press-time prefetch: a finger down on a team link asks for the team before the tap ends
+        go(page, '#game/nba/401909952')
+        page.wait_for_selector('[data-child] a[href^="#team/"]')
+        pre = page.evaluate(r"""async () => { const D = await import('./core/data.js'); const a = document.querySelector('[data-child] a[href^="#team/"]'); const m = /#team\/(\w+)\/(\w+)/.exec(a.getAttribute('href'));
+          const had = D._entries().some((e) => e.fn === 'team' && e.args[0] === m[1] && String(e.args[1]) === m[2]);
+          a.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await new Promise((r) => setTimeout(r, 60));
+          return { had, has: D._entries().some((e) => e.fn === 'team' && e.args[0] === m[1] && String(e.args[1]) === m[2]) }; }""")
+        check(pre['has'], '%s a finger down on a team link starts its load (%r)' % (tag, pre))
+        # 3. follow is optimistic: the button has changed before the click handler returns
+        go(page, '#team/nba/13')
+        page.wait_for_selector('[data-child] .fb', state='attached')
+        page.wait_for_timeout(300)
+        f = page.evaluate("""() => { const fb = () => [...document.querySelectorAll('[data-child] .fb')].find(b => b.getClientRects().length); const b = fb(); const was = b.getAttribute('aria-pressed'); b.click(); const now = fb().getAttribute('aria-pressed');
+          fb().click(); return { was, now, back: fb().getAttribute('aria-pressed') }; }""")
+        check(f['was'] != f['now'] and f['back'] == f['was'], '%s Follow changes in the tap itself, and back again (%r)' % (tag, f))
+        # 4. the pager: both panes follow the finger, the underline slides, a short slow drag springs back
+        for h, sel in [('#game/nba/401909952', '[data-swipe]'), ('#stats', '[data-swipe]'), ('#today', '[data-pager]')]:
+            go(page, h)
+            page.wait_for_selector('main > section:not([hidden]) %s [aria-selected=true]' % sel)
+            page.wait_for_timeout(300)
+            tabs = page.evaluate("[...document.querySelector('main > section:not([hidden]) %s').querySelectorAll('[role=tab]')].map(e => e.textContent.trim())" % sel)
+            cur = page.evaluate("[...document.querySelector('main > section:not([hidden]) %s').querySelectorAll('[role=tab]')].findIndex(e => e.getAttribute('aria-selected') === 'true')" % sel)
+            y = page.evaluate(FREE_Y)
+            if not check(y is not None and cur + 1 < len(tabs), '%s %s has room to drag' % (tag, h)):
+                continue
+            mid = page.evaluate(HOLD, [300, y, 240, y + 2, False, 800])   # 60 px, then held past the quick-swipe time
+            if motion == 'no-preference':
+                check(mid['ghost'] == 1 and mid['pager'] == '1' and mid['moving'] >= 2, '%s %s mid drag: the pane being left and the neighbour both move (%r)' % (tag, h, mid))
+                check((mid['tab'] or '').strip() == tabs[cur + 1], '%s %s mid drag: the neighbour pane is the real page (%r)' % (tag, h, mid['tab']))
+                if sel == '[data-swipe]': check(mid['ink'] == 1, '%s %s mid drag: the underline rides with the finger' % (tag, h))
+            else:
+                check(mid['ghost'] == 0 and mid['moving'] == 0, '%s %s reduced motion: nothing follows the finger (%r)' % (tag, h, mid))
+            page.evaluate("""([x, y]) => { const el = document.elementFromPoint(300, y) || document.body; const p = new Touch({ identifier: 9, target: el, clientX: x, clientY: y });
+              const ev = new TouchEvent('touchend', { bubbles: true, cancelable: true, composed: true, touches: [], targetTouches: [], changedTouches: [p] });
+              (document.querySelector('.swg') ? document.body : el).dispatchEvent(ev); window.__end = ev; }""", [240, y + 2])
+            page.wait_for_timeout(200)
+            # the touch began on an element the redraw may have replaced: end it where it started
+            touch_swipe(page, 200, y, 204, y, steps=2)
+            page.wait_for_timeout(450)
+            settle(page)
+            after = page.evaluate("[...document.querySelector('main > section:not([hidden]) %s').querySelectorAll('[role=tab]')].findIndex(e => e.getAttribute('aria-selected') === 'true')" % sel)
+            left = page.evaluate("[document.querySelectorAll('.swg, .swink').length, document.documentElement.dataset.pager || null, document.getAnimations().filter(a => a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('main')).length]")
+            check(after == cur, '%s %s a short slow drag springs back to the tab it left (%s to %s)' % (tag, h, cur, after))
+            check(left[0] == 0 and left[1] is None, '%s %s nothing is left behind after the drag (%r)' % (tag, h, left))
+            touch_swipe(page, 320, y, 90, y + 4)
+            page.wait_for_timeout(450)
+            settle(page)
+            after = page.evaluate("[...document.querySelector('main > section:not([hidden]) %s').querySelectorAll('[role=tab]')].findIndex(e => e.getAttribute('aria-selected') === 'true')" % sel)
+            check(after == cur + 1, '%s %s a full drag lands on the next tab (%s to %s)' % (tag, h, cur, after))
+            check(state(page)['overflow'] <= 0, '%s %s no sideways overflow after dragging' % (tag, h))
+        # 5. sheets: a drag down from the grab handle closes the sheet; a nudge does not
+        go(page, '#following')
+        page.wait_for_timeout(300)
+        opened = page.evaluate("(() => { const b = [...document.querySelectorAll('[data-tab=following] button')].find(b => /edit/i.test((b.textContent || '') + (b.getAttribute('aria-label') || ''))); if (b) b.click(); return !!b; })()")
+        if check(opened, tag + ' Following has an Edit control'):
+            page.wait_for_selector('.ov.is-in .ov-sheet')
+            page.wait_for_timeout(350)
+            r = page.evaluate("(() => { const b = document.querySelector('.ov-sheet').getBoundingClientRect(); return [Math.round(b.left + b.width / 2), Math.round(b.top + 8), Math.round(b.height)]; })()")
+            mid = page.evaluate(HOLD, [r[0], r[1], r[0], r[1] + 40, True, 400])
+            page.wait_for_timeout(500)
+            check(page.locator('.ov').count() == 1, tag + ' a small nudge down leaves the sheet open')
+            if motion == 'no-preference':
+                check(mid['moving'] >= 1, '%s the sheet follows the finger (%r)' % (tag, mid))
+            page.evaluate(HOLD, [r[0], r[1], r[0], r[1] + int(r[2] * 0.6), True, 30])
+            page.wait_for_timeout(900)
+            check(page.locator('.ov').count() == 0, tag + ' a drag down past a third closes the sheet')
+            check(page.evaluate("history.state && history.state.ov") is None and state(page)['page'] == 'following', tag + ' closing by drag pops the sheet entry and stays on the page')
+        # 6. Watch: fill from the first frame; talk clips whole; the rule reads the clip's own data
+        go(page, '#watch')
+        page.wait_for_selector('[data-tab=watch] .wv')
+        page.wait_for_timeout(300)
+        w = page.evaluate("""async () => { const M = await import('./models/watch.js');
+          const mk = (title, kind) => M.clipItem({ id: 'x', title, kind, sources: [{ kind: 'mp4', shape: 'wide', url: 'https://a.espncdn.com/x.mp4' }], at: { iso: '2026-12-05T20:00:00Z' }, league: 'nba' }, '2026-12-05');
+          return { slides: [...document.querySelectorAll('[data-tab=watch] .wv')].slice(0, 8).filter(e => !e.classList.contains('wv--empty')).map(e => [e.classList.contains('wv--talk'), e.querySelector('.wv-poster') ? getComputedStyle(e.querySelector('.wv-poster')).objectFit : null]),
+            play: mk('Luka Doncic drains the step-back three', 'play').fit, widePlay: mk('Big dunk', 'play').fit, talk: mk('Anything', 'talk').fit, presser: mk('JJ Redick postgame press conference', 'play').fit,
+            vids: [...document.querySelectorAll('[data-tab=watch] .wv--cover video')].map(v => getComputedStyle(v).objectFit) }; }""")
+        check(w['slides'] and all(f in (None, 'contain' if talk else 'cover') for talk, f in w['slides']), '%s Watch posters fill the screen from the first frame (%r)' % (tag, w['slides']))
+        check(all(v == 'cover' for v in w['vids']), '%s Watch videos fill the screen (%r)' % (tag, w['vids']))
+        check(w['play'] == 'cover' and w['widePlay'] == 'cover' and w['talk'] == 'contain' and w['presser'] == 'contain', '%s only talk clips stay wide: %r' % (tag, {k: w[k] for k in ['play', 'widePlay', 'talk', 'presser']}))
+        errors_clear(log, tag)
+        ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -2987,6 +3110,7 @@ def main():
         r4_following(b)
         r4_swipe(b)
         r4_shell_games(b)
+        r5_speed(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

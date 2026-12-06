@@ -42,7 +42,8 @@ function makeVideo(loop) {
   v.playsInline = true; v.preload = 'auto'; v.loop = loop;
   v.setAttribute('playsinline', '');
   v.addEventListener('error', () => { const l = JSON.parse(v.dataset.list || '[]'); const k = Number(v.dataset.k || 0) + 1; if (k < l.length) { v.dataset.k = String(k); v.src = l[k]; if (v.dataset.want === '1') start(v); } });
-  v.addEventListener('loadedmetadata', () => { v.classList.toggle('is-wide', v.videoWidth > v.videoHeight); });
+  /* round 5: no class is changed when the file's size is known: how a clip sits (fill, or whole for talk) is set from
+     the clip's data before it shows, so nothing moves once it plays */
   return v;
 }
 function load(v, it) {
@@ -51,6 +52,7 @@ function load(v, it) {
   v.dataset.id = it.id; v.dataset.list = JSON.stringify(l); v.dataset.k = '0';
   v.removeAttribute('poster');   // the slide's own <img> shows the poster letterboxed; a video poster would take the video's cover crop (M5)
   v.classList.toggle('is-wide', !it.upright);
+  v.classList.toggle('is-whole', it.fit === 'contain');
   if (l[0]) { v.src = l[0]; try { v.load(); } catch (e) { /* the browser loads on play */ } } else v.removeAttribute('src');
 }
 let onMuted = null;
