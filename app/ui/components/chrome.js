@@ -139,3 +139,20 @@ export function searchField({ value = '', onInput = null, onClear = null, onCanc
     ${value ? html`<button class="sf-x" type="button" aria-label="Clear search" @click=${onClear}><svg class="gly" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20ZM8.7 7.3 7.3 8.7 10.6 12l-3.3 3.3 1.4 1.4 3.3-3.3 3.3 3.3 1.4-1.4-3.3-3.3 3.3-3.3-1.4-1.4-3.3 3.3Z"></path></svg></button>` : nothing}
   </label>${onCancel ? html`<button class="sf-cancel" type="button" @click=${onCancel}>Cancel</button>` : nothing}</div>`;
 }
+
+/* ---------- round 5, stream G: Sofascore's day row on Games ---------- */
+/** dayRow({live, prev, day, next, onPick, onCalendar}): the Live button (red outline and a ring when off; filled red when
+    on) and one day pill: a left arrow, the day's label (tap: the calendar sheet), a right arrow. The three are the row's
+    tabs (data-pager), so a sideways swipe on the list moves one day with the list sliding as a page (core/swipe.js).
+    live: {on, count, onToggle}; prev, day, next: {key (ymd), label, long}. */
+export function dayRow({ live = null, prev, day, next, onPick, onCalendar }) {
+  return html`<div class="dr5">
+    ${live ? html`<button type="button" class=${'livep livep--r5' + (live.on ? ' is-on' : '')} aria-pressed=${live.on ? 'true' : 'false'}
+      aria-label=${live.on ? `Live games only, on${live.count ? ', ' + live.count + ' live' : ''}` : 'Show live games only'} @click=${live.onToggle}>
+      Live${live.on && live.count ? html`<span class="livep-n">${live.count}</span>` : html`<span class="livep-o" aria-hidden="true"></span>`}</button>` : nothing}
+    <div class="dsw" role="tablist" aria-label="Day" data-pager>
+      <button type="button" role="tab" class="dsw-a" data-key=${prev.key} aria-selected="false" aria-label=${'Previous day, ' + prev.long} @click=${() => onPick(prev.key)}>${glyph('chevronRight', { cls: 'gly dsw-g dsw-g--prev' })}</button>
+      <button type="button" role="tab" class="dsw-l" data-key=${day.key} data-day=${day.key} aria-selected="true" aria-label=${day.long + '. Pick a date'} @click=${onCalendar}>${day.label}</button>
+      <button type="button" role="tab" class="dsw-a" data-key=${next.key} aria-selected="false" aria-label=${'Next day, ' + next.long} @click=${() => onPick(next.key)}>${glyph('chevronRight', { cls: 'gly dsw-g' })}</button>
+    </div></div>`;
+}

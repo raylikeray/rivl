@@ -436,7 +436,37 @@
   :root {
     --fw-grid-gap: 8px; --fw-cell-h: 132px; --fw-cell-m: 52px; --fw-star: 22px;
     --fw-add-bg: #E6EEFC; --fw-add-i: 36px; --fw-add-g: 22px; --fw-add-ring: 2px;
-    --fw-row-h: 64px; --fw-row-st: 58px; --fw-row-sc: 28px;
   }
   [data-theme="dark"] { --fw-add-bg: #1E2A40; }
+}
+/* Round 5, stream G: the team schedule (Sofascore's Games tab): compact rows, the List / Calendar switch, the month grid,
+   the floating Today pill. Home tiles light, away tiles dark in both themes (dark: a lifted grey against near black). */
+@layer tokens {
+  :root, [data-theme="light"] {
+    --sr-h: 72px; --sr-when: 64px; --sr-line: 26px; --sr-gap: 10px; --sr-wl: 28px; --sr-logo: 22px; --sr-sc-w: 32px;
+    --t-sr: 1.0625rem; --lh-sr: 1.625rem; --t-sr-d: 0.8125rem; --lh-sr-d: 1.0625rem;
+    --pg-v: 30px; --pg-pill-pad: 6px; --pg-pill-y: 2px;
+    --sw-h: 44px; --sw-pad: 3px; --sw-track: .04em;
+    --cl-gap: 3px; --cl-edge: 8px; --cl-h: 68px; --cl-logo: 26px; --cl-mark: 12px; --cl-pad: 3px; --cl-pill-x: 4px; --cl-pill-y: 1px;
+    --t-cl-n: 0.8125rem; --t-cl-r: 0.6875rem; --cl-r-track: -.02em; --cl-arr: 44px;
+    --today-h: 44px; --today-gap: 14px; --today-pad: 18px; --shadow-today: 0 4px 14px rgb(0 0 0 / .22);
+    --sr-lost: #767676; --sw-bg: #ECECEF; --sw-on: #23232A; --sw-on-ink: #FFFFFF; --cl-arr-bg: #E8EEFC;
+    --cl-home-bg: #FFFFFF; --cl-home-line: #D6D6DA; --cl-away-bg: #23232A; --cl-away-ink: #FFFFFF; --cl-none: #F2F2F4; --cl-none-ink: #8A8A8A;
+  }
+  [data-theme="dark"] {
+    --sr-lost: #8E8E8E; --sw-bg: #2A2A2A; --sw-on: #FFFFFF; --sw-on-ink: #111111; --cl-arr-bg: #26314A;
+    --cl-home-bg: #3A3A3E; --cl-home-line: #55555B; --cl-away-bg: #0C0C0E; --cl-away-ink: #FFFFFF; --cl-none: #232323; --cl-none-ink: #8A8A8A;
+  }
+  @media (max-width: 374px) {
+    :root { --sr-when: 58px; --sr-gap: 8px; --t-sr: 1rem; --sr-logo: 20px; --cl-gap: 2px; --cl-h: 64px; --cl-logo: 24px; --cl-pill-x: 3px; --cl-edge: 4px; --pg-v: 28px; }
+  }
+}
+/* Round 5, stream G: Sofascore's Games day row and league card header */
+@layer tokens {
+  :root, [data-theme="light"] {
+    --dsw-h: 44px; --dsw-arr: 44px; --t-dsw: 1rem; --live5-ring: 9px; --live5-ring-w: 2px; --live5-pad: 16px;
+    --live5-bg: #FDECEC; --live5-line: #D9312B; --dsw-bg: #FFFFFF; --dsw-line: #E1E3EA; --dsw-arr-bg: #F3F5FB;
+    --lc-star: 40px; --t-lc-sc: 0.8125rem; --t-sr-rank: 0.8125rem;
+  }
+  [data-theme="dark"] { --live5-bg: #3A1716; --live5-line: #FF5A52; --dsw-bg: #1D1D1D; --dsw-line: #333333; --dsw-arr-bg: #262626; }
 }

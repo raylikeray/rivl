@@ -7,6 +7,7 @@ import { query, peek } from '../core/data.js';
 import * as follows from '../core/follows.js';
 import * as ui from '../ui/components/index.js';
 import { player as playerModel, traits as traitsModel, TRAIT_LEAGUES } from '../models/player.js';
+import { shortDate } from '../models/team.js';
 import { playerHeaderA } from '../ui/components/playerhead.js';
 import { traitsCard } from '../ui/components/traits.js';
 
@@ -102,11 +103,14 @@ function profile(m, ctx) {
     ${newsCard(m)}`;
 }
 
+/* Round 5, stream G: the game log in the schedule's compact row (date and FT, opponent, W or L with the score, then
+   the player's PTS REB AST) */
 function games(m) {
   const g = m.gameLog;
   if (!g.rows.length) return ui.card({ title: 'Game log', body: ui.empty('No games yet this season') });
+  const rows = g.rows.map((r) => Object.assign({}, r, { opponentLong: r.opponent ? (r.isHome ? 'vs ' : '@ ') + (r.opponent.short || r.opponent.name) : r.opponentText }));
   return ui.card({ title: ['Game log', m.season.label].filter(Boolean).join(' '), aside: g.rows.length + (g.rows.length === 1 ? ' game' : ' games'), flush: true,
-    body: ui.logTable({ caption: 'Game log', columns: g.columns, rows: g.rows }) });
+    body: ui.playerGames({ rows, columns: g.columns, dateOf: (r) => shortDate(r.ymd) || r.dayText }) });
 }
 
 const cellsBy = (columns, cells) => Object.fromEntries(columns.map((c, i) => [c.key, cells[i]]));

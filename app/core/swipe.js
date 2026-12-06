@@ -188,7 +188,7 @@ const progress = (d, dx) => Math.max(0, Math.min(1, (dx * -d.dir) / d.w));
 function begin(s, dir, row) {
   const tabs = [...row.querySelectorAll('[role="tab"]')]; const from = tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true');
   const to = stepIndex(tabs.length, from, dir);
-  const d = { row, dir, from, to, w: innerWidth, p: 0, ghost: null, ink: null, ready: false, ending: false, last: [], sy: scrollY, anims: new Map() };
+  const d = { row, dir, from, fromKey: tabs[from] ? tabs[from].dataset.key || null : null, to, w: innerWidth, p: 0, ghost: null, ink: null, ready: false, ending: false, last: [], sy: scrollY, anims: new Map() };
   drag = d;
   document.documentElement.dataset.pager = '1';
   if (to < 0) return d;
@@ -217,9 +217,12 @@ function cleanup(d) {
 }
 
 /* back where it started: pick the tab that was left again; the copy comes away once that is drawn */
+/* a row whose tabs carry data-key (round 5: the Games day pill redraws around the picked day) is found again by key */
+const leftTab = (d) => { const tabs = document.contains(d.row) ? [...d.row.querySelectorAll('[role="tab"]')] : [];
+  return d.fromKey ? tabs.find((t) => t.dataset.key === d.fromKey) || null : tabs[d.from] || null; };
 function restore(d) {
-  const tabs = document.contains(d.row) ? [...d.row.querySelectorAll('[role="tab"]')] : [];
-  if (tabs[d.from] && tabs[d.from].getAttribute('aria-selected') !== 'true') tabs[d.from].click();
+  const t = leftTab(d);
+  if (t && t.getAttribute('aria-selected') !== 'true') t.click();
   requestAnimationFrame(() => { if (scrollY !== d.sy) scrollTo(0, d.sy); cleanup(d); });
 }
 
@@ -245,7 +248,7 @@ function settle(d, commit) {
 function land() {
   const d = drag; if (!d || d.done) return;
   clearTimeout(d.timer);
-  if (d.to >= 0 && !d.commit) { const tabs = document.contains(d.row) ? [...d.row.querySelectorAll('[role="tab"]')] : []; if (tabs[d.from] && tabs[d.from].getAttribute('aria-selected') !== 'true') tabs[d.from].click(); }
+  if (d.to >= 0 && !d.commit) { const t = leftTab(d); if (t && t.getAttribute('aria-selected') !== 'true') t.click(); }
   cleanup(d);
 }
 

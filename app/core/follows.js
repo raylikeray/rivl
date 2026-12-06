@@ -152,26 +152,22 @@ export function toggleRecruit(id) {
 /** True when the browser refused the last write (private browsing on iOS): the UI should say so. */
 export const broken = () => !!(window.HW && window.HW.store && window.HW.store.broken());
 
-/* ---------- leagues (round 5, stream H; the same API another stream adds: dedupe at merge) ----------
-   rivl:follow:leagues  ['nba', 'unrivaled', ...]  (JSON array, in the order kept). Optimistic, the same notify path as
-   team follows (rivl:follow on document in the tap's own task). */
+/* ---------- leagues (round 5, stream G): the star on a Games league card. localStorage 'rivl:follow:leagues', a JSON
+   array of league keys ('nba', 'wnba', 'ncaam', 'ncaaw'). Followed leagues sort first on Games. ---------- */
 const LEAGUE_KEY = 'rivl:follow:leagues';
-function readLeagues() {
-  try { const v = JSON.parse(localStorage.getItem(LEAGUE_KEY) || '[]'); return Array.isArray(v) ? v.map(String) : []; } catch (e) { return Array.isArray(mem[LEAGUE_KEY]) ? mem[LEAGUE_KEY] : []; }
-}
+let leagueMem = null;
+/** followedLeagues() -> ['nba', ...] in the order they were followed */
 export function followedLeagues() {
-  let raw; try { raw = localStorage.getItem(LEAGUE_KEY); } catch (e) { raw = undefined; }
-  const m = memo.leagues;
-  if (m && raw !== undefined && m.raw === raw) return m.value;
-  const value = readLeagues(); memo.leagues = { raw, value }; return value;
+  try { const v = JSON.parse(localStorage.getItem(LEAGUE_KEY) || '[]'); return Array.isArray(v) ? v.map(String) : []; } catch (e) { return leagueMem ? leagueMem.slice() : []; }
 }
-export const isLeagueFollowed = (league) => followedLeagues().includes(String(league));
-export function toggleLeague(league) {
-  const cur = readLeagues(); const lk = String(league);
-  const on = !cur.includes(lk);
-  const next = on ? [...cur, lk] : cur.filter((x) => x !== lk);
-  try { localStorage.setItem(LEAGUE_KEY, JSON.stringify(next)); } catch (e) { mem[LEAGUE_KEY] = next; }
-  changed({ kind: 'league', league: lk, on });
+/** isLeagueFollowed(league) -> boolean */
+export const isLeagueFollowed = (lk) => followedLeagues().includes(String(lk));
+/** toggleLeague(league) -> on: flips it at once (optimistic), then tells every screen through rivl:follow as team follows do */
+export function toggleLeague(lk) {
+  lk = String(lk); const f = followedLeagues(); const on = !f.includes(lk);
+  const next = on ? [...f, lk] : f.filter((x) => x !== lk);
+  leagueMem = next;
+  try { localStorage.setItem(LEAGUE_KEY, JSON.stringify(next)); } catch (e) { /* private mode: this page only */ }
+  changed({ kind: 'league', lk, on });
   return on;
 }
-/* ---------- end leagues block ---------- */

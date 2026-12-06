@@ -5,7 +5,7 @@ import { html, nothing, key } from '../core/html.js';
 import { query, peek } from '../core/data.js';
 import * as follows from '../core/follows.js';
 import * as ui from '../ui/components/index.js';
-import { team as teamModel } from '../models/team.js';
+import { team as teamModel, seasonList, seasonCalendar } from '../models/team.js';
 import { face, loadingPage, errorPage } from './player.js';
 
 const ALIAS = { schedule: 'games', matches: 'games', table: 'standings', squad: 'roster', injuries: 'overview' };
@@ -118,25 +118,27 @@ function overview(m, ctx) {
     ${news.length ? html`${ui.secTitle('News')}<div class="na-list">${news.map((n) => ui.listArticle({ image: n.image, headline: n.headline, source: 'ESPN', when: n.dayText, href: `#article/${m.league}/${n.id}` }))}</div>` : nothing}`;
 }
 
-function games(m) {
-  const s = m.schedule;
-  if (!s.length) return ui.card({ title: 'Games', body: ui.empty('No games on the schedule yet') });
-  const live = s.filter((g) => g.isLive);
-  const upcoming = s.filter((g) => !g.isLive && !g.isFinal);
-  const results = s.filter((g) => g.isFinal).reverse();
-  const rows = (list) => {
-    const out = []; let day = null;
-    list.forEach((g) => {
-      const d = g.start ? g.start.day || g.dayText : null;
-      if (d !== day) { out.push(ui.dayHead(d || 'Date to be set', g.note)); day = d; }
-      out.push(key(g.id, ui.matchRow(g, { href: g.href, result: resultOf(g) })));
-    });
-    return out;
-  };
-  return html`
-    ${live.length ? ui.card({ title: 'Live now', flush: true, body: rows(live) }) : nothing}
-    ${upcoming.length ? ui.card({ title: 'Upcoming games', aside: plural(upcoming.length, 'game'), flush: true, body: rows(upcoming) }) : nothing}
-    ${results.length ? ui.card({ title: 'Results', aside: m.record.text || null, flush: true, body: rows(results) }) : nothing}`;
+/* Round 5, stream G: Sofascore's Games tab. List (first) or Calendar; the list is the whole season the schedule feed
+   sends, opened at today, with a filter of the competitions in it; the calendar is a month grid. */
+const SCH = new Map();   // per team: {view, filter, month}
+function games(m, ctx) {
+  const k = m.league + ':' + m.id;
+  const S = SCH.get(k) || { view: 'list', filter: 'all', month: null }; SCH.set(k, S);
+  const list = seasonList(m, { filter: S.filter });
+  const listKey = k + ':' + list.filter;
+  const pick = (v, sch) => { if (v === S.view) return; S.view = v; if (v === 'list') ui.forgetSchedule(listKey); ctx.update(); if (v === 'calendar') ui.schedTop(sch); };
+  const filt = (f) => { S.filter = f; ui.forgetSchedule(k + ':' + f); ctx.update(); };
+  let body;
+  if (S.view === 'calendar') {
+    const cal = seasonCalendar(m, {});
+    const month = S.month && cal.months.some((x) => x.key === S.month) ? S.month : cal.current;
+    body = ui.seasonCalendar({ cal, month, league: m.league, onMonth: (x) => { S.month = x; ctx.update(); } });
+  } else body = ui.seasonList({ list, league: m.league, listKey });
+  if (ctx.afterRender) ctx.afterRender();
+  return html`<div class="sch" data-view=${S.view}>
+    <div class="sch-bar">${ui.schedSwitch({ view: S.view, onPick: pick })}
+      ${S.view === 'list' && list.competitions.length ? ui.schedFilter({ competitions: list.competitions, filter: list.filter, onPick: filt }) : nothing}</div>
+    ${body}${ui.todayPill()}</div>`;
 }
 
 function standingsTab(m, ctx) {
@@ -183,7 +185,7 @@ export function page(m, ctx) {
   const secs = sections(m);
   const sel = secs.some((s) => s.key === ctx.section && s.available !== false) ? ctx.section : 'overview';
   const line = [h.rankText && m.league !== 'unrivaled' ? h.rankText : null, h.recordText, h.standingText].filter(Boolean).join(', ') || h.leagueLabel;
-  const body = sel === 'games' ? games(m) : sel === 'standings' ? standingsTab(m, ctx) : sel === 'roster' ? roster(m) : sel === 'stats' ? stats(m) : overview(m, ctx);
+  const body = sel === 'games' ? games(m, ctx) : sel === 'standings' ? standingsTab(m, ctx) : sel === 'roster' ? roster(m) : sel === 'stats' ? stats(m) : overview(m, ctx);
   return html`<div class="pf">
     ${ui.teamHeader({ team: h.team, line, sections: secs, selected: sel, onPick: ctx.onSection, following: ctx.following, onFollow: ctx.onFollow, back: ctx.back })}
     <div class="stack">${body}</div></div>`;
@@ -206,5 +208,6 @@ export function view(route, app) {
     onFollow: () => follows.toggleTeam(lk, id),
     standings: sq && sq.data, standingsLoading: !!sq && sq.status === 'loading',
     getState: (k) => app.getState(k), setState: (p) => app.setState(p), update: () => app.update(),
+    afterRender: () => requestAnimationFrame(ui.syncSchedule),
   });
 }

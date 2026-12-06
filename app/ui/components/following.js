@@ -100,8 +100,7 @@ export function choiceSheet({ title, items = [], onPick = null, onDone = null, n
 }
 
 /* ---------- round 5, stream H: Sofascore's Favorites ---------- */
-import { leagueMark, showScore } from './games.js';
-import { hidden } from '../../core/spoiler.js';
+import { leagueMark, compactRow } from './games.js';
 
 /** starButton({on, label, onToggle}): the follow star, filled (accent) when followed, outlined when not; 44 px to tap. */
 export const starButton = ({ on = false, label, onToggle }) => html`<button type="button" class=${'fw-star' + (on ? ' is-on' : '')} aria-pressed=${on ? 'true' : 'false'}
@@ -148,27 +147,13 @@ export function favRow({ kind, item, on = false, onStar }) {
 }
 
 /* ---------- Games: one list by day (Sofascore's Events) ---------- */
-/* LOCAL ROW: replace with compactRow at merge (stream r5-g builds compactRow(game, opts) in ui/components/games.js).
-   Sofascore's row: the time, FT or the live clock on the left; the two teams stacked with small logos, away first, home
-   with "@"; the scores on the right, the winner bold. */
-function fwRow(g) {
-  const hid = (g.isLive || g.isFinal) && hidden(g.id);
-  const left = g.isLive ? (g.halftime ? 'Half' : g.clockText || g.statusText || 'Live') : g.isFinal ? (/OT/.test(g.statusText || '') ? g.statusText.replace('Final/', 'FT/') : 'FT') : g.isOff ? (g.isPostponed ? 'PPD' : 'Off') : g.start && g.start.time ? g.start.time : 'TBD';
-  const side = (t, home) => html`<span class=${'fwr-t' + (g.winner && t && !t.winner ? ' is-l' : '') + (t && t.winner ? ' is-w' : '')}>${logo(t, 'table')}<span class="fwr-n">${home ? (g.joiner || '@') + ' ' : ''}${t ? t.short || t.name : 'TBD'}</span></span>`;
-  const sc = (t) => html`<span class=${'fwr-s' + (t && t.winner ? ' is-w' : g.winner ? ' is-l' : '')}>${t && t.score != null ? t.score : ''}</span>`;
-  const label = [g.away && g.away.name, 'at', g.home && g.home.name, left].filter(Boolean).join(' ');
-  return html`<a class=${'fwr' + (g.isLive ? ' is-live' : '')} href=${g.href} data-game=${g.id} aria-label=${label}>
-    <span class="fwr-st">${left}</span>
-    <span class="fwr-ts">${side(g.away, false)}${side(g.home, true)}</span>
-    ${hid ? html`<span class="fwr-sc">${showScore(g.id, { short: true })}</span>` : html`<span class="fwr-sc">${sc(g.away)}${sc(g.home)}</span>`}</a>`;
-}
-
-/** fwDays({days}): the day headers ("Today · Sun, Dec 6"), and under each a card per league (logo and name over its rows). */
+/** fwDays({days}): the day headers ("Today · Sun, Dec 6"), and under each a card per league (logo and name over its
+    rows, the shared compactRow from ui/components/games.js). */
 export function fwDays({ days = [] }) {
   return html`<div class="fw-days" aria-label="Games of my teams">${days.map((d) => key(d.key, html`<section class=${'fw-day' + (d.today ? ' is-today' : '')} data-day=${d.key} aria-label=${d.title}>
     <h3 class="fw-day-h">${d.title}</h3>
     ${d.leagues.map((L) => key(L.league, html`<div class="card fw-lg"><div class="fw-lg-h">${leagueMark(L.league, 'table')}<span>${L.label}</span></div>
-      ${L.games.map((g) => key(g.id, fwRow(g)))}</div>`))}</section>`))}</div>`;
+      ${L.games.map((g) => key(g.id, compactRow(g, { href: g.href })))}</div>`))}</section>`))}</div>`;
 }
 
 /** todayPill({up, onClick}): the floating "Today" pill, with the arrow toward today. */
