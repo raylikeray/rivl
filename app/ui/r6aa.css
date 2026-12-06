@@ -59,3 +59,6 @@
 .pol-mv.is-up { color: var(--pol-up); }
 .pol-mv.is-down { color: var(--pol-down); }
 .pol-eq { display: block; width: var(--s2); height: var(--hair); background: var(--ink3); }
+/* the season chip, Players / Teams and Quick find sit on the ground, as on the league page */
+.lgs .fch-row { background: none; padding: var(--s0) var(--margin); }
+.lgs-b > .spl, .lgs-b > .tlr { background: none; padding: var(--s0) var(--margin); }
