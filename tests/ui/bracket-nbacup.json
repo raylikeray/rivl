@@ -1,0 +1,189 @@
+{
+ "about": "2024 NBA Cup knockout rounds as played (Milwaukee won the final 97-81). Fixture for ?fx=1.",
+ "season": 2024,
+ "ordered": true,
+ "matchups": [
+  {
+   "id": "cup24-0",
+   "round": 0,
+   "a": {
+    "team": {
+     "id": "19",
+     "abbr": "ORL",
+     "short": "Magic",
+     "name": "Orlando Magic",
+     "logo": "https://a.espncdn.com/i/teamlogos/nba/500/orl.png"
+    },
+    "score": 109
+   },
+   "b": {
+    "team": {
+     "id": "15",
+     "abbr": "MIL",
+     "short": "Bucks",
+     "name": "Milwaukee Bucks",
+     "logo": "https://a.espncdn.com/i/teamlogos/nba/500/mil.png"
+    },
+    "score": 114
+   },
+   "state": "post",
+   "date": "2024-12-10T23:00Z"
+  },
+  {
+   "id": "cup24-1",
+   "round": 0,
+   "a": {
+    "team": {
+     "id": "18",
+     "abbr": "NY",
+     "short": "Knicks",
+     "name": "New York Knicks",
+     "logo": "https://a.espncdn.com/i/teamlogos/nba/500/ny.png"
+    },
+    "score": 100
+   },
+   "b": {
+    "team": {
+     "id": "1",
+     "abbr": "ATL",
+     "short": "Hawks",
+     "name": "Atlanta Hawks",
+     "logo": "https://a.espncdn.com/i/teamlogos/nba/500/atl.png"
+    },
+    "score": 108
+   },
+   "state": "post",
+   "date": "2024-12-11T23:30Z"
+  },
+  {
+   "id": "cup24-2",
+   "round": 0,
+   "a": {
+    "team": {
+     "id": "6",
+     "abbr": "DAL",
+     "short": "Mavericks",
+     "name": "Dallas Mavericks",
+     "logo": "https://a.espncdn.com/i/teamlogos/nba/500/dal.png"
+    },
+    "score": 104
+   },
+   "b": {
+    "team": {
+     "id": "25",
+     "abbr": "OKC",
+     "short": "Thunder",
+     "name": "Oklahoma City Thunder",
+     "logo": "https://a.espncdn.com/i/teamlogos/nba/500/okc.png"
+    },
+    "score": 118
+   },
+   "state": "post",
+   "date": "2024-12-11T02:00Z"
+  },
+  {
+   "id": "cup24-3",
+   "round": 0,
+   "a": {
+    "team": {
+     "id": "9",
+     "abbr": "GS",
+     "short": "Warriors",
+     "name": "Golden State Warriors",
+     "logo": "https://a.espncdn.com/i/teamlogos/nba/500/gs.png"
+    },
+    "score": 90
+   },
+   "b": {
+    "team": {
+     "id": "10",
+     "abbr": "HOU",
+     "short": "Rockets",
+     "name": "Houston Rockets",
+     "logo": "https://a.espncdn.com/i/teamlogos/nba/500/hou.png"
+    },
+    "score": 91
+   },
+   "state": "post",
+   "date": "2024-12-12T02:00Z"
+  },
+  {
+   "id": "cup24-4",
+   "round": 1,
+   "a": {
+    "team": {
+     "id": "1",
+     "abbr": "ATL",
+     "short": "Hawks",
+     "name": "Atlanta Hawks",
+     "logo": "https://a.espncdn.com/i/teamlogos/nba/500/atl.png"
+    },
+    "score": 102
+   },
+   "b": {
+    "team": {
+     "id": "15",
+     "abbr": "MIL",
+     "short": "Bucks",
+     "name": "Milwaukee Bucks",
+     "logo": "https://a.espncdn.com/i/teamlogos/nba/500/mil.png"
+    },
+    "score": 110
+   },
+   "state": "post",
+   "date": "2024-12-14T22:00Z"
+  },
+  {
+   "id": "cup24-5",
+   "round": 1,
+   "a": {
+    "team": {
+     "id": "10",
+     "abbr": "HOU",
+     "short": "Rockets",
+     "name": "Houston Rockets",
+     "logo": "https://a.espncdn.com/i/teamlogos/nba/500/hou.png"
+    },
+    "score": 96
+   },
+   "b": {
+    "team": {
+     "id": "25",
+     "abbr": "OKC",
+     "short": "Thunder",
+     "name": "Oklahoma City Thunder",
+     "logo": "https://a.espncdn.com/i/teamlogos/nba/500/okc.png"
+    },
+    "score": 111
+   },
+   "state": "post",
+   "date": "2024-12-15T01:30Z"
+  },
+  {
+   "id": "cup24-6",
+   "round": 2,
+   "a": {
+    "team": {
+     "id": "15",
+     "abbr": "MIL",
+     "short": "Bucks",
+     "name": "Milwaukee Bucks",
+     "logo": "https://a.espncdn.com/i/teamlogos/nba/500/mil.png"
+    },
+    "score": 97
+   },
+   "b": {
+    "team": {
+     "id": "25",
+     "abbr": "OKC",
+     "short": "Thunder",
+     "name": "Oklahoma City Thunder",
+     "logo": "https://a.espncdn.com/i/teamlogos/nba/500/okc.png"
+    },
+    "score": 81
+   },
+   "state": "post",
+   "date": "2024-12-18T01:30Z"
+  }
+ ]
+}

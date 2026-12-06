@@ -4460,6 +4460,131 @@ def r5_compare(browser):
     errors_clear(log, '[r5 compare search]')
     ctx.close()
 
+def r5_league(browser):
+    """Round 5, stream U: league pages (#league/<lk>). Slate band with the league name, scope and Follow (no bell),
+    tabs Overview / Games / Standings / Bracket / Stats / Media, Follow toggles the league star, Stats Players / Teams,
+    Games day tabs, links in from the Games league card, Stats and Search. ?fx=1 and ?fx=real. Screenshots 390 light and dark."""
+    for theme in ['light', 'dark']:
+        tag = '[r5 league 390 %s]' % theme
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, color_scheme=theme)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify('%s'))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE + '#league/nba'); settle(page)
+        page.wait_for_selector('[data-child]:not([hidden]) .lgp .sb-r')
+        r = page.evaluate("""(() => { const root = document.querySelector('[data-child]:not([hidden])');
+          return { name: (root.querySelector('.band-name') || {}).textContent, sub: (root.querySelector('.band-sub') || {}).textContent,
+            tabs: [...root.querySelectorAll('.tabs--band [role=tab]')].map(t => t.textContent.trim()), bell: root.querySelectorAll('[aria-label=Notifications]').length,
+            games: root.querySelectorAll('.lc .sr').length, rows: root.querySelectorAll('.sb-r').length, top: root.querySelectorAll('.tp-s').length,
+            over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
+        check(r['name'] == 'NBA' and r['sub'] == 'USA' and r['bell'] == 0, tag + ' band: NBA, USA, no bell (%s)' % r)
+        check(r['tabs'] == ['Overview', 'Games', 'Standings', 'Bracket', 'Stats', 'Media'], tag + ' tabs (%s)' % r['tabs'])
+        check(r['games'] > 0 and r['rows'] == 5 and r['over'] <= 0, tag + ' overview: games, top 5 of the standings, no overflow (%s)' % r)
+        page.wait_for_timeout(600)
+        page.screenshot(path='/home/claude/audit/r5-shots/u/league-nba-390-%s.png' % theme, full_page=True)
+        page.click('[data-child]:not([hidden]) .lgp .fb >> visible=true'); page.wait_for_timeout(150)
+        check(page.evaluate("JSON.parse(localStorage.getItem('rivl:follow:leagues') || '[]').includes('nba')"), tag + ' Follow stars the league')
+        page.click('[data-child]:not([hidden]) .lgp .fb >> visible=true'); page.wait_for_timeout(150)
+        page.click('[data-child]:not([hidden]) .tabs--band [role=tab]:has-text("Stats")'); settle(page)
+        page.wait_for_selector('[data-child]:not([hidden]) .lgp .sr-name')
+        check('#league/nba/stats' in page.url, tag + ' Stats tab address')
+        n = page.evaluate("document.querySelectorAll('[data-child]:not([hidden]) .lgp .card').length")
+        check(n >= 3, tag + ' stats: a card per category (%d)' % n)
+        page.screenshot(path='/home/claude/audit/r5-shots/u/league-stats-390-%s.png' % theme, full_page=True)
+        page.click('[data-child]:not([hidden]) .pills .pill:has-text("Teams")'); page.wait_for_timeout(300)
+        t = page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .lgp .card-t')].map(e => e.textContent.trim())")
+        check('Points per game' in t and 'Point margin' in t, tag + ' stats Teams: team leaders from the standings (%s)' % t)
+        page.click('[data-child]:not([hidden]) .lgp-all >> nth=0'); page.wait_for_timeout(200)
+        k = page.evaluate("document.querySelectorAll('[data-child]:not([hidden]) .lgp .card:first-of-type .lr').length")
+        check(k > 3, tag + ' stats Teams: See all opens the whole list (%d)' % k)
+        page.screenshot(path='/home/claude/audit/r5-shots/u/league-teams-390-%s.png' % theme, full_page=True)
+        page.goto(BASE + '#league/nba/games'); settle(page)
+        d = page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .lgp .day')].map(e => e.getAttribute('aria-selected'))")
+        check(len(d) >= 3 and d.count('true') == 1, tag + ' games: day tabs, one picked (%s)' % d)
+        page.goto(BASE + '#league/nba/standings'); settle(page)
+        page.wait_for_selector('[data-child]:not([hidden]) .lgp .sb-pill')
+        check(page.evaluate("document.querySelectorAll('[data-child]:not([hidden]) .lgp .sb-r').length") >= 30, tag + ' standings: the whole board')
+        page.screenshot(path='/home/claude/audit/r5-shots/u/league-standings-390-%s.png' % theme, full_page=False)
+        page.goto(BASE + '#league/nba/media'); settle(page); page.wait_for_timeout(800)
+        page.screenshot(path='/home/claude/audit/r5-shots/u/league-media-390-%s.png' % theme, full_page=True)
+        page.goto(BASE + '#league/ncaam'); settle(page)
+        check(page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .tabs--band [role=tab]')].map(t => t.textContent.trim())") == ['Overview', 'Games', 'Standings', 'Bracket', 'Stats', 'Media'], tag + ' ncaam tabs')
+        page.screenshot(path='/home/claude/audit/r5-shots/u/league-ncaam-390-%s.png' % theme, full_page=True)
+        page.goto(BASE + '#league/wnba'); settle(page)
+        check(page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .tabs--band [role=tab]')].map(t => t.textContent.trim())").count('Bracket') == 0, tag + ' wnba: no Bracket tab without a bracket event')
+        # links in: Games league card header, Stats pill links, Search leagues, Unrivaled
+        page.goto(BASE + '#today'); settle(page)
+        hrefs = page.evaluate("[...document.querySelectorAll('main > section:not([hidden]) .lc-hl')].map(a => a.getAttribute('href'))")
+        check('#league/nba' in hrefs, tag + ' Games: the league card header links to the league page (%s)' % hrefs)
+        page.goto(BASE + '#stats/nba'); settle(page)
+        sl = page.evaluate("[...document.querySelectorAll('main > section:not([hidden]) .lgp-links a')].map(a => a.getAttribute('href'))")
+        check(sl == ['#league/nba', '#bracket/nba', '#bracket/nbacup'], tag + ' Stats: league page and bracket links (%s)' % sl)
+        page.goto(BASE + '#league/unrivaled'); settle(page)
+        check(page.evaluate("document.documentElement.dataset.page") == 'unrivaled', tag + ' #league/unrivaled is the Unrivaled hub')
+        check(not [e for e in log if 'Failed to load resource' not in e], tag + ' no console errors (%s)' % log[:3])
+        ctx.close()
+    # ?fx=real: the band and tabs draw, and a feed that is not in the capture never breaks the page
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}); log = []
+    page = new_page(ctx, log)
+    page.goto(BASE.replace('fx=1', 'fx=real') + '#league/nba'); settle(page); page.wait_for_timeout(1500)
+    r = page.evaluate("(() => { const root = document.querySelector('[data-child]:not([hidden])'); return { name: (root.querySelector('.band-name') || {}).textContent, games: root.querySelectorAll('.lc .sr').length, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()")
+    check(r['name'] == 'NBA' and r['over'] <= 0, '[r5 league fx=real] band draws, no overflow (%s)' % r)
+    page.screenshot(path='/home/claude/audit/r5-shots/u/league-nba-real-390-light.png', full_page=True)
+    ctx.close()
+
+
+def r5_bracket(browser):
+    """Round 5, stream U: brackets (#bracket/<nba|nbacup|ncaam|ncaaw>). Rounds side by side with column headers, a
+    round pill row, seeds, series wins (NBA) or game scores, winner bold, lines between rounds, the latest finished
+    edition with its season before this one starts, If the playoffs started today from real standings. ?fx=1 (2025
+    playoffs, 2024 Cup, 2025 tournaments) and ?fx=real (the 2026 NBA Cup quarterfinals in the Dec 5 capture)."""
+    BK = """(() => { const root = document.querySelector('[data-child]:not([hidden])'); const q = (s) => [...root.querySelectorAll(s)];
+      return { heads: q('.bk-h').map(e => e.textContent.trim()), pills: q('.bk-pills .pill').map(e => e.textContent.trim()), cols: q('.bk-col').map(c => c.querySelectorAll('.bk-m').length),
+        first: q('.bk-col:first-child .bk-s').slice(0, 2).map(s => [...s.querySelectorAll('.bk-seed, .bk-n, .bk-sc')].map(e => e.textContent.trim())),
+        win: q('.bk-s.is-win .bk-n').map(e => e.textContent.trim()), winW: q('.bk-s.is-win .bk-n').map(e => getComputedStyle(e).fontWeight)[0],
+        lines: q('.bk-col:not(.is-last) .bk-pair').filter(p => getComputedStyle(p, '::after').borderLeftWidth !== '0px').length, sub: (root.querySelector('.band-sub') || {}).textContent,
+        tbd: q('.bk-m.is-tbd').length, live: q('.bk-m.is-live').length, proj: q('.bk-list .bk-m').length, font: q('.bk-n').map(e => parseFloat(getComputedStyle(e).fontSize))[0],
+        over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()"""
+    for theme in ['light', 'dark']:
+        tag = '[r5 bracket 390 %s]' % theme
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, color_scheme=theme)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify('%s'))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE + '#bracket/nba'); settle(page)
+        page.wait_for_selector('[data-child]:not([hidden]) .bk-m')
+        page.wait_for_timeout(500)
+        r = page.evaluate(BK)
+        check(r['heads'] == ['First round', 'Conf semis', 'Conf finals', 'Finals'] and r['pills'] == r['heads'], tag + ' nba: four rounds, headers and pills (%s)' % r['heads'])
+        check(r['cols'] == [8, 4, 2, 1], tag + ' nba: 8, 4, 2, 1 matchups (%s)' % r['cols'])
+        check(r['first'] == [['1', 'Thunder', '4'], ['8', 'Grizzlies', '0']], tag + ' nba: seeds and series wins (%s)' % r['first'])
+        check('Thunder' in r['win'] and int(r['winW']) >= 700 and r['lines'] == 7, tag + ' nba: winners bold, a line joining each pair (%s %s)' % (r['winW'], r['lines']))
+        check(r['sub'] == '2025, Thunder won' and r['proj'] == 12 and r['font'] <= 15 and r['over'] <= 0, tag + ' nba: last finished season labelled, If the playoffs started today, small type, no overflow (%s)' % r)
+        page.screenshot(path='/home/claude/audit/r5-shots/u/bracket-nba-390-%s.png' % theme, full_page=True)
+        page.click('[data-child]:not([hidden]) .bk-pills .pill:has-text("Finals")'); page.wait_for_timeout(700)
+        sl = page.evaluate("document.querySelector('[data-child]:not([hidden]) .bk-scroll').scrollLeft")
+        check(sl > 200, tag + ' nba: a round pill jumps the bracket (%s)' % sl)
+        page.screenshot(path='/home/claude/audit/r5-shots/u/bracket-nba-finals-390-%s.png' % theme)
+        for ev, heads, cols in [('nbacup', ['Quarterfinals', 'Semifinals', 'Final'], [4, 2, 1]), ('ncaam', ['Elite Eight', 'Final Four', 'Final'], [4, 2, 1]), ('ncaaw', ['Final Four', 'Final'], [2, 1])]:
+            page.goto(BASE + '#bracket/' + ev); settle(page)
+            page.wait_for_selector('[data-child]:not([hidden]) .bk-m'); page.wait_for_timeout(300)
+            r = page.evaluate(BK)
+            check(r['heads'] == heads and r['cols'] == cols and r['tbd'] == 0 and r['over'] <= 0, tag + ' %s: rounds %s (%s)' % (ev, heads, r))
+            page.screenshot(path='/home/claude/audit/r5-shots/u/bracket-%s-390-%s.png' % (ev, theme), full_page=True)
+        check(not [e for e in log if 'Failed to load resource' not in e], tag + ' no console errors (%s)' % log[:3])
+        ctx.close()
+        # ?fx=real: the 2026 Cup quarterfinals from the Dec 5 capture, one final and one live, the rest to be decided
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, color_scheme=theme)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify('%s'))" % theme)
+        page = new_page(ctx, [])
+        page.goto(BASE.replace('fx=1', 'fx=real') + '#bracket/nbacup'); settle(page)
+        page.wait_for_selector('[data-child]:not([hidden]) .bk-m'); page.wait_for_timeout(300)
+        r = page.evaluate(BK)
+        check(r['sub'] == '2026, in progress' and r['first'] == [['', 'Celtics', '117'], ['', 'Pistons', '103']] and r['live'] == 1 and r['tbd'] == 5, tag + ' fx=real nbacup: real quarterfinals, live one marked, open slots to be decided (%s)' % r)
+        page.screenshot(path='/home/claude/audit/r5-shots/u/bracket-nbacup-real-390-%s.png' % theme, full_page=True)
+        ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -4522,6 +4647,8 @@ def main():
         r5_plays(b)
         r5_player_team(b)
         r5_compare(b)
+        r5_league(b)
+        r5_bracket(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

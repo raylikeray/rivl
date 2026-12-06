@@ -19,11 +19,12 @@ import { glyph } from './glyphs.js';
 import { hides } from '../../core/spoiler.js';
 import { showScore } from './games.js';
 
-export function bandShell({ team, title, ident, side = nothing, small, cline = nothing, tabs, selected, onPick, following, onFollow, back, noFollow = false }) {
+export function bandShell({ team, title, ident, side = nothing, small, cline = nothing, tabs, selected, onPick, following, onFollow, back, noFollow = false, noBell = false }) {
+  const bell = noBell ? [] : [{ icon: 'bell', label: 'Notifications', onClick: () => {} }];   /* round 5 U: a page whose bell does nothing yet leaves it out */
   const fb = noFollow ? nothing : followButton({ following, onToggle: onFollow, name: title, kind: 'band' });
   return html`<header class="band tc" style=${teamStyle(team)}>
-    <div class="band-c">${navBar({ back, title: html`${small}<span class="band-cn">${title}</span>`, actions: [{ icon: 'bell', label: 'Notifications', onClick: () => {} }], trailing: fb })}${cline}</div>
-    <div class="band-ab">${navBar({ back, actions: [{ icon: 'bell', label: 'Notifications', onClick: () => {} }], trailing: fb })}
+    <div class="band-c">${navBar({ back, title: html`${small}<span class="band-cn">${title}</span>`, actions: bell, trailing: fb })}${cline}</div>
+    <div class="band-ab">${navBar({ back, actions: bell, trailing: fb })}
       <div class="band-id">${ident}</div>${side}</div>
     ${tabRow(tabs, selected, { onPick, onBand: true })}
   </header>`;
