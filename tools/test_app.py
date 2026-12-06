@@ -539,6 +539,13 @@ def profiles_r2(browser):
                 check(not cut, '%s %s: no name cut (%s)' % (tag, h, cut))
                 check(page.evaluate(STATE)['overflow'] <= 0, '%s %s: no sideways scroll' % (tag, h))
 
+            # a college in the Next game card: the school on two lines at most, Men or Women in the grey line, never cut
+            page.goto(BASE + '#team/ncaaw/2579')
+            settle(page)
+            nc = page.evaluate("[...document.querySelectorAll('[data-child] .nc-t')].map(t => [t.querySelector('.nc-n').textContent.trim(), (t.querySelector('.nc-r') || {}).textContent || ''])")
+            check(nc and nc[0][0] == 'South Carolina' and nc[0][1].startswith('Women'), '%s next game: school name, Women in the grey line (%s)' % (tag, nc))
+            check(not page.evaluate(CLAMPED, '[data-child] .nc-n'), tag + ' next game: school names not cut')
+
             # M9: Follow keeps its 26 px look with a 44 px hit area; a game log row taps across the whole row
             page.goto(BASE + '#player/nba/3945274/games')
             settle(page)

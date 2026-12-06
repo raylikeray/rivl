@@ -26,7 +26,12 @@ export function nextCard({ game: g, href = null }) {
     const t = g.start && g.start.time ? timeParts(g.start.time) : null;
     mid = html`<span class="nc-time">${t ? html`${t.digits}<span class="nc-unit">${t.unit}</span>` : 'TBD'}</span><span class="nc-st">${g.dayText || ''}</span>`;
   }
-  const side = (t) => html`<span class="nc-t">${logo(t && !t.tbd ? t : null, 'head')}<span class="nc-n">${t && !t.tbd ? rowName(t) : 'To be decided'}</span>${t && t.record ? html`<span class="nc-r">${t.record}</span>` : nothing}</span>`;
+  // a college shows its school's short name (two lines at most) with Men or Women in the grey line, as the score rows do
+  const side = (t) => {
+    const college = t && !t.tbd && t.gender;
+    const sub = [college ? t.gender : null, t && t.record].filter(Boolean).join(', ');
+    return html`<span class="nc-t">${logo(t && !t.tbd ? t : null, 'head')}<span class="nc-n">${!t || t.tbd ? 'To be decided' : college ? t.short || rowName(t) : rowName(t)}</span>${sub ? html`<span class="nc-r">${sub}</span>` : nothing}</span>`;
+  };
   const body = html`${side(g.away)}<span class="nc-mid">${mid}</span>${side(g.home)}`;
   return html`${href ? html`<a class="nc" href=${href}>${body}</a>` : html`<div class="nc">${body}</div>`}
     ${g.tvText || g.venueText || g.note ? html`<p class="nc-meta">${[g.note, g.tvText, g.venueText].filter(Boolean).join(', ')}</p>` : nothing}`;

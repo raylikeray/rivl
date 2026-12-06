@@ -156,7 +156,7 @@ function playerModel(p, opts) {
       player: who, name: who.name, first: who.first, last: who.last, initials: who.initials, number: who.number,
       position: positionWord(H.player && H.player.position, H.positionLabel || bio.position), heightText: heightText(bio.height), weightText: weightText(bio.weight),
       ageText: bio.age != null ? String(bio.age) : null, bornText: bio.born || null, hometown: bio.birthplace || null, countryText: bio.country || null,
-      school, collegeText: bio.college || null, draftText: bio.draft || null, classText: bio.class || null, experienceText: bio.experience || null,
+      school, collegeText: bio.college || null, draftText: bio.draft || null, classText: bio.class || null, experienceText: bio.experience ? String(bio.experience).replace(/\bSeasons?\b/, (w) => w.toLowerCase()) : null,
       team, teamColor: team ? team.color : null, altColor: team ? team.altColor : null, leagueLabel: team ? team.leagueLabel : null, genderLabel: team ? team.genderLabel : null,
       photo: who.photo, hasPhoto: who.hasPhoto, photoGuessed: who.photoGuessed, status: H.status || null, followed: who.followed, facts,
     },

@@ -221,6 +221,7 @@ test('player: identity, season line, next game, awards null with reason', () => 
   eq(M.luka.awards, null); ok(M.luka.missing.awards); ok(M.luka.rating.overallText === '98');
   eq(M.mpj.identity.school.label, 'College'); eq(M.mpj.identity.collegeText, 'Missouri'); eq(M.mpj.identity.name, 'Michael Porter Jr.'); eq(M.mpj.identity.last, 'Porter');
   eq(M.mpj.injury.statusText, 'Day to day'); eq(M.mpj.injuries.length, 1);
+  eq(M.luka.identity.experienceText, '9th season', 'season in lower case (audit r2 minor 20)');
 });
 
 test('injury line: body part then return, no word twice, past returns dropped (audit r2 minor 9)', () => {
