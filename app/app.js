@@ -24,6 +24,9 @@ const screens = {
   recruit: () => import('./screens/recruit.js'),
   unrivaled: () => import('./screens/unrivaled.js'),
   settings: () => import('./screens/settings.js'),
+  compare: () => import('./screens/compare.js'),   // round 5, stream Q
+  league: () => import('./screens/league.js'),
+  bracket: () => import('./screens/bracket.js'),
 };
 
 /* Round 4: Search left the bottom bar. Any in-app link to #search (the magnifier at the top of each tab root) opens it

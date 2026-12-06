@@ -2,15 +2,18 @@
    Follow, text tabs Overview, Games, Standings, Roster, Stats. Header option A, B or C comes from html.hdr-a|b|c.
    page() is shared with Unrivaled clubs (screens/unrivaled.js). */
 import { html, nothing, key } from '../core/html.js';
+import { teamName } from '../ui/components/util.js';
 import { query, peek } from '../core/data.js';
 import * as follows from '../core/follows.js';
 import * as ui from '../ui/components/index.js';
 import { team as teamModel, seasonList, seasonCalendar } from '../models/team.js';
 import { face, loadingPage, errorPage } from './player.js';
-import { standingsBoard, groupsWith } from '../models/standings.js';
+import * as so from '../ui/components/sofa.js';
+import { standingsBoard as boardModel, groupsWith } from '../models/standings.js';
+import { clipItem } from '../models/watch.js';
 
-const ALIAS = { schedule: 'games', matches: 'games', table: 'standings', squad: 'roster', injuries: 'overview' };
-export const sectionOf = (s) => ALIAS[s] || s || 'overview';
+const ALIAS = { overview: 'details', schedule: 'games', matches: 'games', table: 'standings', squad: 'roster', injuries: 'details', stats: 'statistics', top: 'top', videos: 'media', news: 'media' };
+export const sectionOf = (s) => ALIAS[s] || s || 'details';
 const LEAGUE_SHORT = { nba: 'NBA', wnba: 'WNBA', ncaam: "Men's college", ncaaw: "Women's college", unrivaled: 'Unrivaled' };
 
 export function title(route) {
@@ -23,13 +26,15 @@ export function title(route) {
 const num = (t) => { const v = parseFloat(t); return Number.isFinite(v) ? v : null; };
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
 
-function sections(m) {
+function sections(m, ctx) {
   return [
-    { key: 'overview', label: 'Overview' },
+    { key: 'details', label: 'Details' },
     { key: 'games', label: 'Games' },
     { key: 'standings', label: 'Standings', available: m.league === 'unrivaled' ? !!m.standing : true },
     { key: 'roster', label: 'Roster' },
-    { key: 'stats', label: 'Stats', available: m.league !== 'unrivaled' || m.roster.length > 0 },
+    { key: 'top', label: 'Top players', available: m.roster.length > 0 || m.leaders.length > 0 },
+    { key: 'statistics', label: 'Statistics', available: !!(m.stats.groups.length || m.stats.perGame.length || m.stats.ratings) },
+    { key: 'media', label: 'Media', available: m.news.length > 0 || (ctx && ctx.videos && ctx.videos.length > 0) },
   ];
 }
 
@@ -52,24 +57,6 @@ function freshStat(lk, r, k) {
   const st = q.data && q.data.seasonAverages ? (q.data.seasonAverages.stats || []).find((x) => x.key === k) : null;
   return st && st.value != null && isFinite(+st.value) ? { value: +st.value, text: st.text || String(st.value) } : null;
 }
-function topCards(m) {
-  const team = m.header.team; const lk = team.league;
-  const by = (k, label) => {
-    const rows = m.roster.filter((r) => num(r.stats[k]) != null && (num(r.stats.gp) == null || num(r.stats.gp) > 0))
-      .sort((a, b) => num(b.stats[k]) - num(a.stats[k])).slice(0, 3)
-      .map((r) => { const f = freshStat(lk, r, k); return f ? Object.assign({}, r, { stats: Object.assign({}, r.stats, { [k]: f.text }), fresh: f.value }) : r; })
-      .sort((a, b) => num(b.stats[k]) - num(a.stats[k]));
-    if (!rows.length) {
-      const l = m.leaders.find((x) => x.key === k);
-      return l ? { label, first: { player: face(l.player), team, value: l.valueText, href: l.player.href } } : null;
-    }
-    const [f, ...rest] = rows;
-    return { label, first: { player: face(f.player), team, value: f.stats[k], href: f.player.href },
-      rest: rest.slice(0, 2).map((r) => ({ player: face(r.player), team, value: r.stats[k], href: r.player.href })) };
-  };
-  return [by('pts', 'Points per game'), by('reb', 'Rebounds per game'), by('ast', 'Assists per game')].filter(Boolean);
-}
-
 function groupOf(st, teamId) {
   if (!st) return null;
   if (Array.isArray(st)) return { name: 'Unrivaled', rows: st };
@@ -123,21 +110,41 @@ function injuriesCard(m) {
 }
 
 /* ---------- tabs ---------- */
-function overview(m, ctx) {
-  const g = m.live || m.next;
+const USA = ['nba', 'wnba', 'unrivaled'];
+function scopeText(m) {
+  const h = m.header;
+  if (USA.includes(m.league)) return 'USA';
+  return h.conferenceText || (h.standingText ? h.standingText.replace(/^.* in (the )?/, '') : null) || h.leagueLabel || LEAGUE_SHORT[m.league];
+}
+
+function details(m, ctx) {
+  const team = m.header.team;
+  const g = m.live || m.last || m.next;
   const form = formItems(m);
-  const tops = topCards(m);
-  const group = groupOf(ctx.standings, m.header.team.id);
-  const news = m.news.slice(0, 3);
-  return html`
-    ${g ? ui.card({ title: m.live ? 'Live now' : 'Next game', aside: m.live ? null : g.dayText, href: g.href, body: ui.nextCard({ game: g, href: g.href }) })
+  const vids = ctx.videos || [];
+  const lg = LEAGUE_SHORT[m.league];
+  const info = [
+    { label: 'Country', value: USA.includes(m.league) ? 'USA' : null },
+    { label: 'City', value: team.location || null },
+    { label: 'Conference', value: !USA.includes(m.league) ? scopeText(m) : null },
+    { label: 'Standing', value: m.header.standingText },
+    { label: 'Record', value: m.header.recordText },
+    { label: 'Streak', value: m.header.streakText },
+  ].filter((x) => x.value);
+  const board = ctx.board;
+  const mine = board ? groupsWith(board, [String(m.header.team.id)]) : [];
+  return html`<div class="stack">
+    ${g ? so.bigGame({ game: g, teamId: team.id, href: g.href, head: { mark: ui.leagueMark(m.league), text: [USA.includes(m.league) ? 'USA' : null, lg].filter(Boolean).join(', ') } })
       : ui.card({ title: 'Next game', body: ui.empty(m.schedule.length ? 'No game left on the schedule' : 'No games on the schedule yet') })}
-    ${form.length ? ui.card({ title: 'Team form', href: ctx.sectionHref('games'), body: ui.teamForm(form) }) : nothing}
-    ${m.last ? ui.card({ title: 'Last game', aside: m.last.dayText, href: m.last.href, flush: true, body: ui.matchRow(m.last, { href: m.last.href, result: resultOf(m.last) }) }) : nothing}
-    ${tops.length ? ui.topPlayers({ title: 'Top players', href: ctx.sectionHref('stats'), cards: tops }) : nothing}
-    ${boardOf(m, ctx) ? boardExcerpt(m, ctx) : group ? standingsCard(m, group, { excerpt: true, ctx }) : nothing}
+    ${form.length ? so.recentForm(form) : nothing}
+    ${vids.length ? so.explore({ text: 'Explore videos, news, facts, and more about this team.', href: ctx.sectionHref('media'),
+      clips: vids.slice(0, 2).map((v) => ({ poster: v.poster, title: v.title, href: ctx.sectionHref('media') })), more: Math.max(0, vids.length - 2) }) : nothing}
+    ${so.rowsCard('Info', info)}
+    ${mine.length ? html`<div class="sb">${ui.sbCard({ board, group: mine[0], hi: { [String(team.id)]: 'mine' } })}</div>`
+      : ctx.standings && Array.isArray(ctx.standings) ? (() => { const gr = groupOf(ctx.standings, team.id); return gr ? standingsCard(m, gr, { excerpt: true, ctx }) : nothing; })() : nothing}
     ${injuriesCard(m)}
-    ${news.length ? html`${ui.secTitle('News')}<div class="na-list">${news.map((n) => ui.listArticle({ image: n.image, headline: n.headline, source: 'ESPN', when: n.dayText, href: `#article/${m.league}/${n.id}` }))}</div>` : nothing}`;
+    ${m.splits.length ? so.rowsCard('Record', m.splits.map((x) => ({ label: x.label, value: x.text }))) : nothing}
+  </div>`;
 }
 
 /* Round 5, stream G: Sofascore's Games tab. List (first) or Calendar; the list is the whole season the schedule feed
@@ -164,55 +171,114 @@ function games(m, ctx) {
 }
 
 function standingsTab(m, ctx) {
-  const b = boardOf(m, ctx);
-  if (b && groupsWith(b, [String(m.header.team.id)]).length) return boardTab(m, b, ctx);
+  const board = ctx.board;
+  if (board && board.groups.length) {
+    const id = String(m.header.team.id);
+    return html`<div class="pf-sb">${ui.standingsBoard({ board, hi: { [id]: 'mine' }, groups: board.college ? groupsWith(board, [id]) : null, pills: !board.college,
+      onMode: (k) => { ctx.setState({ sbMode: k }); ctx.update(); },
+      teamHref: (r) => (r.teamId ? `#team/${m.league}/${r.teamId}` : null) })}</div>`;
+  }
   const group = groupOf(ctx.standings, m.header.team.id);
-  if (group) return standingsCard(m, group, { excerpt: false, ctx });
-  if (ctx.standingsLoading) return ui.card({ title: 'Standings', body: ui.skeleton('list', 5) });
-  return ui.card({ title: 'Standings', body: ui.empty(m.standing && m.standing.text ? m.standing.text : 'Not in a standings table') });
+  if (group) return html`<div class="stack">${standingsCard(m, group, { excerpt: false, ctx })}</div>`;
+  if (ctx.standingsLoading) return html`<div class="stack">${ui.card({ title: 'Standings', body: ui.skeleton('list', 5) })}</div>`;
+  return html`<div class="stack">${ui.card({ title: 'Standings', body: ui.empty(m.standing && m.standing.text ? m.standing.text : 'Not in a standings table') })}</div>`;
 }
 
-const POS = [['G', 'Guards'], ['F', 'Forwards'], ['C', 'Centers']];
-function roster(m) {
-  const team = m.header.team;
-  if (!m.roster.length) return ui.card({ title: 'Roster', body: ui.empty('No roster yet') });
-  const groupKey = (r) => { const p = String(r.player.position || r.position || '').toUpperCase(); return p.startsWith('G') || p === 'PG' || p === 'SG' ? 'G' : p.startsWith('F') || p === 'SF' || p === 'PF' ? 'F' : p.startsWith('C') ? 'C' : '?'; };
-  const groups = [...POS, ['?', 'Players']].map(([k, label]) => ({ label, rows: m.roster.filter((r) => groupKey(r) === k) })).filter((g) => g.rows.length);
-  return html`${groups.map((g) => ui.card({ title: g.label, aside: String(g.rows.length), flush: true, body: g.rows.map((r) => key(r.player.id || r.player.name, ui.squadRow({
-    player: face(r.player), team, title: r.player.name, href: r.player.href,
-    sub: [g.label === 'Players' ? r.position : null, r.heightText, r.ageText ? r.ageText + ' years' : r.classText, r.ratingText ? 'Rating ' + r.ratingText : null].filter(Boolean).join(', ') || null,
-    number: r.number ? r.number.replace('#', '') : null, badge: r.injury ? r.injury.statusText : null }))) }))}
-    ${m.rosterNote ? html`<p class="pf-note">${m.rosterNote}</p>` : nothing}`;
+/* ---------- Roster: General, Age, Height, Previous club (only the views the feed has numbers for) ---------- */
+const POS = [['G', 'Guard'], ['F', 'Forward'], ['C', 'Center']];
+const groupKey = (r) => { const p = String(r.player.position || r.position || '').toUpperCase(); return /^G|PG|SG/.test(p) ? 'G' : /^F|SF|PF/.test(p) ? 'F' : /^C/.test(p) ? 'C' : '?'; };
+const inches = (t) => { const x = /(\d+)'\s*(\d+)/.exec(String(t || '')); return x ? +x[1] * 12 + +x[2] : null; };
+function rosterRow(m, r, sub, ctx) {
+  const lk = m.league; const pid = r.player.id;
+  const sev = r.injury ? (/out/i.test(r.injury.statusText || '') ? 'is-out' : 'is-dtd') : '';
+  const on = pid && lk !== 'unrivaled' ? follows.hasPlayer(lk, pid) : false;
+  return key(pid || r.player.name, html`<div class="rr"><a class="rr-a" href=${r.player.href || null}>${ui.avatar(face(r.player), null, 'm')}</a>
+    <a class="rr-tx" href=${r.player.href || null}><span class="rr-n">${r.player.name}</span>${sub ? html`<span class="rr-s">${sub}</span>` : nothing}
+      ${r.injury ? html`<span class=${'rr-s ' + sev}>${[r.injury.statusText, r.injury.detail].filter(Boolean).join(' ')}</span>` : nothing}</a>
+    ${pid && lk !== 'unrivaled' ? ui.starButton({ on, label: r.player.name, onToggle: () => { follows.togglePlayer(follows.snapshot(lk, { id: pid, name: r.player.name, photo: r.player.photo }, m.header.team)); ctx.update(); } }) : nothing}</div>`);
+}
+function roster(m, ctx) {
+  if (!m.roster.length) return html`<div class="stack">${ui.card({ title: 'Roster', body: ui.empty('No roster yet') })}</div>`;
+  const R = m.roster;
+  const views = [{ key: 'general', label: 'General' },
+    R.some((r) => r.ageText) ? { key: 'age', label: 'Age' } : null,
+    R.some((r) => inches(r.heightText)) ? { key: 'height', label: 'Height' } : null,
+    R.some((r) => r.college) ? { key: 'prev', label: 'Previous club' } : null].filter(Boolean);
+  const v = views.some((x) => x.key === ctx.getState('rosterView')) ? ctx.getState('rosterView') : 'general';
+  const groups = [...POS, ['?', 'Players']].map(([k, label]) => ({ label, rows: R.filter((r) => groupKey(r) === k) })).filter((g) => g.rows.length);
+  const subOf = (r) => (v === 'age' ? (r.ageText ? r.ageText + ' yrs' : null) : v === 'height' ? r.heightText : v === 'prev' ? r.college
+    : [r.number ? '#' + r.number.replace('#', '') : null, r.position, r.classText].filter(Boolean).join(' · ') || null);
+  let avg = null;
+  if (v === 'age') { const a = R.map((r) => parseFloat(r.ageText)).filter(isFinite); if (a.length) avg = ['Average age', (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) + ' yrs']; }
+  if (v === 'height') { const a = R.map((r) => inches(r.heightText)).filter((x) => x); if (a.length) { const n = Math.round(a.reduce((x, y) => x + y, 0) / a.length); avg = ['Average height', Math.floor(n / 12) + "'" + (n % 12) + '"']; } }
+  return html`${so.pills(views, v, (k) => { ctx.setState({ rosterView: k }); ctx.update(); }, 'Roster view')}
+    <div class="stack">${avg ? html`<section class="card rr-avg" aria-label=${avg[0]}><span>${avg[0]}</span><b>${avg[1]}</b></section>` : nothing}
+    ${groups.map((g) => html`<section class="card" aria-label=${g.label}><h2 class="rr-h">${g.label}</h2>${g.rows.map((r) => rosterRow(m, r, subOf(r), ctx))}</section>`)}
+    ${m.rosterNote ? html`<p class="pf-note">${m.rosterNote}</p>` : nothing}</div>`;
 }
 
-const PCOLS = [['gp', 'GP'], ['min', 'MIN'], ['pts', 'PTS'], ['reb', 'REB'], ['ast', 'AST'], ['stl', 'STL'], ['blk', 'BLK'], ['fgPct', 'FG%'], ['tpPct', '3P%'], ['ftPct', 'FT%']];
-function stats(m) {
-  const team = m.header.team, st = m.stats;
+/* ---------- Top players: one card per stat we have, the top three, See all for the whole ranked list ---------- */
+const TOP = [['pts', 'Points'], ['reb', 'Rebounds'], ['ast', 'Assists'], ['min', 'Minutes per game'], ['fgPct', 'Field goal %'], ['ftPct', 'Free throw %'], ['tpPct', 'Three point %'], ['stl', 'Steals'], ['blk', 'Blocks']];
+function topTab(m, ctx) {
+  const lk = m.header.team.league;
+  const ok = (r) => num(r.stats.gp) == null || num(r.stats.gp) > 0;
+  const cats = TOP.map(([k, label]) => ({ k, label, rows: m.roster.filter((r) => ok(r) && num(r.stats[k]) != null).map((r) => { const f = freshStat(lk, r, k); return f ? Object.assign({}, r, { v: f.value, t: f.text }) : Object.assign({}, r, { v: num(r.stats[k]), t: r.stats[k] }); })
+    .sort((a, b) => b.v - a.v) })).filter((c) => c.rows.length);
+  if (!cats.length) {
+    if (!m.leaders.length) return html`<div class="stack">${ui.card({ title: 'Top players', body: ui.empty('No player numbers yet') })}</div>`;
+    return html`<div class="stack">${ui.card({ title: 'Team leaders', flush: true, body: m.leaders.map((l) => ui.listRow({ lead: { player: face(l.player), team: m.header.team }, title: l.player.name, sub: l.label, trail: l.valueText, href: l.player.href })) })}</div>`;
+  }
+  const all = ctx.getState('topAll') || null;
+  const jump = (k) => { const el = document.getElementById('tp-' + k); if (el) el.scrollIntoView({ block: 'start' }); };
+  return html`${so.chips([{ label: 'League', lead: ui.leagueMark(m.league), value: m.league, options: [{ key: m.league, label: LEAGUE_SHORT[m.league] || 'League' }] },
+      { label: 'Quick find', value: '', options: [{ key: '', label: 'Quick find' }].concat(cats.map((c) => ({ key: c.k, label: c.label }))), onPick: jump }])}
+    <div class="stack">${cats.map((c) => { const open = all === c.k; const rows = open ? c.rows : c.rows.slice(0, 3);
+      return html`<section class="card" id=${'tp-' + c.k} aria-label=${c.label}><h2 class="rr-h">${c.label}</h2>
+        ${rows.map((r, i) => key(r.player.id || r.player.name, html`<div class="rr"><span class="rr-s">${i + 1}</span>${ui.avatar(face(r.player), null, 'm')}
+          <a class="rr-tx" href=${r.player.href || null}><span class="rr-n">${r.player.name}</span>${r.position ? html`<span class="rr-s">${r.position}</span>` : nothing}</a><span class="rr-v">${r.t}</span></div>`))}
+        ${c.rows.length > 3 ? html`<button type="button" class="see" @click=${() => { ctx.setState({ topAll: open ? null : c.k }); ctx.update(); }}>${open ? 'Show less' : 'See all'}</button>` : nothing}</section>`; })}</div>`;
+}
+
+/* ---------- Statistics: Value and the league rank badge ---------- */
+function statistics(m) {
+  const st = m.stats;
+  const of = (st.ofText && parseInt(String(st.ofText).replace(/[^\d]/g, ''), 10)) || (m.league === 'nba' ? 30 : m.league === 'wnba' ? 15 : 360);
   const parts = [];
-  if (m.leaders.length) parts.push(ui.card({ title: 'Team leaders', flush: true, body: m.leaders.map((l) => ui.listRow({ lead: { player: face(l.player), team }, title: l.player.name, sub: l.label, trail: l.valueText, href: l.player.href })) }));
-  if (st.ratings) parts.push(ui.statCard({ title: 'Ratings', aside: st.ratings.paceText ? 'Pace ' + st.ratings.paceText : null, items: [{ label: 'Offense', value: st.ratings.offenseText }, { label: 'Defense', value: st.ratings.defenseText }, { label: 'Net', value: st.ratings.netText, pill: true }] }));
-  if (st.perGame.length) parts.push(ui.statCard({ title: 'Per game', items: st.perGame.map((x) => ({ label: x.label, value: x.text })) }));
-  st.groups.forEach((g) => parts.push(ui.card({ title: g.label, aside: st.ofText ? 'Rank ' + st.ofText : null, flush: true, body: g.rows.map((r) => ui.listRow({ title: r.label, sub: r.rankText, trail: r.text })) })));
-  if (m.splits.length) parts.push(ui.card({ title: 'Record', flush: true, body: m.splits.map((x) => ui.listRow({ title: x.label, trail: x.text })) }));
+  if (st.perGame.length) parts.push(so.rowsCard('Summary', st.perGame.map((x) => ({ label: x.label, value: x.text }))));
+  st.groups.forEach((g) => parts.push(html`<div class="stt">${so.rowsCard(g.label, g.rows.map((r) => ({ label: r.label, value: r.text, badge: so.rankBadge(r.rank, of) })))}</div>`));
+  if (st.ratings) parts.push(so.rowsCard('Ratings', [{ label: 'Offensive rating', value: st.ratings.offenseText }, { label: 'Defensive rating', value: st.ratings.defenseText }, { label: 'Net rating', value: st.ratings.netText }, { label: 'Pace', value: st.ratings.paceText }].filter((x) => x.value)));
   const players = m.roster.filter((r) => PCOLS.some(([k]) => k !== 'gp' && r.stats[k] != null));
   if (players.length) {
     const columns = PCOLS.map(([k, label]) => ({ key: k, label }));
     parts.push(ui.card({ title: 'Player stats', aside: m.roster[0] && m.roster[0].seasonLabel ? m.roster[0].seasonLabel : null, flush: true, body: ui.statTable({ caption: 'Player stats', columns, sort: 'pts',
       sections: [{ label: 'Player', rows: players.slice().sort((a, b) => (num(b.stats.pts) || 0) - (num(a.stats.pts) || 0)).map((r) => ({ name: r.player.short || r.player.name, cells: r.stats })) }] }) }));
   }
-  return parts.length ? parts : ui.card({ title: 'Stats', body: ui.empty('No stats yet this season') });
+  return html`<div class="stack">${parts.length ? parts : ui.card({ title: 'Statistics', body: ui.empty('No stats yet this season') })}</div>`;
+}
+const PCOLS = [['gp', 'GP'], ['min', 'MIN'], ['pts', 'PTS'], ['reb', 'REB'], ['ast', 'AST'], ['stl', 'STL'], ['blk', 'BLK'], ['fgPct', 'FG%'], ['tpPct', '3P%'], ['ftPct', 'FT%']];
+
+/* ---------- Media: All, Highlights, News ---------- */
+function media(m, ctx) {
+  const vids = ctx.videos || [];
+  const have = [{ key: 'all', label: 'All' }, vids.length ? { key: 'clips', label: 'Highlights' } : null, m.news.length ? { key: 'news', label: 'News' } : null].filter(Boolean);
+  const sel = have.some((x) => x.key === ctx.getState('tmMedia')) ? ctx.getState('tmMedia') : 'all';
+  const v = sel !== 'news' ? vids.map((c) => so.mediaCard({ poster: c.poster, title: c.title, sub: c.dayText, href: '#watch' })) : [];
+  const n = sel !== 'clips' ? m.news.map((x) => so.newsCard(Object.assign({ href: `#article/${m.league}/${x.id}` }, x))) : [];
+  return html`${so.pills(have, sel, (k) => { ctx.setState({ tmMedia: k }); ctx.update(); }, 'Media')}<div class="stack">${v}${n}</div>`;
 }
 
-/** page(model, ctx): ctx {section, onSection, sectionHref, back, following, onFollow, standings, standingsLoading, getState, setState, update} */
+/** page(model, ctx): ctx {section, onSection, sectionHref, back, following, onFollow, standings, board, videos, standingsLoading, getState, setState, update} */
 export function page(m, ctx) {
   const h = m.header;
-  const secs = sections(m);
-  const sel = secs.some((s) => s.key === ctx.section && s.available !== false) ? ctx.section : 'overview';
-  const line = [h.rankText && m.league !== 'unrivaled' ? h.rankText : null, h.recordText, h.standingText].filter(Boolean).join(', ') || h.leagueLabel;
-  const body = sel === 'games' ? games(m, ctx) : sel === 'standings' ? standingsTab(m, ctx) : sel === 'roster' ? roster(m) : sel === 'stats' ? stats(m) : overview(m, ctx);
-  return html`<div class="pf">
-    ${ui.teamHeader({ team: h.team, line, sections: secs, selected: sel, onPick: ctx.onSection, following: ctx.following, onFollow: ctx.onFollow, back: ctx.back })}
-    <div class="stack">${body}</div></div>`;
+  const secs = sections(m, ctx);
+  const sel = secs.some((s) => s.key === ctx.section && s.available !== false) ? ctx.section : 'details';
+  const body = sel === 'games' ? html`<div class="stack">${games(m, ctx)}</div>` : sel === 'standings' ? standingsTab(m, ctx) : sel === 'roster' ? roster(m, ctx) : sel === 'top' ? topTab(m, ctx)
+    : sel === 'statistics' ? statistics(m) : sel === 'media' ? media(m, ctx) : details(m, ctx);
+  const name = teamName(h.team);
+  return html`<div class="pf pf--so">
+    ${so.sofaHead({ kind: 'team', back: ctx.back, name, lead: ui.logo(h.team, 'band'), sub: so.scopeLine(scopeText(m), USA.includes(m.league) && m.league !== 'unrivaled'), tabs: secs, selected: sel, onPick: ctx.onSection,
+      following: ctx.following, onFollow: ctx.onFollow })}
+    <div class="pf-b" data-sec=${sel}>${body}</div></div>`;
 }
 
 export function view(route, app) {
@@ -223,10 +289,15 @@ export function view(route, app) {
   const m = teamModel(q.data);
   if (!m.header) return errorPage(back, 'No team found');
   const section = sectionOf(route.params.section);
-  const sq = section === 'overview' || section === 'standings' ? query('standings', lk) : null;
+  const sq = section === 'details' || section === 'standings' ? query('standings', lk) : null;
+  /* the team's own clips from Watch (the same feed and the same cache as the Watch tab) */
+  const wq = query('watch', { feed: 'forYou', limit: 200 });
+  const videos = wq.data && Array.isArray(wq.data.clips) ? wq.data.clips.filter((c) => c.league === lk && (c.teamIds || []).map(String).includes(String(id))).map((c) => clipItem(c)).filter((c) => c.title) : [];
+  let board = null;
+  try { board = sq && sq.data ? boardModel(sq.data, { mode: app.getState('sbMode') }) : null; } catch (e) { board = null; }
   return page(m, {
-    section, back,
-    onSection: (k) => app.navigate(app.href('team', { league: lk, id, section: k === 'overview' ? undefined : k }), { replace: true }),
+    section, back, board, videos,
+    onSection: (k) => app.navigate(app.href('team', { league: lk, id, section: k === 'details' ? undefined : k }), { replace: true }),
     sectionHref: (k) => app.href('team', { league: lk, id, section: k }),
     following: follows.hasTeam(lk, id),
     onFollow: () => follows.toggleTeam(lk, id),

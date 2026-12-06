@@ -83,7 +83,7 @@ export function view(route, app) {
       ${emptyDay && (next || !groups.length) ? html`<div class="card nxd"><p class="nxd-t">${emptyText}${next ? '.' : ''}</p>
         ${next ? html`<button type="button" class="nxd-b" data-day=${next} aria-label=${`Next games: ${nd.long}. Go to that day`} @click=${() => pick(app, next)}>Next games: ${nd.weekday}, ${nd.short}${ui.glyph('right', { cls: 'gly gly--s' })}</button>` : nothing}</div>` : nothing}
       ${groups.filter((g) => !(emptyDay && next && g.note && !g.failed)).map((g) => key(g.key, ui.leagueCard({ one: true, compact: true, sofa: true, tone: g.key, title: LEAGUE_NAMES[g.key] || g.label, mark: ui.leagueMark(g.key, 'league'), games: g.games,
-        scope: SCOPE[g.key] || null, star: g.key === 'following' ? null : { on: starred.includes(g.key), onToggle: () => follows.toggleLeague(g.key) },
+        scope: SCOPE[g.key] || null, href: g.key === 'following' ? null : g.key === 'unrivaled' ? '#unr' : '#league/' + g.key, star: g.key === 'following' ? null : { on: starred.includes(g.key), onToggle: () => follows.toggleLeague(g.key) },
         open: anyGames ? isOpen(g.key) : true,   /* round 5 J: no collapse in the header (Sofascore); Hide all stays at the foot */   /* minor 3: with no games anywhere a card never sits collapsed behind Show all */
         body: g.failed ? ui.failNote({ text: g.note, busy: !!q.promise, onRetry: retry }) : g.note && !g.games.length ? ui.empty(g.note) : null,
         gendered: g.key === 'ncaam' || g.key === 'ncaaw', sections: g.sections,

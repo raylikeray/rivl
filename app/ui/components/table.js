@@ -56,8 +56,13 @@ export function standings({ rows, view = 'short', highlight = null, caption = 'S
 export const legend = (items) => html`<ul class="lgd">${items.map((i) => html`<li><span class=${'lgd-d z-' + i.zone}></span>${i.label}</li>`)}</ul>`;
 
 /** statTable({caption, columns:[{key,label}], sections:[{label, rows:[{name, sub, cells, reason, onTap}]}], totals, sort}) */
-export function statTable({ caption, columns, sections, totals = null, sort = null }) {
-  const head = (label) => html`<tr class="tb-h"><th scope="col" class="tb-name">${label}</th>${columns.map((c) => html`<th scope="col" class=${c.key === sort ? 'is-sort' : ''}>${c.label}</th>`)}</tr>`;
+export function statTable({ caption, columns, sections, totals = null, sort = null, onSort = null, sortDir = 'desc' }) {
+  /* round 5, stream T: onSort makes each column head a button (Sofascore's sortable box score: the picked column again
+     flips the order); a cell may be a template (the rating box) */
+  const headCell = (c) => (onSort
+    ? html`<th scope="col" class=${c.key === sort ? 'is-sort' : ''} aria-sort=${c.key === sort ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}><button type="button" class="tb-sort" @click=${() => onSort(c.key)} aria-label=${'Sort by ' + (c.long || c.label)}>${c.label}</button></th>`
+    : html`<th scope="col" class=${c.key === sort ? 'is-sort' : ''}>${c.label}</th>`);
+  const head = (label) => html`<tr class="tb-h"><th scope="col" class="tb-name">${label}</th>${columns.map(headCell)}</tr>`;
   const row = (r, total = false) => (r.reason
     ? html`<tr class="tb-r is-dnp"><th scope="row" class="tb-name">${r.name}</th><td class="tb-span" colspan=${columns.length}>${r.reason}</td></tr>`
     : html`<tr class=${'tb-r' + (total ? ' is-total' : '')}><th scope="row" class="tb-name">${r.onTap ? html`<button type="button" class="tb-pl" @click=${r.onTap}>${r.name}</button>` : r.name}${r.sub ? html`<span class="tb-sub">${r.sub}</span>` : nothing}</th>

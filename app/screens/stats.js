@@ -293,6 +293,14 @@ function recruitsView(pill, app) {
       ${ui.footNote([m.sourceText, m.updatedText].filter(Boolean).join(', ') || null)}` })}`;
 }
 
+/* round 5, stream U: the league page and its brackets, from a league pill */
+const BRACKETS = { nba: [['nba', 'Playoffs bracket'], ['nbacup', 'NBA Cup bracket']], ncaam: [['ncaam', 'Tournament bracket']], ncaaw: [['ncaaw', 'Tournament bracket']] };
+function leagueLinks(lk) {
+  return html`<div class="pills lgp-links" aria-label="League pages">
+    <a class="pill" href=${'#league/' + lk}>${{ nba: 'NBA', wnba: 'WNBA', ncaam: "Men's college", ncaaw: "Women's college" }[lk]} page</a>
+    ${(BRACKETS[lk] || []).map(([ev, label]) => html`<a class="pill" href=${'#bracket/' + ev}>${label}</a>`)}</div>`;
+}
+
 /* ================================================================ page */
 export function view(route, app) {
   const pill = pillOf(route);
@@ -326,6 +334,7 @@ export function view(route, app) {
     ${ui.tabRow(SECTIONS, S.section, { onPick: pickSection, label: 'Stats sections' })}
     <div class="stack">
       ${S.section === 'recruits' ? nothing : ui.leaguePills(pills, leaguePill(pill), pickLeague)}
+      ${S.section !== 'recruits' && pill !== 'all' && !cat ? leagueLinks(pill) : nothing}
       ${cat && S.section === 'leaders' && pill !== 'all' ? html`<a class="crumb" href=${app.href('stats', { league: leaguePill(pill) })}>${ui.glyph('back', { cls: 'gly gly--s' })}All ${pill === 'unrivaled' ? 'WNBA and Unrivaled' : pills.find((p) => p.key === pill).name} leaders</a>` : nothing}
       ${body}
     </div></div>`;
