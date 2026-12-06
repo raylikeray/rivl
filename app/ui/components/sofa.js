@@ -5,7 +5,7 @@
 import { html, svg, nothing, key } from '../../core/html.js';
 import { glyph } from './glyphs.js';
 import { tabRow } from './chrome.js';
-import { logo } from './util.js';
+import { logo, bandLogo } from './util.js';
 import { cutoutOk } from '../photo.js';
 import { ratingBand } from '../../models/game.js';
 
@@ -49,7 +49,7 @@ export function headPhoto(player) {
   return html`<span class=${'sh-ph' + (player.photo ? '' : ' is-ini') + (player.photo && !cutoutOk(player.photo) ? ' is-sq' : '')} aria-hidden="true">
     ${player.photo ? html`<img src=${player.photo} alt="" width="600" height="436" decoding="async" @error=${miss}>` : nothing}<span class="sh-ini">${ini}</span></span>`;
 }
-export const teamLine = (team) => (team ? html`<a class="sh-sub" href=${team.href || null}>${logo(team, 'xs', { onTeam: false })}<span>${team.name}</span></a>` : nothing);
+export const teamLine = (team) => (team ? html`<a class="sh-sub" href=${team.href || null}>${bandLogo(team, 'xs')}<span>${team.name}</span></a>` : nothing);
 export const scopeLine = (text, flag) => (text ? html`<p class="sh-sub">${flag ? usFlag() : nothing}<span>${text}</span></p>` : nothing);
 
 /** chips([{label, lead, value, options:[{key,label}], onPick}]): the outlined dropdown chips under the tabs. A native

@@ -13,7 +13,7 @@
 // else fades, and the small copy in the bar takes over where they land; the tab row pins under the bar.
 import { html, nothing } from '../../core/html.js';
 import { gameColors, teamColors, sideStyle } from '../../ui/color.js';
-import { logo, shortName, timeParts } from './util.js';
+import { logo, bandLogo, shortName, timeParts } from './util.js';
 import { navBar, tabRow } from './chrome.js';
 import { glyph } from './glyphs.js';
 import { lineIcon } from './following.js';
@@ -58,7 +58,7 @@ function side(t, role, g, teamHref, hid) {
   const sub = real ? [t.gender, rec].filter(Boolean).join(', ') : '';
   const at = role === 'home' && real && !g.neutral ? '@ ' : '';
   return html`<a class=${'mh-team mh-team--' + role} href=${real && t.id ? (teamHref ? teamHref(t) : `#team/${g.league}/${t.id}`) : null}>
-    <span class="gh-lg mh-morph">${logo(real ? t : null, 'head', { onTeam: true, darkBand: true })}</span>
+    <span class="gh-lg mh-morph">${real ? bandLogo(t, 'head') : logo(null, 'head')}</span>
     <span class="mh-name mh-fade">${at}${shortName(t)}</span>
     ${sub ? html`<span class="mh-sub mh-fade"><span class="mh-rec">${sub}</span></span>` : nothing}</a>`;
 }
@@ -108,9 +108,9 @@ export function matchHeader({ game: g, sections = [], selected = null, onPick = 
   const bg = () => blend(A, H);
   const date = dateText(g);
   /* the small copy in the bar: where the big logos and score land once the header has collapsed */
-  const mini = html`<span class="mh-mini" aria-hidden="true"><span class="mh-mini-lg">${logo(A, 'xs', { onTeam: true, darkBand: true })}</span>
+  const mini = html`<span class="mh-mini" aria-hidden="true"><span class="mh-mini-lg">${A ? bandLogo(A, 'xs') : logo(null, 'xs')}</span>
     <span class="mh-mini-m">${small ? html`<span class="mh-mini-s">${small}</span>` : nothing}${st ? html`<span class=${'mh-mini-st' + (live && !hid ? ' is-live' : '')}>${st}</span>` : nothing}</span>
-    <span class="mh-mini-lg">${logo(H, 'xs', { onTeam: true, darkBand: true })}</span></span>`;
+    <span class="mh-mini-lg">${H ? bandLogo(H, 'xs') : logo(null, 'xs')}</span></span>`;
   const acts = actions || [{ icon: 'bell', label: 'Notifications', onClick: () => {} }];
   /* the pinned backing paints the bar and the tab row; the bar itself is see-through, so the logos and the score can
      rise into it, and the header's paint laps under both, so no gap between the pieces can show the page behind */
