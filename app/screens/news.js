@@ -77,7 +77,7 @@ function recruiting(m) {
     return ui.recruitCard({ first: parts[0], last: parts.slice(1).join(' '), when: c.classText.trim(), rank: c.rankText, classText: c.classText, to: c.logo ? { logo: c.logo } : null,
       school: c.school, flip: c.kind === 'flip', photo: c.photo, href: c.href });
   });
-  return html`${changes.length ? html`<div class="nw-st nw-st--sub"><h2 class="st-t nw-sub">Top commitments</h2></div>${ui.strip(cards, 'Top commitments')}` : nothing}
+  return html`${changes.length ? html`<div class="nw-st nw-rec">${ui.secTitle('Top commitments')}</div>${ui.strip(cards, 'Top commitments')}` : nothing}
     ${arts.length ? html`<div class="nw-gap"></div>${articleList(arts)}` : nothing}`;
 }
 

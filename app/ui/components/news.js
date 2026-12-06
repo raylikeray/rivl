@@ -78,10 +78,10 @@ export const injuryRow = (i) => html`<a class="ir" href=${i.href || null}>${i.le
 
 /** recruitCard({first, last, when, rank, to, flip, photo, href}): FotMob's Top transfers card for a commitment:
     name on two lines, date top right, rank chip, arrow and the school's logo, the recruit's photo bottom right. */
-export const recruitCard = (c) => html`<a class="tr" href=${c.href || null}>
+export const recruitCard = (c) => html`<a class="tr" href=${c.href || null} aria-label=${c.first + ' ' + c.last + (c.flip ? ' flips to ' : ' commits to ') + c.school}>
   <span class="tr-top"><span class="tr-n"><span>${c.first}</span><span class="tr-last">${c.last}</span></span>${c.when ? html`<span class="tr-w">${c.when}</span>` : nothing}</span>
-  <span class="tr-move"><span class="tr-rank">${c.rank || c.classText}</span><span class="tr-arrow" aria-hidden="true">${glyph('chevronRight', { cls: 'gly' })}</span>${logo(c.to, 'head')}</span>
-  <span class="tr-cap">${c.flip ? 'Flipped to ' : 'Committed to '}${c.school}</span>
+  <span class="tr-move"><span class="tr-rank">${[c.rank, c.flip ? 'Flip' : null].filter(Boolean).join(' · ') || c.classText}</span><span class="tr-arrow" aria-hidden="true">${glyph('chevronRight', { cls: 'gly' })}</span>${logo(c.to, 'head')}</span>
+  <span class="tr-cap">${c.school}</span>
   ${c.photo ? html`<img class="tr-ph" src=${c.photo} alt="" loading="lazy" decoding="async" @error=${hide}>` : nothing}</a>`;
 
 /** newsPills(pills, selected, onPick): the league pill row on News and Watch (same pills as Games, no game counts). */

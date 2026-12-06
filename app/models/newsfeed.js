@@ -107,7 +107,7 @@ export async function newsFeed() {
     feeds = fixtureFeeds(gsum);
   } else {
     feeds = {};
-    const got = await Promise.all(LKS.map((lk) => getJson(`${HW.API(HW.LEAGUES[lk])}/news?limit=50`)));
+    const got = await Promise.all(LKS.map((lk) => (HW.jSoft ? HW.jSoft(`${HW.API(HW.LEAGUES[lk])}/news?limit=50`, 300000) : getJson(`${HW.API(HW.LEAGUES[lk])}/news?limit=50`))));
     LKS.forEach((lk, i) => { if (got[i]) feeds[lk] = got[i]; });
   }
   const [injuries, boys, girls, ctx] = await Promise.all([
@@ -121,6 +121,12 @@ export async function newsFeed() {
     if (!id || seen.has(lk + ':' + id) || !ctx || !HW.LEAGUES[lk]) return; seen.add(lk + ':' + id);
     try { const t = U.teamModel(HW.LEAGUES[lk], { id }, ctx); if (t && t.name) teams.push(t); } catch (e) { /* unknown team: the tag keeps the feed's words */ }
   })));
+  /* and the followed teams (the For you filter names them) */
+  ((RV.follows.all() || {}).teams || []).forEach((f) => {
+    const lk = f.league; const id = String(f.id);
+    if (seen.has(lk + ':' + id) || !ctx || !HW.LEAGUES[lk]) return; seen.add(lk + ':' + id);
+    try { const t = U.teamModel(HW.LEAGUES[lk], { id }, ctx); if (t && t.name) teams.push(t); } catch (e) { /* unknown team */ }
+  });
   const boards = [boys, girls].filter((b) => b && Array.isArray(b.rows));
   let recruitsBefore;
   if (isFx) {

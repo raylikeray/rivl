@@ -16,10 +16,10 @@ export function openSheet(paint, { label = 'Sheet', onClose = null } = {}) {
     setTimeout(() => { host.remove(); if (before && before.focus) before.focus(); if (onClose) onClose(); }, 220);
   };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
-  const update = () => { if (!closed) render(html`<div class="ov-dim" @click=${close}></div><div class="ov-sheet" aria-label=${label}>${paint()}</div>`, host); };
+  const update = () => { if (!closed) render(html`<div class="ov-dim" @click=${close}></div><div class="ov-sheet" tabindex="-1" aria-label=${label}>${paint()}</div>`, host); };
   update();
   document.addEventListener('keydown', onKey);
-  requestAnimationFrame(() => { host.classList.add('is-in'); const f = host.querySelector('button'); if (f) f.focus({ preventScroll: true }); });
+  requestAnimationFrame(() => { host.classList.add('is-in'); const f = host.querySelector('.ov-sheet'); if (f) f.focus({ preventScroll: true }); });
   return { update, close };
 }
 
