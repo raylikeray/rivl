@@ -987,7 +987,7 @@ def stats_round2(browser):
             page.evaluate(WNBA_FINAL_JS)
             page.click('[data-tab=stats] [role=tab]:has-text("Standings")')
             settle(page)
-            asides = page.evaluate("[...document.querySelectorAll('[data-tab=stats] .card .card-aside')].map(e => e.textContent.trim())")
+            asides = page.evaluate("[...document.querySelectorAll('[data-tab=stats] .card:not(.lg-sub ~ .card) .card-aside')].map(e => e.textContent.trim())")   # round 5: Unrivaled's own cards follow under its heading
             check(asides and all(a == '2026 final standings' for a in asides), '%s M8 WNBA final table labelled (%s)' % (t, asides[:2]))
             check(page.locator('[data-tab=stats] :text("No standings in the off season")').count() == 0, t + ' M8 no off-season message')
             # M9: every tappable thing on standings answers a 44 px tap; a row opens its team from the rank cell
