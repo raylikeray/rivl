@@ -116,7 +116,7 @@ function playerModel(p, opts) {
   const sa = redo ? { season: sa0.season, stats: sa0.stats.map((x) => (x.key in redo && redo[x.key] != null ? Object.assign({}, x, { value: redo[x.key], text: statText(redo[x.key], x.unit) }) : x)) } : sa0;
   const byKey = {}; (sa.stats || []).forEach((s) => { byKey[s.key] = s; });
   const rankBy = {}; (p.seasonRanks || []).forEach((s) => { rankBy[s.key] = rankShort(s.rankText); });
-  const rankNum = {}; (p.seasonRanks || []).forEach((s) => { const d = /(\d+)(\+?)/.exec(String(s.rankText || '')); if (d) rankNum[s.key] = '#' + d[1] + d[2]; });   // r5 O: Sofascore's "#96"
+  const rankNum = {}; Object.keys(rankBy).forEach((k) => { const d = /(\d+)(\+?)/.exec(String(rankBy[k] || '').replace(/,/g, '')); if (d) rankNum[k] = '#' + d[1] + d[2]; });   // r5 O: Sofascore's "#96"
   const season = {
     label: sa.season || null, ranks: rankNum, ranksLabel: p.seasonRanksLabel || null, fromLog: !!redo,
     gamesText: byKey.gp && isNum(byKey.gp.value) ? byKey.gp.value + ' games' : null,
