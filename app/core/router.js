@@ -33,7 +33,7 @@ import * as data from './data.js';
 
 /* Round 4: Games, Stats, Following, Watch, News. Search left the bar: it opens as a sheet over the page (screens/search.js
    openSearch) and #search stays an address of its own, a child page. */
-export const TABS = ['today', 'stats', 'following', 'watch'];   // round 5 K: News left the bar (Following and Stats hold it)
+export const TABS = ['today', 'stats', 'following', 'watch', 'foryou'];   // round 6 AB: For you (AA owns the bar order)   // round 5 K: News left the bar (Following and Stats hold it)
 export const CHILDREN = ['game', 'team', 'player', 'recruit', 'unrivaled', 'article', 'settings', 'search', 'compare', 'league', 'bracket'];
 const LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw', 'unrivaled'];
 /* round 5 K: the old News addresses and where each now lives (Following's News tab; Stats' News, Injuries, Recruits) */
@@ -65,6 +65,7 @@ export function parse(hash) {
   if ((m = h.match(/^following\/([a-z]+)$/)) && FOLLOW_TABS.includes(m[1])) return R('following', { tab: m[1] });
   if ((m = h.match(/^article\/([a-z]+)\/([A-Za-z0-9-]+)$/))) return R('article', { league: m[1], id: m[2] });
   if (h === 'watch') return R('watch');
+  if (h === 'foryou') return R('foryou');
   if (h === 'following') return R('following');
   if (h === 'search') return R('search');
   if ((m = h.match(/^game\/([a-z]+)\/([A-Za-z0-9]+)(?:\/p\/(\d+)|\/([a-z]+))?$/))) return R('game', { league: m[1], id: m[2], player: m[3], section: m[4] });
@@ -113,6 +114,7 @@ export function href(route, params) {
       return '#' + clean(['stats', p.league, p.league ? p.cat : null]);
     case 'article': return '#' + clean(['article', p.league, p.id]);
     case 'watch': return '#watch';
+    case 'foryou': return '#foryou';
     case 'following': return '#' + clean(['following', p.tab]);
     case 'search': return '#search';
     case 'game': return '#' + clean(['game', p.league, p.id, p.player ? 'p/' + p.player : p.section]);

@@ -20,6 +20,7 @@ const screens = {
   stats: () => import('./screens/stats.js'),
   following: () => import('./screens/following.js'),
   watch: () => import('./screens/watch.js'),
+  foryou: () => import('./screens/foryou.js'),   // round 6 AB
   search: () => import('./screens/search.js'),
   game: () => import('./screens/game.js'),
   team: () => import('./screens/team.js'),

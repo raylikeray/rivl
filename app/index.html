@@ -33,6 +33,7 @@
 <link rel="stylesheet" href="ui/shell.css">
 <link rel="stylesheet" href="ui/frame.css">
 <link rel="stylesheet" href="ui/r5x.css">
+<link rel="stylesheet" href="ui/foryou.css">
 <script>/* test only: with ?fx=real the saved ESPN answers (next/fixtures/real) load before anything else; nothing happens otherwise */
 (function () { try { if (!/[?&]fx=real\b/.test(location.search)) return; var base = new URL('../next/fixtures/real/', location.href).href;
   window.RVREAL_BASE = base; var x = new XMLHttpRequest(); x.open('GET', base + 'loader.js', false); x.send();
@@ -49,6 +50,7 @@
   <section data-tab="stats" aria-label="Stats" hidden></section>
   <section data-tab="following" aria-label="Following" hidden></section>
   <section data-tab="watch" aria-label="Watch" hidden></section>
+  <section data-tab="foryou" aria-label="For you" hidden></section>
   <section data-child hidden></section>
 </main>
 <nav id="tabbar" class="tabbar" aria-label="Sections">

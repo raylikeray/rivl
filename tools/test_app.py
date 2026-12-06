@@ -5136,6 +5136,100 @@ def r5_x(browser):
     errors_clear(log, '[r5 x motion]')
     ctx.close()
 
+def r6_foryou(browser):
+    """Round 6 AB: the For you tab (#foryou), Sofascore's Never Miss grid. ?fx=1 and ?fx=real, 390 light and dark: the
+    band and the pills For you / Popular / My leagues; a two-column grid of game tiles (league mark, two logos, the score
+    or tip time) with clips (two rows tall) and stories (full width) mixed in, never ads or betting words; For you puts
+    followed teams' games first; a tile opens its game; a clip opens Watch on that clip, not the top of the feed; My
+    leagues follows 'rivl:leagues:last'; 44 px targets, 4.5:1 text, no sideways overflow, no errors."""
+    t = '[r6 foryou]'
+    V = 'main > section:not([hidden]) '
+    shots = '/home/claude/audit/r6-shots/ab/'
+    os.makedirs(shots, exist_ok=True)
+    GRID = """(() => { const g = document.querySelector('main > section:not([hidden]) .fy-grid'); if (!g) return null;
+      const cells = [...g.children].map((c) => { const r = c.getBoundingClientRect(); return { k: c.classList.contains('fy-g') ? 'g' : c.classList.contains('fy-c') ? 'c' : c.classList.contains('fy-s') ? 's' : '?',
+        w: Math.round(r.width), h: Math.round(r.height), x: Math.round(r.left), mine: c.classList.contains('is-mine'), live: c.classList.contains('is-live'), lg: c.dataset.league || null, txt: c.textContent.replace(/\\s+/g, ' ').trim() }; });
+      return { gw: Math.round(g.getBoundingClientRect().width), cells }; })()"""
+    SMALL = """(() => { const out = []; document.querySelectorAll('main > section:not([hidden]) .fy a, main > section:not([hidden]) .fy button').forEach((e) => {
+      const r = e.getBoundingClientRect(); if (!r.width) return; let h = r.height; const a = getComputedStyle(e, '::after'); if (a && a.content !== 'none') { h = Math.max(h, r.height + 2 * Math.max(0, -parseFloat(a.top) || 0)); }
+      if (Math.min(r.width, h) < 43.5 && !e.closest('.topb')) out.push((e.className || e.tagName) + ' ' + Math.round(r.width) + 'x' + Math.round(h)); }); return out; })()"""
+    for fx in ['1', 'real']:
+        base = BASE if fx == '1' else BASE.replace('fx=1', 'fx=real')
+        for theme in ['light', 'dark']:
+            ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, reduced_motion='reduce', color_scheme=theme)
+            log = []
+            page = new_page(ctx, log)
+            tag = '%s fx=%s %s' % (t, fx, theme)
+            page.goto(base + '#foryou'); settle(page)
+            page.wait_for_selector(V + '.fy-grid .fy-g', timeout=15000); page.wait_for_timeout(600)
+            st = state(page)
+            check(st['visible'] == ['foryou'] and page.locator(V + '.fy-head .topb-sf').count() == 1, '%s #foryou shows the For you root with the search band (%s)' % (tag, st['visible']))
+            pills = page.locator(V + '.fy-pills .pill').all_inner_texts()
+            check(pills == ['For you', 'Popular', 'My leagues'], '%s pills For you, Popular, My leagues (%s)' % (tag, pills))
+            G = page.evaluate(GRID)
+            games = [c for c in G['cells'] if c['k'] == 'g']
+            half = (G["gw"] - 16 - 8) / 2
+            check(games and all(abs(c['w'] - half) <= 2 and c['h'] == 92 for c in games), '%s game tiles sit two to a row, 92 tall (%s)' % (tag, [(c['w'], c['h']) for c in games[:3]]))
+            check(all(c['h'] == 92 * 2 + 8 for c in G['cells'] if c['k'] == 'c') and all(c['w'] == G['gw'] - 16 for c in G['cells'] if c['k'] == 's'), '%s clips are two tiles tall, stories span the grid' % tag)
+            if fx == '1':
+                ks = ''.join(c['k'] for c in G['cells'])
+                check('c' in ks and 's' in ks, '%s clips and stories are mixed into the grid (%s)' % (tag, ks))
+                mine = [c['mine'] for c in games]
+                check(mine and mine[0] and mine == sorted(mine, reverse=True), '%s For you: followed teams\' games come first (%s)' % (tag, mine))
+            words = ' '.join(c['txt'] for c in G['cells'])
+            check(not re.search(r'\b(odds|spread|moneyline|o/u|parlay|sponsored|ad)\b', words, re.I), tag + ' no betting words, no ads')
+            check(state(page)['overflow'] <= 0, tag + ' no sideways overflow')
+            small = page.evaluate(SMALL)
+            check(not small, '%s every target is 44 px or more (%s)' % (tag, small[:4]))
+            low = page.evaluate(CONTRAST)
+            check(not low, '%s text at 4.5:1 or more (%s)' % (tag, low[:4]))
+            page.screenshot(path=shots + 'foryou-%s-390-%s.png' % (fx, theme))
+            page.screenshot(path=shots + 'foryou-%s-390-%s-full.png' % (fx, theme), full_page=True)
+            # Popular: biggest games, no followed-first rule
+            page.click(V + '.fy-pills .pill[data-view=popular]'); page.wait_for_timeout(400)
+            G2 = page.evaluate(GRID)
+            check(G2 and any(c['k'] == 'g' for c in G2['cells']), '%s Popular shows the biggest games' % tag)
+            page.screenshot(path=shots + 'popular-%s-390-%s.png' % (fx, theme))
+            # My leagues follows the league picked on Games
+            page.evaluate("localStorage.setItem('rivl:leagues:last', 'nba')")
+            page.click(V + '.fy-pills .pill[data-view=leagues]'); page.wait_for_timeout(400)
+            G3 = page.evaluate(GRID)
+            lgs = sorted(set(c['lg'] for c in (G3['cells'] if G3 else []) if c['k'] == 'g'))
+            head = page.locator(V + '.fy-lg-t').inner_text()
+            check(head == 'NBA' and (lgs == ['nba'] or (not lgs and page.locator(V + '.fy-body .empty').count())), '%s My leagues: NBA games only (%s, %s)' % (tag, head, lgs))
+            page.screenshot(path=shots + 'leagues-%s-390-%s.png' % (fx, theme))
+            page.evaluate("localStorage.removeItem('rivl:leagues:last')")
+            page.click(V + '.fy-pills .pill[data-view=leagues]')
+            page.click(V + '.fy-pills .pill[data-view=popular]'); page.click(V + '.fy-pills .pill[data-view=leagues]'); page.wait_for_timeout(300)
+            check(page.locator(V + '.fy-lg-t').inner_text() == 'All leagues', tag + ' My leagues: All when no league was picked')
+            page.click(V + '.fy-pills .pill[data-view=foryou]'); page.wait_for_timeout(300)
+            # a tile opens its game
+            g = page.locator(V + '.fy-g').first; want = g.get_attribute('href')
+            g.click(); settle(page)
+            check(page.evaluate('location.hash') == want and state(page)['page'] == 'game', '%s a tile opens its game (%s)' % (tag, want))
+            page.go_back(); settle(page); page.wait_for_timeout(300)
+            # a clip opens Watch on that clip
+            if page.locator(V + '.fy-c').count():
+                c = page.locator(V + '.fy-c').nth(min(1, page.locator(V + '.fy-c').count() - 1)); cid = c.get_attribute('data-clip')
+                c.scroll_into_view_if_needed(); c.click(); settle(page); page.wait_for_timeout(700)
+                on = page.evaluate("""(() => { const p = document.querySelector('section[data-tab="watch"] .wp'); if (!p) return null; const i = Math.round(p.scrollTop / (p.clientHeight || 1));
+                  const s = p.querySelectorAll('.wv')[i]; return { i, title: s ? s.getAttribute('aria-label') : null, hash: location.hash }; })()""")
+                want_t = page.evaluate("(id) => { const a = document.querySelector('section[data-tab=\"foryou\"] .fy-c[data-clip=\"' + id + '\"]'); return a ? a.getAttribute('aria-label').replace(/^Play clip: /, '') : null; }", cid)
+                check(on and on['hash'] == '#watch' and on['title'] == want_t, '%s a clip opens Watch on that clip (%s, %s)' % (tag, on, want_t))
+                page.screenshot(path=shots + 'clip-watch-%s-390-%s.png' % (fx, theme))
+            errors_clear([x for x in log if not (fx == 'real' and 'status of 404' in x)], tag)   # fx=real: yesterday's scoreboards are not in the capture
+            ctx.close()
+    # nothing followed: For you says how to start, still shows the big games
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+    page = new_page(ctx, [])
+    page.goto(BASE + '#today'); settle(page)
+    page.evaluate("RV.follows.all = () => ({ teams: [], players: [], clubs: [] })")
+    page.goto(BASE + '#foryou'); settle(page); page.wait_for_selector(V + '.fy-grid .fy-g', timeout=15000)
+    check(page.locator(V + '.fy-note .fy-btn').count() == 1, t + ' nothing followed: a Find teams note, then the biggest games')
+    page.screenshot(path=shots + 'foryou-none-390-light.png')
+    ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -5205,6 +5299,7 @@ def main():
         r5_shotmap(b)
         r5_hub(b)
         r5_x(b)
+        r6_foryou(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')
