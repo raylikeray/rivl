@@ -439,8 +439,9 @@ async function nextGameAns(C, e, g0, tm0) {
   if (!g) { const tv = await C.src.team(e.lk, e.id); tm = tv ? tv.header.team : teamModel(L, e.t, C.ctx); g = tv ? tv.live || tv.next : null;
     if (!g) return A('nextGame', `${tshort(tm)}: next game`, { team: tm, game: null, isHome: null, opponent: null, tv: null, line: tv ? `No next game is listed for ${tname(tm)} yet.` : unavailable('The team page'), go: goTeam(tm) }); }
   if (g.status === 'live' || g.status === 'final') return scoreAns(C, e, '', { last: true });
-  const gv = await C.src.game(g.league, g.id); const row = gv ? gv.header : g; const opp = oppOf(row, e.id), home = row.home.id === String(e.id);
-  const wc = row.winChance, mine = wc ? (home ? wc.homePct : wc.awayPct) : null; const tvs = row.tv && (row.tv.national.length ? row.tv.national : row.tv.local);
+  const gv = await C.src.game(g.league, g.id); const row = Object.assign({}, gv ? gv.header : g, { winChance: null }); const opp = oppOf(row, e.id), home = row.home.id === String(e.id);
+  /* no win chance in a search answer: it shows on the game page only (Ray, Dec 5) */
+  const mine = null; const tvs = row.tv && (row.tv.national.length ? row.tv.national : row.tv.local);
   const line = `${tname(tm)} ${home ? 'host' : 'play at'} ${tname(opp)} ${whenText(row)}${tvs && tvs.length ? ` on ${listWords(tvs)}` : ''}.${mine != null ? ` RIVL gives ${tshort(tm)} a ${mine}% chance to win.` : ''}`;
   return A('nextGame', `${tshort(tm)}: next game`, { team: tm, game: row, isHome: home, opponent: opp, tv: row.tv, line, source: mine != null ? 'RIVL forecast' : 'ESPN schedule', go: goGame(row) });
 }
@@ -631,6 +632,7 @@ async function bioAns(C, e, key) {
   return A('bio', n, { player: pl, team: tm, asked: key, value, facts, line, note: pv ? null : unavailable('The player page'), source: 'ESPN player bio', go: goPlayer(e.lk, e.id) });
 }
 async function whatIfAns(C, e, nq) {
+  return null;   // a chance with and without a player is a win chance; it shows on the game page only (Ray, Dec 5). Kept for reuse.
   const L = LEAGUES[e.lk]; if (!e.team) return null; const pl = hubPlayer(L, e.p, C.ctx);
   const tv = await C.src.team(e.lk, e.team.id); if (tv && tv.live) return scoreAns(C, { type: 't', lk: e.lk, id: String(e.team.id), t: e.team }, nq, null); const g = tv && tv.next; if (!g) return null;
   const gv = await C.src.game(g.league, g.id); const row = gv ? gv.header : g; const wc = row.winChance; if (!wc) return null;

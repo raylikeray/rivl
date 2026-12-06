@@ -318,23 +318,20 @@ test('a model is built once per answer (memo)', () => {
 });
 
 
-/* One game, one number: every place a fixture shows a game's win chance (Games rows, My teams, My players' next and live
-   game, search, team and article cards) carries the same percent as that game's page. The live path is checked the
-   same way, in both orders, by tests/model/same-chance.mjs. */
-test('win chance: the same percent for a game on every surface as on its game page', () => {
-  const G = window.RVFIX.vm.game; const seen = []; const walk = (o, at, depth) => {
-    if (!o || typeof o !== 'object' || depth > 12) return;
-    if (o.id && o.league && o.winChance && !Array.isArray(o.winChance) && o.winChance.homePct != null && G[o.league + '/' + o.id] && at.indexOf('game.') !== 0) seen.push([at, o]);
+/* Ray, Dec 5: the win chance shows on the game page only. No row or card anywhere (Games rows, My teams, My players,
+   search answers, team and player pages, standings) carries a percent; the game page's comes from RV's chanceOf. */
+test('win chance: on the game page only, never on a row or card', () => {
+  const hits = []; const walk = (o, at, depth) => {
+    if (!o || typeof o !== 'object' || depth > 14) return;
+    if (o.winChance && !Array.isArray(o.winChance) && o.winChance.homePct != null) hits.push(at);
+    if (typeof o.line === 'string' && /\d+% chance|chance to win/i.test(o.line)) hits.push(at + '.line');
     for (const k of Object.keys(o)) walk(o[k], at + '.' + k, depth + 1);
   };
   for (const fn of Object.keys(window.RVFIX.vm)) if (fn !== 'game' && fn !== 'gameReel') walk(window.RVFIX.vm[fn], fn, 0);
-  ok(seen.length >= 4, 'surfaces found: ' + seen.length);
-  for (const [at, row] of seen) {
-    const page = game(G[row.league + '/' + row.id], O).winChance;
-    ok(page && page.homePct === row.winChance.homePct && page.awayPct === row.winChance.awayPct, at + ' ' + row.winChance.homePct + ' vs page ' + (page && page.homePct));
-  }
-  const rows = today(A.today, O); const pre = rows.groups.flatMap((l) => l.games).find((g) => g.id === '401910203');
-  ok(pre && pre.winChance && pre.winChance.awayText === game(A.pre, O).winChance.awayText, 'Games row model and game page model: ' + (pre && pre.winChance && pre.winChance.awayText));
+  eq(hits.slice(0, 5).join(' | '), '', 'answers with a percent outside the game page');
+  const rows = [M.today, M.todayNba, M.quiet].flatMap((t) => t.groups.flatMap((g) => g.games));
+  ok(rows.length > 3 && rows.every((r) => r.winChance === null), 'Games rows: no win chance');
+  ok(game(A.pre, O).winChance && game(A.pre, O).winChance.awayText === '60%', 'the game page keeps it');
 });
 
 run();

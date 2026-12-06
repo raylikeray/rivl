@@ -634,10 +634,17 @@ def games_screens(browser, motion):
         ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
         log = []
         page = new_page(ctx, log)
+        reqs = []
+        page.on('request', lambda r: reqs.append(r.url))
         page.goto(BASE + '#today')
         settle(page)
         page.wait_for_selector('[data-tab=today] .mr[data-game]')
         t = '%s [%s]' % (tag, theme)
+        # Ray, Dec 5: the win chance shows on the game page only; Games asks nothing per game for it
+        per_game = [u for u in reqs if re.search(r'/predictor|/summary\?event=', u)]
+        check(not per_game, t + ' Games makes no per-game win chance request (%d: %s)' % (len(per_game), per_game[:2]))
+        pct = page.evaluate("[...document.querySelectorAll('[data-tab=today] .mr, [data-tab=today] .lp, [data-tab=today] .sty')].map(e => e.textContent).filter(x => /\\d+%/.test(x)).slice(0, 2)")
+        check(not pct, t + ' no percent on any Games row or card (%s)' % pct)
         if page.locator('[data-tab=today] button.sty').count():
             page.click('[data-tab=today] button.sty >> nth=0')
             page.wait_for_timeout(400)
@@ -708,11 +715,6 @@ def games_screens(browser, motion):
         if c:
             check(c['sides'][0]['pct'] == '60%' and c['sides'][1]['pct'] == '40%', t + ' pregame: Thunder 60, Mavericks 40 (%s)' % c['sides'])
             check(c['reasons'] == [], t + ' pregame: nothing of RIVL\'s own favours the Thunder, so no reasons rather than the Mavericks\' (%s)' % c['reasons'])
-            go(page, '#today')
-            row = page.evaluate("(() => { const r = document.querySelector('[data-tab=today] .mr[data-game=\"401910203\"]'); return r ? r.textContent : null; })()")
-            if row and '%' in row:
-                check('60%' in row, t + ' pregame: the Games row shows the game page\'s 60%% (%s)' % row)
-            go(page, '#game/nba/401910203')
         page.evaluate(INJECT)
         go(page, '#game/nba/ot1')
         st = page.evaluate("document.querySelector('[data-child] .mh-st').textContent.trim()")

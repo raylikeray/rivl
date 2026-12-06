@@ -1,7 +1,9 @@
-// One game, one win chance: the Games row (RV.today) and the game page (RV.game) must show the same percent for every
-// game, whichever is opened first, through the live path (not fixtures). ESPN is stood in by a table of answers: a
-// scoreboard of eight NBA games (some with a line on the scoreboard, some without, two live), ESPN's predictor for most
-// of them (the core API answer for rows, and a slightly different figure in each game summary, as the two can differ),
+// The win chance through the live path (not fixtures). Ray, Dec 5: it shows on the game page only. So: Games (RV.today)
+// carries no percent on any row and asks ESPN for nothing per game (no predictor request, no game summary); the game
+// page's percent for each game is the same whether Games was opened first or not, and the same when the page is opened
+// again; and its reasons agree with it (the favourite's first, at most one against, none when none favour the
+// favourite, never an outside source). ESPN is stood in by a table of answers: a scoreboard of eight NBA games (some
+// with a line on the scoreboard, some without, two live), ESPN's predictor in each game summary and at the core API,
 // and summaries whose own line differs from the scoreboard's. Each order runs in a fresh copy of the app.
 // Run from the repo root: node tests/model/same-chance.mjs
 import fs from 'node:fs';
@@ -67,29 +69,48 @@ function app() {
   ctx.window = ctx; ctx.globalThis = ctx; ctx.self = ctx;
   vm.createContext(ctx);
   const mod = { exports: {} }; vm.runInContext(`(function(module, exports){${src('config.js')}\n})`, ctx)(mod, mod.exports);
-  ctx.HW = mod.exports; let NET = null;
-  ctx.fetch = async url => { url = String(url); let hit = NET[url];
+  ctx.HW = mod.exports; let NET = null; const asked = [];
+  ctx.fetch = async url => { url = String(url); asked.push(url); let hit = NET[url];
     if (!hit && /\/nba\/ratings\.json/.test(url)) hit = NET.ratings; if (!hit && /\/nba\/params\.json/.test(url)) hit = NET.params;
     return hit ? { ok: true, status: 200, headers: { get: () => null }, json: async () => JSON.parse(JSON.stringify(hit)) } : { ok: false, status: 404, headers: { get: () => null }, json: async () => null }; };
   for (const f of ['js/core.js', 'next/vm.js']) vm.runInContext(src(f), ctx, { filename: f });
   NET = standIns(ctx.HW); ctx.RV.config.root = 'http://rv.local/'; ctx.RV.config.softMs = 1500;
+  ctx.RV.asked = asked;
   return ctx.RV;
 }
-const rowPcts = t => { const out = {}; (t.leagues || []).forEach(l => l.games.forEach(g => { if (g.winChance) out[g.id] = [g.winChance.homePct, g.winChance.awayPct]; })); return out; };
+const rowChances = t => (t.leagues || []).flatMap(l => l.games).filter(g => g.winChance != null).map(g => g.id);
 const pagePct = v => (v && v.winChance ? [v.winChance.homePct, v.winChance.awayPct] : null);
+const OUTSIDE = /\b(forecasts?|experts?|espn|bpi|predictor|projected|line|odds|spread|market)\b/i;
+function reasonsWrong(w) {
+  if (!w) return 'no chance';
+  const fav = w.homePct > w.awayPct ? 'home' : w.awayPct > w.homePct ? 'away' : null; const rs = w.reasons || [];
+  if (rs.some(r => OUTSIDE.test(r.text))) return 'outside source';
+  if (!fav) return rs.every(r => !r.favors) ? null : 'a side in an even game';
+  if (!rs.length) return null;
+  const con = rs.filter(r => r.favors && r.favors !== fav);
+  if (rs[0].favors !== fav && !(w.live && rs[0].key === 'score')) return 'first reason not for the favourite';
+  if (con.length > 1 || (con.length && rs[rs.length - 1] !== con[0])) return 'more than one against, or not last';
+  return null;
+}
 
 let fail = 0; const ok = (name, cond, got) => { if (!cond) fail++; console.log(`${cond ? 'ok  ' : 'FAIL'} ${name}${cond ? '' : '  got ' + JSON.stringify(got)}`); };
 const ids = GAMES.map(g => g[0]);
-// rows first, then each game page
-{ const RV = app(); const rows = rowPcts(await RV.today({ league: 'nba', date: ymd }));
-  ok('rows first: every game on the board has a row chance', ids.every(id => rows[id]), rows);
-  for (const id of ids) { const p = pagePct(await RV.game('nba', id)); ok(`rows first: game ${id} row ${rows[id]} equals page ${p}`, p && rows[id] && p[0] === rows[id][0] && p[1] === rows[id][1], [rows[id], p]); } }
-// each game page first, then the rows
+// Games first, then each game page
+const first = {};
+{ const RV = app(); const t = await RV.today({ league: 'nba', date: ymd });
+  ok('Games: every game is on the board', (t.leagues || []).flatMap(l => l.games).length === ids.length, (t.leagues || []).map(l => l.games.length));
+  ok('Games: no row carries a win chance', rowChances(t).length === 0, rowChances(t));
+  const perGame = RV.asked.filter(u => /\/predictor|\/summary\?event=/.test(u));
+  ok('Games: no request per game (no predictor, no summary)', perGame.length === 0, perGame.slice(0, 3));
+  for (const id of ids) { const v = await RV.game('nba', id); first[id] = pagePct(v); const again = pagePct(await RV.game('nba', id));
+    ok(`Games first: game ${id} page ${first[id]}, opened again ${again}`, first[id] && again && first[id][0] === again[0], [first[id], again]);
+    ok(`... its reasons agree with it`, !reasonsWrong(v.winChance), [reasonsWrong(v.winChance), v.winChance && v.winChance.reasons]); }
+  ok('the game page asks no predictor either (the summary carries it)', !RV.asked.some(u => /\/predictor/.test(u)), RV.asked.filter(u => /\/predictor/.test(u)).slice(0, 2)); }
+// each game page first, then Games
 { const RV = app(); const pages = {}; for (const id of ids) pages[id] = pagePct(await RV.game('nba', id));
-  const rows = rowPcts(await RV.today({ league: 'nba', date: ymd }));
-  for (const id of ids) ok(`page first: game ${id} page ${pages[id]} equals row ${rows[id]}`, pages[id] && rows[id] && pages[id][0] === rows[id][0] && pages[id][1] === rows[id][1], [pages[id], rows[id]]); }
-// ESPN's number and the line do reach the number (so the check above is not passing on a model that ignores them)
-{ const RV = app(); const rows = rowPcts(await RV.today({ league: 'nba', date: ymd }));
-  ok('the line and ESPN move the number: Thunder favoured on the road in Dallas', rows['501'] && rows['501'][1] > 55, rows['501']); }
+  const t = await RV.today({ league: 'nba', date: ymd }); ok('page first, then Games: still no row chance', rowChances(t).length === 0, rowChances(t));
+  for (const id of ids) ok(`page first: game ${id} page ${pages[id]} equals Games-first ${first[id]}`, pages[id] && first[id] && pages[id][0] === first[id][0] && pages[id][1] === first[id][1], [pages[id], first[id]]); }
+// ESPN's number and the line do reach the page's number (so the checks above are not passing on a model that ignores them)
+ok('the line and ESPN move the number: Thunder favoured on the road in Dallas', first['501'] && first['501'][1] > 55, first['501']);
 console.log(fail ? `\n${fail} FAILED` : '\nall passed');
 process.exit(fail ? 1 : 0);
