@@ -1869,10 +1869,43 @@ def r2_feeds(browser):
     ctx.close()
 
 
+NBA_FAIL_JS = r"""(() => { const o = RV.standings; window.__stFail = true; RV.standings = async (lk, x) => (lk === 'nba' && window.__stFail ? { league: 'nba', label: 'NBA', groups: [], groupList: [], polls: [], empty: true, error: { code: 'feed', message: 'The standings feed did not answer.' } } : o(lk, x)); return 1; })()"""
+
+
+def r3_data(browser):
+    """Final fix round (r3 data): standings feed errors, story circle names, Yesterday cards, shot chart footnote,
+    head to head, recruit logos, search next-game lines, long single words at 360."""
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=3, is_mobile=True, has_touch=True)
+    log = []
+    page = new_page(ctx, log)
+    t = '[r3 data]'
+    # item 1: a failed NBA standings feed says so, with Try again; never the off season in December
+    page.goto(BASE + '#today')
+    settle(page)
+    page.evaluate(NBA_FAIL_JS)
+    go(page, '#stats/nba')
+    page.click('[data-tab=stats] [role=tab]:has-text("Standings")')
+    settle(page)
+    page.wait_for_timeout(300)
+    txt = page.evaluate("document.querySelector('[data-tab=stats] .stack').innerText")
+    check('Standings did not load' in txt and 'off season' not in txt, t + ' item 1: failed NBA standings say "Standings did not load" (%s)' % txt[:120])
+    check(page.locator('[data-tab=stats] .fail-b').count() == 1, t + ' item 1: with Try again')
+    page.evaluate("window.__stFail = false")
+    page.click('[data-tab=stats] .fail-b')
+    page.wait_for_timeout(1200)
+    check(page.locator('[data-tab=stats] .st tbody tr').count() > 0, t + ' item 1: Try again loads the table')
+#R3MORE
+    errors_clear(log, t)
+    ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        if os.environ.get('RV_ONLY'):
+            globals()[os.environ['RV_ONLY']](b)
+            b.close(); srv.shutdown(); print('FAILED %d' % len(fails) if fails else 'all passed'); sys.exit(1 if fails else 0)
         for motion in ['no-preference', 'reduce']:
             deep_links(b, motion)
             flows(b, motion)
@@ -1905,6 +1938,7 @@ def main():
         tap_targets(b)
 
         r2_feeds(b)
+        r3_data(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

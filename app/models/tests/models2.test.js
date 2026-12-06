@@ -558,5 +558,17 @@ test('r3 item 2: a college team circle whose name has not loaded never says "nul
   eq(c[0].label, 'DUKE Men'); eq(c[1].label, 'UConn Women');
 });
 
+test('r3 item 1: an empty standings table says why: feed error, off season only out of season, else no table yet', () => {
+  const dec = Date.UTC(2026, 11, 6, 15); const jul = Date.UTC(2026, 6, 6, 15);
+  const fail = { league: 'nba', label: 'NBA', groups: [], empty: true, error: { code: 'feed', message: 'The standings feed did not answer.' } };
+  const m = standings(fail, Object.assign({}, O, { now: dec })); eq(m.feedError, true); eq(m.offSeason, false); eq(m.emptyText, 'Standings did not load');
+  eq(standings(fail, Object.assign({}, O, { now: jul })).emptyText, 'Standings did not load', 'a failed feed is never called the off season');
+  const none = (lk) => ({ league: lk, label: lk, groups: [], empty: true, error: null });
+  eq(standings(none('nba'), Object.assign({}, O, { now: dec })).emptyText, 'No standings yet', 'the NBA in December is in season');
+  eq(standings(none('nba'), Object.assign({}, O, { now: jul })).emptyText, 'No standings in the off season');
+  eq(standings(none('wnba'), Object.assign({}, O, { now: dec })).offSeason, true);
+  eq(standings(A.stNba, Object.assign({}, O, { now: dec })).emptyText, null);
+});
+
 run();
 
