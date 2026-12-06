@@ -72,7 +72,7 @@ export function view(route, app) {
 
   return html`<div class=${'games' + (S.live ? ' is-liveonly' : '')} @touchstart=${onTouchStart} @touchend=${swipe(app, sel)}>
     <div class="games-top">
-      ${ui.gamesBar({ title: 'Games', live: null, onCalendar: cal })}
+      ${ui.topBand({ title: 'Games' })}
       ${ui.dayRow({ live: { on: S.live, count: v.liveCount, onToggle: liveOn }, prev: dayOfPill(addDays(sel, -1)), day: dayOfPill(sel), next: dayOfPill(addDays(sel, 1)), onPick: (k) => pick(app, k), onCalendar: cal })}
     </div>
     <div class="stack">

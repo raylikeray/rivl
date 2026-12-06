@@ -121,7 +121,7 @@ export function view(route, app) {
     ${ui.watchTop({ feeds, feed: st.feed, onFeed: (k) => { st.feed = k; reset(); app.update(); }, pills, league: st.league,
       onLeague: (k) => { st.league = k; reset(); app.update(); }, muted: st.muted,
       onMute: () => { st.muted = !st.muted; if (W.vd) W.vd.muted = st.muted; app.update(); } })}
-    <a class="ib wt-find" href="#search" aria-label="Search">${ui.glyph('find')}</a>
+    ${ui.topBand({ title: 'Watch' })}
   </div>`;
 }
 

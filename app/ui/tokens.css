@@ -481,6 +481,25 @@
   }
   [data-theme="dark"] { --live5-bg: #3A1716; --live5-line: #FF5A52; --dsw-bg: #1D1D1D; --dsw-line: #333333; --dsw-arr-bg: #262626; }
 }
+/* Round 5, stream K: Sofascore's frame. The top band on every tab root (RIVL blue in light, deep navy in dark) with the
+   search field and Settings, and the floating bottom bar that shrinks to icons while the page scrolls down. */
+@layer tokens {
+  :root, [data-theme="light"] {
+    --tb-bg: var(--accent-l); --tb-ink: #FFFFFF; --tb-ink-off: rgb(255 255 255 / .86); --tb-field: #FFFFFF; --tb-field-ink: #5F6470; --tb-mag: #262626;
+    /* sizes measured from Sofascore's own screens (1080 px wide at 2.77 px per CSS px): a 48 px row, a 32 px field with a
+       20 px magnifier 14 px in, a 22 px Settings gear; the bar 60 px tall, 9 px in from the sides, 20 px icons, 11 px labels */
+    --tb-row: 48px; --tb-field-h: 32px; --tb-field-pad: 14px; --tb-mag-s: 20px; --t-tb: 1rem; --tb-tabs-h: 44px; --tb-gear: 22px; --tb-gap: 12px;
+    --bb-bg: #FFFFFF; --bb-line: rgb(0 0 0 / .06); --bb-shadow: 0 6px 22px rgb(0 0 0 / .16); --bb-cap: #E6EEFC; --bb-on: var(--accent-l); --bb-off: #5E5E5E;
+    --bb-h: 60px; --bb-in: 9px; --bb-low: 8px; --bb-r: 30px; --bb-cap-in: 2px; --bb-max: 480px; --bb-ico: 20px; --t-fb: 0.6875rem; --lh-fb: 0.8125rem; --bb-gap: 4px;
+    --bb-sx: .76; --bb-sy: .8; --bb-ico-dy: 14px; --d-fb: 200ms;
+    --bb-bg-w: #1D1D1D; --bb-line-w: rgb(255 255 255 / .12); --bb-cap-w: #2C3A5C; --bb-on-w: #FFFFFF; --bb-off-w: #B0B0B0;
+    --bar-h: 76px;
+  }
+  [data-theme="dark"] {
+    --tb-bg: #0F1B3D; --tb-ink-off: rgb(255 255 255 / .8); --tb-field: #22305A; --tb-field-ink: #C3CBE0; --tb-mag: #FFFFFF;
+    --bb-bg: #1D1D1D; --bb-line: rgb(255 255 255 / .1); --bb-shadow: 0 6px 22px rgb(0 0 0 / .6); --bb-cap: #19243F; --bb-on: var(--accent-d); --bb-off: #A3A3A3;
+  }
+}
 /* Round 5, stream J: Games copied from Sofascore (measured off Ray's recording at 1080 px, 2.77 px per CSS px):
    grey page, white 16 px cards 12 px apart, 60 px rows of two 24 px lines, a 64 px time column, 20 px team logos,
    a 36 px league logo in that column, a 16 px bold league name over a 14 px grey scope line. */

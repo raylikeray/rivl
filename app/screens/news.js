@@ -37,16 +37,16 @@ const teamOfRow = (a) => (a.subject && a.subject.team && a.subject.team.logo ? a
 const row = (a) => ({ image: a.image ? a.image.url : null, team: teamOfRow(a), headline: a.headline, source: 'ESPN', when: a.publishedText, href: a.href });
 const byLeague = (list) => (st.league === 'all' ? list : list.filter((a) => underPill(a.league, st.league)));
 
-function articleList(list, { trend = false } = {}) {
+function articleList(list, { trend = false, max = 41 } = {}) {
   if (!list.length) return ui.empty('No news here yet');
   const [first, ...rest] = list;
   /* the big card only for a story with a picture (a short wire post as the hero was an empty grey block) */
   return html`${trend ? html`<div class="nw-st">${ui.trending()}</div>` : nothing}
-    <div class="na-list">${first.image ? key(first.id, ui.heroArticle(row(first))) : key(first.id, ui.listArticle(row(first)))}${rest.slice(0, 40).map((a) => key(a.id, ui.listArticle(row(a))))}</div>`;
+    <div class="na-list">${first.image ? key(first.id, ui.heroArticle(row(first))) : key(first.id, ui.listArticle(row(first)))}${rest.slice(0, max - 1).map((a) => key(a.id, ui.listArticle(row(a))))}</div>`;
 }
 
 /* For you (round 5, stream H): followed stories, then injuries on followed teams; nothing when there is nothing */
-function forYouBlock(m, app) {
+function forYouBlock(m, app, latest = true) {
   const f = window.RV && window.RV.follows ? window.RV.follows.all() : null;
   const iq = f && ((f.teams || []).length || (f.clubs || []).length) ? query('injuries', {}) : null;
   const fy = forYou(m, iq && iq.data ? iq.data : null, { follows: f, league: st.league });
@@ -60,7 +60,7 @@ function forYouBlock(m, app) {
     ${injRows.length ? html`<h3 class="nw-fy-h">Injuries on your teams</h3>
       <section class="card" aria-label="Injuries on your teams">${injRows.map((i) => key(i.key, ui.followInjury({ player: i.player, team: i.team, detail: i.detail, status: i.statusText, severe: i.severe, ret: i.returnText, href: i.href })))}
         ${inj.length > FY_INJURIES ? html`<button type="button" class="fw-more" @click=${() => { st.allInjuries = !st.allInjuries; app.update(); }}>${st.allInjuries ? 'Show less' : 'Show all ' + inj.length}</button>` : nothing}</section>` : nothing}
-    <h2 class="nw-fy-l">Latest</h2>
+    ${latest ? html`<h2 class="nw-fy-l">Latest</h2>` : nothing}
   </section>`;
 }
 
@@ -80,7 +80,7 @@ function injuries(m) {
   return html`<div class="nw-cards">${ui.card({ title: 'Injuries', flush: true, body: html`<div class="ir-l">${rows}</div>` })}</div>`;
 }
 
-function recruiting(m) {
+function recruiting(m, max = 41) {
   const lk = st.league;
   const college = lk === 'all' || lk === 'ncaam' || lk === 'ncaaw';
   const changes = college ? m.recruiting.changes.filter((c) => lk === 'all' || (lk === 'ncaam' ? /boys/i.test(c.classText) : /girls/i.test(c.classText))) : [];
@@ -92,7 +92,7 @@ function recruiting(m) {
       school: c.school, flip: c.kind === 'flip', photo: c.photo, href: c.href });
   });
   return html`${changes.length ? html`<div class="nw-st nw-rec">${ui.secTitle('Top commitments')}</div>${ui.strip(cards, 'Top commitments')}` : nothing}
-    ${arts.length ? html`<div class="nw-gap"></div>${articleList(arts)}` : nothing}`;
+    ${arts.length ? html`<div class="nw-gap"></div>${articleList(arts, { max })}` : nothing}`;
 }
 
 export function view(route, app) {
@@ -122,3 +122,22 @@ export function view(route, app) {
 }
 
 export { newsArticle };
+
+/* ---------- round 5, stream K: News left the bottom bar ----------
+   newsSection(key, league, app): one News section drawn inside another tab. Following's News tab: 'foryou' (stories on
+   followed teams and players, then injuries on followed teams). Stats: 'latest' (league news), 'injuries', 'recruiting'.
+   league: the pill of the tab it sits in. Articles open as before (#article/...), and Back returns to that tab. */
+export function newsSection(sec, league, app) {
+  const q = query('newsFeed');
+  const m = q.data && q.data.feeds ? newsModel(q.data) : null;
+  if (!m) return q.status === 'error' ? ui.empty('News could not load') : ui.skeleton('list', 6);
+  const saved = st.league; st.league = league || 'all';
+  let body;
+  try {
+    if (sec === 'foryou') { const fy = forYouBlock(m, app, false); body = fy === nothing ? ui.empty('No news on the teams and players you follow yet') : fy; }
+    else if (sec === 'injuries') body = injuries(m);
+    else if (sec === 'recruiting') body = recruiting(m, 3);   // on Stats' Recruits: commitments and the three newest stories, then the rankings
+    else body = articleList(byLeague(m.latest));
+  } finally { st.league = saved; }
+  return html`<div class="nw nw--in" data-section=${sec}><div class="nw-body" data-key=${MODEL_KEY[sec] || sec}>${body}</div></div>`;
+}

@@ -69,7 +69,7 @@ export function view(route, app) {
   const back = () => app.back();
   if (!a) {
     const gone = (full.status !== 'loading' && full.data && full.data.failed) && feed.status !== 'loading';
-    return html`<div class="art-miss">${ui.navBar({ back: '#news' })}${gone ? ui.empty('This story could not load') : ui.skeleton('list', 4)}</div>`;
+    return html`<div class="art-miss">${ui.navBar({ back: () => app.back() })}${gone ? ui.empty('This story could not load') : ui.skeleton('list', 4)}</div>`;
   }
   const failed = full.data && full.data.failed;
   const body = a.story.available ? a.story.paragraphs : [a.description].filter(Boolean);

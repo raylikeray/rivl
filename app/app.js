@@ -5,14 +5,15 @@ import { start, closeOverlays } from './core/router.js';
 import { whenReady } from './core/data.js';
 import { markSeen } from './core/design.js';
 import { installPlayerCards } from './ui/components/quickcard.js';
+import { installBarShrink } from './core/barshrink.js';
 
 prefs.apply();
 prefs.watch();
+installBarShrink();     // round 5 K: the bottom bar shrinks to icons while the page scrolls down
 installPlayerCards();   // a tap on a player in a list opens the quick card (Game, Team, Stats, Search)
 
 const screens = {
   today: () => import('./screens/today.js'),
-  news: () => import('./screens/news.js'),
   article: () => import('./screens/article.js'),
   stats: () => import('./screens/stats.js'),
   following: () => import('./screens/following.js'),
