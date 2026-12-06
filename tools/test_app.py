@@ -136,6 +136,8 @@ def new_page(ctx, log):
             return route.fulfill(status=200, content_type='image/png', body=PNG, headers={'access-control-allow-origin': '*'})   # ESPN sends this (checked Dec 5); logos are read for minor 8
         if req.resource_type == 'media':   # clips in Watch and stories: an empty answer (the player moves on to the next source)
             return route.fulfill(status=200, content_type='video/mp4', body=b'')
+        if req.url.startswith(('https://fonts.googleapis.com/', 'https://fonts.gstatic.com/')):   # round 5 Y: Barlow; the shell has no Google Fonts, the fallback draws
+            return route.fulfill(status=200, content_type='text/css', body='')
         log.append('external request in fixture mode: ' + req.url)
         return route.abort()
     page.route(lambda url: not url.startswith('http://127.0.0.1:%d/' % PORT) and not url.startswith('data:'), external)
