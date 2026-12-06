@@ -68,7 +68,7 @@ export function settings(state, opts) {
 
   const sections = [
     { key: 'look', label: 'Appearance', choices: THEMES.map(([key, label]) => ({ key, label, selected: key === theme })) },
-    { key: 'league', label: 'Default league', body: 'The pill Games, Stats and Watch open on', choices: ['all', ...PILL_ORDER].map((key) => ({ key, label: LEAGUE_LABEL[key], selected: key === pillOf(prefs.league || 'all') })) },
+    { key: 'league', label: 'Default league', body: 'The league Games and Watch open on (the strip at the top of Games)', choices: ['all', ...PILL_ORDER].map((key) => ({ key, label: LEAGUE_LABEL[key], selected: key === pillOf(prefs.league || 'all') })) },
     { key: 'following', label: 'Following', summary: followText, groups, teams, players, clubs, empty: !n && !players.length },
   ];
   const A = state.alerts;

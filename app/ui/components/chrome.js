@@ -116,15 +116,15 @@ export function followButton({ following = false, onToggle = null, name = '', ki
     aria-label=${(following ? 'Following ' : 'Follow ') + name} @click=${onToggle}>${following ? glyph('check', { cls: 'gly fb-ck' }) : nothing}<span class="fb-t">${following ? 'Following' : 'Follow'}</span></button>`;
 }
 
-/** bottomBar(active): Games, Stats, Following, Watch (round 5 K: News moved into Following and Stats). Line icons; the selected one in the accent.
+/** bottomBar(active): Games, Following, For you, Watch (round 6 AA). Line icons; the selected one in the accent.
     Matches the shell's markup (app/index.html). */
 const BAR_ICON = {
   today: svg`<circle cx="12" cy="12" r="9"></circle><path d="M12 3v18M3 12h18M5.6 5.6c3.1 3.2 3.1 9.6 0 12.8M18.4 5.6c-3.1 3.2-3.1 9.6 0 12.8"></path>`,
-  stats: svg`<path d="M5.25 4.5h13.5v6a6.75 6.75 0 0 1-13.5 0z"></path><path d="M5.25 6.75h-1.5a1.5 1.5 0 0 0-1.5 1.5V9a3 3 0 0 0 3 3h.3M18.75 6.75h1.5a1.5 1.5 0 0 1 1.5 1.5V9a3 3 0 0 1-3 3h-.3M12 17.25v3M8.25 20.25h7.5"></path>`,   // round 5, stream Z: Leagues (a trophy)
+  foryou: svg`<path d="M11 3.5c.7 4.2 2.8 6.3 7 7-4.2.7-6.3 2.8-7 7-.7-4.2-2.8-6.3-7-7 4.2-.7 6.3-2.8 7-7z"></path><path d="M18.5 15.5c.3 1.3.9 1.9 2.2 2.2-1.3.3-1.9.9-2.2 2.2-.3-1.3-.9-1.9-2.2-2.2 1.3-.3 1.9-.9 2.2-2.2z"></path>`,   // round 6 AA: For you (a spark)
   following: svg`<path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"></path>`,
   watch: svg`<rect x="3" y="5" width="18" height="14" rx="3.5"></rect><path class="gly-solid" d="M10 9.2v5.6l4.8-2.8z"></path>`,
 };
-const TABS = [['today', 'Games'], ['stats', 'Leagues'], ['following', 'Following'], ['watch', 'Watch']];   // round 5 K: no News tab
+const TABS = [['today', 'Games'], ['following', 'Following'], ['foryou', 'For you'], ['watch', 'Watch']];   // round 6 AA (Ray): no Leagues tab
 export function bottomBar(active = 'today') {
   return html`<nav class="tabbar" aria-label="Sections">${TABS.map(([t, label]) => html`
     <a href=${'#' + t} data-tab=${t} aria-current=${t === active ? 'page' : null}><svg class="gly gly--line" viewBox="0 0 24 24" aria-hidden="true">${BAR_ICON[t]}</svg><span class="tab-label">${label}</span></a>`)}</nav>`;

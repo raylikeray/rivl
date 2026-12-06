@@ -866,3 +866,13 @@
     --wp-bg: #1B1E24; --wp-grid: #2A2E36; --rg-bg: #2E323A; --cb-tr: #2A2D33; --inj-out: #FF6B5F; --inj-doubt: #FFA040; --bx-st-bg: #2C6BED;
   }
 }
+/* Round 6, stream AA: the Games tab's GAMES / LEAGUES switch (Sofascore's home: two halves on a white track, the selected
+   one a near-black capsule), the LEAGUES side's league list and the college poll rows. */
+@layer tokens {
+  :root {
+    --gsw-h: 40px; --gsw-pad: 4px; --gsw-track: var(--card);
+    --lgl-row: 60px; --lgl-mark: 32px; --lgl-sub: 48px;
+    --pol-row: 44px; --pol-n: 24px; --pol-rec: 52px; --pol-pts: 48px; --pol-mv: 36px; --pol-up: var(--win); --pol-down: var(--loss);
+    --lc-go: 16px;
+  }
+}

@@ -199,8 +199,14 @@ export function leagueCard({ title, mark = null, games, open = true, onToggle = 
   const head0 = html`<button type="button" class=${'lc-h' + (band ? ' lc-h--band' : '')} aria-expanded=${open ? 'true' : 'false'} @click=${onToggle}>
       <span class="lc-mark">${mark}</span>${titleEl}${live ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing}${kicker ? html`<span class="lc-k">${kicker}</span>` : nothing}
       ${glyph(open ? 'chevronUp' : 'chevronDown', { cls: 'gly gly--s lc-chev' })}</button>`;
-  const head = band ? head0 : sofa ? leagueHead({ mark, title, scope, star, href }) : star ? html`<div class="lc-hw">${head0}<button type="button" class=${'lc-star' + (star.on ? ' is-on' : '')} aria-pressed=${star.on ? 'true' : 'false'}
-      aria-label=${(star.on ? 'Following ' : 'Follow ') + title} @click=${star.onToggle}>${glyph('star', { cls: 'gly' })}</button></div>` : head0;
+  /* round 6 AA (Ray): on Games the league's logo and name (with a small ">") open its LEAGUES side; the chevron alone
+     closes and opens the card */
+  const headLink = band && href ? html`<div class="lc-h lc-h--band lc-h--link" data-open=${open ? '1' : '0'}>
+      <a class="lc-hl" href=${href} aria-label=${title + ' standings, leaders and news'}><span class="lc-mark">${mark}</span><span class="lc-t">${title}</span>${glyph('chevronRight', { cls: 'gly gly--s lc-go' })}</a>
+      ${live ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing}${kicker ? html`<span class="lc-k">${kicker}</span>` : nothing}
+      ${onToggle ? html`<button type="button" class="lc-tog" aria-expanded=${open ? 'true' : 'false'} aria-label=${(open ? 'Hide ' : 'Show ') + title + ' games'} @click=${onToggle}>${glyph(open ? 'chevronUp' : 'chevronDown', { cls: 'gly gly--s lc-chev' })}</button>` : nothing}</div>` : null;
+  const head = headLink || (band ? head0 : sofa ? leagueHead({ mark, title, scope, star, href }) : star ? html`<div class="lc-hw">${head0}<button type="button" class=${'lc-star' + (star.on ? ' is-on' : '')} aria-pressed=${star.on ? 'true' : 'false'}
+      aria-label=${(star.on ? 'Following ' : 'Follow ') + title} @click=${star.onToggle}>${glyph('star', { cls: 'gly' })}</button></div>` : head0);
   /* round 4 (Games): one card per league. Its open sections (My teams, Top 25, the big conferences), then ONE "More
      games (N)" row that opens the rest in place. more: {label, open, sections, onToggle}. tone: the league key, for the
      colour on the card's left edge. */

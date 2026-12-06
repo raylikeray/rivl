@@ -14,7 +14,8 @@ import { html, key, nothing } from '../core/html.js';
 import { query } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
 import { watch as watchModel } from '../models/watch.js';
-import { leaguePills, underPill } from '../models/util.js';
+import { leaguePills, underPill, pillOf } from '../models/util.js';
+import * as prefs from '../core/prefs.js';   // round 6 AA: the league pill is the Games strip's shared choice
 import { openLayer } from '../ui/overlay.js';
 
 export const title = 'Watch';
@@ -102,6 +103,7 @@ function tap() {
 
 export function view(route, app) {
   W.app = app;
+  st.league = pillOf(prefs.get('league') || 'all');   // round 6 AA: one league choice for Games and Watch
   const q = query('watch', { feed: st.feed, limit: st.feed === 'forYou' ? 200 : 60 });   // For you orders the newest 200 (models/watch.js forYouOrder)
   const m = q.data ? watchModel(q.data, { seen: seenAll() }) : null;
   const items = m ? m.items.filter((i) => underPill(i.league, st.league)) : [];
@@ -119,7 +121,7 @@ export function view(route, app) {
         : html`<div class="wv wv--empty">${q.status === 'loading' ? html`<span class="wv-spin" role="status" aria-label="Loading clips"></span>` : html`<p class="wv-none">No clips right now</p>`}</div>`}
     </div>
     ${ui.watchTop({ feeds, feed: st.feed, onFeed: (k) => { st.feed = k; reset(); app.update(); }, pills, league: st.league,
-      onLeague: (k) => { st.league = k; reset(); app.update(); }, muted: st.muted,
+      onLeague: (k) => { st.league = k; prefs.remember('league', k); reset(); app.update(); }, muted: st.muted,
       onMute: () => { st.muted = !st.muted; if (W.vd) W.vd.muted = st.muted; app.update(); } })}
     <h1 class="vh">Watch</h1>
   </div>`;   /* round 5 X (Ray): no search band on Watch; the clips run to the top */
