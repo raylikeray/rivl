@@ -355,3 +355,6 @@
 .tb .tb-sort { font: inherit; color: inherit; min-height: var(--tap); min-width: var(--tap); margin-inline: calc(-1 * var(--s2)); padding-inline: var(--s2); }
 .tb th.is-sort .tb-sort { font-weight: var(--w-bold); color: var(--ink); }
 .tb td .rat { vertical-align: middle; }
+/* the bench row's rating box: only as wide as the box; on a narrow phone the stat line wraps rather than run under it */
+.bn .bn-r { width: auto; }
+.bn:has(.bn-r) .bn-l, .bn:has(.bn-r) .bn-ls { white-space: normal; }
