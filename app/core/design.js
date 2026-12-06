@@ -19,5 +19,10 @@ export function markSeen() {
 /** Store 'old' and open the old app, keeping the query (?fx=1 and the like) and the address hash. */
 export function useOld() {
   store('old');
-  location.replace('../' + location.search + location.hash);
+  location.replace('../' + without(location.search, 'new') + location.hash);
+}
+/** The query without ?<name>=1 (the switch's own escapes are not carried to the other app). */
+export function without(search, name) {
+  const q = String(search || '').replace(/^\?/, '').split('&').filter((x) => x && x !== name + '=1').join('&');
+  return q ? '?' + q : '';
 }

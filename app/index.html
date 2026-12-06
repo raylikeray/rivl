@@ -2,6 +2,16 @@
 <html lang="en" class="hdr-a">
 <head>
 <meta charset="utf-8">
+<script>/* The design switch, before anything loads: with 'old' stored this tab goes to the old app (../) with the same query
+   and hash, on load and when Back brings this page out of the back-forward cache, so Back after "Use the old RIVL" stays
+   in the old app. ?new=1 keeps this app and stores 'new' (the way out, as ?old=1 is for the old app). */
+(function () { var K = 'rivl:design';
+  function check() { try { var s = location.search;
+    if (/[?&]new=1(&|$)/.test(s)) { localStorage.setItem(K, 'new'); return false; }
+    if (localStorage.getItem(K) !== 'old') return false;
+    location.replace('../' + s + location.hash); document.documentElement.hidden = true; return true; } catch (e) { return false; } }
+  if (check()) window.__rivlAway = true;   /* app.js starts nothing */
+  addEventListener('pageshow', function (e) { if (e.persisted) check(); }); }());</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>RIVL</title>

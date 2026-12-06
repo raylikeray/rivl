@@ -5,10 +5,12 @@
 <script>/* v520 design switch, before anything else loads: ?old=1 opens this (old) design and keeps it; a stored 'new' opens app/
    with the same query and hash (app/core/router.js reads the old addresses). With nothing stored, the default in config.js
    decides (next script). Offline, app/ opens only once it has opened here online (its saved copy). The rest of this page is
-   turned into hidden text so the old app never starts and nothing flashes. */
+   turned into hidden text so the old app never starts and nothing flashes. Back into this page from the back-forward cache
+   checks again (pageshow), so Back after "Try the new RIVL" stays in the new app. */
 (function(){var K='rivl:design',s=location.search,v;try{if(/[?&]old=1(&|$)/.test(s)){localStorage.setItem(K,'old');return}v=localStorage.getItem(K)}catch(e){return}
 window.__rivlGo=function(){try{if(navigator.onLine===false&&!localStorage.getItem('rivl:app-seen'))return}catch(e){return}location.replace('app/'+s+location.hash);document.documentElement.hidden=true;document.write('<plaintext hidden>')};
-if(v==='new')__rivlGo();else if(v!=='old')window.__rivlAsk=1})();</script>
+if(v==='new')__rivlGo();else if(v!=='old')window.__rivlAsk=1;
+addEventListener('pageshow',function(e){if(!e.persisted)return;try{if(/[?&]old=1(&|$)/.test(location.search)||localStorage.getItem(K)!=='new')return}catch(x){return}document.documentElement.hidden=true;location.replace('app/'+location.search+location.hash)})})();</script>
 <script src="config.js?v=520"></script>
 <script>if(window.__rivlAsk&&window.RIVL_DEFAULT_DESIGN==='new')__rivlGo()</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">

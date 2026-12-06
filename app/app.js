@@ -23,6 +23,9 @@ const screens = {
   settings: () => import('./screens/settings.js'),
 };
 
-whenReady().catch((e) => console.error('[rivl] data layer failed to start:', e));
-start({ main: document.getElementById('main'), bar: document.getElementById('tabbar'), screens })
-  .then(() => { document.documentElement.dataset.ready = '1'; markSeen(); });
+/* index.html's first script set __rivlAway when 'old' is stored: the page is on its way to the old app, start nothing */
+if (!window.__rivlAway) {
+  whenReady().catch((e) => console.error('[rivl] data layer failed to start:', e));
+  start({ main: document.getElementById('main'), bar: document.getElementById('tabbar'), screens })
+    .then(() => { document.documentElement.dataset.ready = '1'; markSeen(); });
+}
