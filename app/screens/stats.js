@@ -179,7 +179,7 @@ const idsOf = (groups) => groups.flatMap((g) => (g.rows || []).map((r) => r.team
 function tableCard(m, g, { lk, legend = true, title = null, aside = null }) {
   /* Form whose every schedule failed: one plain line instead of a column of "Not available" */
   const noForm = S.view === 'form' && g.rows.length && g.rows.every((r) => r.formState === 'none');
-  return ui.card({ title: title || g.name, mark: ui.leagueMark(lk), aside: aside || (m.seasonText ? shortSeason(m.seasonText) : null), flush: true,
+  return ui.card({ title: title || g.name, mark: ui.leagueMark(lk), aside: aside || (m.final ? m.seasonText : m.seasonText ? shortSeason(m.seasonText) : null), flush: true,
     body: noForm ? ui.empty('Form not available')
       : html`${ui.standings({ rows: g.rows, view: S.view, columns: m.columns[S.view], caption: g.name })}${legend && m.legend.length && S.view !== 'form' ? ui.legend(m.legend) : nothing}` });
 }

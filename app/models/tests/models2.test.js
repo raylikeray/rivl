@@ -520,5 +520,22 @@ test('M2: the table shows exactly five for a team that has played five, fewer on
   const r2 = m2.groups.flatMap((g) => g.rows).find((r) => r.team.id === String(g0.team.id)); eq(r2.form.length, 2); eq(r2.formState, 'ready');
 });
 
+test('M8: WNBA between seasons: RV.standings answers with the last completed season\'s final table, labelled', async () => {
+  const HW = window.HW; const was = HW.standings; const asked = []; const year = new Date().getUTCFullYear();
+  const row = (id, name, pos, w, l) => ({ id, name, short: name.split(' ').pop(), abbr: name.slice(0, 3).toUpperCase(), pos, w, l, gb: pos === 1 ? '-' : String(pos), home: '10-5', road: '9-6', conf: '8-4', l10: '6-4', strk: 'W2', ppg: 82.1, opp: 79.4 });
+  HW.standings = async (L, season) => {
+    if (L.key !== 'wnba') return was(L, season); asked.push(season || null);
+    if (season === year) return { groups: [{ name: 'Eastern Conference', abbr: 'East', rows: [row('20', 'Atlanta Dream', 1, 30, 14), row('9', 'New York Liberty', 2, 27, 17)] }, { name: 'Western Conference', abbr: 'West', rows: [row('17', 'Las Vegas Aces', 1, 30, 14)] }], byId: {}, season: '' };
+    return { groups: [], byId: {}, season: '' };
+  };
+  const wasJ = HW.jSoft; HW.jSoft = async () => null;   // no network in the test: the team list answers nothing
+  await RV.useFixtures(false);
+  let a; try { a = await RV.standings('wnba'); } finally { HW.standings = was; HW.jSoft = wasJ; await RV.useFixtures(true); }
+  eq(asked.join(), ',' + year, 'this season first, then the last completed one');
+  eq(a.seasonFinal, true); eq(a.finalYear, year); eq(a.groups.length, 2); eq(a.empty, false);
+  const m = standings(a, O); eq(m.final, true); eq(m.seasonText, year + ' final standings'); eq(m.groups[0].rows[0].wText, '30');
+  const cur = standings(A.stNba, O); eq(cur.final, false); ok(/season$/.test(cur.seasonText));
+});
+
 run();
 

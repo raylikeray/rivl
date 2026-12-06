@@ -20,7 +20,7 @@
      RV.leaders(lk, {stat, season: year}) for a past season.
 
    standings(answer, opts) takes RV.standings(lk) (or RV.unrivaled() for Unrivaled) and returns FotMob's table:
-     {league, label, seasonText, views:[short, full, form], columns:{short, full, form}, groups:[{id, name, followed,
+     {league, label, seasonText ("2026-27 season", or "2026 final standings" between seasons), final, views:[short, full, form], columns:{short, full, form}, groups:[{id, name, followed,
       rows:[row]}], groupList, legend:[{zone, label}], rankings:{polls:[poll], ap, coaches}, missing}
    row: {rank, rankText, team, href, followed, wText, lText, pctText, gbText, homeText, awayText, conferenceText,
          last10Text, streakText, diffText, pfText, paText, group, zone (playoff | play-in | out | null), zoneLabel,
@@ -247,7 +247,9 @@ function standingsModel(answer, opts) {
   if (college && !ap) missing.ap = 'No AP poll in this answer (preseason or the rankings feed did not answer).';
   if (!college) missing.rankings = 'Pro leagues have no poll.';
   return {
-    league: lk, label: LEAGUE_LABEL[lk], href: href.stats(lk), seasonText: s.season ? s.season + ' season' : null, views: views(opts.view),
+    league: lk, label: LEAGUE_LABEL[lk], href: href.stats(lk), views: views(opts.view),
+    /* between seasons RV answers with the last completed season's final table: say so ("2026 final standings") */
+    final: !!s.seasonFinal, seasonText: s.seasonFinal && s.finalYear ? s.finalYear + ' final standings' : s.season ? s.season + ' season' : null,
     columns: { short: cols(college ? COLUMNS.collegeShort : COLUMNS.short), full: cols(college ? COLUMNS.collegeFull : COLUMNS.full), form: cols(COLUMNS.form) },
     rankedBy: college ? 'conference' : 'overall',
     groups, groupList: (s.groupList || []).map((g) => ({ id: g.id, name: g.name, followed: !!g.followed, selected: g.id === s.selectedGroup })),
