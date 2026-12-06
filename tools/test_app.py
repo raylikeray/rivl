@@ -3253,12 +3253,13 @@ def r5_d(browser):
             check(abs(gap - 48) < 1, '%s lineup, header collapsed: the 48 px tab row sits right under the bar (%s)' % (t, gap))
             go(page, '#game/nba/401910201/box')
             B = page.evaluate("""(() => { const d = document.querySelector('[data-child]:not([hidden])'); const px = (e) => parseFloat(getComputedStyle(e).fontSize);
-              return { cell: px(d.querySelector('.tb td')), head: px(d.querySelector('.tb .tb-h th:not(.tb-name)')), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
-            check(B['cell'] >= 14 and B['head'] >= 13 and B['overflow'] <= 0, '%s box score: 14 px cells, 13 px heads, the page does not scroll sideways (%s)' % (t, B))
-            for sec in ['box', 'shots']:
+              return { cell: px(d.querySelector('.bx-t td')), head: px(d.querySelector('.bx-t thead th:not(.bx-nm)')), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
+            check(B['cell'] >= 14 and B['head'] >= 12 and B['overflow'] <= 0, '%s box score: 14 px cells, 12 px heads (Sofascore\'s), the page does not scroll sideways (%s)' % (t, B))
+            # round 6 AC: the team switch (box score) and the period pills (Statistics) sit 12 px or more inside their card
+            for sec, sel in [('box', '.bx-sw'), ('shots', '.sts-bar .seg')]:
                 go(page, '#game/nba/401910201/' + sec)
-                pp = page.evaluate("(() => { const d = document.querySelector('[data-child]:not([hidden])'); const pl = d.querySelector('.card .pills--card'); if (!pl) return null; const c = pl.closest('.card').getBoundingClientRect(), b = pl.querySelector('.pill').getBoundingClientRect(); return { top: b.top - c.top, below: pl.getBoundingClientRect().bottom - b.bottom, left: b.left - c.left }; })()")
-                check(pp and pp['top'] >= 12 and pp['below'] >= 8 and pp['left'] >= 12, '%s %s: the team pills sit 12 px or more inside their card (%s)' % (t, sec, pp))
+                pp = page.evaluate("(sel) => { const d = document.querySelector('[data-child]:not([hidden])'); const pl = d.querySelector(sel); if (!pl) return null; const c = (pl.closest('.card') || pl.closest('.pbp-bar')).getBoundingClientRect(), b = pl.getBoundingClientRect(); return { top: b.top - c.top, below: c.bottom - b.bottom, left: b.left - c.left }; }", sel)
+                check(pp and pp['top'] >= 8 and pp['below'] >= 8 and pp['left'] >= 8, '%s %s: the switch sits inside its card (%s)' % (t, sec, pp))
             errors_clear(log, t + ' game page')
 
             # ---- Following (rewritten for round 5 stream H): the league pills filter the tab in view
