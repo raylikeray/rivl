@@ -1,7 +1,7 @@
 // News, FotMob's: Trending title, hero article, list article, the article page (full-bleed photo, headline,
 // source line, story, embedded game card and highlight, Categories follow rows, Related news) and the filter sheet.
 import { html, nothing, key } from '../../core/html.js';
-import { logo } from './util.js';
+import { logo, logoOnTeam } from './util.js';
 import { glyph } from './glyphs.js';
 import { followButton } from './chrome.js';
 import { matchRow, leagueMark } from './games.js';
@@ -44,10 +44,17 @@ export const clipEmbed = ({ image, title, duration = null, href = null, onClick 
 export const categoryRow = ({ team = null, player = null, leagueMark = null, label, following = false, onToggle = null, href = null }) => html`<div class="cat">${player ? avatar(player, team, 's') : leagueMark ? html`<span class="logo logo--row">${glyph(leagueMark)}</span>` : logo(team, 'row')}${href ? html`<a class="cat-t" href=${href}>${label}</a>` : html`<span class="cat-t">${label}</span>`}
   ${onToggle ? followButton({ following, onToggle, name: label, kind: 'cat' }) : nothing}</div>`;
 
-/** articlePage({image, headline, source, mark, when, body:[paragraph], game, clip, categories, related}) */
+/** matchupTop({away, home}): the header of a game story with no photo of its own (round 5, item 4). The two team
+    colours meet on a diagonal; each logo stands whole in the middle of its half, sized to stay sharp (ESPN's 500 px art),
+    with the team's name under it. Each side: {logo, name, color, altColor}. */
+const vsSide = (t, side) => html`<div class=${'art-vs-h art-vs-h--' + side + ' tc'} style=${teamStyle(t)}>
+  <span class="art-vs-s">${t.logo ? html`<img class="art-vs-lg" src=${logoOnTeam(t)} alt="" width="112" height="112" decoding="async" @error=${hide}>` : nothing}<span class="art-vs-n">${t.name}</span></span></div>`;
+export const matchupTop = (m) => html`<div class="art-img art-vs" role="img" aria-label=${m.away.name + ' and ' + m.home.name}>${vsSide(m.away, 'a')}${vsSide(m.home, 'b')}<span class="art-vs-seam" aria-hidden="true"></span></div>`;
+
+/** articlePage({image, matchup, headline, source, mark, when, body:[paragraph], game, clip, categories, related}) */
 export function articlePage(a) {
   return html`<article class="art">
-    <div class="art-top">${img(a.image, 'art-img')}
+    <div class="art-top">${a.matchup ? matchupTop(a.matchup) : img(a.image, 'art-img')}
       <div class="art-nav">${a.onBack ? html`<button class="ib" type="button" aria-label="Back" @click=${a.onBack}>${glyph('back')}</button>` : html`<a class="ib" href=${a.back || '#news'} aria-label="Back">${glyph('back')}</a>`}<button class="ib" type="button" aria-label="Share" @click=${a.onShare || null}>${glyph('share')}</button></div></div>
     <div class="art-b">
       <h1 class="art-hl">${a.headline}</h1>

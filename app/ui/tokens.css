@@ -332,3 +332,12 @@
     --cal-sel-ink: #06122B;
   }
 }
+/* Round 5, stream E: News (the matchup header of a game story with no photo) */
+@layer tokens {
+  :root {
+    --art-vs-logo: 112px;               /* each logo whole in its half; the art asked for is ESPN's 500 px */
+    --art-vs-cut-a: 58%; --art-vs-cut-b: 42%;   /* where the diagonal meets the top and the bottom edge */
+    --art-vs-seam: 3px; --art-vs-seam-c: rgb(255 255 255 / .55);
+    --art-vs-name: 1rem; --art-vs-name-lh: 1.25rem; --art-vs-name-w: 140px;
+  }
+}
