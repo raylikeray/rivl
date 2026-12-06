@@ -35,6 +35,7 @@ export function dragToClose(host, { sheet: sheetSel, dim: dimSel, close }) {
   const start = (e) => {
     if (g && g.closing) return;
     drop();
+    if (host.classList.contains('ov--top')) return;   // round 5 J: a sheet from the top (the calendar) closes with its X, a tap outside or Back
     if (e.touches.length !== 1) return;
     const sheet = host.querySelector(sheetSel); const el = e.target && e.target.nodeType === 1 ? e.target : null;
     if (!sheet || !el || !sheet.contains(el)) return;

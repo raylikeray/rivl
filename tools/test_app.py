@@ -1104,7 +1104,8 @@ def feeds_fixes(browser, motion):
         pill = page.evaluate("""(() => { const r = document.querySelector('[data-tab=today] .pills'), on = r.querySelector('[aria-selected=true]');
           const a = on.getBoundingClientRect(), b = r.getBoundingClientRect(); return { inView: a.left >= b.left - 1 && a.right <= b.right + 1, text: on.textContent }; })()""")
         check(pill['inView'], t + ' the selected pill is fully in view (%s)' % pill)
-        SECS = "[...document.querySelectorAll('[data-tab=today] .lc-sh')].map(b => [b.querySelector('.lc-st').textContent, b.querySelector('.lc-sn').textContent, b.getAttribute('aria-expanded')]).filter(x => x[0] !== 'My teams')"
+        # round 5 J: Sofascore's plain section labels (no count, always open); the count is the rows under the label
+        SECS = "[...document.querySelectorAll('[data-tab=today] .lc-sh')].map(b => [b.querySelector('.lc-st').textContent, b.parentElement.querySelectorAll('.sr').length + ' games', b.closest('.lc-sec') ? 'true' : 'false']).filter(x => x[0] !== 'My teams')"
         secs = page.evaluate(SECS)
         check(secs and secs[0][0] == 'Top 25' and secs[0][1] == '3 games', t + ' Top 25 first with its count (%s)' % secs[:2])
         check([x[0] for x in secs][1:] == ['ACC', 'Big Ten', 'SEC', 'Big East'], t + ' then the big conferences, in round 4 order (%s)' % [x[0] for x in secs])
@@ -1128,8 +1129,8 @@ def feeds_fixes(browser, motion):
         names = page.evaluate("[...document.querySelectorAll('[data-tab=following] .sty-name')].map(e => e.textContent)")
         go(page, '#today')
         check('Duke Men' in names, t + ' a college story circle says Men or Women (%s)' % names)
-        # calendar: a past date
-        page.click('[data-tab=today] .gb-cal')
+        # calendar: a past date (round 5 J: the day label opens it)
+        page.click('[data-tab=today] .dsw-l')
         page.wait_for_selector('.ov .cal')
         page.click('.cal-nav[aria-label="Previous month"]')
         page.wait_for_timeout(150)
@@ -3439,11 +3440,20 @@ def r5_speed(browser):
             if f.get('pop'): check(f['popular'] == 'false' and f.get('back') and f['gone'] in f['back'], '%s the team waits in Popular teams with an empty star and a tap follows it again at once (%r, %r, %r)' % (tag, f['popular'], f['gone'], f.get('pop')))
             check(f['edit'], tag + ' Done goes back to Edit and hides the arrows')
         fp.close()
-        # 5b. sheets: a drag down from the grab handle closes the sheet; a nudge does not (the Games calendar sheet)
+        # 5b. sheets: a drag down from the grab handle closes the sheet; a nudge does not. Round 5 J: the Games calendar now
+        # comes down from the top (Sofascore) and closes with its X, so the drag is checked on a Settings choice sheet
         go(page, '#today')
-        page.click('[data-tab=today] .gb-cal')
+        page.click('[data-tab=today] .dsw-l')
         page.wait_for_timeout(500)
-        if check(page.locator('.ov.is-in .ov-sheet').count() == 1, tag + ' the calendar opens as a sheet'):
+        ct = page.evaluate("(() => { const s = document.querySelector('.ov.ov--top.is-in .ov-sheet'); return s ? Math.round(s.getBoundingClientRect().top) : null; })()")
+        check(ct is not None and abs(ct) <= 1, tag + ' the calendar comes down from the top (%s)' % ct)
+        if ct is not None:
+            page.click('.cal-x'); page.wait_for_timeout(500)
+            check(page.locator('.ov').count() == 0 and state(page)['page'] == 'today', tag + ' its X closes it and stays on Games')
+        go(page, '#settings')
+        page.click('#set-league')
+        page.wait_for_timeout(500)
+        if check(page.locator('.ov.is-in .ov-sheet').count() == 1, tag + ' a choice sheet opens as a sheet'):
             r = page.evaluate("(() => { const b = document.querySelector('.ov-sheet').getBoundingClientRect(); return [Math.round(b.left + b.width / 2), Math.round(b.top + 8), Math.round(b.height)]; })()")
             mid = page.evaluate(HOLD, [r[0], r[1], r[0], r[1] + 40, True, 400])
             page.wait_for_timeout(500)
@@ -3453,7 +3463,7 @@ def r5_speed(browser):
             page.evaluate(HOLD, [r[0], r[1], r[0], r[1] + int(r[2] * 0.6), True, 30])
             page.wait_for_timeout(900)
             check(page.locator('.ov').count() == 0, tag + ' a drag down past a third closes the sheet')
-            check(page.evaluate("history.state && history.state.ov") is None and state(page)['page'] == 'today', tag + ' closing by drag pops the sheet entry and stays on the page')
+            check(page.evaluate("history.state && history.state.ov") is None and state(page)['page'] == 'settings', tag + ' closing by drag pops the sheet entry and stays on the page')
         # 6. Watch: fill from the first frame; talk clips whole; the rule reads the clip's own data
         go(page, '#watch')
         page.wait_for_selector('[data-tab=watch] .wv')
