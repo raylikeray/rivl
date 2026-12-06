@@ -1894,6 +1894,23 @@ def r3_data(browser):
     page.click('[data-tab=stats] .fail-b')
     page.wait_for_timeout(1200)
     check(page.locator('[data-tab=stats] .st tbody tr').count() > 0, t + ' item 1: Try again loads the table')
+    # item 3: Yesterday: My teams tiles show that day's game or "No game", never another night's result; nothing cut
+    for w in (360, 390):
+        page.set_viewport_size({'width': w, 'height': 800})
+        go(page, '#today')
+        page.click('[data-tab=today] .dr .tab:has-text("Yesterday")')
+        settle(page)
+        page.wait_for_timeout(300)
+        y = page.evaluate("""(() => { const tiles = [...document.querySelectorAll('[data-tab=today] .tt')].map(t => ({ line: (t.querySelector('.tt-line') || {}).textContent || '', sub: (t.querySelector('.tt-sub') || {}).textContent || '',
+            cut: [...t.querySelectorAll('.tt-line, .tt-sub')].some(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > t.getBoundingClientRect().right + 0.5) }));
+          return { tiles, text: document.querySelector('[data-tab=today] .stack').innerText }; })()""")
+        check(not any(re.match(r'^[WL] \d', x['line']) for x in y['tiles']), t + ' item 3 %d: no tile shows another day\'s W/L result on Yesterday (%s)' % (w, y['tiles']))
+        check(not any(x['cut'] for x in y['tiles']), t + ' item 3 %d: no tile text cut at the edge (%s)' % (w, [x for x in y['tiles'] if x['cut']]))
+        shows = any(re.search(r'\d+ - \d+', x['line']) for x in y['tiles'])
+        check(not (shows and re.search(r'No games on', y['text'])), t + ' item 3 %d: "No games on" never sits beside a tile with that day\'s game' % w)
+        page.click('[data-tab=today] .dr .tab:has-text("Today")')
+        settle(page)
+    page.set_viewport_size({'width': 390, 'height': 844})
 #R3MORE
     errors_clear(log, t)
     ctx.close()

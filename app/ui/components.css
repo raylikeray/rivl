@@ -477,9 +477,9 @@ button.sty { background: none; border: 0; padding: 0; color: inherit; font: inhe
 .tt-name { margin-top: var(--s2); font-size: var(--t-body); line-height: var(--lh-body); font-weight: var(--w-bold); overflow: hidden; text-overflow: ellipsis;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: normal; }
 .tt-foot { margin-top: auto; padding-top: var(--s2); display: flex; flex-direction: column; }
-.tt-line { display: inline-flex; align-items: center; gap: var(--s1); font-size: var(--t-xs); line-height: var(--lh-xs); font-weight: var(--w-semi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-line { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s1); font-size: var(--t-xs); line-height: var(--lh-xs); font-weight: var(--w-semi); overflow-wrap: anywhere; }   /* r3 item 3: wraps, never cut at the tile edge */
 .tt-line .live-dot { background: currentColor; }
-.tt-sub { font-size: var(--t-xs); line-height: var(--lh-xs); opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-sub { font-size: var(--t-xs); line-height: var(--lh-xs); opacity: .8; overflow-wrap: anywhere; }
 
 /* ---------- Games screen chrome ---------- */
 .gb-cal { position: relative; }

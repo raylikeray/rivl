@@ -175,10 +175,10 @@ function todayModel(t, opts) {
     if (other) {
       const tid = m.team && String(m.team.id); const tl = m.team && m.team.league;
       const g = dayGames.find((x) => (!tl || !x.league || x.league === tl) && ((x.home && String(x.home.id) === tid) || (x.away && String(x.away.id) === tid)));
-      const nx = m.next ? gameRow(m.next, ref) : null; const lr = last ? gameRow(last.game, ref) : null;
+      const nx = m.next ? gameRow(m.next, ref) : null;
       if (g) { game = gameRow(g, ref); last = null; }
       else if (ymd > ref && nx && ymdOfRow(nx) && ymdOfRow(nx) > ymd) { game = nx; last = null; }
-      else if (ymd < ref && lr && ymdOfRow(lr) && ymdOfRow(lr) < ymd) { game = null; }
+      /* an earlier day with no game: "No game", never a result from another night (r3 item 3: Friday's win read as Saturday's) */
       else { game = null; last = null; none = true; }
     }
     return {

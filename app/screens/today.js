@@ -121,7 +121,7 @@ export function view(route, app) {
           ui.playerCircle({ player: p.player, team: p.team, line: playerLine(p), live: p.state === 'live', href: p.gameHref || p.href, game: p.gameHref && p.game ? p.game.id : null }))), 'My players')}</section>` : nothing}
       ${!m ? ui.card({ body: ui.skeleton('match', 4) }) : nothing}
       ${m && q.status === 'error' && !groups.length ? ui.card({ body: ui.failNote({ text: 'Could not load games', busy: !!q.promise, onRetry: () => { refresh((e) => e.fn === 'today'); app.update(); } }) }) : nothing}
-      ${m && !groups.length && q.status !== 'error' ? ui.card({ body: ui.empty(`No games ${sel === ref ? 'today' : 'on ' + d.long}`) }) : nothing}
+      ${m && !groups.length && q.status !== 'error' ? ui.card({ body: ui.empty(`No ${m.myTeams.some((x) => x.game) ? 'other ' : ''}${league !== 'all' && LEAGUE_NAMES[league] ? LEAGUE_NAMES[league] + ' ' : ''}games ${sel === ref ? 'today' : 'on ' + d.long}`) }) : nothing}
       ${groups.map((g) => key(g.key, ui.leagueCard({ title: g.key === 'following' ? 'Following' : LEAGUE_NAMES[g.key] || g.label, mark: ui.leagueMark(g.key), games: g.games, live: g.liveCount > 0,
         open: anyGames ? isOpen(g.key) : true, onToggle: anyGames ? toggle(g.key) : null,   /* minor 3: with no games anywhere a card never sits collapsed behind Show all */
         body: g.failed ? ui.failNote({ text: g.note, busy: !!q.promise, onRetry: () => { refresh((e) => e.fn === 'today'); app.update(); } }) : g.note && !g.games.length ? ui.empty(g.note) : null,
