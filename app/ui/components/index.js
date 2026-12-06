@@ -16,6 +16,6 @@ export { wglyph, watchSlide, watchTop, storyView } from './watch.js';
 export { teamTile, h2h, statRows, leaderRows, lineScore, infoRows, playRow, injuryRow as matchInjuryRow, sideToggle } from './match.js';
 export { matchHeader } from './matchhead.js';
 export { lineupTab, court, bench, outList, lineupKey, ratingBadge, tapPlayer } from './lineup.js';
-export { lineIcon, followingTitle, followingSection, followRail, followTeamTile, followPlayerCard, followStory, followInjury, followEmpty, editSheet, setGroup, setRow, setToggle, setSegment, choiceSheet } from './following.js';
+export { lineIcon, followingTitle, followingSection, followStory, followInjury, setGroup, setRow, setToggle, setSegment, choiceSheet } from './following.js';
 export { dayTabs } from './chrome.js';   // round 4, stream A
-export { comingUp as followComingUp } from './following.js';
+export { starButton, favTile, addTile, favGrid, favRow, fwDays, todayPill } from './following.js';   // round 5, stream H

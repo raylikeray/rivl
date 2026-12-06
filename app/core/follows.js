@@ -151,3 +151,27 @@ export function toggleRecruit(id) {
 
 /** True when the browser refused the last write (private browsing on iOS): the UI should say so. */
 export const broken = () => !!(window.HW && window.HW.store && window.HW.store.broken());
+
+/* ---------- leagues (round 5, stream H; the same API another stream adds: dedupe at merge) ----------
+   rivl:follow:leagues  ['nba', 'unrivaled', ...]  (JSON array, in the order kept). Optimistic, the same notify path as
+   team follows (rivl:follow on document in the tap's own task). */
+const LEAGUE_KEY = 'rivl:follow:leagues';
+function readLeagues() {
+  try { const v = JSON.parse(localStorage.getItem(LEAGUE_KEY) || '[]'); return Array.isArray(v) ? v.map(String) : []; } catch (e) { return Array.isArray(mem[LEAGUE_KEY]) ? mem[LEAGUE_KEY] : []; }
+}
+export function followedLeagues() {
+  let raw; try { raw = localStorage.getItem(LEAGUE_KEY); } catch (e) { raw = undefined; }
+  const m = memo.leagues;
+  if (m && raw !== undefined && m.raw === raw) return m.value;
+  const value = readLeagues(); memo.leagues = { raw, value }; return value;
+}
+export const isLeagueFollowed = (league) => followedLeagues().includes(String(league));
+export function toggleLeague(league) {
+  const cur = readLeagues(); const lk = String(league);
+  const on = !cur.includes(lk);
+  const next = on ? [...cur, lk] : cur.filter((x) => x !== lk);
+  try { localStorage.setItem(LEAGUE_KEY, JSON.stringify(next)); } catch (e) { mem[LEAGUE_KEY] = next; }
+  changed({ kind: 'league', league: lk, on });
+  return on;
+}
+/* ---------- end leagues block ---------- */
