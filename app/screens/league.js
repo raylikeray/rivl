@@ -15,6 +15,7 @@
      Bracket    where the league has a knockout event (NBA Playoffs and NBA Cup, March Madness)
    The old Media tab is News (#league/<lk>/media still opens it). #league/unrivaled is the Unrivaled hub (#unr).
    Data: query() from core/data.js, the same answers Games, Watch and Search use; RIVL ratings from js/rating.js. */
+import { clipHref } from '../core/cliplink.js';   // round 6 AD: a video card opens that clip in Watch
 import { html, nothing, key } from '../core/html.js';
 import { query, define, refresh } from '../core/data.js';
 import * as follows from '../core/follows.js';
@@ -340,7 +341,7 @@ function newsTab(lk) {
   const clips = w ? (w.items || w.clips || []).slice(0, 6) : [];
   return html`
     ${!nm ? loading('News') : list.length ? html`<div class="lz-news">${list.slice(0, 12).map((a) => key(a.id, story(a)))}</div>` : nothing}
-    ${!w ? loading('Videos') : clips.length ? html`${ui.secTitle('Videos')}<div class="lz-vids">${clips.map((c) => key(c.id, so.mediaCard({ poster: c.poster, title: c.title, sub: c.dayText, href: '#watch' })))}</div>` : nothing}
+    ${!w ? loading('Videos') : clips.length ? html`${ui.secTitle('Videos')}<div class="lz-vids">${clips.map((c) => key(c.id, so.mediaCard({ poster: c.poster, title: c.title, sub: c.dayText, href: clipHref(c) })))}</div>` : nothing}
     ${w && nm && !clips.length && !list.length ? emptyCard('News', 'No stories or videos yet') : nothing}`;
 }
 function newsTop(lk, app) {
@@ -368,6 +369,8 @@ export function recruitsBlock(gender, app, { choose = false, state = null } = {}
       sub: [r.position, r.heightText, r.school].filter(Boolean).join(', '), href: r.href, value: ui.commitLine(r) })))}
       ${ui.footNote([m.sourceText, m.updatedText].filter(Boolean).join(', ') || null)}` })}`;
 }
+/** presetRecruitClass(lk, cls): the class the Recruits section of a college league opens on (round 6 AD: from a recruit's class card) */
+export function presetRecruitClass(lk, cls) { if (GENDER[lk] && cls) st(lk).cls[GENDER[lk]] = String(cls); }
 const recruitsTab = (lk, app) => html`${newsSection('recruiting', lk, app)}${recruitsBlock(GENDER[lk], app, { state: st(lk) })}`;
 
 /* ---------------------------------------------------------------- bracket tab: a card per event that opens its bracket */

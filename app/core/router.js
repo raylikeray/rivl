@@ -46,7 +46,7 @@ export const CHILDREN = ['game', 'team', 'player', 'recruit', 'unrivaled', 'arti
 const LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw', 'unrivaled'];
 /* round 5 K: the old News addresses and where each now lives (Following's News tab; Stats' News, Injuries, Recruits) */
 const LG = (section, league) => ['today', { view: 'leagues', league, section }];
-const NEWS_HOME = { '': ['following', { tab: 'news' }], foryou: ['foryou', {}], latest: LG('news'),
+const NEWS_HOME = { '': ['foryou', {}], foryou: ['foryou', {}], latest: LG('news'),
   injuries: LG('injuries'), recruiting: LG('recruits') };
 const STATS_VIEWS = ['leaders', 'news', 'injuries', 'recruits', 'standings'];   // the old #stats/<view> addresses
 /* round 6 AA: the LEAGUES side's sections (Ray: no Overview, no Games, the Games side has them); old names map in */
@@ -77,6 +77,7 @@ export function parse(hash) {
   if ((m = h.match(/^record(?:\/([a-z]+))?$/))) return m[1] && LEAGUES.includes(m[1]) ? moved(m[1] === 'unrivaled' ? R('unrivaled') : leaguesSide(m[1], 'standings')) : moved(leaguesSide(undefined, 'standings'));
   if ((m = h.match(/^news(?:\/([a-z]+))?$/))) { const to = NEWS_HOME[m[1] || ''] || NEWS_HOME['']; return Object.assign(R(to[0], to[1]), { moved: true }); }
   if ((m = h.match(/^stats\/([a-z]+)$/)) && STATS_VIEWS.includes(m[1])) return moved(leaguesSide(undefined, m[1]));
+  if (h === 'following/news') return Object.assign(R('foryou'), { moved: true });   // round 6: stories about follows live on For you
   if ((m = h.match(/^following\/([a-z]+)$/)) && FOLLOW_TABS.includes(m[1])) return R('following', { tab: m[1] });
   if ((m = h.match(/^article\/([a-z]+)\/([A-Za-z0-9-]+)$/))) return R('article', { league: m[1], id: m[2] });
   if (h === 'watch') return R('watch');
@@ -103,7 +104,7 @@ export function parse(hash) {
   /* the old app's other addresses (bookmarks, shared links, the design switch carrying the hash across): its team and
      player pickers are Search here, a clip address is Watch, a venue page has no screen of its own (Games) */
   if (h === 'teams' || h === 'players') return R('search');
-  if (/^watch\/./.test(h)) return R('watch');
+  if ((m = h.match(/^watch\/(.+)$/))) return R('watch', { clip: m[1] });   // round 6 AD: Watch at that clip
   return R('today');
 }
 
@@ -130,7 +131,7 @@ export function href(route, params) {
     case 'stats': return '#leagues';   // round 6 AA: the old Leagues tab
     case 'foryou': return '#foryou';
     case 'article': return '#' + clean(['article', p.league, p.id]);
-    case 'watch': return '#watch';
+    case 'watch': return '#' + clean(['watch', p.clip]);
     case 'foryou': return '#foryou';
     case 'following': return '#' + clean(['following', p.tab]);
     case 'search': return '#search';

@@ -1,13 +1,13 @@
-/* Following tab (#following), round 5 stream H: Sofascore's Favorites. The title with Search and Settings, then the tab
-   row Games, Teams, Players, Leagues (swipe between them: core/swipe.js, as every in-page tab row), then the league
+/* Following tab (#following), round 5 stream H, round 6 AD: Sofascore's Favorites. The blue band with Search and
+   Settings, then the tab row Games, Teams, Leagues, Players (swipe between them: core/swipe.js, as every in-page tab row), then the league
    pills (All, NBA, WNBA, NCAAM, NCAAW; Unrivaled under WNBA) that filter the tab in view.
      Games:   the story circles, then one list of the followed teams' games by day, this season, past above and coming
               below; it opens at today (else the next day with a game) and a floating Today pill brings it back.
      Teams:   the followed teams in a two-column grid (filled star unfollows), the Add cell (Search on Teams), then
-              Popular teams with outlined stars. Edit (on the section title) moves a team earlier or later.
-     Players: the same with photos; Popular players are the points leaders.
+              Trending teams with outlined stars (best records; AP Top 25 for college). Edit moves a team earlier or later.
+     Players: the same with round photos; Trending players are the points leaders.
      Leagues: the followed leagues, Add, then All leagues with stars (core/follows.js followedLeagues).
-   Stories and injuries about follows live on News now (For you, screens/news.js).
+   Stories and injuries about follows live on the For you tab.
    Model: models/following.js. Data: RV.today(), RV.team() per followed team (its season schedule), RV.standings() and
    RV.leaders() for the Popular lists, the story circles. Writes go through core/follows.js. */
 import { html, key, nothing } from '../core/html.js';
@@ -17,7 +17,7 @@ import * as follows from '../core/follows.js';
 import { following as followingModel, moved } from '../models/following.js';
 import { storyCircles } from '../models/watch.js';
 import { openStory } from './watch.js';
-import { newsSection } from './news.js';
+import { TABS as BAR_TABS } from '../core/router.js';
 import { holdBar } from '../core/barshrink.js';
 import { installReveal, holdReveal } from '../core/reveal.js';
 
@@ -25,7 +25,9 @@ installReveal();   // round 5 X: the header (band, tabs, pills) hides on the way
 
 export const title = 'Following';
 
-const TABS = [{ key: 'games', label: 'Games' }, { key: 'teams', label: 'Teams' }, { key: 'players', label: 'Players' }, { key: 'leagues', label: 'Leagues' }, { key: 'news', label: 'News' }];   // News: round 5 K
+/* round 6 AD: Sofascore's Favorites order (Events, Teams, Competitions, Athletes). News left: stories about follows are
+   on the For you tab (#foryou), and #following/news goes there. */
+const TABS = [{ key: 'games', label: 'Games' }, { key: 'teams', label: 'Teams' }, { key: 'leagues', label: 'Leagues' }, { key: 'players', label: 'Players' }];
 const MAX_TEAMS = 16;   // schedules asked for at most (each is one cached team answer)
 /* kept while the app is open: the tab, the pill, the grid in Edit, whether the Games list still has to open at today,
    and the Today pill (shown, and which way today lies) */
@@ -160,7 +162,12 @@ function gamesTab(app, m) {
 export function view(route, app) {
   APP = app; wire();
   /* round 5 K: #following/<tab> (and the old #news, #news/foryou) opens that tab */
-  if (route !== S.lastRoute) { S.lastRoute = route; if (TABS.some((t) => t.key === route.params.tab)) S.tab = route.params.tab; }
+  if (route !== S.lastRoute) {
+    S.lastRoute = route;
+    if (TABS.some((t) => t.key === route.params.tab)) S.tab = route.params.tab;
+    /* round 6 AD: the old News tab (#following/news, #news, #news/foryou) opens For you once that tab is on the bar */
+    if (route.params.tab === 'news' && BAR_TABS.includes('foryou')) { queueMicrotask(() => app.navigate('#foryou', { replace: true })); }
+  }
   const f = allFollows();
   const lfol = follows.followedLeagues();
   const tq = query('today', {});
@@ -189,16 +196,14 @@ export function view(route, app) {
 
   let body;
   if (S.tab === 'teams') {
-    body = gridTab(app, 'team', m.teams, { title: 'My teams', add: { chip: 'teams', aria: 'Add teams' }, popularTitle: 'Popular teams',
+    body = gridTab(app, 'team', m.teams, { title: 'My teams', add: { chip: 'teams', aria: 'Add teams' }, popularTitle: 'Trending teams',
       popular: m.teams.popular.map((it) => Object.assign({}, it, { onStar: () => follows.toggleTeam(it.league, it.id) })) });
   } else if (S.tab === 'players') {
-    body = gridTab(app, 'player', m.players, { title: 'My players', add: { chip: 'players', aria: 'Add players' }, popularTitle: 'Popular players',
+    body = gridTab(app, 'player', m.players, { title: 'My players', add: { chip: 'players', aria: 'Add players' }, popularTitle: 'Trending players',
       popular: m.players.popular.map((it) => Object.assign({}, it, { onStar: () => follows.togglePlayer(it.snap) })) });
   } else if (S.tab === 'leagues') {
-    body = gridTab(app, 'league', m.leagues, { title: 'My leagues', add: { chip: 'leagues', aria: 'Add leagues' }, popularTitle: 'All leagues',
+    body = gridTab(app, 'league', m.leagues, { title: 'My leagues', add: { chip: 'leagues', aria: 'Add leagues' }, popularTitle: 'Trending leagues',
       popular: m.leagues.all.map((it) => Object.assign({}, it, { on: it.followed, onStar: () => follows.toggleLeague(it.key) })) });
-  } else if (S.tab === 'news') {
-    body = newsSection('foryou', S.league, app);
   } else {
     body = gamesTab(app, m);
     afterPaint(m);

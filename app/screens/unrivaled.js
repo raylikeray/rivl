@@ -1,11 +1,12 @@
 /* Unrivaled (#unr, #unr/<club|game|player>/<id>). Club and player pages reuse the team and player pages; the hub is
-   FotMob's league page (Overview, Schedule, Table, Clubs, Players); a game shows its card and the rest of its night
+   a league page with the standard dark header (Overview, Games, Standings, Teams, Players; round 6 AD); a game shows its card and the rest of its night
    (Unrivaled publishes no box scores). Unrivaled addresses carry no section, so the tab lives on the history entry
    (app.setState). */
 import { html, nothing, key } from '../core/html.js';
 import { query } from '../core/data.js';
 import * as follows from '../core/follows.js';
 import * as ui from '../ui/components/index.js';
+import * as so from '../ui/components/sofa.js';
 import { unrivaledTeam } from '../models/team.js';
 import { unrivaledPlayer } from '../models/player.js';
 import { page as teamPage, sectionOf as teamSection } from './team.js';
@@ -53,7 +54,9 @@ function player(id, app) {
    Table (W-L, points for and against a game, from the results; before the first result the clubs and the start date),
    Clubs (each roster) and Players (every player with last season's averages). Only what the data holds: no ratings,
    no win chance. */
-const HUB_TABS = [{ key: 'overview', label: 'Overview' }, { key: 'schedule', label: 'Schedule' }, { key: 'table', label: 'Table' }, { key: 'clubs', label: 'Clubs' }, { key: 'players', label: 'Players' }];
+/* round 6 AD: the app's words (Games, Standings, Teams); the old section words still open their tab */
+const HUB_TABS = [{ key: 'overview', label: 'Overview' }, { key: 'games', label: 'Games' }, { key: 'standings', label: 'Standings' }, { key: 'teams', label: 'Teams' }, { key: 'players', label: 'Players' }];
+const HUB_ALIAS = { schedule: 'games', table: 'standings', clubs: 'teams' };
 const mark = () => ui.leagueMark('unrivaled');
 const gameHref = (g) => `#unr/game/${g.id}`;
 const playerHref = (p) => `#unr/player/${p.id}`;
@@ -75,12 +78,12 @@ const nightCard = (games) => ui.leagueCard({ title: nightTitle(games) || 'Unriva
 function tableCard(u) {
   const m = statsStandings(u, { view: 'full' });
   if (m.groups.length) {
-    return ui.card({ title: 'Table', mark: mark(), aside: m.seasonText, flush: true,
-      body: ui.standings({ rows: m.groups[0].rows, view: 'full', columns: m.columns.full, caption: 'Unrivaled table', teamHref: (t) => (t && t.id ? `#unr/club/${t.id}` : null) }) });
+    return ui.card({ title: 'Standings', mark: mark(), aside: m.seasonText, flush: true,
+      body: ui.standings({ rows: m.groups[0].rows, view: 'full', columns: m.columns.full, caption: 'Unrivaled standings', teamHref: (t) => (t && t.id ? `#unr/club/${t.id}` : null) }) });
   }
   const first = u.hub && u.hub.nextNight && u.hub.nextNight.day ? u.hub.nextNight.day.date || u.hub.nextNight.day.day : null;
   const clubs = (u.clubs || []).slice().sort((a, b) => String(a.team.name).localeCompare(String(b.team.name)));
-  return ui.card({ title: 'Table', mark: mark(), aside: first ? `Starts ${first}` : null, flush: true,
+  return ui.card({ title: 'Standings', mark: mark(), aside: first ? `Starts ${first}` : null, flush: true,
     body: html`${clubs.map((c) => key(c.team.id, ui.listRow({ lead: { team: c.team }, title: c.team.name, trail: c.record || '0-0', href: `#unr/club/${c.team.id}` })))}` });
 }
 
@@ -103,7 +106,7 @@ function overview(u, app) {
 
 function schedule(u) {
   const games = u.games || [];
-  if (!games.length) return ui.card({ title: 'Schedule', body: ui.empty('No games scheduled yet') });
+  if (!games.length) return ui.card({ title: 'Games', body: ui.empty('No games scheduled yet') });
   return html`${nights(games).map((n) => key(n[0].id, nightCard(n)))}`;
 }
 
@@ -143,11 +146,15 @@ function hub(app, gameId) {
         ${same.length ? ui.leagueCard({ title: 'Same night', mark: mark(), games: rowsOf(same), rowHref: gameHref }) : nothing}
       </div></div>`;
   }
-  const sel = HUB_TABS.some((t) => t.key === app.getState('section')) ? app.getState('section') : 'overview';
-  const body = sel === 'schedule' ? schedule(u) : sel === 'table' ? tableCard(u) : sel === 'clubs' ? clubsTab(u) : sel === 'players' ? playersTab(u) : overview(u, app);
-  return html`<div class="pf pf--unr">
-    <header class="mh">${ui.navBar({ back, title: html`${mark()}<span>Unrivaled</span>` })}
-      ${ui.tabRow(HUB_TABS, sel, { onPick: (k) => { app.setState({ section: k }); app.update(); }, label: 'Unrivaled sections' })}</header>
+  const want = HUB_ALIAS[app.getState('section')] || app.getState('section');
+  const sel = HUB_TABS.some((t) => t.key === want) ? want : 'overview';
+  const body = sel === 'games' ? schedule(u) : sel === 'standings' ? tableCard(u) : sel === 'teams' ? clubsTab(u) : sel === 'players' ? playersTab(u) : overview(u, app);
+  /* round 6 AD: the standard dark header of team and league pages (back, follow star, mark, name, scope, tabs) */
+  const on = follows.isLeagueFollowed('unrivaled');
+  return html`<div class="pf pf--unr lgp" data-league="unrivaled">
+    ${so.sofaHead({ kind: 'league', back, name: 'Unrivaled', following: on, onFollow: () => follows.toggleLeague('unrivaled'),
+      lead: html`<span class="lgp-mk">${ui.leagueMark('unrivaled', 'league')}</span>`, sub: so.scopeLine('USA', true),
+      tabs: HUB_TABS, selected: sel, onPick: (k) => { app.setState({ section: k }); app.update(); } })}
     <div class="stack">${body}</div></div>`;
 }
 

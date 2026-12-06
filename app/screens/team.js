@@ -1,6 +1,7 @@
 /* Team page (#team/<lk>/<id>[/<section>]), FotMob's team page: team colour band with the logo, name, record line and
    Follow, text tabs Overview, Games, Standings, Roster, Stats. Header option A, B or C comes from html.hdr-a|b|c.
    page() is shared with Unrivaled clubs (screens/unrivaled.js). */
+import { clipHref } from '../core/cliplink.js';   // round 6 AD: a video card opens that clip in Watch
 import { html, nothing, key } from '../core/html.js';
 import { teamName } from '../ui/components/util.js';
 import { query, peek } from '../core/data.js';
@@ -33,8 +34,9 @@ function sections(m, ctx) {
     { key: 'standings', label: 'Standings', available: m.league === 'unrivaled' ? !!m.standing : true },
     { key: 'roster', label: 'Roster' },
     { key: 'top', label: 'Top players', available: m.roster.length > 0 || m.leaders.length > 0 },
-    { key: 'statistics', label: 'Statistics', available: !!(m.stats.groups.length || m.stats.perGame.length || m.stats.ratings) },
-    { key: 'media', label: 'Media', available: m.news.length > 0 || (ctx && ctx.videos && ctx.videos.length > 0) },
+    { key: 'statistics', label: 'Stats',   /* round 6 AD: one word per thing (Stats, News); the keys stay, so old addresses work */
+      available: !!(m.stats.groups.length || m.stats.perGame.length || m.stats.ratings) },
+    { key: 'media', label: 'News', available: m.news.length > 0 || (ctx && ctx.videos && ctx.videos.length > 0) },
   ];
 }
 
@@ -117,6 +119,8 @@ function scopeText(m) {
   return h.conferenceText || (h.standingText ? h.standingText.replace(/^.* in (the )?/, '') : null) || h.leagueLabel || LEAGUE_SHORT[m.league];
 }
 
+/* round 6 AD (Ray): Details reads next / live / last game, Injuries, Recent form, the Standings excerpt, News and videos,
+   then Info and the record splits */
 function details(m, ctx) {
   const team = m.header.team;
   const g = m.live || m.last || m.next;
@@ -136,13 +140,13 @@ function details(m, ctx) {
   return html`<div class="stack">
     ${g ? so.bigGame({ game: g, teamId: team.id, href: g.href, head: { mark: ui.leagueMark(m.league), text: [USA.includes(m.league) ? 'USA' : null, lg].filter(Boolean).join(', ') } })
       : ui.card({ title: 'Next game', body: ui.empty(m.schedule.length ? 'No game left on the schedule' : 'No games on the schedule yet') })}
+    ${injuriesCard(m)}
     ${form.length ? so.recentForm(form) : nothing}
-    ${vids.length ? so.explore({ text: 'Explore videos, news, facts, and more about this team.', href: ctx.sectionHref('media'),
-      clips: vids.slice(0, 2).map((v) => ({ poster: v.poster, title: v.title, href: ctx.sectionHref('media') })), more: Math.max(0, vids.length - 2) }) : nothing}
-    ${so.rowsCard('Info', info)}
     ${mine.length ? boardExcerpt(m, ctx)
       : ctx.standings && Array.isArray(ctx.standings) ? (() => { const gr = groupOf(ctx.standings, team.id); return gr ? standingsCard(m, gr, { excerpt: true, ctx }) : nothing; })() : nothing}
-    ${injuriesCard(m)}
+    ${vids.length ? so.explore({ text: 'Explore videos, news, facts, and more about this team.', href: ctx.sectionHref('media'),
+      clips: vids.slice(0, 2).map((v) => ({ poster: v.poster, title: v.title, href: clipHref(v) })), more: Math.max(0, vids.length - 2) }) : nothing}
+    ${so.rowsCard('Info', info)}
     ${m.splits.length ? so.rowsCard('Record', m.splits.map((x) => ({ label: x.label, value: x.text }))) : nothing}
   </div>`;
 }
@@ -253,7 +257,7 @@ function statistics(m) {
     parts.push(ui.card({ title: 'Player stats', aside: m.roster[0] && m.roster[0].seasonLabel ? m.roster[0].seasonLabel : null, flush: true, body: ui.statTable({ caption: 'Player stats', columns, sort: 'pts',
       sections: [{ label: 'Player', rows: players.slice().sort((a, b) => (num(b.stats.pts) || 0) - (num(a.stats.pts) || 0)).map((r) => ({ name: r.player.short || r.player.name, cells: r.stats })) }] }) }));
   }
-  return html`<div class="stack">${parts.length ? parts : ui.card({ title: 'Statistics', body: ui.empty('No stats yet this season') })}</div>`;
+  return html`<div class="stack">${parts.length ? parts : ui.card({ title: 'Stats', body: ui.empty('No stats yet this season') })}</div>`;
 }
 const PCOLS = [['gp', 'GP'], ['min', 'MIN'], ['pts', 'PTS'], ['reb', 'REB'], ['ast', 'AST'], ['stl', 'STL'], ['blk', 'BLK'], ['fgPct', 'FG%'], ['tpPct', '3P%'], ['ftPct', 'FT%']];
 
@@ -262,9 +266,9 @@ function media(m, ctx) {
   const vids = ctx.videos || [];
   const have = [{ key: 'all', label: 'All' }, vids.length ? { key: 'clips', label: 'Highlights' } : null, m.news.length ? { key: 'news', label: 'News' } : null].filter(Boolean);
   const sel = have.some((x) => x.key === ctx.getState('tmMedia')) ? ctx.getState('tmMedia') : 'all';
-  const v = sel !== 'news' ? vids.map((c) => so.mediaCard({ poster: c.poster, title: c.title, sub: c.dayText, href: '#watch' })) : [];
+  const v = sel !== 'news' ? vids.map((c) => so.mediaCard({ poster: c.poster, title: c.title, sub: c.dayText, href: clipHref(c) })) : [];
   const n = sel !== 'clips' ? m.news.map((x) => so.newsCard(Object.assign({ href: `#article/${m.league}/${x.id}` }, x))) : [];
-  return html`${so.pills(have, sel, (k) => { ctx.setState({ tmMedia: k }); ctx.update(); }, 'Media')}<div class="stack">${v}${n}</div>`;
+  return html`${so.pills(have, sel, (k) => { ctx.setState({ tmMedia: k }); ctx.update(); }, 'News')}<div class="stack">${v}${n}</div>`;
 }
 
 /** page(model, ctx): ctx {section, onSection, sectionHref, back, following, onFollow, standings, board, videos, standingsLoading, getState, setState, update} */
@@ -276,7 +280,7 @@ export function page(m, ctx) {
     : sel === 'statistics' ? statistics(m) : sel === 'media' ? media(m, ctx) : details(m, ctx);
   const name = teamName(h.team);
   return html`<div class="pf pf--so">
-    ${so.sofaHead({ kind: 'team', team: h.team, back: ctx.back, name, lead: ui.bandLogo(h.team, 'band'), sub: so.scopeLine(scopeText(m), USA.includes(m.league) && m.league !== 'unrivaled'), tabs: secs, selected: sel, onPick: ctx.onSection,
+    ${so.sofaHead({ kind: 'team', team: h.team, back: ctx.back, name, lead: ui.bandLogo(h.team, 'band'), sub: so.scopeLine(scopeText(m), USA.includes(m.league) && m.league !== 'unrivaled', m.league === 'unrivaled' ? '#unr' : '#league/' + m.league, (LEAGUE_SHORT[m.league] || scopeText(m)) + ', open the league'), tabs: secs, selected: sel, onPick: ctx.onSection,
       following: ctx.following, onFollow: ctx.onFollow })}
     <div class="pf-b" data-sec=${sel}>${body}</div></div>`;
 }

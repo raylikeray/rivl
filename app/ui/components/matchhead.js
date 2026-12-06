@@ -80,6 +80,7 @@ const finished = (g) => { const ot = /\b(\d?OT)\b/i.exec(g.statusText || ''); re
 /** matchHeader({game, sections, selected, onPick, back, note, line, actions, teamHref}).
     game: an RV game header or the game model's header. note: a small line under the date ("NBA Cup - Quarterfinals");
     line: a line under the teams (a playoff series). Scoring by period lives in the Summary tab (round 5 stream L). */
+const COMP = { nba: 'NBA', wnba: 'WNBA', ncaam: 'NCAA Men', ncaaw: 'NCAA Women', unrivaled: 'Unrivaled' };
 export function matchHeader({ game: g, sections = [], selected = null, onPick = null, back = '#today', note = null, line = null, actions = null, teamHref = null, timeouts = null }) {
   const live = g.status === 'live', final = g.status === 'final';
   const hid = hides(g);
@@ -108,18 +109,21 @@ export function matchHeader({ game: g, sections = [], selected = null, onPick = 
   const A = g.away && !g.away.tbd ? g.away : null, H = g.home && !g.home.tbd ? g.home : null;
   const bg = () => blend(A, H);
   const date = dateText(g);
+  /* round 6 AD: the competition line ("NBA", "NBA, NBA Cup - Quarterfinals") links to the league, as Sofascore's does */
+  const lk = g.league || (g.home && g.home.league) || (g.away && g.away.league) || null;
+  const comp = COMP[lk] ? { text: [COMP[lk], note].filter(Boolean).join(', '), href: lk === 'unrivaled' ? '#unr' : '#league/' + lk } : null;
   /* the small copy in the bar: where the big logos and score land once the header has collapsed */
   const mini = html`<span class="mh-mini" aria-hidden="true"><span class="mh-mini-lg">${A ? bandLogo(A, 'xs') : logo(null, 'xs')}</span>
     <span class="mh-mini-m">${small ? html`<span class="mh-mini-s">${small}</span>` : nothing}${st ? html`<span class=${'mh-mini-st' + (live && !hid ? ' is-live' : '')}>${st}</span>` : nothing}</span>
     <span class="mh-mini-lg">${H ? bandLogo(H, 'xs') : logo(null, 'xs')}</span></span>`;
-  const acts = actions || [{ icon: 'bell', label: 'Notifications', onClick: () => {} }];
+  const acts = actions || [];   /* round 6 AD: no bell until alerts exist (it did nothing) */
   /* the pinned backing paints the bar and the tab row; the bar itself is see-through, so the logos and the score can
      rise into it, and the header's paint laps under both, so no gap between the pieces can show the page behind */
   return html`<span class=${'gh-back gh-p gh--' + state + (sections.length ? '' : ' gh-back--bar')} aria-hidden="true">${bg()}</span>
     <div class=${'mh-top gh-p gh--' + state}>${navBar({ back, actions: acts, trailing: gameStar(g, A, H) })}${mini}</div>
     <header class=${'mh gh-p gh--' + state}>${bg()}
     ${date ? html`<p class="mh-date mh-fade"><span>${date}</span></p>` : nothing}
-    ${note ? html`<p class="mh-note mh-fade"><span>${note}</span></p>` : nothing}
+    ${comp ? html`<p class="mh-note mh-fade"><a class="mh-comp" href=${comp.href} aria-label=${comp.text + ', open the league'}><span>${comp.text}</span></a></p>` : note ? html`<p class="mh-note mh-fade"><span>${note}</span></p>` : nothing}
     <div class="mh-row">${teamStar(g, g.away)}${side(g.away, 'away', g, teamHref, hid, timeouts)}<div class="mh-mid mh-morph">${big}${st ? stEl(st, live && !hid) : nothing}</div>${side(g.home, 'home', g, teamHref, hid, timeouts)}${teamStar(g, g.home)}</div>
     ${line ? html`<p class="mh-line mh-fade">${line}</p>` : nothing}
   </header>

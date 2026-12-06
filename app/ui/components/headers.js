@@ -19,7 +19,7 @@ import { glyph } from './glyphs.js';
 import { hides } from '../../core/spoiler.js';
 import { showScore } from './games.js';
 
-export function bandShell({ team, title, ident, side = nothing, small, cline = nothing, tabs, selected, onPick, following, onFollow, back, noFollow = false, noBell = false }) {
+export function bandShell({ team, title, ident, side = nothing, small, cline = nothing, tabs, selected, onPick, following, onFollow, back, noFollow = false, noBell = true })   /* round 6 AD: no bell until alerts exist */ {
   const bell = noBell ? [] : [{ icon: 'bell', label: 'Notifications', onClick: () => {} }];   /* round 5 U: a page whose bell does nothing yet leaves it out */
   const fb = noFollow ? nothing : followButton({ following, onToggle: onFollow, name: title, kind: 'band' });
   return html`<header class="band tc" style=${teamStyle(team)}>
@@ -92,7 +92,7 @@ export function matchHeader({ game: g, sections = [], selected = null, onPick = 
     small = t ? `${t.digits} ${t.unit}` : 'TBD';
   }
   const mini = html`<span class="mh-mini" aria-hidden="true">${logo(g.away && !g.away.tbd ? g.away : null, 'xs')}<span class="mh-mini-s">${small}</span>${logo(g.home && !g.home.tbd ? g.home : null, 'xs')}</span>`;
-  return html`<div class="mh-top">${navBar({ back, title: mini, actions: actions || [{ icon: 'share', label: 'Share', onClick: () => {} }, { icon: 'bell', label: 'Notifications', onClick: () => {} }] })}</div>
+  return html`<div class="mh-top">${navBar({ back, title: mini, actions: actions || [{ icon: 'share', label: 'Share', onClick: () => {} }] })   /* round 6 AD: no bell until alerts exist */}</div>
     <header class="mh">
     ${note ? html`<p class="mh-note"><span>${note}</span></p>` : nothing}
     <div class="mh-row">${mhSide(g.away, 'away', g, teamHref, hid)}<div class="mh-mid">${mid}</div>${mhSide(g.home, 'home', g, teamHref, hid)}</div>

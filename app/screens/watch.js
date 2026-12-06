@@ -14,9 +14,11 @@ import { html, key, nothing } from '../core/html.js';
 import { query } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
 import { watch as watchModel } from '../models/watch.js';
-import { leaguePills, underPill, pillOf } from '../models/util.js';
+import { leaguePills, underPill, pillOf, basketballDay } from '../models/util.js';
 import * as prefs from '../core/prefs.js';   // round 6 AA: the league pill is the Games strip's shared choice
 import { openLayer } from '../ui/overlay.js';
+import { linkedClip } from '../core/cliplink.js';
+import { clipItem } from '../models/watch.js';
 
 export const title = 'Watch';
 
@@ -66,7 +68,7 @@ function start(v) {
 function stop(v) { if (!v) return; v.dataset.want = '0'; try { v.pause(); } catch (e) { /* not started */ } }
 
 /* ---------- the Watch pager ---------- */
-const W = { vd: null, sb: null, items: [], app: null, t: 0 };
+const W = { vd: null, sb: null, items: [], app: null, t: 0, route: null, focus: null, placed: false };
 function pager() { return document.querySelector('section[data-tab="watch"] .wp'); }
 function onWatch() { const s = document.querySelector('section[data-tab="watch"]'); return !!(s && !s.hidden && document.visibilityState === 'visible' && !document.documentElement.classList.contains('ly-on')); }
 function sync() {
@@ -117,15 +119,27 @@ export function view(route, app) {
   st.league = pillOf(prefs.get('league') || 'all');   // round 6 AA: one league choice for Games and Watch
   const q = query('watch', { feed: st.feed, limit: st.feed === 'forYou' ? 200 : 60 });   // For you orders the newest 200 (models/watch.js forYouOrder)
   const m = q.data ? watchModel(q.data, { seen: seenAll() }) : null;
-  const items = m ? m.items.filter((i) => underPill(i.league, st.league)) : [];
+  /* round 6 AD: #watch/<clip id> (a video card elsewhere) opens Watch on that clip: found in the feed, or the clip the
+     card carried put first; it plays there. A pill or feed pick lets it go. */
+  if (route !== W.route) { W.route = route; W.focus = route.params.clip || null; W.placed = false; }
+  let items = m ? m.items.filter((i) => underPill(i.league, st.league)) : [];
+  if (W.focus && m && !items.some((i) => String(i.id) === String(W.focus))) {
+    const raw = linkedClip(W.focus); const own = raw ? clipItem(raw, basketballDay(), null) : null;
+    if (own && own.title) items = [own, ...items];
+  }
   if (CUE && m) { const at = cueAt(items); if (at >= 0) { st.active = at; requestAnimationFrame(() => { const el = pager(); if (el) el.scrollTop = at * (el.clientHeight || 1); }); } }
   if (W.items.length && items[0] && W.items[0] !== items[0] && W.items.map((i) => i.id).join() !== items.map((i) => i.id).join()) { st.active = 0; const el = pager(); if (el) el.scrollTop = 0; }
   W.items = items;
+  if (W.focus && !W.placed && m) {
+    const at = items.findIndex((i) => String(i.id) === String(W.focus));
+    W.placed = true;
+    if (at >= 0) { st.active = at; st.paused = false; requestAnimationFrame(() => { const el = pager(); if (el) { el.scrollTop = at * (el.clientHeight || 1); } sync(); }); }
+  }
   requestAnimationFrame(sync);
   /* round 4: the Following feed left Watch (personal content lives on the Following tab); clips keep their team chips */
   const feeds = (m && m.feeds.length ? m.feeds : [{ key: 'forYou', label: 'For you' }, { key: 'top', label: 'Top plays' }]).filter((f) => f.key !== 'following');
   const pills = leaguePills(st.league, 'watch').map((p) => ({ key: p.key, label: p.label }));
-  const reset = () => { st.active = 0; st.paused = false; const el = pager(); if (el) el.scrollTop = 0; };
+  const reset = () => { W.focus = null; st.active = 0; st.paused = false; const el = pager(); if (el) el.scrollTop = 0; };
   return html`<div class="wp-wrap">
     <div class="wp" @scroll=${syncSoon} @scrollend=${sync} tabindex="0" aria-label="Clips"
       @keydown=${(e) => { if (e.key === ' ') { e.preventDefault(); tap(); } }}>

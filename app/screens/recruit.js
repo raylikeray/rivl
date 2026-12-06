@@ -7,6 +7,7 @@ import { hasRecruit, toggleRecruit } from '../core/follows.js';
 import * as ui from '../ui/components/index.js';
 import { recruits as recruitsModel } from '../models/stats.js';
 import { loadingPage, errorPage } from './player.js';
+import { presetRecruitClass } from './league.js';
 
 const idOf = (p) => `${p.gender}-${p.year}-${p.slug}`;
 
@@ -63,8 +64,11 @@ const boardRow = (x, me) => ui.listRow({ rank: x.rankText, lead: { player: face(
 
 function rankings(m) {
   const me = m.me;
+  /* round 6 AD: the class card opens the Recruits section of the college league (boys: NCAAM, girls: NCAAW) on this class */
+  const lk = m.genderLabel === 'Girls' ? 'ncaaw' : 'ncaam';
+  presetRecruitClass(lk, m.cls);
   return html`
-    ${ui.card({ title: `${m.genderLabel} class of ${m.cls}`, href: `#stats`, flush: true, body: m.around.map((x) => (x.id === me.id ? html`<div class="row-me">${boardRow(x, x)}</div>` : boardRow(x, me))) })}
+    ${ui.card({ title: `${m.genderLabel} class of ${m.cls}`, href: `#league/${lk}/recruits`, flush: true, body: m.around.map((x) => (x.id === me.id ? html`<div class="row-me">${boardRow(x, x)}</div>` : boardRow(x, me))) })}
     ${m.same.length ? ui.card({ title: 'Also committed to ' + me.commitment.name, flush: true, body: m.same.map((x) => boardRow(x, me)) }) : nothing}
     ${m.rankBasis ? html`<p class="pf-note">${m.rankBasis}</p>` : nothing}`;
 }

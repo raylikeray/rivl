@@ -27,7 +27,7 @@ export const starFollow = ({ on = false, name = '', onToggle }) => html`<button 
 
 /** sofaHead({back, name, lead, sub, tabs, selected, onPick, following, onFollow, compareHref, kind})
     lead: the picture (player cut-out or initials block, team logo); sub: the line under the name. */
-export function sofaHead({ back, name, lead, sub = nothing, tabs = [], selected = null, onPick = null, following = false, onFollow = null, compareHref = null, kind = 'player', noFollow = false, team = null, noBell = false }) {
+export function sofaHead({ back, name, lead, sub = nothing, tabs = [], selected = null, onPick = null, following = false, onFollow = null, compareHref = null, kind = 'player', noFollow = false, team = null, noBell = true })   /* round 6 AD: no bell until alerts exist (it did nothing) */ {
   const b = typeof back === 'function'
     ? html`<button type="button" class="ib nav-back back" aria-label="Back" @click=${back}>${glyph('back')}</button>`
     : html`<a class="ib nav-back back" href=${back || '#today'} aria-label="Back">${glyph('back')}</a>`;
@@ -73,7 +73,10 @@ export function photoViewer(src, name = '') {
   return ly;
 }
 export const teamLine = (team) => (team ? html`<a class="sh-sub" href=${team.href || null}>${bandLogo(team, 'xs')}<span>${team.name}</span></a>` : nothing);
-export const scopeLine = (text, flag) => (text ? html`<p class="sh-sub">${flag ? usFlag() : nothing}<span>${text}</span></p>` : nothing);
+/* round 6 AD: with href (a team's league), the line is a link to the league page */
+export const scopeLine = (text, flag, href = null, label = null) => (!text ? nothing : href
+  ? html`<p class="sh-sub"><a class="sh-sub-a" href=${href} aria-label=${label || text}>${flag ? usFlag() : nothing}<span>${text}</span></a></p>`
+  : html`<p class="sh-sub">${flag ? usFlag() : nothing}<span>${text}</span></p>`);
 
 /** chips([{label, lead, value, options:[{key,label}], onPick}]): the outlined dropdown chips under the tabs. A native
     select sits over each chip, so it opens the phone's own picker and is reachable by keyboard and screen readers. */

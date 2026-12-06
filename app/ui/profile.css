@@ -185,6 +185,9 @@ a.sq:active, a.lr:active, a.ij:active { background: var(--row-hi); }
 .sh-name.is-xlong { font-size: var(--t-sh-xl); }
 .sh-sub { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s1); font-size: var(--t-sh-sub); line-height: var(--lh-lead); color: var(--sh-ink); }
 .sh-sub .logo { flex: none; }
+/* round 6 AD: a team's scope line links to its league: same look, 44 px to tap without growing the header */
+.sh-sub-a { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--tap); margin-block: calc((var(--tap) - var(--lh-lead)) / -2); color: inherit; text-decoration: none; }
+.sh-sub-a:active { opacity: var(--press); }
 .sh-flag { width: var(--fl-w-w); height: var(--fl-w-h); flex: none; border-radius: var(--s-half); }
 .fl-w { fill: var(--fl-w); } .fl-r { fill: var(--fl-r); } .fl-b { fill: var(--fl-b); }
 .sh-ph { position: relative; flex: none; display: grid; place-items: end center; width: var(--sh-ph-w); height: var(--sh-ph-h); margin-bottom: calc(-1 * var(--s3)); overflow: hidden; }

@@ -5,6 +5,7 @@
    Games; before tip (and for a game that is postponed or canceled) Details, Lineup, Standings, Games. Old section
    addresses still open: summary and preview are Details, plays Play-by-play, shots and stats Statistics, meetings and
    h2h Games. No odds and no votes. Every string comes from the game model (app/models/game.js). */
+import { clipHref } from '../core/cliplink.js';   // round 6 AD: a video card opens that clip in Watch
 import { html, key, nothing } from '../core/html.js';
 import { query, later, _entries } from '../core/data.js';
 import { formCard, h2hCard, missingCard, potgCard, download } from '../ui/components/gamecards.js';
@@ -121,7 +122,7 @@ const ctTeamsLine = (A, H) => html`<div class="ct-sc"><span class="ct-box"><span
 
 function highlightsCard(m) {
   if (!m.highlights.length) return nothing;
-  return ui.card({ title: 'Highlights', href: '#watch', body: html`<div class="hls">${m.highlights.map((c) => key(c.id, html`<a class="hl" href="#watch">
+  return ui.card({ title: 'Highlights', href: clipHref(m.highlights[0]), body: html`<div class="hls">${m.highlights.map((c) => key(c.id, html`<a class="hl" href=${clipHref(c)}>
     <span class="hl-img">${c.poster ? html`<img src=${c.poster} alt="" loading="lazy" decoding="async" @error=${(e) => { e.currentTarget.hidden = true; }}>` : nothing}${c.durationText ? html`<span class="hl-d">${c.durationText}</span>` : nothing}</span>
     <span class="hl-t">${c.title}</span></a>`))}</div>` });
 }
