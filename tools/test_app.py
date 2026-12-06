@@ -1250,6 +1250,50 @@ def overlays_back(browser):
     ctx.close()
 
 
+def back_keeps_place(browser):
+    """M10: Back lands exactly where you were: after a full list (See all) opened from Leaders, after a child page, and
+    after a game opened from a scrolled Games list."""
+    for motion in ['no-preference', 'reduce']:
+        tag = '[back place %s]' % motion
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, reduced_motion=motion)
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE + '#stats/nba')
+        settle(page)
+        page.wait_for_timeout(600)
+        page.evaluate('scrollTo(0, 1200)')
+        page.wait_for_timeout(150)
+        y0 = page.evaluate('scrollY')
+        page.evaluate("""(() => { const l = [...document.querySelectorAll('[data-tab=stats] a[href^="#stats/nba/"]')]; let best = l[0], bd = 1e9;
+          l.forEach((a) => { const d = Math.abs(a.getBoundingClientRect().top - 400); if (d < bd) { bd = d; best = a; } }); best.click(); })()""")
+        settle(page)
+        check(page.evaluate('scrollY') == 0 and '/nba/' in page.evaluate('location.hash'), tag + ' See all opens at the top of the full list')
+        page.evaluate('scrollTo(0, 300)')
+        page.go_back()
+        settle(page)
+        check(y0 > 1000 and abs(page.evaluate('scrollY') - y0) <= 2, tag + ' Back from See all lands where Leaders was (%d, now %d)' % (y0, page.evaluate('scrollY')))
+        page.evaluate('scrollTo(0, 900)')
+        page.wait_for_timeout(150)
+        y1 = page.evaluate('scrollY')
+        page.evaluate("""(() => [...document.querySelectorAll('[data-tab=stats] a[href^="#player"]')].find((a) => { const r = a.getBoundingClientRect(); return r.top > 100 && r.bottom < 800; }).click())()""")
+        settle(page)
+        page.evaluate('scrollTo(0, 400)')
+        page.go_back()
+        settle(page)
+        check(abs(page.evaluate('scrollY') - y1) <= 2, tag + ' Back from a player page lands where Leaders was (%d, now %d)' % (y1, page.evaluate('scrollY')))
+        go(page, '#today')
+        page.evaluate('scrollTo(0, 700)')
+        page.wait_for_timeout(150)
+        y2 = page.evaluate('scrollY')
+        page.evaluate("""(() => [...document.querySelectorAll('[data-tab=today] a[href^="#game"]')].find((a) => { const r = a.getBoundingClientRect(); return r.top > 100 && r.bottom < 800; }).click())()""")
+        settle(page)
+        page.go_back()
+        settle(page)
+        check(abs(page.evaluate('scrollY') - y2) <= 2, tag + ' Back from a game lands where Games was (%d, now %d)' % (y2, page.evaluate('scrollY')))
+        errors_clear(log, tag)
+        ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -1273,6 +1317,7 @@ def main():
         bar_ownership(b)
         game_page(b)
         overlays_back(b)
+        back_keeps_place(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

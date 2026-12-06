@@ -129,7 +129,9 @@ function loadScroll() {
 function saveScroll() {
   try { sessionStorage.setItem(SCROLL_KEY, JSON.stringify(Object.fromEntries([...st.scroll].slice(-60)))); } catch (e) { /* full */ }
 }
-const scrollKey = (route, n) => (route.tab ? 'tab:' + route.name : 'entry:' + n);
+/* a tab root keeps one place per tab (a tab returns to where you left it); a full list opened from it (See all,
+   #stats/<lk>/<stat>) and every child page keep theirs per history entry, so Back lands exactly where you were */
+const scrollKey = (route, n) => (route.tab && !route.params.cat ? 'tab:' + route.name : 'entry:' + n);
 
 function ensureScreen(name) {
   if (st.screens[name]) return Promise.resolve(st.screens[name]);
@@ -192,7 +194,8 @@ function apply(route, tab, dir) {
   paint(container, route);
   setBar(tab);
   if (dir === 'swap') return;
-  const y = isRoot || dir === 'pop' || dir === 'none' ? st.scroll.get(scrollKey(route, st.n)) || 0 : 0;
+  const k = scrollKey(route, st.n);
+  const y = dir === 'pop' || dir === 'none' || k.startsWith('tab:') ? st.scroll.get(k) || 0 : 0;
   window.scrollTo(0, y);
   if (!isRoot && dir !== 'none') { try { container.focus({ preventScroll: true }); } catch (e) { /* old browser */ } }
 }
@@ -214,7 +217,9 @@ async function go(route, dir, uaAnimated) {
   else if (pageKey(prev) === pageKey(route)) type = 'swap';
   else if (st.tab !== tab) type = 'tab';
   else type = dir === 'pop' ? 'pop' : 'push';
-  const moveDir = type === 'swap' ? 'swap' : type === 'none' ? 'none' : dir;
+  // a full list and the tab root it was opened from share the tab's section, but each has its own place
+  const ownPlace = type === 'swap' && prev && prevKey !== scrollKey(route, st.n);
+  const moveDir = type === 'swap' && !ownPlace ? 'swap' : type === 'none' ? 'none' : dir;
   st.route = route;
   st.tab = tab;
   st.curN = st.n;
