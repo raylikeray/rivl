@@ -39,7 +39,7 @@ function scoreOf(g, teamId) {
 }
 function formItems(m) {
   return m.schedule.filter((g) => g.isFinal && g.won != null).slice(-5)
-    .map((g) => ({ letter: g.won ? 'W' : 'L', scoreText: scoreOf(g, m.header.team.id), opponent: g.opponent, opponentText: g.opponentText, href: g.href }));
+    .map((g) => ({ id: g.id, letter: g.won ? 'W' : 'L', scoreText: scoreOf(g, m.header.team.id), opponent: g.opponent, opponentText: g.opponentText, href: g.href }));
 }
 const resultOf = (g) => (g.isFinal && g.won != null ? (g.won ? 'W' : 'L') : null);
 

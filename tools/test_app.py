@@ -1869,6 +1869,73 @@ def r2_feeds(browser):
     ctx.close()
 
 
+SCORES = r"""(() => { const sec = [...document.querySelectorAll('#main > section')].find(x => !x.hidden); if (!sec) return {err: 'no section'};
+  const clone = sec.cloneNode(true); clone.querySelectorAll('[hidden]').forEach(e => e.remove());
+  clone.querySelectorAll('td, th, span, b, p, div').forEach(e => e.append(' | '));   /* table cells are separate numbers ("9-11", "22-5") */
+  const t = clone.textContent.replace(/\s+/g, ' ');
+  const hits = [...t.matchAll(/(\d{2,3})\s?-\s?(\d{2,3})/g)].filter(m => +m[1] >= 40 && +m[2] >= 40).map(m => m[0]);
+  const wl = [...t.matchAll(/\b[WL] \d{2,3}-\d{2,3}/g)].map(m => m[0]);
+  return { hits: hits.slice(0, 6), wl: wl.slice(0, 6), shows: sec.querySelectorAll('.sc-show').length,
+    lost: sec.querySelectorAll('.mr-t.is-lost, .h2-t.is-lost').length, pills: sec.querySelectorAll('.mr-pill, .gl-p, .tf-p.fc--W, .tf-p.fc--L').length,
+    mh: sec.querySelectorAll('.mh-score').length }; })()"""
+
+
+def hide_scores(browser):
+    """Settings, Hide scores (blocker): with it on, no final's score shows on Games rows, My teams, My players, the game
+    header and Summary, the team's Overview and Games, the player's last 5 and game log, search answers and article game
+    cards; each hidden game carries "Tap to show score", which shows that one game for the session."""
+    tag = '[hide scores]'
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, reduced_motion='reduce')
+    ctx.add_init_script("""if (!sessionStorage.getItem('t:init')) { sessionStorage.setItem('t:init', '1');
+      localStorage.setItem('hw:app:prefs', JSON.stringify({ hideScores: true }));
+      localStorage.setItem('hw:favs', JSON.stringify({ nba: ['13'] }));
+      localStorage.setItem('hw:v5:players', JSON.stringify([{ lk: 'nba', id: '3945274', name: 'Luka Doncic', short: 'L. Doncic', team: 'LAL', teamId: '13' }])); }""")
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE + '#today')
+    settle(page)
+    check(page.evaluate("document.documentElement.classList.contains('hide-scores')"), tag + ' class hide-scores on <html>')
+    screens = ['#today', '#team/nba/13', '#team/nba/13/games', '#player/nba/3945274', '#player/nba/3945274/gamelog',
+               '#game/nba/401909952', '#game/nba/401909952/box', '#game/nba/401909952/meetings', '#article/nba/50446131', '#article/nba/12345']
+    for h in screens:
+        go(page, h)
+        page.wait_for_timeout(300)
+        s = page.evaluate(SCORES)
+        check(not s.get('err') and not s['hits'] and not s['wl'] and not s['lost'] and not s['pills'] and not s['mh'], tag + ' %s: no result shows: %r' % (h, s))
+        if h in ('#today', '#team/nba/13/games', '#player/nba/3945274/gamelog', '#game/nba/401909952'):
+            check(s['shows'] > 0, tag + ' %s: a hidden game offers "Tap to show score" (%d)' % (h, s['shows']))
+    # search: a team's answer and its games
+    go(page, '#search')
+    page.fill('[data-tab=search] input', 'lakers')
+    page.keyboard.press('Enter')
+    page.wait_for_timeout(1200)
+    s = page.evaluate(SCORES)
+    check(not s['hits'] and not s['wl'] and not s['lost'], tag + ' search "lakers": no result shows: %r' % s)
+    # reveal one game on the game page: its score comes back, and the Games row of that game too, and only that one
+    go(page, '#game/nba/401909952')
+    page.click('[data-child]:not([hidden]) .mh .sc-show')
+    page.wait_for_timeout(300)
+    s = page.evaluate(SCORES)
+    check(s['mh'] == 1 and s['hits'], tag + ' tap to show: the game header shows the score: %r' % s)
+    check(page.evaluate("!!document.querySelector('[data-child]:not([hidden]) .gp .stack .card') && !document.querySelector('[data-child]:not([hidden]) .sc-hid')"), tag + ' tap to show: the Summary is back')
+    go(page, '#today')
+    page.wait_for_timeout(300)
+    before = page.evaluate("document.querySelectorAll('[data-tab=today] .sc-show').length")
+    row = page.evaluate("(() => { const a = document.querySelector('[data-tab=today] a.mr .sc-show'); const r = a.closest('a.mr'); r.setAttribute('data-t', '1'); return r.dataset.game; })()")
+    h0 = page.evaluate("location.hash")
+    page.click('[data-tab=today] a.mr[data-t] .sc-show')
+    page.wait_for_timeout(300)
+    after = page.evaluate("(() => { const r = document.querySelector('[data-tab=today] a.mr[data-game=\"%s\"]'); return { n: document.querySelectorAll('[data-tab=today] .sc-show').length, text: r ? r.querySelector('.mr-mid').textContent : '', hash: location.hash }; })()" % row)
+    import re as _re
+    check(after['hash'] == h0, tag + ' tap to show does not open the game (%s)' % after['hash'])
+    check(after['n'] < before and _re.search(r'\d+ - \d+', after['text']), tag + ' tap to show reveals that one row (%d -> %d, %r)' % (before, after['n'], after['text']))
+    page.reload(); settle(page); page.wait_for_timeout(300)
+    again = page.evaluate("(() => { const r = document.querySelector('[data-tab=today] a.mr[data-game=\"%s\"]'); return r ? r.querySelector('.mr-mid').textContent : ''; })()" % row)
+    check(_re.search(r'\d+ - \d+', again), tag + ' a shown game stays shown for the session: %r' % again)
+    errors_clear(log, tag)
+    ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -1905,6 +1972,7 @@ def main():
         tap_targets(b)
 
         r2_feeds(b)
+        hide_scores(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

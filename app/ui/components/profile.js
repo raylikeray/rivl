@@ -5,6 +5,8 @@ import { html, nothing } from '../../core/html.js';
 import { logo, teamName, rowName, timeParts } from './util.js';
 import { avatar } from './avatar.js';
 import { glyph } from './glyphs.js';
+import { hides, hidden, reveal } from '../../core/spoiler.js';
+import { showScore } from './games.js';
 
 // League marks live in games.js (one helper for the whole app).
 const hide = (e) => { e.currentTarget.hidden = true; };
@@ -20,7 +22,10 @@ export function nextCard({ game: g, href = null }) {
   const live = g.isLive || g.status === 'live';
   const final = g.isFinal || g.status === 'final';
   let mid;
-  if (live || final) {
+  const hid = (live || final) && hides(g);
+  if (hid) {
+    mid = html`<span class=${'nc-st' + (live ? ' is-live' : '')}>${live ? 'Live' : 'Final'}</span>${showScore(g.id)}`;
+  } else if (live || final) {
     mid = html`<span class="nc-score">${g.away.score} - ${g.home.score}</span><span class=${'nc-st' + (live ? ' is-live' : '')}>${live ? g.clockText || g.statusText || 'Live' : g.statusText}</span>`;
   } else {
     const t = g.start && g.start.time ? timeParts(g.start.time) : null;
@@ -29,7 +34,7 @@ export function nextCard({ game: g, href = null }) {
   // a college shows its school's short name (two lines at most) with Men or Women in the grey line, as the score rows do
   const side = (t) => {
     const college = t && !t.tbd && t.gender;
-    const sub = [college ? t.gender : null, t && t.record].filter(Boolean).join(', ');
+    const sub = [college ? t.gender : null, t && !hid ? t.record : null].filter(Boolean).join(', ');
     return html`<span class="nc-t">${logo(t && !t.tbd ? t : null, 'head')}<span class="nc-n">${!t || t.tbd ? 'To be decided' : college ? t.short || rowName(t) : rowName(t)}</span>${sub ? html`<span class="nc-r">${sub}</span>` : nothing}</span>`;
   };
   const body = html`${side(g.away)}<span class="nc-mid">${mid}</span>${side(g.home)}`;
@@ -37,13 +42,17 @@ export function nextCard({ game: g, href = null }) {
     ${g.tvText || g.venueText || g.note ? html`<p class="nc-meta">${[g.note, g.tvText, g.venueText].filter(Boolean).join(', ')}</p>` : nothing}`;
 }
 
-/** teamForm(items:[{letter, scoreText, opponent, href}]) oldest first: FotMob's team form, score pills over the
-    opponents' logos; the newest carries the underline. */
+/** teamForm(items:[{id, letter, scoreText, opponent, href}]) oldest first: FotMob's team form, score pills over the
+    opponents' logos; the newest carries the underline. Hide scores: a hidden game's pill is blank and grey, and one
+    "Tap to show score" under the row shows those games. */
 export function teamForm(items) {
-  return html`<div class="tf" role="list">${items.map((f, i) => html`<a class="tf-i" role="listitem" href=${f.href || null}
-    aria-label=${`${f.letter === 'W' ? 'Win' : 'Loss'} ${f.scoreText || ''} ${f.opponentText || ''}`}>
-    <span class=${'tf-p fc--' + f.letter + (i === items.length - 1 ? ' is-last' : '')}>${f.scoreText || f.letter}</span>
-    ${logo(f.opponent, 'table')}</a>`)}</div>`;
+  const hid = items.filter((f) => hidden(f.id));
+  return html`<div class="tf" role="list">${items.map((f, i) => { const h = hid.includes(f);
+    return html`<a class="tf-i" role="listitem" href=${f.href || null}
+    aria-label=${h ? `Result hidden ${f.opponentText || ''}` : `${f.letter === 'W' ? 'Win' : 'Loss'} ${f.scoreText || ''} ${f.opponentText || ''}`}>
+    <span class=${'tf-p ' + (h ? 'fc--hid' : 'fc--' + f.letter) + (i === items.length - 1 ? ' is-last' : '')}>${h ? '' : f.scoreText || f.letter}</span>
+    ${logo(f.opponent, 'table')}</a>`; })}</div>
+    ${hid.length ? html`<p class="tf-show"><button type="button" class="sc-show" @click=${() => { for (const f of hid) reveal(f.id); }}>Tap to show score</button></p>` : nothing}`;
 }
 
 /* A row that leads somewhere is tappable across the whole row (audit r2 M9); a tap on the link itself is left to it. */
@@ -55,11 +64,12 @@ const rowCls = (href) => 'tb-r' + (href ? ' is-link' : '');
 export function logTable({ caption, columns, rows, keys = null }) {
   const idx = (keys ? keys.map((k) => columns.findIndex((c) => c.key === k)) : columns.map((c, i) => i)).filter((i) => i >= 0);
   const res = rows.some((r) => r.resultText);
+  const hid = (r) => r.resultText && hidden(r.gameId);
   return html`<div class="tbl tb gl"><div class="tbl-s" tabindex="0" role="region" aria-label=${caption}><table><caption class="vh">${caption}</caption>
     <thead><tr class="tb-h"><th scope="col" class="tb-name">Game</th>${res ? html`<th scope="col" class="gl-res">Result</th>` : nothing}${idx.map((i) => html`<th scope="col">${columns[i].label}</th>`)}</tr></thead>
     <tbody>${rows.map((r) => html`<tr class=${rowCls(r.href)} @click=${rowTap(r.href)}>
       <th scope="row" class="tb-name"><a class="gl-g" href=${r.href || null}>${logo(r.opponent, 'table')}<span class="gl-t"><span class="gl-o">${r.opponentText || ''}</span><span class="gl-d">${r.dayText || ''}</span></span></a></th>
-      ${res ? html`<td class="gl-res">${r.resultText ? html`<span class=${'gl-p ' + (r.won ? 'fc--W' : 'fc--L')}>${r.resultText}</span>` : '-'}</td>` : nothing}
+      ${res ? html`<td class="gl-res">${hid(r) ? showScore(r.gameId, { short: true }) : r.resultText ? html`<span class=${'gl-p ' + (r.won ? 'fc--W' : 'fc--L')}>${r.resultText}</span>` : '-'}</td>` : nothing}
       ${idx.map((i) => html`<td>${r.cells[i] == null ? '-' : r.cells[i]}</td>`)}</tr>`)}</tbody></table></div></div>`;
 }
 

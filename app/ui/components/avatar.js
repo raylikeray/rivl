@@ -32,10 +32,10 @@ export function avatar(player, team, size = 'm', { ring = false } = {}) {
 }
 
 /** playerCircle: one face in a sideways row (My players): circle, name, one line (live in red). */
-export function playerCircle({ player, team, line = null, live = false, href = null, game = null }) {
+export function playerCircle({ player, team, line = null, live = false, href = null, game = null, extra = null }) {
   const body = html`${avatar(player, team, 'xl')}
     <span class="pc-name">${typeof player.name === 'string' ? player.last || player.short || player.name : player.name.last || player.name.short || player.name.full}</span>
-    ${line ? html`<span class=${'pc-line' + (live ? ' is-live' : '')}>${line}</span>` : nothing}`;
+    ${line ? html`<span class=${'pc-line' + (live ? ' is-live' : '')}>${line}</span>` : nothing}${extra || nothing}`;
   const full = typeof player.name === 'string' ? player.name : player.name.full;
   return href ? html`<a class="pc" href=${href} data-game=${game} aria-label=${full + (line ? ', ' + line : '')}>${body}</a>` : html`<div class="pc">${body}</div>`;
 }

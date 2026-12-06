@@ -6,6 +6,12 @@ import { html, nothing, key } from '../../core/html.js';
 import { gameColors, sideStyle } from '../../ui/color.js';
 import { logo, timeParts, teamName, rowName } from './util.js';
 import { glyph } from './glyphs.js';
+import { hides, reveal } from '../../core/spoiler.js';
+
+/** showScore(id, {short}): Hide scores' "Tap to show score" control: shows this one game for the session. Inside a link
+    it stops the tap there, so the link is not followed. short: "Show" in a table cell (the full words in its label). */
+export const showScore = (id, { short = false } = {}) => (id == null ? nothing : html`<button type="button" class=${'sc-show' + (short ? ' sc-show--s' : '')}
+  aria-label="Tap to show score" @click=${(e) => { e.preventDefault(); e.stopPropagation(); reveal(id); }}>${short ? 'Show' : 'Tap to show score'}</button>`);
 
 const OFF = { postponed: 'Postponed', cancelled: 'Canceled', suspended: 'Suspended', delayed: 'Delayed' };
 
@@ -15,12 +21,12 @@ export const liveMark = (text) => html`<span class="live" data-live><span class=
 /* One line per name, never wrapping: a pro team's nickname, a college's short name (ESPN's shortDisplayName, "FGCU",
    "Texas A&M-CC"); Men or Women goes in the grey line under it with the record, so the two teams of a school can never be
    mistaken and the row keeps its height. */
-function team(t, role, g, gender = true) {
+function team(t, role, g, gender = true, hid = false) {
   const tbd = !t || t.tbd;
-  const lost = g.status === 'final' && t && (t.loser || (t.winner === false && (g.home && g.home.winner || g.away && g.away.winner)));
+  const lost = !hid && g.status === 'final' && t && (t.loser || (t.winner === false && (g.home && g.home.winner || g.away && g.away.winner)));
   const college = t && !tbd && t.gender;
   const name = tbd ? 'To be decided' : college ? t.short || rowName(t) : rowName(t);
-  const sub = [college && gender ? t.gender : null, t && t.record].filter(Boolean).join(', ');
+  const sub = [college && gender ? t.gender : null, t && !hid ? t.record : null].filter(Boolean).join(', ');
   return html`<span class=${'mr-t mr-t--' + role + (lost ? ' is-lost' : '')}>
     <span class="mr-n">${t && t.rank ? html`<span class="mr-rank">${t.rank}</span>` : nothing}${name}</span>
     ${sub ? html`<span class="mr-rec">${sub}</span>` : nothing}</span>`;
@@ -42,7 +48,12 @@ const timeOf = (g) => (g.start && !g.start.timeTbd && !g.timeTbd ? timeParts(g.s
 /** The centre column, one spot in every state: the status small on top (live clock in red with the live mark, "Half",
     "Final", "Final/OT", "Postponed"), the score under it; before tip the tip time takes the score's place and the TV
     network sits small under it. */
-function middle(g, result) {
+function middle(g, result, hid = false) {
+  if (hid) {
+    const live = g.status === 'live';
+    return html`<span class=${'mr-st' + (live ? ' is-live' : '')} ?data-live=${live}>${live ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing}${live ? 'Live' : 'Final'}</span>
+      ${showScore(g.id)}`;
+  }
   if (g.status === 'live' || g.status === 'final') {
     const live = g.status === 'live';
     const st = live ? clockParts(g).join(' ').trim() : /OT/.test(g.statusText || '') ? 'Final/' + ((/(\d*OT)/.exec(g.statusText) || [])[1] || 'OT') : 'Final';
@@ -58,10 +69,11 @@ function middle(g, result) {
 /** matchRow(game, {href, result, gender}) result: 'W' | 'L' colours the score pill from one team's side (team schedule).
     gender false leaves Men or Women out of the grey line (inside a men's or women's league card, where it says nothing). */
 export function matchRow(g, { href = null, result = null, note = true, gender = true } = {}) {
-  const mid = middle(g, result && g.status === 'final' ? result : null);
-  const body = html`${team(g.away, 'away', g, gender)}${logo(g.away && !g.away.tbd ? g.away : null, 'row')}
+  const hid = hides(g);
+  const mid = middle(g, result && g.status === 'final' ? result : null, hid);
+  const body = html`${team(g.away, 'away', g, gender, hid)}${logo(g.away && !g.away.tbd ? g.away : null, 'row')}
     <span class="mr-mid">${mid}</span>
-    ${logo(g.home && !g.home.tbd ? g.home : null, 'row')}${team(g.home, 'home', g, gender)}
+    ${logo(g.home && !g.home.tbd ? g.home : null, 'row')}${team(g.home, 'home', g, gender, hid)}
     ${note && g.note ? html`<span class="mr-note">${g.note}</span>` : nothing}`;
   const label = describe(g);
   return href ? html`<a class=${'mr mr--' + g.status} href=${href} data-game=${g.id} aria-label=${label}>${body}</a>`
@@ -71,6 +83,7 @@ export function matchRow(g, { href = null, result = null, note = true, gender = 
 /** The sentence a screen reader hears for one row. Away first, as basketball says it. */
 export function describe(g) {
   const a = teamName(g.away), h = teamName(g.home);
+  if (hides(g)) return `${a} at ${h}, ${g.status === 'live' ? 'live' : 'final'}, score hidden`;
   if (g.status === 'final') return `${a} ${g.away.score}, ${h} ${g.home.score}, ${(g.statusText || 'final').toLowerCase()}`;
   if (g.status === 'live') return `${a} ${g.away.score}, ${h} ${g.home.score}, ${(g.clock && g.clock.text) || g.clockText || g.statusText || 'live'}`;
   if (OFF[g.status]) return `${a} at ${h}, ${OFF[g.status].toLowerCase()}`;

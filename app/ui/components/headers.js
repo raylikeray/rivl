@@ -16,6 +16,8 @@ import { logo, teamName, rowName, timeParts } from './util.js';
 import { navBar, tabRow, followButton } from './chrome.js';
 import { avatar } from './avatar.js';
 import { glyph } from './glyphs.js';
+import { hides } from '../../core/spoiler.js';
+import { showScore } from './games.js';
 
 export function bandShell({ team, title, ident, side = nothing, small, cline = nothing, tabs, selected, onPick, following, onFollow, back, noFollow = false }) {
   const fb = noFollow ? nothing : followButton({ following, onToggle: onFollow, name: title, kind: 'band' });
@@ -49,11 +51,11 @@ export function playerHeader({ player, team, sections = [], selected = null, onP
       decoding="async" style=${photoStyle('band-b')} @error=${(e) => { e.currentTarget.closest('.band').classList.add('is-nophoto'); }}></span>` : nothing });
 }
 
-function mhSide(t, role, g, teamHref) {
+function mhSide(t, role, g, teamHref, hid = false) {
   return html`<a class=${'mh-team mh-team--' + role} href=${t && t.id && !t.tbd ? (teamHref ? teamHref(t) : `#team/${g.league}/${t.id}`) : null}>
     ${logo(t && !t.tbd ? t : null, 'head')}
     <span class="mh-name">${t && t.tbd ? 'To be decided' : rowName(t)}</span>
-    ${t && t.record ? html`<span class="mh-rec">${t.record}</span>` : nothing}</a>`;
+    ${t && t.record && !hid ? html`<span class="mh-rec">${t.record}</span>` : nothing}</a>`;
 }
 
 const OFF_WORDS = { postponed: 'Postponed', cancelled: 'Canceled', suspended: 'Suspended', delayed: 'Delayed' };
@@ -67,8 +69,14 @@ const OFF_WORDS = { postponed: 'Postponed', cancelled: 'Canceled', suspended: 'S
     header or the game model's header. */
 export function matchHeader({ game: g, sections = [], selected = null, onPick = null, back = '#today', note = null, line = null, actions = null, teamHref = null }) {
   const live = g.status === 'live', final = g.status === 'final';
+  const hid = hides(g);
   let mid, small;
-  if (live || final) {
+  if (hid) {
+    mid = html`<span class=${'mh-st' + (live ? ' is-live' : '')}>${live ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing}${live ? 'Live' : 'Final'}</span>
+      ${showScore(g.id)}`;
+    small = live ? 'Live' : 'Final';
+    line = null;
+  } else if (live || final) {
     const st = live ? (g.clock && g.clock.text) || g.clockText || g.statusText || 'Live' : g.statusText || 'Final';
     mid = html`<span class=${'mh-st' + (live ? ' is-live' : '')}>${live ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing}${st}</span>
       <span class="mh-score">${g.away.score} - ${g.home.score}</span>`;
@@ -86,7 +94,7 @@ export function matchHeader({ game: g, sections = [], selected = null, onPick = 
   return html`<div class="mh-top">${navBar({ back, title: mini, actions: actions || [{ icon: 'share', label: 'Share', onClick: () => {} }, { icon: 'bell', label: 'Notifications', onClick: () => {} }] })}</div>
     <header class="mh">
     ${note ? html`<p class="mh-note"><span>${note}</span></p>` : nothing}
-    <div class="mh-row">${mhSide(g.away, 'away', g, teamHref)}<div class="mh-mid">${mid}</div>${mhSide(g.home, 'home', g, teamHref)}</div>
+    <div class="mh-row">${mhSide(g.away, 'away', g, teamHref, hid)}<div class="mh-mid">${mid}</div>${mhSide(g.home, 'home', g, teamHref, hid)}</div>
     ${line ? html`<p class="mh-line">${line}</p>` : nothing}
   </header>
   <span class="mh-anchor" aria-hidden="true"></span>
