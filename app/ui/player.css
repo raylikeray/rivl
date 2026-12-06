@@ -54,22 +54,22 @@
 #pf-rating { scroll-margin-top: var(--rating-top); }
 
 /* ---------- player traits ---------- */
-.trc-h { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--pad) var(--s0); }
-.trc-q { position: relative; flex: none; width: var(--trc-q); height: var(--trc-q); border-radius: var(--r-round); display: inline-grid; place-items: center; background: var(--pill); color: var(--ink2);
-  box-shadow: inset 0 0 0 var(--hair) var(--pill-line); font-size: var(--t-xs); line-height: 1; font-weight: var(--w-heavy); }
+.trc-h { padding: var(--s-20) var(--s-20) var(--s0); }
+.trc-h .card-t { font-size: var(--trc-t); line-height: var(--trc-t-lh); font-weight: var(--w-semi); }
+.trc-n { display: flex; align-items: center; gap: var(--s2); margin: var(--s0) var(--s-20); padding: var(--s1) var(--s0) var(--s3); font-size: var(--t-body); line-height: var(--lh-body); color: var(--ink2);
+  box-shadow: inset 0 calc(-1 * var(--hair)) 0 var(--trc-rule); }
+.trc-q { position: relative; flex: none; width: var(--trc-q); height: var(--trc-q); border-radius: var(--r-round); display: inline-grid; place-items: center; background: var(--trc-q-bg); color: var(--card);
+  font-size: var(--t-xxs); line-height: 1; font-weight: var(--w-heavy); }
 .trc-q::before { content: ""; position: absolute; inset: calc((var(--trc-q) - var(--tap)) / 2); }
-.trc-q[aria-expanded="true"] { background: var(--ink); color: var(--card); box-shadow: none; }
-.trc-n { padding: var(--s-half) var(--pad) var(--s2); font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--ink2); }
-.trc-c { padding: var(--s0) var(--s-6) var(--s3); }
+.trc-q[aria-expanded="true"] { background: var(--ink); }
+.trc-c { padding: var(--s3) var(--s0) var(--s2); }
 .trc-svg { display: block; width: var(--full); height: auto; }
-.trc-edge { fill: var(--rd-bg); stroke: var(--rd-edge); stroke-width: var(--trc-edge-w); stroke-linejoin: round; }
-.trc-grid { fill: none; stroke: var(--rd-grid); stroke-width: 1; }
-.trc-shape { fill: var(--team-chart); fill-opacity: var(--trc-fill-o); stroke: color-mix(in srgb, var(--team-chart) 68%, var(--rd-mix)); stroke-width: var(--trc-line-w); stroke-linejoin: round; }
-.trc.is-noteam .trc-shape { fill: var(--accent); stroke: color-mix(in srgb, var(--accent) 68%, var(--rd-mix)); }
-.trc-l { font-size: var(--trc-l); font-weight: var(--w-semi); fill: var(--ink); }
-.trc-p { font-size: var(--trc-p); font-weight: var(--w-heavy); fill: var(--ink); font-variant-numeric: tabular-nums; }
-.trc-p.is-good { fill: var(--win-ink); }
-.trc-p.is-low { fill: var(--live); }
+.trc-grid { fill: none; stroke: var(--trc-grid); stroke-width: 1; stroke-linejoin: round; }
+.trc-sec { fill: var(--team-chart); }
+.trc.is-noteam .trc-sec { fill: var(--accent); }
+.trc-seam { stroke: var(--card); stroke-width: var(--trc-seam-w); stroke-linecap: butt; }
+.trc-l { font-size: var(--trc-l); font-weight: var(--w-reg); fill: var(--ink); }
+.trc-p { font-size: var(--trc-l); font-weight: var(--w-reg); fill: var(--ink2); font-variant-numeric: tabular-nums; }
 .trc-tip { margin: var(--s0) var(--s3) var(--s4); padding: var(--s3) var(--s3); border-radius: var(--r-card); background: var(--pill); font-size: var(--t-sm); line-height: var(--lh-tab); color: var(--ink); display: flex; flex-direction: column; gap: var(--s2); }
 .trc-tt { font-weight: var(--w-bold); }
 .trc-dl { display: flex; flex-direction: column; gap: var(--s1); }
