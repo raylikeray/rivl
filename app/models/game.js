@@ -39,10 +39,18 @@
               away, home: {team, source (box|announced|null), startersLabel, courtLabel, rating:{value, text, band} or null,
                 starters:[person], court:[person + spot:{slot}] (the five on the court: on the floor now, else the starters),
                 bench:[person] (everyone else who played), out:[{player, reason, returnText}]}}
-              person: {player, minutes, rating (kept for the top performer star; not shown since round 5), fouls, foulWarn,
+              person: {player, minutes, rating (the box on the court photo and the bench row, round 5 T; also picks the star), fouls, foulWarn,
                 foulNote, onCourt, inText ("In 7:32"), outText ("Out 7:32"), star, posTag ("PG"), stats ([{label, text}] PTS REB AST or null before tip),
                 line ("24 MIN · 19 PTS · 4 REB · 2 AST")}; spot: {slot (pg | wl | wr | ll | lr)}
-     matchup, lineups, onFloor, officialsText, highlights, sections, updatedText, empty, error, missing
+     matchup, lineups, onFloor, officialsText, highlights, sections, updatedText, empty, error, missing,
+     round 5, stream T (Sofascore's Details cards; null hides the card):
+     missingPlayers: null or {away, home: [{player, statusText, kind (out | doubt), reason}]},
+     h2hRows: null or {games:[game row for compactRow] (this season's other meetings, oldest first), awayWins, homeWins, played},
+     potg: null or {side, team, player, rating:{value, text, band}, line, posTag}   (a final only: the top game rating),
+     eventInfo: {competitionText, dateText, timeText, venueName, cityText, capacityText, attendanceText, broadcastText,
+                 officialsText, ics: null or {uid, startIso, minutes, title, location, description} (a game still to come)}
+     box rows carry rating ({value, text, band} or null) once the game is on. recentForm(team model, game, side) is the
+     Team form card's five results.
    }
 
    No betting words: the win chance model may use a market number inside the engine, but nothing here names it, and
@@ -136,7 +144,9 @@ function boxOf(box, h, lineups, lk) {
   if (!box || !box.available) return { available: false, columns: [], teams: [] };
   const cols = (box.columns || []).map((c) => ({ key: c.key, label: c.label, long: c.long, unit: c.unit }));
   const cells = (stats) => cols.map((c) => (stats ? statText(stats[c.key], c.unit) : null));
-  const row = (p) => ({ player: playerOf(p.player, lk), starter: !!p.starter, ejected: !!p.ejected, minutes: p.stats && isNum(p.stats.min) ? p.stats.min : 0, cells: cells(p.stats), pts: p.stats && isNum(p.stats.pts) ? p.stats.pts : 0 });
+  /* round 5, stream T: each player's game rating (gameRating below), Sofascore's box next to the name */
+  const row = (p) => ({ player: playerOf(p.player, lk), starter: !!p.starter, ejected: !!p.ejected, minutes: p.stats && isNum(p.stats.min) ? p.stats.min : 0, cells: cells(p.stats), pts: p.stats && isNum(p.stats.pts) ? p.stats.pts : 0,
+    rating: h && (h.isLive || h.isFinal) ? ratingOut(gameRating(p.stats)) : null });
   const teams = ['away', 'home'].map((side) => {
     const T = box[side] || {}; const ps = T.players || [];
     const starters = ps.filter((p) => p.starter && p.played !== false).map(row);
@@ -598,6 +608,66 @@ function injuriesOf(inj, impact, lk, ref) {
   return { away: list(inj && inj.away), home: list(inj && inj.home), impact: { away: imp(impact && impact.away), home: imp(impact && impact.home) } };
 }
 
+/* ---------------------------------------------------------------- round 5, stream T: Sofascore's Details cards
+   Missing players: the injury report's players who are Out (red cross) or Day-to-day, Questionable or Doubtful (orange
+   cross), with the reason; probable players and anyone in tonight's box score are left off. */
+function missingOf(inj, box, lk) {
+  const out = {};
+  ['away', 'home'].forEach((side) => {
+    const inBox = new Set((((box && box.available && box[side]) || {}).players || []).filter((p) => p.played !== false && p.player).map((p) => String(p.player.id)));
+    out[side] = ((inj && inj[side]) || []).filter((r) => r.player && injurySeverity(r.status) >= 2 && !inBox.has(String(r.player.id)))
+      .map((r) => { const sev = injurySeverity(r.status); return { player: playerOf(r.player, lk), statusText: injuryWord(r.status), kind: sev >= 4 ? 'out' : 'doubt', reason: sentenceCase(clean(r.detail)) || null, sev, ppg: isNum(r.pointsPerGame) ? r.pointsPerGame : 0 }; })
+      .sort((a, b) => b.sev - a.sev || b.ppg - a.ppg);
+  });
+  return out.away.length || out.home.length ? out : null;
+}
+/* Head to head: this season's other meetings (this game is the page itself), as game rows the shared compactRow draws */
+function h2hOf(ss, h, ref) {
+  if (!ss || !Array.isArray(ss.games)) return null;
+  const side = (t, score, won) => (t ? Object.assign({}, teamOf(t), { score: isNum(score) ? score : null, winner: !!won }) : null);
+  const games = ss.games.filter((m) => !m.current && m.home && m.away).map((m) => {
+    const fin = m.status === 'final'; const start = whenOf(m.when, ref);
+    return { id: m.id, league: m.home.league || h.home.league, href: href.game(m.home.league || h.home.league, m.id), status: fin ? 'final' : 'pre', statusText: fin ? 'Final' : null, start,
+      dayText: start ? String(start.short || start.day).replace(/, \d{4}$/, '') : null, sortMs: start && start.ms != null ? start.ms : 0, neutral: false,
+      away: side(m.away, m.awayScore, fin && m.winner === 'away'), home: side(m.home, m.homeScore, fin && m.winner === 'home') };
+  }).sort((a, b) => a.sortMs - b.sortMs);
+  if (!games.length) return null;
+  const wins = (s) => games.filter((x) => x.status === 'final' && ((x.away.winner && x.away.id === h[s].id) || (x.home.winner && x.home.id === h[s].id))).length;
+  return { games, awayWins: wins('away'), homeWins: wins('home'), played: games.filter((x) => x.status === 'final').length };
+}
+/* Player of the game (a final only): the top game rating, the same player the lineup stars */
+function potgOf(L, h) {
+  if (!h.isFinal || !L) return null;
+  for (const side of ['away', 'home']) {
+    const S = L[side]; const p = [...S.court, ...S.bench].find((x) => x.star);
+    if (p && p.rating) return { side, team: h[side], player: p.player, rating: p.rating, line: p.line, posTag: p.posTag };
+  }
+  return null;
+}
+/* Event info: the competition, the date and tip, the arena with its city and capacity, attendance, TV; and for a game still
+   to come the calendar entry (an .ics the page builds) */
+function eventOf(h, venue, officialsText) {
+  const v = venue || {};
+  const st = h.start;
+  const ics = h.isPre && st && st.iso ? { uid: h.id + '@rivl', startIso: st.iso, minutes: 150, title: h.away.name + ' at ' + h.home.name,
+    location: [v.name, v.city].filter(Boolean).join(', ') || null, description: [h.leagueLabel, h.note].filter(Boolean).join(', ') || null } : null;
+  return {
+    competitionText: [h.leagueLabel, h.note].filter(Boolean).join(', ') || null,
+    dateText: st ? (st.relative ? st.relative + ', ' + st.weekday + ', ' + st.short : st.long || st.day) : null, timeText: st && st.time ? st.time : null,
+    venueName: v.name || null, cityText: v.city || null, capacityText: isNum(v.capacity) ? thousands(v.capacity) : null,
+    attendanceText: isNum(v.attendance) ? thousands(v.attendance) : null, broadcastText: h.broadcastText || null, officialsText, ics,
+  };
+}
+/** recentForm(team model, game model, side): that team's last five finals before this game, oldest first (Sofascore's Team
+    form): [{id, href, opponent, won, scoreText (the team's score first), home}] or null */
+export function recentForm(tm, gm, side) {
+  if (!tm || !tm.schedule || !gm || !gm.header) return null;
+  const before = gm.header.sortMs;
+  const list = tm.schedule.filter((g) => g.isFinal && g.won != null && g.id !== gm.id && (!isFinite(before) || g.sortMs < before)).slice(-5)
+    .map((g) => ({ id: g.id, href: g.href, opponent: g.opponent, won: g.won, home: g.isHome, scoreText: g.resultText ? String(g.resultText).replace(/^[WLT]\s+/, '') : null }));
+  return list.length ? list : null;
+}
+
 function gameModel(g, opts) {
   opts = opts || {};
   const ref = basketballDay(opts.now);
@@ -621,7 +691,7 @@ function gameModel(g, opts) {
   missing.callsRecord = 'How the calls have done is RIVL\'s own scorecard page, not game data (parity L).';
   missing.venuePage = 'The venue page linked out of the app (parity D).';
   const lu = (side) => { const x = g.lineups && g.lineups[side]; return x ? { starters: (x.starters || []).map((p) => playerOf(p, g.league)), bench: (x.bench || []).map((p) => playerOf(p, g.league)), dnp: (x.dnp || []).map((d) => ({ player: playerOf(d.player, g.league), reasonText: sentenceCase(d.reason) || 'Did not play' })), sourceText: x.source === 'announced' ? 'Announced' : 'From the box score' } : null; };
-  return {
+  const out = {
     id: g.id, league: g.league, href: href.game(g.league, g.id),
     status: h.status, isLive: h.isLive, isFinal: h.isFinal, isPre: h.isPre, isOff: h.isOff,
     header: h, winChance: wc.value,
@@ -631,6 +701,8 @@ function gameModel(g, opts) {
     seriesChance: g.seriesChance ? { homeText: wholePct(g.seriesChance.homePct), awayText: wholePct(g.seriesChance.awayPct) } : null,
     lineups: g.lineups ? { away: lu('away'), home: lu('home') } : null,
     lineup: lineupOf(g, h, ref),
+    /* round 5, stream T: Sofascore's Details cards (null: the card hides) */
+    missingPlayers: missingOf(g.injuries, g.box, g.league), h2hRows: h2hOf(g.seasonSeries, h, ref), eventInfo: eventOf(h, g.venue, (g.officialsDetail && g.officialsDetail.length ? g.officialsDetail.map((o) => o.name) : g.officials || []).join(', ') || null),
     onFloor: g.onFloor ? { away: (g.onFloor.away || []).map((p) => playerOf(p, g.league)), home: (g.onFloor.home || []).map((p) => playerOf(p, g.league)) } : null,
     officials: (g.officialsDetail || []).map((o) => ({ name: o.name, position: o.position || null })),
     officialsText: (g.officialsDetail && g.officialsDetail.length ? g.officialsDetail.map((o) => o.name) : g.officials || []).join(', ') || null,
@@ -638,6 +710,8 @@ function gameModel(g, opts) {
     sections: (g.sections || []).map((s) => ({ key: s.key, label: s.label, available: !!s.available })),
     updatedText: g.updatedAt ? g.updatedAt.text : null, empty: !!g.empty, error: g.error || null, missing,
   };
+  out.potg = potgOf(out.lineup, h);
+  return out;
 }
 
 export const game = memo(gameModel);

@@ -2323,7 +2323,7 @@ def r4_game(browser):
             go(page, '#game/nba/401910203')
             h = page.evaluate("""(() => { const d = document.querySelector('[data-child]:not([hidden])'); return { pill: d.querySelector('.mh-mid .mh-st').textContent.trim(), time: !!d.querySelector('.mh-time'), ls: !!d.querySelector('.mh-ls'),
               calm: d.querySelector('.mh').classList.contains('gh--pre') && getComputedStyle(d.querySelector('.mh .gh-c')).getPropertyValue('--gh-veil').trim() !== getComputedStyle(document.querySelector('.gh-back')).getPropertyValue('--gh-shade-0').trim() ? '0.8' : '1', tabs: [...d.querySelectorAll('.mh-tabs .tab')].map(e => e.textContent.trim()) }; })()""")
-            check(h['time'] and not h['ls'] and float(h['calm']) < 1 and h['tabs'] == ['Preview', 'Lineup', 'Head to head'], t + ' before tip: tip time, calm colours, no period scores, a Lineup tab (%s)' % h)
+            check(h['time'] and not h['ls'] and float(h['calm']) < 1 and h['tabs'][:3] == ['Preview', 'Lineup', 'Head to head'] and h['tabs'][3:] in ([], ['Standings']), t + ' before tip: tip time, calm colours, no period scores, a Lineup tab (%s)' % h)
             white_reads('before tip')
 
             # ---- lineup (live)
@@ -2345,7 +2345,7 @@ def r4_game(browser):
             flat = L['nodes'][0] + L['nodes'][1]
             check(L['sel'] == 'Lineup' and [len(x) for x in L['nodes']] == [5, 5] and L['order'], t + ' lineup: one court, five a side, away on top (%s)' % [len(x) for x in L['nodes']])
             check(all(n['in'] for n in flat) and L['clash'] == 0 and L['overflow'] <= 0, t + ' lineup: every player inside his half, no two overlap (%s clashes; outside: %s)' % (L['clash'], [n['name'] for n in flat if not n['in']]))
-            check(not any(n['rat'] for n in flat) and all(len(n['st']) == 3 and re.match(r'^\d+PTS$', n['st'][0]) and re.match(r'^\d+REB$', n['st'][1]) and re.match(r'^\d+AST$', n['st'][2]) and n['stIn'] for n in flat) and all(n['tap'] for n in flat), t + ' lineup: no rating badge; points, rebounds, assists under every starter, a 44 px target (%s)' % [n['st'] for n in flat][:2])
+            check(all(re.match(r'^\d+\.\d$', n['rat'] or '') for n in flat) and all(len(n['st']) == 3 and re.match(r'^\d+PTS$', n['st'][0]) and re.match(r'^\d+REB$', n['st'][1]) and re.match(r'^\d+AST$', n['st'][2]) and n['stIn'] for n in flat) and all(n['tap'] for n in flat), t + ' lineup: a game rating box on every player (round 5 T); points, rebounds, assists under every starter, a 44 px target (%s)' % [(n['rat'], n['st']) for n in flat][:2])
             check(all(sorted(n['slot'] for n in side) == ['ll', 'lr', 'pg', 'wl', 'wr'] for side in L['nodes']) and all(n['pos'] in ('PG', 'SG', 'SF', 'PF', 'C', 'G', 'F', 'G-F', 'F-G', 'F-C', 'C-F') for n in flat) and all(('G' in n['pos']) for side in L['nodes'] for n in side if n['slot'] == 'pg'),
                   t + ' lineup: one player per spot, a position tag on each, a guard at the top of the key (%s)' % [(n['slot'], n['pos']) for n in flat])
             # round 5 (stream F): live, the court holds the five on the floor now (the fixture's onFloor), the rest is Bench
@@ -2354,8 +2354,8 @@ def r4_game(browser):
             check(sum(1 for n in flat if n['star']) + page.locator('[data-child]:not([hidden]) .bn .mk--star').count() == 1, t + ' lineup: one top performer star')
             check(any(n['pf'] for n in flat) and not any(n['cut'] for n in flat), t + ' lineup: foul marks shown, no name cut (%s)' % [n['name'] for n in flat if n['cut']])
             check([b['text'].replace(' ', '') for b in L['bars']] == ['LosAngelesLakersOnthecourt', 'AtlantaHawksOnthecourt'] and all(b['fits'] and not b['rat'] for b in L['bars']), t + ' lineup: team bars, no team rating (%s)' % L['bars'])
-            check(len(L['bench']) == 10 and all(re.match(r'^\d+ MIN · \d+ PTS · \d+ REB · \d+ AST( · \d PF)?$', b['line']) and b['fits'] and not b['rat'] for b in L['bench']),
-                  t + ' bench: one player per line, full name, minutes, points, rebounds, assists, no rating column (%s)' % [b for b in L['bench'] if not (b['fits'] and b['clear'])][:2])
+            check(len(L['bench']) == 10 and all(re.match(r'^\d+ MIN · \d+ PTS · \d+ REB · \d+ AST( · \d PF)?$', b['line']) and b['fits'] and (b['rat'] is None or re.match(r'^\d+\.\d$', b['rat'])) for b in L['bench']) and any(b['rat'] for b in L['bench']),
+                  t + ' bench: one player per line, full name, minutes, points, rebounds, assists, the game rating box at the right (round 5 T) (%s)' % [b for b in L['bench'] if not (b['fits'] and b['clear'])][:2])
             check(L['bench'][0]['name'] == 'Jake LaRavia' and all(b['h'] >= 44 for b in L['bench']), t + ' bench: full names, a starter who sat is on it (%s)' % L['bench'][0]['name'])
             check('Coach' not in L['cards'] and L['cards'] == ['Bench', 'Out'], t + ' lineup cards: Bench and Out; no Coach card without a coach in the feed (%s)' % L['cards'])
             check(len(L['out']) == 4 and L['out'][0]['text'] == ['Asa Newell', 'Left Toe', 'Back Nov 15'] or (len(L['out']) == 4 and L['out'][0]['text'][0] == 'Asa Newell' and L['out'][0]['text'][2].startswith('Back ')), t + ' out: reason and expected return (%s)' % L['out'][:1])
@@ -3184,7 +3184,7 @@ def r5_d(browser):
             page.wait_for_selector('[data-child]:not([hidden]) .bn-n', timeout=5000)
             L = page.evaluate("""(() => { const d = document.querySelector('[data-child]:not([hidden])'); const rc = (e) => e.getBoundingClientRect(); const px = (e, k) => parseFloat(getComputedStyle(e)[k]);
               return { court: [...d.querySelectorAll('.pn-ph .av')].map(e => Math.round(rc(e).width)), bench: [...d.querySelectorAll('.bn-av .av')].map(e => Math.round(rc(e).width)), out: [...d.querySelectorAll('.ot-av .av')].map(e => Math.round(rc(e).width)),
-                badge: d.querySelectorAll('.pn-ph .logo, .bn-av > .logo, .ot-av > .logo, .lu .rat, .stack .rat').length, nm: Math.max(...[...d.querySelectorAll('.pn-ln')].map(e => px(e, 'fontSize'))), bn: px(d.querySelector('.bn-n'), 'fontSize'),
+                badge: d.querySelectorAll('.pn-ph .logo, .bn-av > .logo, .ot-av > .logo').length, nm: Math.max(...[...d.querySelectorAll('.pn-ln')].map(e => px(e, 'fontSize'))), bn: px(d.querySelector('.bn-n'), 'fontSize'),
                 how: (d.querySelector('.lu-how') || {}).textContent || null, flush: Math.abs(rc(d.querySelector('.lu')).top - rc(d.querySelector('.gh-tabs')).bottom), howBg: getComputedStyle(d.querySelector('.lu-how')).backgroundColor,
                 sv: Math.min(...[...d.querySelectorAll('.pn-sv b')].map(e => px(e, 'fontSize'))), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
             check(min(L['court']) >= 54 and min(L['bench']) >= 48 and min(L['out']) >= 44 and L['badge'] == 0, '%s lineup: photos 54 px or more on the court, 48 on the bench, 44 in Out, no logo badge on a face (%s)' % (t, L))
@@ -4585,6 +4585,123 @@ def r5_bracket(browser):
         ctx.close()
 
 
+EXTRAS = """(() => { const d = document.querySelector('[data-child]:not([hidden])'); const txt = (e) => (e ? e.textContent.replace(/\\s+/g, ' ').trim() : null);
+  const card = (t) => [...d.querySelectorAll('.card')].find((c) => txt(c.querySelector('.card-t')) === t) || null;
+  const tf = card('Team form'), hh = card('Head to head'), mp = card('Missing players'), pg = card('Player of the game'), ev = card('Event info');
+  const css = (e, k) => (e ? getComputedStyle(e)[k] : null);
+  return {
+    titles: [...d.querySelectorAll('.stack > .card .card-t, .stack > section .card-t')].map(txt),
+    tf: tf && [...tf.querySelectorAll('.gxf-r')].map((r) => ({ n: r.querySelectorAll('.gxf-c').length, chips: [...r.querySelectorAll('.gxf-s')].map((c) => ({ t: txt(c), w: c.classList.contains('is-w'), bg: css(c, 'backgroundColor'), h: c.getBoundingClientRect().height })),
+      logos: r.querySelectorAll('.gxf-c .logo').length, tap: [...r.querySelectorAll('.gxf-c')].every((c) => c.getBoundingClientRect().height >= 44) })),
+    hh: hh && { rows: [...hh.querySelectorAll('.gxh-l .sr')].map(txt), wins: [...hh.querySelectorAll('.gxh-s b')].map(txt), hrefs: [...hh.querySelectorAll('.gxh-l .sr')].map((a) => a.getAttribute('href')) },
+    mp: mp && [...mp.querySelectorAll('.gxm-col')].map((c) => [...c.querySelectorAll('.gxm')].map((r) => ({ n: txt(r.querySelector('.gxm-n')), l: txt(r.querySelector('.gxm-l')), k: r.querySelector('.gxm-x').className, bg: css(r.querySelector('.gxm-x'), 'backgroundColor'), h: r.getBoundingClientRect().height }))),
+    pg: pg && { n: txt(pg.querySelector('.gxp-n')), r: txt(pg.querySelector('.rat')), band: (pg.querySelector('.rat') || {}).className, l: txt(pg.querySelector('.gxp-l')), img: !!pg.querySelector('.av img') },
+    ev: ev && { rows: [...ev.querySelectorAll('.gxe-r')].map((r) => [txt(r.querySelector('dt')), txt(r.querySelector('dd'))]), cal: ev.querySelector('.gxe-cal') ? ev.querySelector('.gxe-cal').getBoundingClientRect().height : null },
+    cardT: css(d.querySelector('.stack .card-t'), 'fontSize'),
+    all: txt(d.querySelector('.stack')), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+})()"""
+BOX_RT = """(() => { const d = document.querySelector('[data-child]:not([hidden])'); const t = d.querySelector('.tb table'); if (!t) return null;
+  const heads = [...t.querySelector('.tb-h').querySelectorAll('th')].map((h) => h.textContent.trim());
+  const body = t.tBodies[0]; const rows = [...body.querySelectorAll('tr.tb-r:not(.is-dnp)')];
+  const rt = rows.map((r) => { const b = r.querySelector('td .rat'); return b ? [parseFloat(b.textContent), b.className] : null; });
+  const sortBtn = !!t.querySelector('.tb-h .tb-sort'); const tap = [...t.querySelectorAll('.tb-h .tb-sort')].every((b) => b.getBoundingClientRect().height >= 44);
+  return { heads, rt, sortBtn, tap, sorted: (t.querySelector('th.is-sort') || {}).textContent || null, aria: (t.querySelector('th.is-sort') || {}).ariaSort || (t.querySelector('th.is-sort') ? t.querySelector('th.is-sort').getAttribute('aria-sort') : null) };
+})()"""
+
+
+def r5_game_extras(browser):
+    """Round 5, stream T: Sofascore's Details cards on the game page (Team form, Head to head with the shared compact rows,
+    Missing players with red and orange crosses, Player of the game after a final, Event info with Add to calendar as an
+    .ics), and RIVL's game rating box per player in the Box score (sortable) and on the Lineup court and bench. ?fx=1 and
+    ?fx=real; every card hides without data; no betting words, no em dash."""
+    shots = '/home/claude/audit/r5-shots/t'
+    os.makedirs(shots, exist_ok=True)
+    band = re.compile(r'rat--(top|great|good|fair|mid|low)')
+    for theme in ['light', 'dark']:
+        t = '[r5 game extras 390 %s]' % theme
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, reduced_motion='reduce', accept_downloads=True)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE + '#today'); settle(page)
+        # live, Lakers at Hawks: form (the Lakers' schedule is in the fixtures; the Hawks' is not, so one row), h2h, missing
+        go(page, '#game/nba/401910201/summary')
+        page.wait_for_selector('[data-child]:not([hidden]) .gxf-r', timeout=10000)
+        E = page.evaluate(EXTRAS)
+        check(E['tf'] and len(E['tf']) == 1 and E['tf'][0]['n'] == 4 and E['tf'][0]['logos'] == 4 and [c['t'] for c in E['tf'][0]['chips']] == ['117-104', '115-112', '105-110', '129-123'],
+              t + ' team form: the Lakers\' results before this game, oldest first, opponent logos over score chips; the Hawks (no schedule) left out (%s)' % E['tf'])
+        ch = E['tf'][0]['chips'] if E['tf'] else []
+        check(ch and [c['w'] for c in ch] == [True, True, False, True] and len(set(c['bg'] for c in ch if c['w'])) == 1 and ch[2]['bg'] != ch[0]['bg'] and all(c['h'] <= 20 for c in ch) and E['tf'][0]['tap'],
+              t + ' team form: wins green, the loss red, chips 18 px, each result a 44 px link (%s)' % [(c['bg'], c['h']) for c in ch])
+        check(E['hh'] and len(E['hh']['rows']) == 2 and E['hh']['wins'] == ['1', '0'] and '124' in E['hh']['rows'][0] and '114' in E['hh']['rows'][0] and E['hh']['hrefs'][0].endswith('401909952'),
+              t + ' head to head: this season\'s other meetings as compact rows (the Nov 9 final, the March game), LAL 1 win (%s)' % E['hh'])
+        mp = E['mp'] or [[], []]
+        check([r['n'] for r in mp[0]] == ['A. Reaves', 'Q. Grimes'] and all('gxm-x--doubt' in r['k'] for r in mp[0]) and len(mp[1]) == 4 and all('gxm-x--out' in r['k'] for r in mp[1]) and mp[1][0]['l'] == 'Out · Left Toe' and mp[0][0]['bg'] != mp[1][0]['bg'] and all(r['h'] >= 44 for c in mp for r in c),
+              t + ' missing players: day-to-day orange cross, out red cross, status and reason (%s)' % mp)
+        check('Injuries' not in E['titles'] and 'Game info' not in E['titles'] and E['pg'] is None, t + ' Missing players and Event info replace Injuries and Game info; no player of the game before the final (%s)' % E['titles'])
+        check(E['ev'] and ['Arena', 'State Farm Arena'] in E['ev']['rows'] and ['City', 'Atlanta, GA'] in E['ev']['rows'] and E['ev']['rows'][0] == ['Competition', 'NBA'] and E['ev']['cal'] is None,
+              t + ' event info: competition, date, arena, city, attendance; no calendar for a game already on (%s)' % E['ev'])
+        check(not re.search(r'\b(odds|spread|moneyline|over/under|bet|betting)\b', E['all'], re.I) and '—' not in E['all'] and E['overflow'] <= 0, t + ' no betting words, no em dash, no sideways scroll')
+        page.screenshot(path='%s/summary-live-390-%s.png' % (shots, theme), full_page=True)
+        # box score: the rating column first, every head sorts
+        go(page, '#game/nba/401910201/box')
+        B = page.evaluate(BOX_RT)
+        check(B and B['heads'][:2] == ['Starters', 'RT'] and all(r and band.search(r[1]) for r in B['rt']) and B['sortBtn'] and B['tap'], t + ' box score: RT column with a coloured rating box per player, sortable heads, 44 px (%s)' % (B and B['heads'][:4]))
+        page.click('[data-child]:not([hidden]) .tb-h .tb-sort >> text=RT')
+        page.wait_for_timeout(200)
+        B2 = page.evaluate(BOX_RT)
+        v = [r[0] for r in B2['rt']]
+        check(v == sorted(v, reverse=True) and B2['sorted'] == 'RT' and B2['aria'] == 'descending', t + ' box score: RT sorts high to low (%s)' % v)
+        page.click('[data-child]:not([hidden]) .tb-h .tb-sort >> text=RT')
+        page.wait_for_timeout(200)
+        v = [r[0] for r in page.evaluate(BOX_RT)['rt']]
+        check(v == sorted(v), t + ' box score: RT again sorts low to high (%s)' % v)
+        page.click('[data-child]:not([hidden]) .tb-h .tb-sort >> text=RT')
+        page.screenshot(path='%s/box-390-%s.png' % (shots, theme), full_page=True)
+        # lineup: the rating box on every court photo and bench row, the court itself unchanged
+        go(page, '#game/nba/401910201/lineup')
+        L = page.evaluate("""(() => { const d = document.querySelector('[data-child]:not([hidden])'); return { court: [...d.querySelectorAll('.pn')].map((n) => (n.querySelector('.pn-ph .rat') || {}).className || null),
+          bench: [...d.querySelectorAll('.bn')].map((b) => (b.querySelector('.bn-r .rat') || {}).textContent || null), st: d.querySelectorAll('.pn .pn-st').length }; })()""")
+        check(len(L['court']) == 10 and all(c and band.search(c) for c in L['court']) and L['st'] == 10 and any(L['bench']), t + ' lineup: a rating box on all ten court photos and the bench rows, stat lines kept (%s)' % L)
+        page.screenshot(path='%s/lineup-390-%s.png' % (shots, theme), full_page=True)
+        # final: player of the game; no team form (no Lakers final before Nov 9 in the fixtures, the Hawks have no schedule)
+        go(page, '#game/nba/401909952/summary')
+        page.wait_for_timeout(600)
+        F = page.evaluate(EXTRAS)
+        check(F['pg'] and F['pg']['n'] == 'Luka Doncic' and F['pg']['r'] == '10.0' and 'rat--top' in F['pg']['band'] and 'rat--l' in F['pg']['band'] and F['pg']['l'] == '39 MIN · 32 PTS · 8 REB · 10 AST' and F['pg']['img'],
+              t + ' final: player of the game with headshot, rating box and stat line (%s)' % F['pg'])
+        check(F['tf'] is None and F['hh'] and len(F['hh']['rows']) == 1 and F['hh']['wins'] == [] and F['ev'] and ['Attendance', '15,561'] in F['ev']['rows'] and F['ev']['cal'] is None,
+              t + ' final: team form hidden without results, head to head lists the game still to come, event info with attendance (%s)' % [F['tf'], F['hh'], F['ev']])
+        page.screenshot(path='%s/summary-final-390-%s.png' % (shots, theme), full_page=True)
+        # before tip: Add to calendar downloads a real .ics
+        go(page, '#game/nba/401910203')
+        P = page.evaluate(EXTRAS)
+        check(P['ev'] and P['ev']['cal'] and P['ev']['cal'] >= 44 and P['mp'] and [r['n'] for r in P['mp'][1]] == ['K. Irving'] and P['hh'] is None and P['pg'] is None,
+              t + ' preview: event info with Add to calendar (44 px), Kyrie Irving missing, no head to head without meetings (%s)' % [P['ev'], P['mp']])
+        with page.expect_download() as dl:
+            page.click('[data-child]:not([hidden]) .gxe-cal')
+        f = dl.value
+        body = open(f.path(), newline='').read()
+        ds = re.search(r'DTSTART:(\d{8})T013000Z', body); de = re.search(r'DTEND:(\d{8})T040000Z', body)
+        check(f.suggested_filename.endswith('.ics') and 'BEGIN:VCALENDAR' in body and ds and de and ds.group(1) == de.group(1) and 'SUMMARY:Oklahoma City Thunder at Dallas Mavericks' in body and 'LOCATION:American Airlines Center\\, Dallas\\, TX' in body and '\r\n' in body,
+              t + ' Add to calendar downloads an .ics with the tip time (7:30 PM CT), two and a half hours, the teams and the arena (%s: %s)' % (f.suggested_filename, body[:200]))
+        page.screenshot(path='%s/preview-390-%s.png' % (shots, theme), full_page=True)
+        errors_clear(log, t)
+        # ?fx=real: the captured live game (Portland, 4th quarter)
+        page.goto(BASE.replace('fx=1', 'fx=real') + '#game/nba/401909453/summary'); settle(page)
+        page.wait_for_selector('[data-child]:not([hidden]) .card', timeout=10000)
+        page.wait_for_timeout(800)
+        R = page.evaluate(EXTRAS)
+        check(R['ev'] and ['Arena', 'Moda Center'] in R['ev']['rows'] and ['City', 'Portland, OR'] in R['ev']['rows'] and R['pg'] is None and not re.search(r'\b(odds|spread|moneyline|bet|betting)\b', R['all'], re.I) and '—' not in R['all'],
+              t + ' real: event info from the summary (Moda Center, Portland), no betting words (%s)' % (R['ev'],))
+        check(R['mp'] is None or all(r['l'] for c in R['mp'] for r in c), t + ' real: missing players from ESPN injuries, each with a status (%s)' % (R['mp'],))
+        page.screenshot(path='%s/real-summary-390-%s.png' % (shots, theme), full_page=True)
+        go(page, '#game/nba/401909453/box')
+        RB = page.evaluate(BOX_RT)
+        check(RB and RB['heads'][1] == 'RT' and all(r and band.search(r[1]) for r in RB['rt']), t + ' real: every player who played has a game rating box (%s)' % (RB and RB['rt'][:3]))
+        errors_clear([x for x in log if '404' not in x], t + ' real')
+        ctx.close()
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -4649,6 +4766,7 @@ def main():
         r5_compare(b)
         r5_league(b)
         r5_bracket(b)
+        r5_game_extras(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

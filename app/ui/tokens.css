@@ -690,3 +690,12 @@
     --bk-line: var(--line); --bk-line-w: 1.5px; --bk-head-h: 32px; --bk-st-h: 18px; --lgp-mk: 40px; --lgp-mk-s: 24px; --lgp-rank: 24px;
   }
 }
+/* Round 5, stream T: the game page's Details cards (Team form, Head to head, Missing players, Player of the game, Event info) */
+@layer tokens {
+  :root {
+    --tf-team: 28px; --tf-opp: 24px; --tf-chip-h: 18px; --tf-gap: 6px;
+    --hh-logo: 24px; --mp-x: 16px; --mp-x-off: -3px; --pg-badge: 18px; --pg-badge-off: -2px; --ev-label: 96px;
+  }
+  :root, [data-theme="light"] { --mp-out: #D0302F; --mp-doubt: #E08A00; --mp-x-ink: #FFFFFF; }
+  [data-theme="dark"] { --mp-out: #E5483F; --mp-doubt: #F0A020; --mp-x-ink: #FFFFFF; }
+}
