@@ -2924,14 +2924,15 @@ def r4_shell_games(browser):
         # 6, 8. rows and blocks
         rows = page.evaluate("""(() => { const root = document.querySelector('[data-tab=today]');
           const live = [...root.querySelectorAll('.sr--live')].map(r => { const s = r.querySelector('.sr-s').getBoundingClientRect(), m = r.getBoundingClientRect(), v = [...r.querySelectorAll('.sr-sc .sr-v')].map(e => e.getBoundingClientRect());
-            /* round 5 X: Sofascore's stacked row: the clock in the left column, the two scores stacked at the right edge */
-            return [Math.round(s.left - m.left), v.length === 2 ? Math.round(Math.abs(v[0].right - v[1].right)) : 999, v.length === 2 ? Math.round(v[1].top - v[0].top) : -1, getComputedStyle(r.querySelector('.sr-s')).color, getComputedStyle(r.querySelector('.sr-v')).color]; });
+            /* round 5 V and X (the Unrivaled row): the clock and the score share the centre column: their centres against the row's, the two scores on one line */
+            const mc = m.left + m.width / 2;
+            return [Math.round(Math.abs(s.left + s.width / 2 - mc)), v.length === 2 ? Math.round(Math.abs((v[0].left + v[1].right) / 2 - mc)) : 999, v.length === 2 ? Math.round(Math.abs(v[1].top - v[0].top)) : -1, getComputedStyle(r.querySelector('.sr-s')).color, getComputedStyle(r.querySelector('.sr-v')).color]; });
           return { tv: document.querySelectorAll('.mr-tv').length, live, mine: root.querySelectorAll('[aria-label="My teams"], [aria-label="My players"], .tts').length,
             follow: [...root.querySelectorAll('.lc-t')].filter(t => t.textContent === 'Following').length, cards: [...root.querySelectorAll('.lc--one .lc-t')].map(t => t.textContent),
             heads: [...root.querySelectorAll('.lc--one .lc-k')].map(t => t.textContent), rows: root.querySelectorAll('.lc--one:not(.lc--following) .sr').length,
             total: new Set([...root.querySelectorAll('.lc--one:not(.lc--following) .sr')].map(r => r.dataset.game)).size }; })()""")
         check(rows['tv'] == 0, tag + ' no TV network line in any game row')
-        check(len(rows['live']) >= 1 and all(a <= 24 and b <= 1 and c >= 18 and hue(d) is not None and (hue(d) < 20 or hue(d) > 340) and hue(e) is not None and (hue(e) < 20 or hue(e) > 340) for a, b, c, d, e in rows['live']), tag + ' live (round 5 X, stacked): the clock in red in the left column, the two scores stacked right-aligned in red %s' % rows['live'])
+        check(len(rows['live']) >= 1 and all(a <= 12 and b <= 12 and 0 <= c <= 2 and hue(d) is not None and (hue(d) < 20 or hue(d) > 340) and hue(e) is not None and (hue(e) < 20 or hue(e) > 340) for a, b, c, d, e in rows['live']), tag + ' live: the clock in red over the score, both red and centred between the teams (round 5 V, X) %s' % rows['live'])
         check(rows['mine'] == 0 and rows['follow'] <= 1, tag + ' no My teams or My players blocks on Games; at most the one Following card (round 5)')
         check(rows['rows'] > 0 and rows['rows'] == rows['total'], tag + ' every game of the day is listed once (%d rows, %d games)' % (rows['rows'], rows['total']))
         check([c for c in rows['cards'] if c != 'Following'][:1] == ['NBA'] and rows['cards'].index('Following') == 0 and not rows['heads'], tag + ' one card per league, no game count in the header (Sofascore, round 5 J) %s %s' % (rows['cards'], rows['heads']))
@@ -3657,7 +3658,7 @@ def r5_games(browser):
         check(lives == sorted(lives, reverse=True), tag + ' live games first in Following')
         check(all(i in m['ids'] for i, _ in m['folRows']), tag + ' followed games still sit in their league below')
         check(m['name'] >= 16.5 and m['score'] >= 16.5 and m['rec'] >= 12, tag + ' Sofascore sizes (round 5 S): names %s px, scores %s px, status and ranks %s px (16.5, 16.5, 12 small labels)' % (m['name'], m['score'], m['rec']))
-        check(m['logo'] >= 24 and m['rowH'] >= 59, tag + ' Sofascore stacked rows (round 5 X): 24 px logos (%s), rows 59 px or taller (%s)' % (m['logo'], m['rowH']))
+        check(m['logo'] >= 24 and m['rowH'] >= 59, tag + ' Unrivaled-hub rows (round 5 X): 24 px logos (%s), rows 59 px or taller (%s)' % (m['logo'], m['rowH']))
         check(not m['cut'], tag + ' no team name is cut %s' % m['cut'])
         check(m['gap'] >= 8, tag + ' Sofascore space between league cards, 8 px (%d)' % m['gap'])
         check(all(a >= 16 and b >= 700 and c >= 28 and d >= 56 and e == m['cardBg'] for a, b, c, d, e in m['head']), tag + ' Sofascore league header (round 5 J): 16 px bold title, 28 px or larger mark, no coloured band, on the white card %s' % m['head'])
@@ -5048,8 +5049,9 @@ def r5_hub(browser):
 def r5_x(browser):
     """Round 5, stream X (Ray's Sofascore feedback): the league strip in the band (all five at 360 without scrolling, no
     counts), the bottom bar out of view on every child page and back on the tab roots, its capsule sliding to a new tab,
-    Following's header back on any scroll up, Watch with no search band, team names on one line with 24 px logos in the
-    shared row (Games, Following, team schedule)."""
+    Following's header back on any scroll up, Watch with no search band, and the Unrivaled hub's look on Games: a grey
+    card head band with a chevron that closes the card, one-line rows in regular weight with a hairline between them
+    (Games, Following, team schedule)."""
     for w, theme in [(360, 'light'), (390, 'dark')]:
         tag = '[r5 x %d %s]' % (w, theme)
         ctx = browser.new_context(viewport={'width': w, 'height': 760}, device_scale_factor=2, is_mobile=True, has_touch=True)
@@ -5068,15 +5070,33 @@ def r5_x(browser):
         check(st['sel'] == ['All'] and st['pillRow'] == 0 and st['flush'] <= 1, tag + ' All selected on a tab flush with the band bottom; no grey pill row %s' % st)
         page.click('[data-tab=today] .ls-i[data-lk=ncaam]'); page.wait_for_timeout(300)
         check(state(page)['hash'] == '#today/ncaam' and page.evaluate("document.querySelector('[data-tab=today] .ls-i[aria-selected=true]').dataset.lk") == 'ncaam', tag + ' a tap on NCAAM picks it')
-        # names on one line, 24 px logos, in Games, Following and a team schedule
+        # the Unrivaled hub's rows (Ray): names on one line in regular weight, 24 px logos, a hairline between rows, no
+        # record line, in Games, Following and a team schedule
         for h in ['#today', '#following', '#team/nba/13/games']:
             go(page, h); page.wait_for_timeout(500)
-            r = page.evaluate("""(() => { const rows = [...document.querySelectorAll('main > section:not([hidden]) .sr--x')];
-              const names = rows.flatMap(r => [...r.querySelectorAll('.sr-n')]); const lh = (e) => parseFloat(getComputedStyle(e).lineHeight);
+            r = page.evaluate("""(() => { const rows = [...document.querySelectorAll('main > section:not([hidden]) .sr--c.sr--h')];
+              const names = rows.flatMap(r => [...r.querySelectorAll('.sr-n')]); const lh = (e) => parseFloat(getComputedStyle(e).lineHeight) || parseFloat(getComputedStyle(e).fontSize) * 1.3;
               return { rows: rows.length, two: names.filter(e => e.getBoundingClientRect().height > lh(e) * 1.4).map(e => e.textContent.trim()),
+                bold: names.filter(e => !e.closest('.is-won') && +getComputedStyle(e).fontWeight > 400).map(e => e.textContent.trim()),
+                wonHeavy: names.filter(e => e.closest('.is-won') && +getComputedStyle(e).fontWeight > 500).length,
+                recs: rows.filter(r => r.querySelector('.sr-rec')).length,
+                lines: rows.filter(r => r.previousElementSibling && r.previousElementSibling.matches('.sr--c.sr--h')).filter(r => !/inset/.test(getComputedStyle(r).boxShadow) || getComputedStyle(r).boxShadow === 'none').length,
                 logos: [...new Set(rows.flatMap(r => [...r.querySelectorAll('.sr-t .logo')]).map(e => Math.round(e.getBoundingClientRect().width)))],
-                inside: rows.every(r => [...r.children].every(c => c.getBoundingClientRect().right <= r.getBoundingClientRect().right + 0.5)) }; })()""")
+                inside: rows.every(r => [...r.querySelectorAll('.sr-t')].every(c => c.getBoundingClientRect().left >= r.getBoundingClientRect().left - 0.5 && c.getBoundingClientRect().right <= r.getBoundingClientRect().right + 0.5)) }; })()""")
             check(r['rows'] > 0 and not r['two'] and r['logos'] and min(r['logos']) >= 24 and r['inside'], '%s %s: names on one line, 24 px logos, nothing past the row %s' % (tag, h, r))
+            check(not r['bold'] and r['wonHeavy'] == 0 and r['recs'] == 0, '%s %s: names in regular weight (a winner medium), no record line %s' % (tag, h, r))
+            if h != '#team/nba/13/games':
+                check(r['lines'] == 0, '%s %s: a hairline between rows %s' % (tag, h, r))
+        # the card head band with a chevron that closes the card
+        go(page, '#today'); page.wait_for_timeout(400)
+        hb = page.evaluate("""(() => { const c = [...document.querySelectorAll('[data-tab=today] .lc--one')].find(x => x.querySelector('.lc-t').textContent === 'NBA'); const h = c.querySelector('.lc-h--band');
+          return { band: !!h, bg: h ? getComputedStyle(h).backgroundColor : '', card: getComputedStyle(c).backgroundColor, w: h ? +getComputedStyle(h.querySelector('.lc-t')).fontWeight : 0, k: h ? (h.querySelector('.lc-k') || {}).textContent : '',
+            chev: !!(h && h.querySelector('.lc-chev')), rows: c.querySelectorAll('.sr').length, sub: c.querySelectorAll('.lc-sc').length }; })()""")
+        check(hb['band'] and hb['bg'] != hb['card'] and hb['w'] >= 700 and hb['k'] == 'USA' and hb['chev'] and hb['rows'] > 0 and hb['sub'] == 0, tag + ' the NBA card head: a grey band, bold name, USA at the right, a chevron %s' % hb)
+        page.click('[data-tab=today] .lc--one[aria-label=NBA] .lc-h--band'); page.wait_for_timeout(300)
+        shut = page.evaluate("(() => { const c = [...document.querySelectorAll('[data-tab=today] .lc--one')].find(x => x.querySelector('.lc-t').textContent === 'NBA'); return [c.querySelector('.lc-h').getAttribute('aria-expanded'), c.querySelectorAll('.sr').length, document.querySelectorAll('[data-tab=today] .lc--one .sr').length]; })()")
+        check(shut[0] == 'false' and shut[1] == 0 and shut[2] > 0, tag + ' the chevron closes that card only %s' % shut)
+        page.click('[data-tab=today] .lc--one[aria-label=NBA] .lc-h--band'); page.wait_for_timeout(300)
         # the bar: out of view on every child page, back on a tab root
         for h in ['#game/nba/401910201', '#team/nba/13', '#player/nba/3945274', '#compare/nba/3945274', '#league/nba', '#bracket/nba', '#article/nba/990101', '#settings', '#search', '#unr']:
             go(page, h); page.wait_for_timeout(450)
