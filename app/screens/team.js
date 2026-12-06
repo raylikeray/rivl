@@ -87,8 +87,7 @@ function standingsCard(m, group, { excerpt, ctx }) {
 function injuriesCard(m) {
   if (!m.injuries.length) return nothing;
   return ui.card({ title: 'Injuries', aside: plural(m.injuries.length, 'player'), flush: true, body: m.injuries.map((r) => ui.injuryRow({
-    player: face(r.player), team: m.header.team, name: r.player.name, status: r.statusText, severity: r.severity, detail: r.detail,
-    note: [r.comment, r.returnText].filter(Boolean).map((x) => String(x).replace(/\.$/, '')).join('. ') || null, trail: r.ppgText, href: r.player.href })) });
+    player: face(r.player), team: m.header.team, name: r.player.name, status: r.statusText, severity: r.severity, detail: r.line, note: r.comment ? String(r.comment).replace(/\.$/, '') : null, trail: r.ppgText, href: r.player.href })) });
 }
 
 /* ---------- tabs ---------- */

@@ -53,8 +53,9 @@ function sections(m) {
   ];
 }
 
-const injuryCard = (inj) => ui.card({ title: 'Injury', body: ui.injuryRow({ status: inj.statusText, severity: inj.severity, detail: inj.detail,
-  note: [inj.comment, inj.returnText, inj.reportedText ? 'Reported ' + inj.reportedText : null].filter(Boolean).map((x) => String(x).replace(/\.$/, '')).join('. ') || null }) });
+/* "Day to day" then "Back, out until Sat, Dec 12" (models/util.js injuryLine, the wording Games and News use too) */
+const injuryCard = (inj) => ui.card({ title: 'Injury', body: ui.injuryRow({ status: inj.statusText, severity: inj.severity, detail: inj.line,
+  note: [inj.comment, inj.reportedText ? 'Reported ' + inj.reportedText.replace(/^(Today|Yesterday|Tomorrow)$/, (w) => w.toLowerCase()) : null].filter(Boolean).map((x) => String(x).replace(/\.$/, '')).join('. ') || null }) });
 
 function gameCard(m) {
   const g = m.live || m.next;

@@ -83,6 +83,26 @@ export function whenOf(w, ref) {
 /** a day only (no time) from an RV when, for reported dates and return dates */
 export const dateOnly = (w, ref) => { if (!w) return null; const x = w.ymd && !w.iso ? dayOf(w.ymd, ref) : whenOf(w, ref); return x ? x.day : null; };
 
+/* ---------------------------------------------------------------- injuries: one wording for every screen */
+/** "out until Sat, Dec 12" ("out until tomorrow") from an RV returnDate; null when there is none or it has passed */
+export function untilText(returnDate, ref) {
+  if (!returnDate) return null;
+  const ymd = returnDate.ymd || (returnDate.iso ? ymdOf(Date.parse(returnDate.iso)) : null);
+  if (!ymd || (ref && ymd < ref)) return null;
+  const d = dayOf(ymd, ref);
+  return 'out until ' + (d.relative ? d.relative.toLowerCase() : d.day);
+}
+/** The injury line every screen prints, the body part then the return, with no word said twice:
+    injuryLine({detail: 'Back', returnDate, ref}) is "Back, out until Sat, Dec 12"; no detail gives "Out until Sat, Dec 12";
+    no date gives "Back". A detail that only repeats the status word ("Out", "Day-to-day") is dropped. */
+export function injuryLine({ detail = null, returnDate = null, status = null, ref = null } = {}) {
+  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+  const d = detail && norm(detail) && norm(detail) !== norm(status) && norm(detail) !== norm(injuryWord(status)) ? String(detail).trim() : null;
+  const u = untilText(returnDate, ref);
+  const t = [d, u].filter(Boolean).join(', ');
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : null;
+}
+
 /* ---------------------------------------------------------------- numbers and words */
 export const isNum = (v) => typeof v === 'number' && isFinite(v);
 export const pctText = (v) => (isNum(v) ? (Math.round(v * 10 + 1e-9) / 10).toFixed(1) + '%' : null);

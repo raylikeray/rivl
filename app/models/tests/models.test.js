@@ -4,7 +4,7 @@ import { today, dateSwitch, dateItem, CONFERENCES, BUSY } from '../today.js';
 import { game } from '../game.js';
 import { player, playerShots, rankShort } from '../player.js';
 import { team } from '../team.js';
-import { zone, byStage, pctOf, pctText } from '../util.js';
+import { zone, byStage, pctOf, pctText, injuryLine, untilText } from '../util.js';
 
 const RV = window.RV;
 await RV.useFixtures(true);
@@ -223,6 +223,18 @@ test('player: identity, season line, next game, awards null with reason', () => 
   eq(M.mpj.injury.statusText, 'Day to day'); eq(M.mpj.injuries.length, 1);
 });
 
+test('injury line: body part then return, no word twice, past returns dropped (audit r2 minor 9)', () => {
+  const ref = '2026-12-06', rd = (ymd) => ({ iso: null, ymd, timeTbd: true });
+  eq(injuryLine({ detail: 'Back', status: 'out', returnDate: rd('2026-12-12'), ref }), 'Back, out until Sat, Dec 12');
+  eq(injuryLine({ detail: null, status: 'out', returnDate: rd('2026-12-12'), ref }), 'Out until Sat, Dec 12');
+  eq(injuryLine({ detail: 'Back', status: 'out', returnDate: null, ref }), 'Back');
+  eq(injuryLine({ detail: 'Day-To-Day', status: 'day-to-day', returnDate: rd('2026-12-07'), ref }), 'Out until tomorrow');
+  eq(injuryLine({ detail: 'Ankle', status: 'out', returnDate: rd('2026-11-12'), ref }), 'Ankle');
+  eq(untilText(rd('2026-12-06'), ref), 'out until today'); eq(untilText(null, ref), null);
+  ok(!/Back, Back/.test(M.lakers.injuries.map((r) => r.line).join(' | ')));
+  M.lakers.injuries.forEach((r) => { ok(!r.returnText || /^out until /.test(r.returnText)); if (r.detail) ok(r.line.startsWith(r.detail)); });
+});
+
 test('player: game log, splits, career sorted newest first', () => {
   const gl = M.luka.gameLog.rows; for (let i = 1; i < gl.length; i++) ok(gl[i - 1].sortMs >= gl[i].sortMs);
   eq(gl[0].resultText, 'W 124-114'); eq(gl[0].opponentText, '@ ATL'); eq(gl[0].cells.length, M.luka.gameLog.columns.length);
@@ -383,6 +395,7 @@ test('player: rank text like ESPN\'s, scores winner first', () => {
   eq(rankShort('Tied-182nd'), '150+'); eq(rankShort('151st'), '150+'); eq(rankShort('Tied-56th'), 'Tied-56th'); eq(rankShort('19th'), '19th'); eq(rankShort(null), null);
   ok(M.luka.gameLog.rows.every((r) => !r.scoreText || +r.scoreText.split('-')[0] >= +r.scoreText.split('-')[1]), 'every log score reads winner first');
   ok(M.luka.lastGames.some((r) => r.resultText === 'W 113-106'), 'ESPN\'s "W 106-113" reads "W 113-106"');
+});
 
 /* ---------- audit round 1: game page ---------- */
 const madeAttOf = (t) => (t || '').split('-').map(Number);
