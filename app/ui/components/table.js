@@ -6,37 +6,44 @@ import { formChips } from './games.js';
 
 const COLS = {
   short: [['w', 'W'], ['l', 'L'], ['pct', 'PCT'], ['gb', 'GB']],
-  full: [['w', 'W'], ['l', 'L'], ['pct', 'PCT'], ['gb', 'GB'], ['home', 'HOME'], ['road', 'AWAY'], ['l10', 'L10'], ['diff', 'DIFF']],
+  full: [['w', 'W'], ['l', 'L'], ['pct', 'PCT'], ['gb', 'GB'], ['home', 'Home'], ['road', 'Away'], ['l10', 'L10'], ['diff', 'Diff']],
 };
 
-const cell = (r, k) => ({ w: r.wins, l: r.losses, pct: r.pct && r.pct.text, gb: r.gamesBehind, home: r.home, road: r.road, l10: r.last10,
+/* games behind: the leader (and anyone level with it) reads "-", as ESPN and FotMob print it */
+export const gbText = (v) => (v == null || v === '' ? null : v === '-' || +v === 0 ? '-' : String(v));
+const cell = (r, k) => ({ w: r.wins, l: r.losses, pct: r.pct && r.pct.text, gb: gbText(r.gamesBehind), home: r.home, road: r.road, l10: r.last10,
+  conference: r.conference, overall: r.wins != null && r.losses != null ? `${r.wins}-${r.losses}` : null, streak: r.streak && r.streak.text,
   diff: r.margin && r.margin.text != null ? r.margin.text : r.margin })[k];
 
-/** Only what is known: a streak of W3 means the last three were wins. Newest last. */
-export const formFromStreak = (s) => (s && s.type && s.count ? Array.from({ length: Math.min(5, s.count) }, () => s.type[0].toUpperCase()) : []);
+/** Kept for old callers; form is never worked out from a streak any more (B5): always empty. */
+export const formFromStreak = () => [];
 
 /* a standings model row (app/models/stats.js) carries printed text; an RV row carries raw values. Both draw. */
 const MODEL = { w: 'wText', l: 'lText', pct: 'pctText', gb: 'gbText', home: 'homeText', away: 'awayText', road: 'awayText', conference: 'conferenceText',
-  last10: 'last10Text', l10: 'last10Text', streak: 'streakText', diff: 'diffText' };
-const cellOf = (r, k) => ('wText' in r ? r[MODEL[k]] : cell(r, k));
-const formOf = (r) => ('formKnown' in r ? (r.form || []).filter(Boolean).map((f) => f.letter).reverse() : formFromStreak(r.streak));
+  last10: 'last10Text', l10: 'last10Text', streak: 'streakText', diff: 'diffText', overall: 'overallText', pf: 'pfText', pa: 'paText' };
+const cellOf = (r, k) => ('wText' in r ? (k === 'gb' ? gbText(r.gbText) : r[MODEL[k]]) : cell(r, k));
+/* the model's form is newest last already; an RV row has no results, so no chips */
+const formOf = (r) => ('formKnown' in r ? (r.form || []).filter(Boolean).map((f) => f.letter) : []);
+const formCell = (r, label) => (r.formState === 'loading'
+  ? html`<span class="form is-wait" role="img" aria-label=${label + ': loading results'}>${[0, 1, 2, 3, 4].map(() => html`<span class="fc fc--wait" aria-hidden="true"></span>`)}</span>`
+  : formOf(r).length ? formChips(formOf(r), { label }) : nothing);
 
 /** standings({rows, view, highlight, caption, columns}) rows: RV standings rows or the stats model's rows. columns:
     [{key, label}] for the number columns (the model's columns without rank and team); default W L PCT GB (+ splits).
     The team name truncates with an ellipsis before the first number column, at every width. */
 export function standings({ rows, view = 'short', highlight = null, caption = 'Standings', teamHref = null, columns = null }) {
-  const cols = columns ? columns.filter((c) => c.key !== 'rank' && c.key !== 'team' && c.key !== 'form').map((c) => [c.key, c.label.toUpperCase()]) : COLS[view] || COLS.short;
+  const cols = columns ? columns.filter((c) => c.key !== 'rank' && c.key !== 'team' && c.key !== 'form').map((c) => [c.key, c.label]) : COLS[view] || COLS.short;
   const isHi = (r) => (highlight ? r.team && r.team.id === highlight : !!r.followed);
   return html`<div class=${'tbl st st--' + view}><div class="tbl-s" tabindex="0" role="region" aria-label=${caption}><table>
     <caption class="vh">${caption}</caption>
     <thead><tr><th scope="col" class="st-rank">#</th><th scope="col" class="st-team">Team</th>${view === 'form'
-      ? html`<th scope="col" class="st-form">Last games</th>`
-      : cols.map(([k, l]) => html`<th scope="col" class=${'st-n st-' + k}>${l}</th>`)}</tr></thead>
+      ? html`<th scope="col" class="st-form">Last 5</th>`
+      : cols.map(([k, l]) => html`<th scope="col" class=${'st-c st-' + k}>${l}</th>`)}</tr></thead>
     <tbody>${rows.map((r) => html`<tr class=${(r.zone && r.zone !== 'out' ? 'z-' + r.zone : '') + (isHi(r) ? ' is-hi' : '') + (r.zoneEnd ? ' is-zend' : '')}>
       <td class="st-rank">${r.rankText || r.position}</td>
       <th scope="row" class="st-team"><a href=${teamHref ? teamHref(r.team) : r.href || null}>${logo(r.team, 'table')}<span class="st-name">${r.team.short || teamName(r.team)}</span></a></th>
-      ${view === 'form' ? html`<td class="st-form">${formChips(formOf(r), { label: r.team.short || teamName(r.team) })}</td>`
-        : cols.map(([k]) => html`<td class=${'st-n st-' + k}>${cellOf(r, k) == null ? '-' : cellOf(r, k)}</td>`)}
+      ${view === 'form' ? html`<td class="st-form">${formCell(r, r.team.short || teamName(r.team))}</td>`
+        : cols.map(([k]) => html`<td class=${'st-c st-' + k}>${cellOf(r, k) == null ? '-' : cellOf(r, k)}</td>`)}
     </tr>`)}</tbody></table></div></div>`;
 }
 

@@ -18,6 +18,8 @@ const BOARDS = ['pts', 'reb', 'ast'];
 const SECTIONS = [{ key: 'leaders', label: 'Leaders' }, { key: 'standings', label: 'Standings' }, { key: 'recruits', label: 'Recruits' }];
 const VIEWS = [{ key: 'short', label: 'Short' }, { key: 'full', label: 'Full' }, { key: 'form', label: 'Form' }];
 const GIRLS = { wnba: true, ncaaw: true, unrivaled: true };
+/* leagues whose headshots are clean transparent cut-outs (ESPN's NBA and WNBA); the rest show a circle crop */
+const CUTOUT = { nba: true, wnba: true };
 
 /* screen state: kept while the tab root lives (FotMob keeps a tab where it was left) */
 const S = { lastRoute: null, section: 'leaders', view: 'short', mode: 'perGame', season: {}, group: {}, college: {}, gender: null, cls: {}, lastLeague: null };
@@ -57,7 +59,7 @@ function leadersAllView(app) {
     title: c.label, mark: ui.leagueMark(c.league), aside: shortSeason(c.seasonText), href: c.href,
     cards: c.boards.filter((b) => b.rows.length).map((b) => {
       const [f, ...rest] = b.rows;
-      return { label: `${b.label} per game`, href: c.league === 'unrivaled' ? c.href : app.href('stats', { league: c.league, cat: b.key }),
+      return { label: `${b.label} per game`, photo: CUTOUT[c.league] ? 'cutout' : 'circle', href: app.href('stats', { league: c.league, cat: b.key }),
         first: { player: P(f.player), team: f.team, value: val(f, b.key), href: f.href },
         rest: rest.slice(0, 2).map((r) => ({ player: P(r.player), team: r.team, value: val(r, b.key), href: r.href })) };
     }),
@@ -105,8 +107,9 @@ function leadersLeagueView(lk, app) {
     ${stats.map((s) => key(s.key, (() => {
       const b = categoryBoard(lk, s.key);
       const titleText = s.long || s.label;
-      if (!b.board) return b.status === 'error' ? nothing : loadingCard(titleText);
-      if (b.board.empty) return nothing;
+      /* a list the feed does not have for this season or mode says so, instead of leaving the page blank */
+      if (!b.board) return b.status === 'error' ? errorCard(titleText, S.mode === 'totals' ? 'No season totals for this season' : 'No list for this season') : loadingCard(titleText);
+      if (b.board.empty) return errorCard(titleText, 'No qualified players yet');
       const unit = b.board.mode === 'totals' ? 'Season totals' : b.perGameOnly ? 'Per game only' : (b.board.rows[0] && b.board.rows[0].unitText) || s.label;
       return ui.card({ title: titleText, aside: unit, href: app.href('stats', { league: lk, cat: s.key }), flush: true,
         body: html`${b.board.rows.slice(0, 3).map((r, i) => rowFace(r, i, b.board || b))}` });
@@ -156,10 +159,22 @@ function pollCard(poll, app, { limit = null, href = null, lk } = {}) {
   const rows = limit ? poll.rows.slice(0, limit) : poll.rows;
   return ui.card({ title: poll.label, mark: ui.leagueMark(lk), aside: poll.weekText, href, flush: true,
     body: html`${rows.map((r) => key(r.rank + ':' + (r.team && r.team.id), ui.listRow({ rank: r.rankText, lead: { team: r.team }, title: r.team ? r.team.name : '',
-      sub: [r.recordText, r.firstVotesText ? r.firstVotesText.replace(/[()]/g, '') + ' first-place votes' : null].filter(Boolean).join(', '),
+      sub: [r.recordText, r.firstVotesText ? r.firstVotesText.replace(/[()]/g, '') + ' first-place votes' : null].filter(Boolean).join(', '),   // the current record (Games and the team page print the same)
       trail: html`<span class=${'pl-tr' + (r.trend ? ' is-' + r.trend : '')}>${r.trendText || ''}</span><span class="pl-pts">${r.pointsText || ''}</span>`, href: r.href })))}
       ${limit && poll.rows.length > limit && href ? ui.seeAll({ href }) : nothing}` });
 }
+
+/* Form: each shown team's last five results, from its ESPN schedule (RV.teamForm), asked only while Form is open */
+function formsFor(lk, ids) {
+  const out = {};
+  ids.forEach((id) => {
+    const q = query('teamForm', lk, id);
+    if (q.data) out[id] = q.data.available === false ? { available: false } : { results: (q.data.results || []).map((r) => ({ letter: r.letter, won: r.won, score: r.score, gameId: r.gameId })) };
+    else out[id] = q.status === 'error' ? { available: false } : { loading: true };
+  });
+  return out;
+}
+const idsOf = (groups) => groups.flatMap((g) => (g.rows || []).map((r) => r.team && r.team.id).filter(Boolean));
 
 function tableCard(m, g, { lk, legend = true, title = null }) {
   return ui.card({ title: title || g.name, mark: ui.leagueMark(lk), aside: m.seasonText ? shortSeason(m.seasonText) : null, flush: true,
@@ -170,11 +185,20 @@ function standingsLeague(lk, app, { compact = false } = {}) {
   const q = lk === 'unrivaled' ? query('unrivaled') : query('standings', lk);
   const label = lk === 'unrivaled' ? 'Unrivaled' : { nba: 'NBA', wnba: 'WNBA', ncaam: "Men's college", ncaaw: "Women's college" }[lk];
   if (!q.data) return q.status === 'error' ? errorCard(label, 'Standings did not load', ui.leagueMark(lk)) : loadingCard(label, ui.leagueMark(lk));
-  const m = standingsModel(q.data, { view: S.view });
-  if (lk === 'unrivaled' && !m.groups.length) {
-    return m.clubs.length ? ui.card({ title: 'Unrivaled clubs', mark: ui.leagueMark(lk), aside: shortSeason(m.seasonText), flush: true,
-      body: html`${m.clubs.map((c) => ui.listRow({ rank: c.rankText, lead: { team: c.team }, title: c.team ? c.team.name : '', trail: c.recordText, href: c.href }))}` }) : nothing;
+  const base = standingsModel(q.data, { view: S.view });
+  if (lk === 'unrivaled' && !base.groups.length) {
+    /* before the first result there is no table: the clubs, unnumbered, and when the season starts */
+    const start = q.data.hub && q.data.hub.nextNight && q.data.hub.nextNight.day ? q.data.hub.nextNight.day.date || q.data.hub.nextNight.day.day : null;
+    return base.clubs.length ? ui.card({ title: 'Unrivaled clubs', mark: ui.leagueMark(lk), aside: start ? 'Starts ' + start : shortSeason(base.seasonText), href: '#unr', flush: true,
+      body: html`${base.clubs.slice().sort((a, b) => String(a.team && a.team.name).localeCompare(String(b.team && b.team.name))).map((c) => ui.listRow({ lead: { team: c.team }, title: c.team ? c.team.name : '', trail: c.recordText || '0-0', href: '#unr/club/' + (c.team && c.team.id) }))}` }) : nothing;
   }
+  /* college Form: one conference at a time (each team's schedule is its own request) */
+  const formGroup = S.view === 'form' && isCollege(lk) && !compact && (S.group[lk] || 'all') === 'all' ? ((base.groups.find((g) => g.followed) || base.groups[0] || {}).id || null) : null;
+  const formIds = S.view === 'form' && lk !== 'unrivaled' && !(isCollege(lk) && compact)
+    ? idsOf(isCollege(lk) ? base.groups.filter((g) => g.id === (formGroup || S.group[lk])) : base.groups) : [];
+  const forms = formIds.length ? formsFor(lk, formIds) : null;
+  /* formsKey: the model is memoised by its options' printed values, so the answers in hand are spelled out */
+  const m = forms ? standingsModel(q.data, { view: S.view, forms, formsKey: JSON.stringify(forms) }) : base;
   if (isCollege(lk)) {
     const polls = m.rankings.polls;
     const mode = compact ? 'conf' : S.college[lk] || 'conf';
@@ -187,11 +211,11 @@ function standingsLeague(lk, app, { compact = false } = {}) {
       const poll = polls.find((p) => p.key === sel);
       return html`${ui.choicePills(pills, sel, (k) => { S.college[lk] = k; app.update(); }, 'Table')}${pollCard(poll, app, { lk })}`;
     }
-    const gsel = S.group[lk] || 'all';
+    const gsel = formGroup || S.group[lk] || 'all';
     const shown = gsel === 'all' ? m.groups : m.groups.filter((g) => g.id === gsel);
     return html`${ui.choicePills(pills, sel, (k) => { S.college[lk] = k; app.update(); }, 'Table')}
       ${ui.toolRow(ui.segmented({ items: VIEWS, selected: S.view, label: 'Table view', onPick: (v) => { S.view = v; app.update(); } }),
-        ui.menuPill({ label: 'Conference', value: gsel, options: [{ key: 'all', label: 'All conferences' }, ...m.groups.map((g) => ({ key: g.id, label: g.name }))],
+        ui.menuPill({ label: 'Conference', value: gsel, options: [...(S.view === 'form' ? [] : [{ key: 'all', label: 'All conferences' }]), ...m.groups.map((g) => ({ key: g.id, label: g.name }))],
           onPick: (v) => { S.group[lk] = v; app.update(); } }))}
       ${shown.filter((g) => g.rows.length).map((g) => key(g.id, tableCard(m, g, { lk })))}`;
   }
@@ -235,7 +259,12 @@ export function view(route, app) {
     if (route.params.view === 'standings') S.section = 'standings';
     if (route.params.cat) S.section = 'leaders';
   }
-  if (S.lastLeague !== pill) { if (S.lastLeague !== null && S.gender && !route.params.cat) S.gender = null; S.lastLeague = pill; }
+  if (S.lastLeague !== pill) {
+    if (S.lastLeague !== null && S.gender && !route.params.cat) S.gender = null;
+    /* the All page shows this season per game, so a See all from it opens that same list */
+    if (S.lastLeague === 'all' && pill !== 'all') { S.season[pill] = null; S.mode = 'perGame'; }
+    S.lastLeague = pill;
+  }
   const cat = route.params.cat;
   const pills = statsPills(pill).map((p) => ({ key: p.key, label: p.label }));
   const pickLeague = (k) => app.navigate(app.href('stats', { league: k === 'all' ? undefined : k }), { replace: true });
@@ -249,7 +278,7 @@ export function view(route, app) {
     ${ui.pageHeader({ title: 'Stats', actions: [{ icon: 'find', label: 'Search', href: '#search' }] })}
     ${ui.tabRow(SECTIONS, S.section, { onPick: pickSection, label: 'Stats sections' })}
     <div class="stack">
-      ${ui.choicePills(pills, pill, pickLeague, 'Leagues')}
+      ${S.section === 'recruits' ? nothing : ui.choicePills(pills, pill, pickLeague, 'Leagues')}
       ${cat && S.section === 'leaders' && pill !== 'all' ? html`<a class="crumb" href=${app.href('stats', { league: pill })}>${ui.glyph('back', { cls: 'gly gly--s' })}All ${pills.find((p) => p.key === pill).label} leaders</a>` : nothing}
       ${body}
     </div></div>`;

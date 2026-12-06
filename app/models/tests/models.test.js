@@ -74,7 +74,7 @@ test('today: finals carry one winner, live has the clock, women\'s college label
   for (const r of all.filter((x) => x.isFinal)) { ok(r.winner === 'home' || r.winner === 'away'); ok(r[r.winner].winner && r[r.winner === 'home' ? 'away' : 'home'].loser, 'winner and loser ' + r.id); ok(/^Final/.test(r.statusText)); }
   const ot = all.find((r) => r.id === '401910205'); eq(ot.statusText, 'Final/OT'); eq(ot.winner, 'away');
   const live = all.find((r) => r.id === '401910201'); eq(live.clockText, 'Q3 4:39'); eq(live.statusText, 'Q3 4:39'); eq(live.away.score, '83');
-  const w = all.find((r) => r.id === '401830401'); eq(w.away.name, 'USC Women'); eq(w.home.genderLabel, 'Women'); eq(w.home.rankText, 'No. 1'); eq(w.leagueLabel, "Women's College");
+  const w = all.find((r) => r.id === '401830401'); eq(w.away.name, 'USC Women'); eq(w.home.genderLabel, 'Women'); eq(w.home.rankText, 'No. 1'); eq(w.leagueLabel, "Women's college");
   const m = all.find((r) => r.id === '401820301'); eq(m.away.name, 'Duke Men'); eq(m.away.rankText, 'No. 3'); eq(m.joiner, 'vs', 'neutral site'); eq(m.note, 'Jimmy V Classic');
   ok(all.filter((r) => r.isPre).every((r) => r.away.score === null), 'no score before tip');
 });

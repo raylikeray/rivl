@@ -74,7 +74,7 @@
     --chip: 22px; --chip-gap: 6px; --chip-ul-w: 14px;
     --rank-col: 28px; --num-col: 26px; --num-col-w: 38px; --pts-col: 30px; --name-min: 7rem; --name-full: 9.5rem; --form-col: 9.5rem;
     --toggle-w: 51px; --toggle-h: 31px; --toggle-knob: 27px; --set-ico: 26px; --set-col: 68px; --row-top: 44px; --badge-logo: 14px; --sp-h: 128px; --rc-w: 72px; --search-h: 40px;
-    --top-w: 268px; --top-block: 129px; --band-b-h: 211px;
+    --top-w: 268px; --top-w-max: 340px; --rec-col: 56px; --top-peek: 56px; --top-block: 129px; --band-b-h: 211px;
     --hero-h: 216px; --list-img-w: 130px; --list-img-h: 83px; --art-img: 300px; --news-ico: 19px; --src-logo: 12px; --src-logo-l: 20px;
     --check: 24px; --grabber-w: 36px; --grabber-h: 5px;
     --story: 64px; --story-ring: 2px; --story-gap: 3px;

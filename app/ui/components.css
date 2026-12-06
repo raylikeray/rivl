@@ -221,25 +221,29 @@ a.mr:active { background: var(--row-hi); }
 .st .st-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Short and Form: fixed layout, the team column takes what the number columns leave and the name ends in an ellipsis */
 .st--short table, .st--form table { table-layout: fixed; }
-.st--short thead .st-n, .st--form thead .st-n { width: var(--num-col); }
+.st--short thead .st-c, .st--form thead .st-c { width: var(--num-col); }
 .st--short thead .st-pct { width: var(--num-col-w); }
-.st--short thead th.st-n:last-child { width: calc(var(--num-col-w) + var(--pad)); }
+.st--short thead th.st-c:last-child { width: calc(var(--num-col-w) + var(--pad)); }
 .st--form thead .st-form { width: var(--form-col); }
 .st--short .st-team, .st--form .st-team { min-width: 0; }
 .st--full .st-team { width: var(--name-full); min-width: var(--name-full); max-width: var(--name-full); }
 .st tbody tr.is-zend { box-shadow: inset 0 var(--hair) var(--line), inset 0 calc(-1 * var(--hair)) var(--line); }
-.st .st-n { width: var(--num-col); padding: var(--s0) var(--s-half); text-align: center; white-space: nowrap; }
+.st .st-c { width: var(--num-col); padding: var(--s0) var(--s-half); text-align: center; white-space: nowrap; }
 .st--full table { width: max-content; min-width: var(--full); }
-.st--full .st-n { padding: var(--s0) var(--s1); }
+.st--full .st-c { padding: var(--s0) var(--s1); }
 .st--full .st-team { position: sticky; left: var(--s0); z-index: 1; background: var(--card); }
 .st--full tr.is-hi .st-team { background: var(--row-hi); }
 .st--full tbody .st-team { box-shadow: inset 0 var(--hair) var(--line); }
 .st .st-pct, .st .st-home, .st .st-road, .st .st-l10, .st .st-diff { width: var(--num-col-w); }
-.st td.st-n:last-child, .st th.st-n:last-child { padding-right: var(--pad); width: calc(var(--num-col-w) + var(--pad)); }
+.st td.st-c:last-child, .st th.st-c:last-child { padding-right: var(--pad); width: calc(var(--num-col-w) + var(--pad)); }
 .st td.st-gb { font-weight: var(--w-reg); }
 .st--short td.st-pct { font-weight: var(--w-bold); }
 .st .st-form { text-align: right; padding-right: var(--pad); }
-.st thead .st-form { font-size: var(--t-xs); text-transform: uppercase; letter-spacing: var(--track-caps); }
+.st thead .st-form { font-size: var(--t-xs); }
+.st td.st-c { color: var(--ink); }
+.fc--wait { background: var(--skel); animation: skel var(--d-skel) ease-in-out infinite alternate; }
+.st thead .st-conference, .st thead .st-overall { width: var(--rec-col); }
+.st--short thead .st-streak { width: var(--num-col-w); }
 .st td.st-form { padding-top: var(--s1); }
 .lgd { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3) var(--pad); font-size: var(--t-sm); }
 .lgd li { display: flex; align-items: center; gap: var(--s3); }
@@ -290,7 +294,7 @@ a.mr:active { background: var(--row-hi); }
 /* ---------- top players ---------- */
 .tp-s { display: flex; gap: var(--s3); padding: var(--s2) var(--pad) var(--pad); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: var(--pad); scrollbar-width: none; }
 .tp-s::-webkit-scrollbar { display: none; }
-.tp { flex: none; width: var(--top-w); scroll-snap-align: start; border-radius: var(--r-card); box-shadow: inset 0 0 0 var(--hair) var(--line); overflow: hidden; display: flex; flex-direction: column; }
+.tp { flex: none; width: calc(var(--full) - var(--top-peek)); max-width: var(--top-w-max); scroll-snap-align: start; border-radius: var(--r-card); box-shadow: inset 0 0 0 var(--hair) var(--line); overflow: hidden; display: flex; flex-direction: column; }
 .tp-b { position: relative; display: flex; flex-direction: column; height: var(--top-block); padding: var(--s3) var(--pad); background: var(--team); color: var(--team-ink); overflow: hidden; }
 .tp-l { font-size: var(--t-sm); font-weight: var(--w-semi); padding-bottom: var(--s2); margin-bottom: var(--s2); box-shadow: 0 var(--hair) var(--white-line); position: relative; z-index: 1; width: calc(var(--full) - var(--s0)); }
 .tp-first { font-size: var(--t-sm); line-height: var(--lh-sm); opacity: .8; position: relative; z-index: 1; }
@@ -298,7 +302,7 @@ a.mr:active { background: var(--row-hi); }
 .tp-v { margin-top: auto; font-size: var(--t-top); line-height: var(--lh-band); font-weight: var(--w-semi); position: relative; z-index: 1; }
 .tp-photo { position: absolute; inset: var(--s0); }
 /* a college photo is not a clean cut-out (photo.js cutoutOk): it sits in a ringed circle in the block's corner instead */
-.tp-disc { position: absolute; right: var(--pad); bottom: var(--s3); }
+.tp-disc { position: absolute; right: var(--pad); bottom: var(--s3); z-index: 0; }
 .tp-row { display: flex; align-items: center; gap: var(--s3); height: var(--row-mini); padding: var(--s0) var(--pad); }
 .tp-row-n { flex: 1; font-size: var(--t-tab); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tp-row-v { font-size: var(--t-tab); font-weight: var(--w-semi); }

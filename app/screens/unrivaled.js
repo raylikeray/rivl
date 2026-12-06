@@ -1,7 +1,8 @@
-/* Unrivaled (#unr, #unr/<club|game|player>/<id>). Club and player pages reuse the team and player pages; the hub lists
-   the clubs and the table; a game shows its card (Unrivaled publishes no box scores). Unrivaled addresses carry no
-   section, so the tab lives on the history entry (app.setState). */
-import { html, nothing } from '../core/html.js';
+/* Unrivaled (#unr, #unr/<club|game|player>/<id>). Club and player pages reuse the team and player pages; the hub is
+   FotMob's league page (Overview, Schedule, Table, Clubs, Players); a game shows its card and the rest of its night
+   (Unrivaled publishes no box scores). Unrivaled addresses carry no section, so the tab lives on the history entry
+   (app.setState). */
+import { html, nothing, key } from '../core/html.js';
 import { query } from '../core/data.js';
 import * as follows from '../core/follows.js';
 import * as ui from '../ui/components/index.js';
@@ -10,6 +11,7 @@ import { unrivaledPlayer } from '../models/player.js';
 import { page as teamPage, sectionOf as teamSection } from './team.js';
 import { page as playerPage, sectionOf as playerSection, loadingPage, errorPage } from './player.js';
 import { gameRow } from '../models/util.js';
+import { standings as statsStandings } from '../models/stats.js';
 
 export const title = 'Unrivaled';
 
@@ -46,23 +48,104 @@ function player(id, app) {
   }));
 }
 
+/* ---------------------------------------------------------------- the hub: FotMob's league page for Unrivaled
+   Overview (the next night, the latest results, the table, the leaders), Schedule (every night with its results),
+   Table (W-L, points for and against a game, from the results; before the first result the clubs and the start date),
+   Clubs (each roster) and Players (every player with last season's averages). Only what the data holds: no ratings,
+   no win chance. */
+const HUB_TABS = [{ key: 'overview', label: 'Overview' }, { key: 'schedule', label: 'Schedule' }, { key: 'table', label: 'Table' }, { key: 'clubs', label: 'Clubs' }, { key: 'players', label: 'Players' }];
+const mark = () => ui.leagueMark('unrivaled');
+const gameHref = (g) => `#unr/game/${g.id}`;
+const playerHref = (p) => `#unr/player/${p.id}`;
+const P = (p) => (p ? { name: p.name || { full: '' }, photo: p.photo || null, jersey: p.jersey || null } : { name: { full: '' }, photo: null });
+/* last season's average, one decimal as every per-game figure on Stats */
+const seasonStat = (p, k) => { const st = p.lastSeason && (p.lastSeason.stats || []).find((x) => x.key === k); return st && st.value != null ? ui.perGame(st.value) : null; };
+const nightTitle = (games) => { const g = games[0]; const d = g.start; return [d && (d.day || d.date), g.venue && g.venue.city].filter(Boolean).join(', '); };
+const nightKicker = (games) => { const g = games[0]; return g.venue ? g.venue.name : null; };
+
+/** every game, one card per night (date and arena), in schedule order */
+function nights(games) {
+  const out = []; const at = {};
+  games.forEach((g) => { const k = (g.start && g.start.ymd) + '|' + (g.venue ? g.venue.name : ''); if (!at[k]) { at[k] = []; out.push(at[k]); } at[k].push(g); });
+  return out;
+}
+const rowsOf = (games) => games.map((g) => gameRow(g)).filter(Boolean);
+const nightCard = (games) => ui.leagueCard({ title: nightTitle(games) || 'Unrivaled', mark: mark(), kicker: nightKicker(games), games: rowsOf(games), rowHref: gameHref });
+
+function tableCard(u) {
+  const m = statsStandings(u, { view: 'full' });
+  if (m.groups.length) {
+    return ui.card({ title: 'Table', mark: mark(), aside: m.seasonText, flush: true,
+      body: ui.standings({ rows: m.groups[0].rows, view: 'full', columns: m.columns.full, caption: 'Unrivaled table', teamHref: (t) => (t && t.id ? `#unr/club/${t.id}` : null) }) });
+  }
+  const first = u.hub && u.hub.nextNight && u.hub.nextNight.day ? u.hub.nextNight.day.date || u.hub.nextNight.day.day : null;
+  const clubs = (u.clubs || []).slice().sort((a, b) => String(a.team.name).localeCompare(String(b.team.name)));
+  return ui.card({ title: 'Table', mark: mark(), aside: first ? `Starts ${first}` : null, flush: true,
+    body: html`${clubs.map((c) => key(c.team.id, ui.listRow({ lead: { team: c.team }, title: c.team.name, trail: c.record || '0-0', href: `#unr/club/${c.team.id}` })))}` });
+}
+
+function leadersCard(u, app) {
+  const groups = (u.leaders && u.leaders.groups) || [];
+  if (!groups.length) return nothing;
+  return html`${groups.map((g) => key(g.key, ui.card({ title: g.label, aside: u.leaders.basis ? u.leaders.basis.replace(/ season$/, '') : null, href: app.href('stats', { league: 'unrivaled', cat: g.key }), flush: true,
+    body: html`${g.rows.slice(0, 3).map((r, i) => ui.statRow({ compact: true, player: P(r.player), team: r.team, title: r.player ? r.player.name.full : '', value: r.text, top: i === 0, href: r.player ? playerHref(r.player) : null }))}` })))}`;
+}
+
+function overview(u, app) {
+  const next = (u.hub && u.hub.nextNights) || [];
+  const recent = (u.hub && u.hub.recent) || [];
+  return html`
+    ${next.map((st, i) => key('n' + i, ui.leagueCard({ title: [st.day && (st.day.day || st.day.date), st.city].filter(Boolean).join(', ') || 'Next', mark: mark(), kicker: st.arena || null, games: rowsOf(st.games), rowHref: gameHref })))}
+    ${recent.length ? ui.leagueCard({ title: 'Latest results', mark: mark(), games: rowsOf(recent), rowHref: gameHref }) : nothing}
+    ${tableCard(u)}
+    ${leadersCard(u, app)}`;
+}
+
+function schedule(u) {
+  const games = u.games || [];
+  if (!games.length) return ui.card({ title: 'Schedule', body: ui.empty('No games scheduled yet') });
+  return html`${nights(games).map((n) => key(n[0].id, nightCard(n)))}`;
+}
+
+function clubsTab(u) {
+  return html`${(u.clubs || []).map((c) => key(c.team.id, html`<section class="card card--flush" aria-label=${c.team.name}>
+    ${ui.followRow({ lead: { team: c.team }, title: c.team.name, href: `#unr/club/${c.team.id}`, following: follows.hasClub(c.team.name), onToggle: () => follows.toggleClub(c.team.name) })}
+    ${(c.players || []).slice().sort((a, b) => (+(seasonStat(b, 'pts') || -1)) - (+(seasonStat(a, 'pts') || -1))).map((p) => key(p.id, ui.listRow({ lead: { player: P(p), team: c.team }, title: p.name.full, sub: [p.positionLabel, p.height].filter(Boolean).join(', '),
+      trail: seasonStat(p, 'pts') ? `${seasonStat(p, 'pts')} PPG` : null, href: playerHref(p) })))}
+  </section>`))}`;
+}
+
+function playersTab(u) {
+  const list = (u.clubs || []).flatMap((c) => (c.players || []).map((p) => ({ p, c })))
+    .sort((a, b) => (+(seasonStat(b.p, 'pts') || -1)) - (+(seasonStat(a.p, 'pts') || -1)) || String(a.p.name.last).localeCompare(String(b.p.name.last)));
+  const basis = (list.find((x) => x.p.lastSeason) || { p: {} }).p.lastSeason;
+  return ui.card({ title: 'Players', aside: basis ? basis.label : null, flush: true,
+    body: html`${list.map(({ p, c }) => key(p.id, ui.statRow({ lined: true, player: P(p), team: c.team, title: p.name.full,
+      sub: [c.team.name, p.positionLabel, seasonStat(p, 'reb') ? seasonStat(p, 'reb') + ' REB' : null, seasonStat(p, 'ast') ? seasonStat(p, 'ast') + ' AST' : null].filter(Boolean).join(', '),
+      value: seasonStat(p, 'pts') ? seasonStat(p, 'pts') : '-', href: playerHref(p) })))}` });
+}
+
 function hub(app, gameId) {
   const back = () => app.back();
   const q = query('unrivaled', gameId ? { game: gameId } : {});
   if (!q.data) return q.status === 'error' ? errorPage(back, 'Unrivaled could not be loaded') : loadingPage(back);
   const u = q.data;
-  const g = gameId && u.game ? gameRow(u.game) : null;
-  const clubs = u.clubs || [];
-  return html`<div class="pf">
-    <header class="mh">${ui.navBar({ back, title: html`${ui.leagueMark('unrivaled')}<span>${gameId ? 'Unrivaled game' : 'Unrivaled'}</span>` })}</header>
-    <div class="stack">
-      ${g ? ui.card({ title: g.dayText || 'Game', mark: ui.leagueMark('unrivaled'), body: ui.nextCard({ game: g }) }) : nothing}
-      ${u.note ? html`<p class="pf-note">${u.note}</p>` : nothing}
-      ${u.standings && u.standings.length ? ui.card({ title: 'Table', mark: ui.leagueMark('unrivaled'), flush: true,
-        body: ui.standings({ rows: u.standings, view: 'short', caption: 'Unrivaled table', teamHref: (t) => (t && t.id ? `#unr/club/${t.id}` : null) }) }) : nothing}
-      ${clubs.length ? html`${ui.secTitle('Clubs')}<div class="frs">${clubs.map((c) => ui.followRow({ lead: { team: c.team }, title: c.team.name, href: `#unr/club/${c.team.id}`,
-        following: follows.hasClub(c.team.name), onToggle: () => follows.toggleClub(c.team.name) }))}</div>` : nothing}
-    </div></div>`;
+  if (gameId) {
+    const g = u.game ? gameRow(u.game) : null;
+    const same = u.game ? (u.games || []).filter((x) => x.start && u.game.start && x.start.ymd === u.game.start.ymd && x.id !== u.game.id && (!x.venue || !u.game.venue || x.venue.name === u.game.venue.name)) : [];
+    return html`<div class="pf">
+      <header class="mh">${ui.navBar({ back, title: html`${mark()}<span>Unrivaled game</span>` })}</header>
+      <div class="stack">
+        ${g ? ui.card({ title: g.dayText || 'Game', mark: mark(), body: ui.nextCard({ game: g }) }) : ui.card({ body: ui.empty('No game found') })}
+        ${same.length ? ui.leagueCard({ title: 'Same night', mark: mark(), games: rowsOf(same), rowHref: gameHref }) : nothing}
+      </div></div>`;
+  }
+  const sel = HUB_TABS.some((t) => t.key === app.getState('section')) ? app.getState('section') : 'overview';
+  const body = sel === 'schedule' ? schedule(u) : sel === 'table' ? tableCard(u) : sel === 'clubs' ? clubsTab(u) : sel === 'players' ? playersTab(u) : overview(u, app);
+  return html`<div class="pf pf--unr">
+    <header class="mh">${ui.navBar({ back, title: html`${mark()}<span>Unrivaled</span>` })}
+      ${ui.tabRow(HUB_TABS, sel, { onPick: (k) => { app.setState({ section: k }); app.update(); }, label: 'Unrivaled sections' })}</header>
+    <div class="stack">${body}</div></div>`;
 }
 
 export function view(route, app) {

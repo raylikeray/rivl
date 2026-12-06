@@ -108,13 +108,14 @@ test('leaders: a historic season (the WNBA\'s finished 2026, Unrivaled\'s 2026 b
   ok(M.ncaaw.missing.rookies);
 });
 
-test('standings: FotMob table with zones, legend, views, form from the streak or from results', () => {
+test('standings: FotMob table with zones, legend, views, form only from real results', () => {
   const s = M.stNba; eq(s.views.map((v) => v.label).join(), 'Short,Full,Form'); eq(s.columns.short.map((c) => c.label).join(), '#,Team,W,L,PCT,GB');
   eq(s.legend.map((l) => l.label).join(), 'Playoffs,Play-in');
   const east = s.groups[0].rows; eq(east.length, 15); eq(east[0].rankText, '1'); eq(east[0].zone, 'playoff'); eq(east[0].gbText, '-'); eq(east[0].pctText, '.783');
   ok(east[5].zoneEnd && east[9].zoneEnd && !east[4].zoneEnd, 'lines under 6th and 10th'); eq(east[6].zoneLabel, 'Play-in'); eq(east[12].zone, 'out');
-  ok(east.every((r) => r.form.length === 5)); eq(east[0].form[0].letter, 'L'); eq(east[0].form[3].letter, 'W'); eq(east[0].form[4], null); eq(east[0].formSource, 'streak'); ok(s.missing.form);
-  const lal = M.stNbaF.groups.flatMap((g) => g.rows).find((r) => r.team.id === '13'); eq(lal.formSource, 'results'); eq(lal.form[0].letter, team(A.lakers, O).form[0].letter);
+  ok(east.every((r) => r.form.length === 0 && r.formSource === null), 'B5: no chips worked out from the streak'); ok(s.missing.form);
+  const lal = M.stNbaF.groups.flatMap((g) => g.rows).find((r) => r.team.id === '13'); eq(lal.formSource, 'results'); eq(lal.form.length, Math.min(5, team(A.lakers, O).form.length));
+  eq(lal.form[lal.form.length - 1].letter, team(A.lakers, O).form[0].letter, 'newest last');
   ok(east[0].homeText && east[0].awayText && east[0].last10Text && east[0].streakText && east[0].diffText, 'full columns');
 });
 
@@ -180,7 +181,7 @@ test('recruits: boys and girls by class, no stars unless real, commitment with l
   const b = M.boys; eq(b.genders.map((g) => g.label).join(), 'Boys,Girls'); eq(b.classes.map((c) => c.label).join(), 'Class of 2027,Class of 2028'); eq(b.classes[0].selected, true);
   for (let i = 1; i < b.rows.length; i++) ok(b.rows[i - 1].rank < b.rows[i].rank, 'board order');
   const u = b.rows[0]; eq(u.name, 'Lewis Uvwo'); eq(u.heightText, '6\'11"'); eq(u.weightText, '225 lb'); eq(u.statusText, 'Uncommitted'); eq(u.stars, null); eq(u.starsText, null); ok(b.missing.stars);
-  eq(u.schools[0].name, 'Kentucky'); ok(u.schools[0].logo); eq(u.schools[1].logo, null); eq(u.href, '#recruit/boys/2027/lewis-uvwo-2027');
+  eq(u.schools[0].name, 'Kentucky'); ok(u.schools[0].logo); eq(u.schools[1].logo, null); eq(u.href, '#recruit/boys/2027/lewis-uvwo');
   const c = b.rows.find((r) => r.status === 'committed'); eq(c.statusText, 'Committed'); ok(c.commitment.name); eq(c.schools.length, 0);
   const g = M.girls; eq(g.gender, 'girls'); ok(g.rows.some((r) => r.tied && r.sourceRankText)); ok(g.rows.every((r) => r.photo || r.initials));
 });
@@ -283,5 +284,100 @@ test('no betting words in any new model (names and ordinary words aside)', () =>
 test('no em dashes in any model text', () => {
   const bad = []; for (const [k, m] of Object.entries(M)) walk(m, (s, p) => { if (/\u2014/.test(s)) bad.push(k + p); }); eq(bad.slice(0, 5).join('\n'), '');
 });
+
+/* ---------------------------------------------------------------- audit round 1 (fix-stats) */
+test('B5: RV.teamForm gives the last five real results, newest last; no schedule means no chips', async () => {
+  const f = await RV.teamForm('nba', '13'); eq(f.available, true);
+  const fin = A.lakers.schedule.filter((x) => x.game && x.game.status === 'final' && x.result).sort((a, b) => Date.parse(a.game.start.iso) - Date.parse(b.game.start.iso)).slice(-5);
+  eq(f.results.map((r) => r.letter).join(''), fin.map((x) => (x.result.won ? 'W' : 'L')).join(''), 'the schedule\'s own finals, oldest first');
+  ok(fin.length >= 3); eq(f.results.length, fin.length); eq(f.results[f.results.length - 1].gameId, String(fin[fin.length - 1].game.id), 'newest last');
+  ok(f.results.every((r) => /^\d+-\d+$/.test(r.score)), 'real scores');
+  const none = await RV.teamForm('nba', '20'); eq(none.available, false); eq(none.results.length, 0);
+  /* in the table: answers in hand draw chips, an answer on its way draws the loading state, a failed one nothing */
+  const forms = { 13: { results: f.results }, 20: { available: false }, 8: { loading: true } };
+  const m = standings(A.stNba, Object.assign({ view: 'form', forms }, O)); const rows = m.groups.flatMap((g) => g.rows);
+  const lal = rows.find((r) => r.team.id === '13'); eq(lal.form.map((x) => x.letter).join(''), f.results.map((r) => r.letter).join('')); eq(lal.formState, 'ready');
+  const phi = rows.find((r) => r.team.id === '20'); eq(phi.form.length, 0); eq(phi.formState, 'none');
+  const det = rows.find((r) => r.team.id === '8'); eq(det.form.length, 0); eq(det.formState, 'loading');
+  eq(m.columns.form.map((c) => c.label).join(), '#,Team,Form');
+});
+
+test('B9: a poll row prints the team\'s current record (as Games and the team page do); the poll\'s own is "at poll time"', () => {
+  const cur = {}; A.stW.groups.forEach((g) => g.rows.forEach((r) => { cur[r.team.id] = r.wins + '-' + r.losses; }));
+  for (const m of [M.stW, M.stM]) for (const p of m.rankings.polls) for (const r of p.rows) {
+    const now = cur[r.team.id];
+    if (m === M.stW && now) { const [w, l] = now.split('-').map(Number); const [pw, pl] = (r.recordText || '0-0').split('-').map(Number); ok(pw + pl >= w + l, r.team.name + ' shows ' + r.recordText + ', standings ' + now); }
+  }
+  /* a stale poll record is replaced, and the old one is labelled */
+  const raw = { key: 'ap', name: 'AP Top 25', week: 'Week 5', ranks: [{ rank: 1, team: { id: '41' }, rec: '5-3' }] };
+  const pm = RV._util.pollModels({ key: 'ncaaw', standingsMode: 'conferences' }, [raw], null, { 41: '7-3' });
+  eq(pm[0].rows[0].record, '7-3'); eq(pm[0].rows[0].pollRecord, '5-3');
+  const m = standings({ league: 'ncaaw', groups: [], polls: pm }, O); eq(m.rankings.ap.rows[0].recordText, '7-3'); eq(m.rankings.ap.rows[0].pollRecordText, '5-3 at poll time');
+  const fresh = RV._util.pollModels({ key: 'ncaaw', standingsMode: 'conferences' }, [raw], null, { 41: '5-2' }); eq(fresh[0].rows[0].record, '5-3', 'the record with more games wins');
+});
+
+test('M11: conference tables are ranked by conference record in ESPN\'s order; overall beside it', () => {
+  const L = { key: 'ncaam', standingsMode: 'conferences' };
+  const row = (id, w, l, conf, seed) => ({ id, w, l, conf, seed });
+  /* before conference play: ESPN's own place decides (it breaks ties) */
+  const a = { groups: [{ name: 'ACC', rows: [row('pitt', 10, 0, '0-0', 1), row('duke', 7, 2, '0-0', 3), row('uva', 9, 1, '0-0', 2)] }] };
+  RV._util.confOrder(L, a); eq(a.groups[0].rows.map((r) => r.id + r.pos).join(), 'pitt1,uva2,duke3');
+  /* in conference play: a better conference record ranks first, whatever the overall record */
+  const b = { groups: [{ name: 'ACC', rows: [row('pitt', 10, 1, '0-1', 1), row('duke', 8, 2, '1-0', 2), row('uva', 9, 2, '1-1', 3)] }] };
+  RV._util.confOrder(L, b); eq(b.groups[0].rows.map((r) => r.id).join(), 'duke,uva,pitt'); eq(b.groups[0].rows[0].pos, 1);
+  /* ESPN's place is kept when it agrees with the conference records (its tiebreak between two 2-0 teams) */
+  const c = { groups: [{ name: 'SEC', rows: [row('a', 9, 0, '2-0', 2), row('b', 8, 1, '2-0', 1), row('c', 7, 2, '1-1', 3)] }] };
+  RV._util.confOrder(L, c); eq(c.groups[0].rows.map((r) => r.id).join(), 'b,a,c');
+  /* pro leagues are left alone */
+  const n = { groups: [{ name: 'East', rows: [row('x', 1, 9, '1-1', 2), row('y', 9, 1, '0-0', 1)] }] }; RV._util.confOrder({ key: 'nba', standingsMode: 'conference' }, n); eq(n.groups[0].rows[0].id, 'x');
+  /* the model: Conf first, Overall beside it, no overall games behind */
+  eq(M.stM.columns.short.map((col) => col.label).join(), '#,Team,Conf,Overall,Strk'); eq(M.stM.rankedBy, 'conference');
+  const r0 = M.stM.groups[0].rows[0]; ok(r0.conferenceText && /^\d+-\d+$/.test(r0.overallText));
+});
+
+test('M13: a recruit row links to that person, by the name the list shows, and a class holds only its class', () => {
+  const rec = { source: 'PrepRanks', boys: { 2027: [
+    { n: 'Beau Daniels', rank: 44, slug: '/basketball/recruits/derek-daniels-2027', cls: 2027, hs: 'Iowa United Prep', commitTo: 'Houston Cougars', img: '/images/recruits/derek-daniels-2027.jpg' },
+    { n: 'AJ Williams', rank: 5, slug: '/basketball/recruits/aj-williams-2028', cls: 2027, hs: "Eagle's Landing Christian Academy" },
+    { n: 'Someone Else', rank: 7, slug: '/basketball/recruits/someone-else-2028', cls: 2028 },
+  ] }, girls: { 2027: [{ n: 'Ava Lock', rank: 1, slug: '/womens-basketball/recruits/ava-lock-2027', cls: 2027, commitTo: 'LOCK Baylor Bears' }] } };
+  const b = RV._shape.recruits(rec, { gender: 'boys', cls: '2027' }, null);
+  eq(b.rows.map((r) => r.name.full).join(), 'AJ Williams,Beau Daniels', 'the 2028 row is not on the 2027 board');
+  eq(b.rows[1].id, 'boys-2027-beau-daniels'); eq(b.rows[1].slug, 'beau-daniels'); eq(b.rows[1].sourceSlug, 'derek-daniels-2027');
+  eq(b.rows[0].slug, 'aj-williams'); eq(b.rows[0].cls, '2027');
+  eq(b.rows[1].photo, 'https://www.prepranks.com/images/recruits/derek-daniels-2027.jpg', 'a picture by PrepRanks\' own path is on PrepRanks, not on RIVL');
+  const m = recruits(b, O); eq(m.rows[1].href, '#recruit/boys/2027/beau-daniels'); eq(m.rows[0].href, '#recruit/boys/2027/aj-williams');
+  const g = RV._shape.recruits(rec, { gender: 'girls', cls: '2027' }, null); eq(g.rows[0].committedTo.name, 'Baylor Bears', 'PrepRanks\' LOCK badge is not part of the school');
+  eq(RV._util.schoolName('LOCK Iowa Hawkeyes'), 'Iowa Hawkeyes'); eq(RV._util.schoolName('LSU Tigers'), 'LSU Tigers');
+});
+
+test('M13: RV.recruit opens the same person by its id, a bare name, or the old source address', async () => {
+  const a = await RV.recruit('boys-2027-lewis-uvwo'); eq(a.recruit.name.full, 'Lewis Uvwo');
+  const b = await RV.recruit('lewis-uvwo-2027'); eq(b.recruit.name.full, 'Lewis Uvwo');
+  const c = await RV.recruit('boys-2027-lewis-uvwo-2027'); eq(c.recruit.name.full, 'Lewis Uvwo', 'an address written the old way');
+  const d = await RV.recruit('girls-2027-jezelle-gg-banks'); ok(d.recruit, 'old girls address'); eq(d.recruit.id, 'girls-2027-' + d.recruit.slug);
+  const e = await RV.recruit(d.recruit.id); eq(e.recruit.name.full, d.recruit.name.full);
+  /* every row of every class opens itself */
+  for (const [gender, cls] of [['boys', '2027'], ['boys', '2028'], ['girls', '2027'], ['girls', '2028']]) {
+    const list = await RV.recruits({ gender, cls }); for (const r of list.rows.slice(0, 12)) { const one = await RV.recruit(r.id); eq(one.recruit && one.recruit.name.full, r.name.full, r.id); }
+  }
+});
+
+test('M13: recruit schools are named one way (ESPN\'s location: UConn, Michigan State)', () => {
+  const row = (team, name) => recruits({ gender: 'boys', cls: '2027', rows: [{ rank: 1, name: { full: 'X' }, committed: true, committedTo: { name, team }, gender: 'boys', cls: '2027', slug: 'x' }] }, O).rows[0].commitment.name;
+  eq(row({ id: '127', name: 'Michigan State Spartans', short: 'Michigan St', location: 'Michigan State', nickname: 'Spartans' }, 'Michigan State Spartans'), 'Michigan State');
+  eq(row({ id: '41', name: 'UConn Huskies', short: 'UConn', location: 'UConn' }, 'Connecticut Huskies'), 'UConn');
+  eq(row(null, 'Ohio State Buckeyes'), 'Ohio State Buckeyes');
+});
+
+test('M9: Unrivaled table from real results: W-L, points for and against a game, form from its own games', () => {
+  const t = M.stUnrIn.groups[0].rows; const raw = A.unrIn.standings;
+  t.forEach((r) => { const x = raw.find((y) => y.team.id === r.team.id); const gp = x.wins + x.losses; eq(r.wText, String(x.wins)); if (gp) eq(r.pfText, (Math.round(x.pointsFor / gp * 10) / 10).toString().replace(/^(\d+)$/, '$1')); });
+  eq(M.stUnrIn.columns.full.map((c) => c.label).join(), '#,Team,W,L,PCT,GB,PF,PA,Diff,Strk');
+  const finals = A.unrIn.games.filter((g) => g.status === 'final');
+  t.forEach((r) => { const mine = finals.filter((g) => g.home.id === r.team.id || g.away.id === r.team.id); eq(r.form.length, Math.min(5, mine.length), r.team.name); });
+  eq(A.unr.note === undefined || !/win chance/i.test(String(M.stUnr.note || '')), true);
+});
+
 
 run();

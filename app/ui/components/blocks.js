@@ -51,21 +51,23 @@ export const factsGrid = (items) => html`<dl class="facts">${items.filter((i) =>
 export const statCard = ({ title, mark = null, items, href = null, aside = null }) => card({ title, mark, href, aside, body: html`<dl class="sc">${items.map((i) => html`
   <div class="sc-i"><dd class=${'sc-v' + (i.pill ? ' sc-pill' : '')}>${i.value == null ? '-' : i.value}</dd><dt class="sc-l">${i.label}</dt>${i.sub ? html`<dd class="sc-s">${i.sub}</dd>` : nothing}</div>`)}</dl>` });
 
-/** topPlayers({title, href, cards:[{label, first:{player, team, value}, rest:[{player, team, value, href}], href}]})
+/** topPlayers({title, href, cards:[{label, first:{player, team, value}, rest:[{player, team, value, href}], href, photo}]})
     FotMob's Top players: cards scroll sideways, each a team-colour block with the No. 1 photo standing on its edge. */
 export function topPlayers({ title = 'Top players', href = null, cards, mark = null, aside = null }) {
   return card({ title, href, mark, aside, flush: true, body: html`<div class="tp-s">${cards.map((c) => topCard(c))}</div>` });
 }
 
-function topCard({ label, first, rest = [], href = null }) {
+/* photo: 'cutout' stands a clean transparent headshot (ESPN's NBA and WNBA pictures) on the block's bottom edge;
+   'circle' crops it into a disc for sources whose cut-outs leave a fringe on a team colour (college, Unrivaled). */
+function topCard({ label, first, rest = [], href = null, photo = 'cutout' }) {
   const p = first.player, n = p.name;
   return html`<div class="tp">
     <a class="tp-b tc" style=${teamStyle(first.team)} href=${first.href || null}>
       <span class="tp-l">${label}</span>
       <span class="tp-first">${n.first}</span><span class="tp-last">${[n.last, n.suffix].filter(Boolean).join(' ')}</span>
       <span class="tp-v">${first.value}</span>
-      ${p.photo && !cutoutOk(p.photo) ? html`<span class="tp-disc" aria-hidden="true">${avatar(p, first.team, 'xl', { ring: true })}</span>` : nothing}
-      ${cutoutOk(p.photo) ? html`<span class="tp-photo photo" aria-hidden="true"><img class="shot" src=${p.photo} alt="" width="600" height="436" decoding="async" style=${photoStyle('top')}
+      ${p.photo && (photo === 'circle' || !cutoutOk(p.photo)) ? html`<span class="tp-disc" aria-hidden="true">${avatar(p, first.team, 'xl', { ring: true })}</span>`
+        : p.photo ? html`<span class="tp-photo photo" aria-hidden="true"><img class="shot" src=${p.photo} alt="" width="600" height="436" decoding="async" style=${photoStyle('top')}
         @error=${(e) => { e.currentTarget.hidden = true; }}></span>` : nothing}
     </a>
     ${rest.map((r) => html`<a class="tp-row" href=${r.href || null}>${avatar(r.player, r.team, 'xs')}<span class="tp-row-n">${r.player.name.full}</span><span class="tp-row-v">${r.value}</span></a>`)}
