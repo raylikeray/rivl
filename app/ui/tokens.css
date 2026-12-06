@@ -538,6 +538,8 @@
     --rf-dot-bg: #6E737B; --rf-win: #1C8A41; --rf-loss: #C42F2B;
     --spl-on: #FFFFFF; --spl-on-ink: #111111; --spl-line: #3A3F47;
     --rkb-top: #1C8A41; --rkb-mid: #B35F00; --rkb-low: #C42F2B;
+  }
+}
 /* Round 5, stream P: Sofascore's colours. Sampled with PIL from Ray's Sofascore screenshots (uploads <id>-image.jpg, 1080 x 2340,
    exact pixels) and the standings video frames (r5-video/v21). This block comes last, so its values are the ones in use;
    the older values above are kept only so the parallel streams merge cleanly. Light is sampled; Sofascore's dark screens
