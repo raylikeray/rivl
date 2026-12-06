@@ -151,6 +151,7 @@
     --mark-neutral: #8B8D93;
     --ico-knock: var(--card);
     --toggle-off: #E9E9EA;
+    --tb-fade: rgb(0 0 0 / .1);
   }
 
   [data-theme="dark"] {
@@ -196,6 +197,7 @@
     --zone-mid: #3D7BFF;
     --ico-knock: var(--card);
     --toggle-off: #39393D;
+    --tb-fade: rgb(255 255 255 / .14);
   }
 }
 

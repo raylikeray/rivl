@@ -1451,6 +1451,40 @@ def unrivaled_header(browser):
     ctx.close()
 
 
+def game_minors(browser):
+    """Minors 5, 6, 7, 10, 16 on the game page: a play tagged "[Lakers]" carries the Lakers' mark; the box score shows a
+    soft right edge while it can scroll; Team stats puts each logo over its own column; Game flow's largest lead agrees
+    with Team stats; head to head rows use short names on one line at 360."""
+    tag = '[game minors]'
+    ctx = browser.new_context(viewport={'width': 360, 'height': 780}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE + '#game/nba/401909952/plays')
+    settle(page)
+    s = page.evaluate("""(() => { const r = [...document.querySelectorAll('[data-child] .pl')].filter(x => /REF-INITIATED REVIEW/.test(x.textContent));
+      return { n: r.length, marked: r.filter(x => x.querySelector('.logo img')).length, tag: r.filter(x => /\\[/.test(x.textContent)).length }; })()""")
+    check(s['n'] > 0 and s['marked'] == s['n'] and s['tag'] == 0, tag + ' minor 5: a play tagged with its team carries the mark, the tag dropped: %r' % s)
+    go(page, '#game/nba/401909952/box')
+    bg = page.evaluate("getComputedStyle(document.querySelector('[data-child] .tb .tbl-s')).backgroundImage")
+    sc = page.evaluate("(() => { const e = document.querySelector('[data-child] .tb .tbl-s'); return e.scrollWidth > e.clientWidth; })()")
+    check(sc and bg.count('gradient') == 2, tag + ' minor 6: the wide box score shows its scroll edge (%s)' % bg[:60])
+    go(page, '#game/nba/401909952/stats')
+    s = page.evaluate("""(() => { const h = document.querySelector('[data-child] .ts-hd'); const l = h.querySelectorAll('.logo'); const v = document.querySelector('[data-child] .srow');
+      const a = v.querySelector('.srow-v--away').getBoundingClientRect(), b = v.querySelector('.srow-v--home').getBoundingClientRect(), la = l[0].getBoundingClientRect(), lb = l[1].getBoundingClientRect();
+      const lead = [...document.querySelectorAll('[data-child] .srow')].find(r => /Largest lead/.test(r.textContent));
+      return { logos: l.length, left: Math.abs(la.left - a.left) < 24, right: Math.abs(lb.right - b.right) < 24, lead: lead ? [lead.querySelector('.srow-v--away').textContent, lead.querySelector('.srow-v--home').textContent] : null }; })()""")
+    check(s['logos'] == 2 and s['left'] and s['right'], tag + ' minor 7: each logo sits over its own column: %r' % s)
+    if s['lead']:
+        go(page, '#game/nba/401909952')
+        fl = page.evaluate("[...document.querySelectorAll('[data-child] .gf-lead b')].map(b => b.textContent)")
+        check(fl == s['lead'], tag + ' minor 10: Game flow largest lead %s is Team stats %s' % (fl, s['lead']))
+    go(page, '#game/nba/401909952/meetings')
+    s = page.evaluate("""(() => [...document.querySelectorAll('[data-child] .h2-t')].map(e => [e.textContent.trim(), e.getBoundingClientRect().height > parseFloat(getComputedStyle(e).lineHeight) * 1.5]))()""")
+    check(s and not any(w for _, w in s) and not any((' Men' in n or ' Women' in n) for n, _ in s), tag + ' minor 16: head to head names short, one line: %r' % s[:4])
+    errors_clear(log, tag)
+    ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -1480,6 +1514,7 @@ def main():
         safe_area(b)
         small_text(b)
         unrivaled_header(b)
+        game_minors(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

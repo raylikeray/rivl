@@ -282,6 +282,10 @@ a.mr:active { background: var(--row-hi); }
 /* B2 (Dec 5 audit): a sticky name column (z-index 1) and the Top players block's raised text escaped into the page's
    stacking order and painted over the bottom bar. Each component keeps its own layers. */
 .tbl, .tbl-s, .tp-b, .band { isolation: isolate; }
+/* minor 6: a box score wider than the screen shows a soft edge on the right until it is scrolled to its end (the
+   cover rides with the content, the shade stays at the edge) */
+.tb .tbl-s { background: linear-gradient(var(--card), var(--card)) right center / var(--s5) var(--full) no-repeat local,
+  linear-gradient(to left, var(--tb-fade), transparent) right center / var(--s5) var(--full) no-repeat scroll; }
 .tb .tb-name { position: sticky; left: var(--s0); z-index: 1; text-align: left; padding-left: var(--pad); background: var(--card); font-weight: var(--w-reg); }
 .tb .tb-h .tb-name { font-weight: var(--w-semi); font-size: var(--t-sm); }
 .tb .tb-sub { margin-left: var(--s2); font-size: var(--t-xs); color: var(--ink3); }
@@ -607,7 +611,9 @@ button.sty { background: none; border: 0; padding: 0; color: inherit; font: inhe
 .hl-img img { width: var(--full); height: var(--full); object-fit: cover; }
 .hl-d { position: absolute; right: var(--s1); bottom: var(--s1); padding: var(--s0) var(--s1); border-radius: var(--r-chip); background: var(--pic-chip); color: var(--white); font-size: var(--t-xxs); line-height: var(--lh-xxs); font-weight: var(--w-semi); }
 .hl-t { font-size: var(--t-sm); line-height: var(--lh-sm); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.ts-k { display: inline-flex; gap: var(--s3); }
+.ts-hd { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: var(--row-head); padding: var(--s3) var(--pad) var(--s0); }
+.ts-hd > .logo:last-child { justify-self: end; }
+.ts-t { flex: none; text-align: center; }
 .tb tr.is-focus th, .tb tr.is-focus td { background: var(--row-hi); }
 .gp .pills { padding-top: var(--s0); }
 .card--flush > .pills--card + .tbl { margin-top: calc(-1 * var(--s1)); }

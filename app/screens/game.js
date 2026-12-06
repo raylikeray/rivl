@@ -127,7 +127,8 @@ function shots(m, app) {
 function teamStats(m) {
   const rows = m.teamStats.filter((r) => r.away.text != null || r.home.text != null);
   const h = m.header;
-  return ui.card({ title: 'Team stats', aside: html`<span class="ts-k">${ui.logo(h.away, 'xs')}${ui.logo(h.home, 'xs')}</span>`, body: ui.statRows({ rows, away: h.away, home: h.home }) });
+  /* minor 7: FotMob's stats head: each team's logo over its own column, the title between them */
+  return ui.card({ body: html`<div class="ts-hd">${ui.logo(h.away, 's')}<h2 class="card-t ts-t">Team stats</h2>${ui.logo(h.home, 's')}</div>${ui.statRows({ rows, away: h.away, home: h.home })}` });
 }
 
 function headToHead(m) {
