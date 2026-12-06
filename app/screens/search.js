@@ -153,7 +153,8 @@ function results(m, local) {
   const run = (c) => setQuery(c.query, { now: true });
   const tapped = (e) => { if (e.target.closest('a[href]')) remember(S.asked); };
   if (m.error) return html`${localRows(local.items)}${ui.card({ body: html`${ui.empty(m.errorText || 'Search did not load')}` })}`;
-  /* what the local rows already show is not listed twice */
+  /* the direct answer (or the comparison) always sits at the top, above the local matches (round 5 F); what the local rows
+     already show is not listed twice */
   const seen = new Set(local.items.map((e) => e.href));
   const groups = m.groups.map((g) => (g.key === 'players' ? Object.assign({}, g, { items: g.items.filter((p) => !seen.has(p.href)) })
     : g.key === 'teams' ? Object.assign({}, g, { items: g.items.filter((t) => !(t.kind === 'team' && seen.has(t.side.href))) }) : g)).filter((g) => g.items.length);
@@ -165,8 +166,8 @@ function results(m, local) {
   return html`
     ${cor ? html`<p class="s-cor">${cor}</p>` : nothing}
     ${isCompare ? html`<div class="ss-ans" @click=${tapped}>${compare(m.card)}</div>` : nothing}
-    ${localRows(local.items)}
     ${m.card && !isCompare ? html`<div class="ss-ans" @click=${tapped}>${ui.answerCard(answerOf(m.card))}</div>` : nothing}
+    ${localRows(local.items)}
     ${m.alternatives.length && S.chip === 'all' ? ui.chips(m.alternatives, run, 'Also try') : nothing}
     ${f.groups.map((g) => key(g.key, group(g, tapped)))}
     ${!m.empty && !f.groups.length && !local.items.length && S.chip !== 'all' ? ui.card({ body: ui.empty(`No ${f.label.toLowerCase()} for "${S.asked}"`) }) : nothing}
