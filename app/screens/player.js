@@ -3,7 +3,8 @@
    Games, Stats, Career (Videos when there are clips). Profile carries the Player traits hexagon for the NBA and the WNBA
    (models/player.js traits). page() is shared with Unrivaled players (screens/unrivaled.js). */
 import { html, nothing, key } from '../core/html.js';
-import { query, peek } from '../core/data.js';
+import { query, peek, later, _entries } from '../core/data.js';
+import { leagueZones } from '../models/shotmap.js';
 import * as follows from '../core/follows.js';
 import * as ui from '../ui/components/index.js';
 import { player as playerModel, traits as traitsModel, TRAIT_LEAGUES } from '../models/player.js';
@@ -121,7 +122,11 @@ function boxes(m, line, where) {
   return items.length ? so.statBoxes(items) : nothing;
 }
 
-/* the Season Shotmap: our shot locations for the season (RV.playerShots), Made, Total or Missed, then the zones */
+/* the Season Shotmap (round 5, stream W): Sofascore's card, collapsed by default. Made / Total / Missed over the heat court,
+   then the zone court shaded against the league's average per zone (models/shotmap.js leagueZones, from every shot answer
+   the app holds). Opening it also queues the player's last LEAGUE_GAMES games (idle, one at a time) so the league
+   average has both teams' shots to work from. "From N games": the games the player's shot answer covers. */
+const LEAGUE_GAMES = 8;
 function shotmap(m, rows, ctx, lk, id) {
   if (!m.shotChart || !m.shotChart.available || !lk) return nothing;
   const open = !!ctx.getState('pfShots');
@@ -129,15 +134,15 @@ function shotmap(m, rows, ctx, lk, id) {
   if (open) {
     const q = query('playerShots', lk, id);
     const sm = q.data ? playerShots(q.data) : null;
+    rows.filter((r) => r.gameId).slice(0, LEAGUE_GAMES).forEach((r) => later('game', lk, r.gameId));
     if (!sm) body = q.status === 'error' ? ui.empty('No shot locations for this player') : ui.skeleton('list', 3);
     else {
       const ids = new Set(rows.map((r) => String(r.gameId)));
-      const all = sm.points.filter((p) => !p.gameId || ids.has(String(p.gameId)) || (ctx.getState('pfWhere') || 'all') === 'all');
-      const pick = ctx.getState('pfShotKind') || 'total';
-      const pts = pick === 'made' ? all.filter((p) => p.made) : pick === 'missed' ? all.filter((p) => !p.made) : all;
-      body = html`${so.pills([{ key: 'made', label: 'Made' }, { key: 'total', label: 'Total' }, { key: 'missed', label: 'Missed' }], pick, (k) => { ctx.setState({ pfShotKind: k }); ctx.update(); }, 'Shots')}
-        ${ui.shotChart({ shots: pts, team: m.identity.team, label: 'Season shots', made: all.filter((p) => p.made).length, attempts: all.length })}
-        ${sm.zones.length ? so.rowsCard('By zone', sm.zones.map((z) => ({ label: z.label, value: [z.text, z.pctText ? '(' + z.pctText + ')' : null].filter(Boolean).join(' ') }))) : nothing}`;
+      const raw = (q.data.list || []).filter((p) => !p.gameId || ids.has(String(p.gameId)) || (ctx.getState('pfWhere') || 'all') === 'all');
+      const games = new Set(raw.map((p) => p.gameId).filter(Boolean)).size || sm.games.length;
+      body = ui.shotmapBody({ lk, shots: raw, mode: ctx.getState('pfShotKind') || 'total', onMode: (k) => { ctx.setState({ pfShotKind: k }); ctx.update(); },
+        values: ctx.getState('pfShotVal') || 'pct', onValues: (k) => { ctx.setState({ pfShotVal: k }); ctx.update(); },
+        league: leagueZones(lk, _entries()), label: 'Season shots', note: games ? 'From ' + games + (games === 1 ? ' game' : ' games') : null });
     }
   }
   return so.collapse({ title: 'Season Shotmap', icon: html`<span class="clp-ic">${so.mark('court')}</span>`, open, body, onToggle: () => { ctx.setState({ pfShots: !open }); ctx.update(); } });

@@ -1,0 +1,47 @@
+/* Round 5, stream W: the shared Season Shotmap (ui/components/shotmap.js): player page, game Shots tab, compare. var() only. */
+
+@layer components {
+
+.shm { display: flex; flex-direction: column; align-items: center; padding-bottom: var(--s2); }
+.shm .shm-modes { justify-content: center; padding: var(--s0) var(--s0) var(--s3); }
+.shm-one { width: var(--full); max-width: var(--shm-w); }
+.shm-c { margin: var(--s0); }
+.shm-svg { display: block; width: var(--full); height: auto; }
+.shm-floor { fill: var(--shm-floor); }
+.shm-edge { fill: none; stroke: var(--shm-edge); stroke-width: var(--court-w); vector-effect: non-scaling-stroke; }
+.shm-ln :is(rect, circle, path) { fill: none; stroke: var(--shm-line); stroke-width: var(--court-w); vector-effect: non-scaling-stroke; }
+.shm-hoop :is(line, circle) { fill: none; stroke: var(--shm-line); stroke-width: var(--hoop-w); vector-effect: non-scaling-stroke; }
+.shm-h1 { fill: var(--shm-h1); fill-opacity: .95; } .shm-h2 { fill: var(--shm-h2); } .shm-h3 { fill: var(--shm-h3); }
+.shm-h4 { fill: var(--shm-h4); } .shm-h5 { fill: var(--shm-h5); } .shm-h6 { fill: var(--shm-h6); }
+.shm-div { align-self: stretch; height: var(--hair); margin: var(--s4) calc(var(--s3) * -1); background: var(--line); }
+
+/* the zone court: the value icons at the left, the court, the legend bar at the right */
+.shz { display: grid; grid-template-columns: var(--tap) minmax(0, var(--shm-w)) var(--tap); align-items: center; justify-content: center; width: var(--full); }
+.shz-ic { display: flex; flex-direction: column; align-items: center; gap: var(--s3); }
+.shz-b { display: grid; place-items: center; width: var(--tap); height: var(--tap); color: var(--shz-off-ink); }
+.shz-g { width: var(--shz-ic); height: var(--shz-ic); padding: var(--s1); border-radius: var(--r-round); fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.shz-b[aria-checked="true"] .shz-g { background: var(--shz-on); color: var(--shz-on-ink); }
+.shz-court { display: block; width: var(--full); padding: var(--s0); }
+.shz-svg { display: block; width: var(--full); height: auto; }
+.shz-z { stroke: var(--shz-line); stroke-width: var(--shz-stroke); vector-effect: non-scaling-stroke; }
+.shz-0 { fill: var(--shz-0); } .shz-1 { fill: var(--shz-1); } .shz-2 { fill: var(--shz-2); } .shz-3 { fill: var(--shz-3); }
+.shz-4 { fill: var(--shz-4); } .shz-5 { fill: var(--shz-5); } .shz-6 { fill: var(--shz-6); }
+.shz-ln :is(circle, line) { fill: none; stroke: var(--shz-line); stroke-width: var(--shz-stroke); vector-effect: non-scaling-stroke; }
+.shz-t { fill: var(--shz-ink); font-size: var(--t-tab); font-weight: var(--w-semi); }
+.shz-key { display: flex; flex-direction: column; justify-self: center; width: var(--shz-key-w); height: var(--shz-key-h); }
+.shz-key .shz-k { flex: 1; }
+.shz-key .shz-6 { background: var(--shz-6); } .shz-key .shz-5 { background: var(--shz-5); } .shz-key .shz-4 { background: var(--shz-4); }
+.shz-key .shz-3 { background: var(--shz-3); } .shz-key .shz-2 { background: var(--shz-2); } .shz-key .shz-1 { background: var(--shz-1); }
+
+.shm-cap { margin: var(--s4) var(--s2) var(--s0); font-size: var(--t-body); line-height: var(--lh-body); color: var(--ink2); text-align: center; }
+.shm-tip { margin: var(--s2) var(--s2) var(--s0); font-size: var(--t-body); line-height: var(--lh-body); font-weight: var(--w-semi); color: var(--shm-tip); text-align: center; }
+.shm-note { margin: var(--s2) var(--s2) var(--s0); font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--ink2); text-align: center; }
+.shm .shc-key { justify-content: center; }
+.shm .shc-fn { text-align: center; }
+
+/* the game page's Shots tab: team pills on top, then the player picker */
+.shm-pick { display: flex; justify-content: center; padding: var(--s0) var(--s0) var(--s3); }
+.shm-sel { min-height: var(--tap); padding: var(--s0) var(--s4); border: var(--hair) solid var(--spl-line); border-radius: var(--r-round); background: var(--card-so); color: var(--ink); font-size: var(--t-tab); font-weight: var(--w-semi); }
+
+@media (prefers-reduced-motion: reduce) { .shm * { transition: none; } }
+}

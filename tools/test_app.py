@@ -4749,6 +4749,124 @@ def r5_game_extras(browser):
         errors_clear([x for x in log if '404' not in x], t + ' real')
         ctx.close()
 
+
+
+
+SHM_INFO = """(() => { const c = [...document.querySelectorAll('[data-child]:not([hidden]) .clp')].find((x) => x.querySelector('.shm, .clp-c') && /Shotmap/.test(x.textContent)); if (!c) return null;
+  const q = (s) => [...c.querySelectorAll(s)];
+  const lum = (col) => { const m = col.match(/[\\d.]+/g).map(Number); const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const t0 = c.querySelector('.shz-t'), z0 = c.querySelector('.shz-z');
+  const tip = c.querySelector('.shm-tip'); let bg = tip; while (bg && /rgba\\(0, 0, 0, 0\\)|transparent/.test(getComputedStyle(bg).backgroundColor)) bg = bg.parentElement;
+  return { open: c.classList.contains('is-open'), title: c.querySelector('.clp-t').textContent.trim(), icon: !!c.querySelector('.clp-h .clp-ic'),
+    pills: q('.shm-modes .spl-i').map((e) => e.textContent.trim()), sel: q('.shm-modes .spl-i[aria-selected=true]').map((e) => e.textContent.trim()),
+    heat: q('.shm-heat circle').length, levels: q('.shm-heat circle').map((e) => e.getAttribute('class')), floor: c.querySelector('.shm-floor') ? getComputedStyle(c.querySelector('.shm-floor')).fill : null,
+    zones: q('.shz-z').map((e) => e.dataset.zone), steps: q('.shz-z').map((e) => e.getAttribute('class').split(' ').pop()), labels: q('.shz-t').map((e) => e.textContent),
+    icons: q('.shz-b').length, iconOn: q('.shz-b[aria-checked=true]').map((e) => e.getAttribute('aria-label')), key: q('.shz-key .shz-k').length,
+    cap: (c.querySelector('.shm-cap') || {}).textContent, tip: tip ? tip.textContent : null, tipRatio: tip && bg ? ratio(getComputedStyle(tip).color, getComputedStyle(bg).backgroundColor) : 0,
+    zoneRatio: t0 && z0 ? ratio(getComputedStyle(t0).fill, getComputedStyle(z0).fill) : 0, labelPx: t0 ? parseFloat(getComputedStyle(t0).fontSize) * c.querySelector('.shz-svg').getBoundingClientRect().width / 252 : 0,
+    notes: q('.shm-note').map((e) => e.textContent), neutral: !!c.querySelector('[data-neutral]'),
+    made: q('.shc-key .w-semi').map((e) => +e.textContent), courtW: c.querySelector('.shm-one') ? c.querySelector('.shm-one').getBoundingClientRect().width : 0,
+    over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()"""
+
+
+def r5_shotmap(browser):
+    """Round 5, stream W: Sofascore's Season Shotmap, one component (ui/components/shotmap.js) on the player page (collapsed
+    by default), the game Shots tab (open, team pills and a player picker) and compare. Made / Total / Missed (Total
+    first), the sand court with the heat (one soft spot per shot, hotter where shots crowd), the nine-zone court with the
+    three value icons (percent, made/attempts, share; a tap on the court cycles them) and the legend bar, the caption and
+    the green tip. League average per zone from every loaded shot answer (models/shotmap.js): neutral, and said so, when
+    there is too little; shaded against it when there is enough (checked on synthetic answers). Zone maths checked on
+    known points. Light and dark, 4.5:1; ?fx=real fails softly. Screenshots at 390 into /home/claude/audit/r5-shots/w/."""
+    out = '/home/claude/audit/r5-shots/w/'
+    os.makedirs(out, exist_ok=True)
+    for theme in ['light', 'dark']:
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, color_scheme=theme)
+        log = []
+        page = new_page(ctx, log)
+        where = '[r5 shotmap %s]' % theme
+        page.goto(BASE + '#today'); settle(page)
+        if theme == 'light':
+            u = page.evaluate("""(async () => { const M = await import('./models/shotmap.js');
+              const z = (x, y, three) => M.zoneOf('nba', { x, y, three });
+              const zs = [z(25, 0), z(10, 3), z(40, 3), z(1, 2, true), z(49, 2, true), z(25, 16), z(5, 25, true), z(25, 25, true), z(45, 25, true), z(10, 10)];
+              const shots = []; for (let g = 0; g < 4; g++) for (let i = 0; i < 120; i++) shots.push({ gameId: 'g' + g, x: 25 + (i % 7) - 3, y: (i % 5), made: i % 2 === 0 }, { gameId: 'g' + g, x: 5, y: 25, three: true, made: i % 3 === 0 });
+              const few = M.leagueZones('nba', [{ fn: 'playerShots', args: ['nba', '1'], data: { list: shots.slice(0, 50) }, updatedAt: 'a' }]);
+              const lots = M.leagueZones('nba', [0, 1, 2, 3].map((g) => ({ fn: 'game', args: ['nba', 'g' + g], data: { shots: { list: shots.filter((x) => x.gameId === 'g' + g) } }, updatedAt: 'b' })).concat([{ fn: 'playerShots', args: ['nba', '9'], data: { list: shots.map((s) => Object.assign({}, s, { gameId: 'g1' })) }, updatedAt: 'b' }]));
+              const v = M.zoneView('nba', [{ x: 25, y: 1, made: true }, { x: 25, y: 2, made: true }, { x: 5, y: 25, three: true, made: false }], lots);
+              return { zs, few: [few.enough, few.zones.paint.pct], lots: [lots.enough, lots.shots, lots.zones.paint.attempts, Math.round(lots.zones.paint.pct * 100), Math.round(lots.zones.wingL.pct * 100), lots.zones.top.pct],
+                steps: v.map((x) => x.step), shade: [M.shade(0.3, 0.5), M.shade(0.5, 0.5), M.shade(0.7, 0.5), M.shade(null, 0.5)],
+                txt: [M.valueText(v[2], 'pct'), M.valueText(v[2], 'made'), M.valueText(v[2], 'freq')] }; })()""")
+            check(u['zs'] == ['paint', 'baseL', 'baseR', 'cornerL', 'cornerR', 'top', 'wingL', 'top3', 'wingR', 'baseL'], where + ' zones of known points (%s)' % u['zs'])
+            check(u['few'] == [False, None], where + ' too little data: no league average (%s)' % u['few'])
+            check(u['lots'][0] and u['lots'][1] == 960 and u['lots'][2] == 480 and u['lots'][3] == 50 and u['lots'][4] == 33 and u['lots'][5] is None,
+                  where + ' league average: one game counted once (its game answer, not the player answer again), per zone, a zone under 25 attempts stays empty (%s)' % u['lots'])
+            check(u['steps'][2] == 6 and u['steps'][6] == 1 and u['steps'][5] == 0, where + ' shading: 100%% in the paint against 50%% is the brightest, 0%% on the wing the darkest, no league figure neutral (%s)' % u['steps'])
+            check(u['shade'] == [1, 4, 6, 0] and u['txt'] == ['100.0%', '2/2', '66.7%'], where + ' shade steps and value texts (%s, %s)' % (u['shade'], u['txt']))
+        # player page: collapsed by default, then open
+        go(page, '#player/nba/3945274'); page.wait_for_selector('[data-child] .sh .sh-name')
+        i0 = page.evaluate(SHM_INFO)
+        check(i0 and not i0['open'] and i0['title'] == 'Season Shotmap' and i0['icon'] and i0['heat'] == 0, where + ' player: Season Shotmap with the court icon, collapsed by default (%s)' % (i0 and {k: i0[k] for k in ('open', 'title', 'icon')}))
+        page.click('[data-child]:not([hidden]) .clp:has-text("Season Shotmap") .clp-h'); page.wait_for_selector('[data-child]:not([hidden]) .shz', timeout=8000)
+        page.wait_for_timeout(400)
+        i = page.evaluate(SHM_INFO)
+        n = page.evaluate("(async () => { const d = await RV.playerShots('nba', '3945274'); return d.list.length; })()")
+        check(i['pills'] == ['Made', 'Total', 'Missed'] and i['sel'] == ['Total'], where + ' player: Made, Total, Missed with Total picked (%s %s)' % (i['pills'], i['sel']))
+        lv = sorted(int(c[5:]) for c in i['levels'] if c.startswith('shm-h'))
+        check(i['heat'] == n and len(lv) == n and lv[0] <= 2 and lv[-1] >= lv[0] + 2, where + ' player: one heat spot per shot (%s of %s), a lone shot cool and a crowd hotter (levels %s to %s)' % (i['heat'], n, lv[:1], lv[-1:]))
+        check(i['zones'] == ['cornerL', 'baseL', 'paint', 'baseR', 'cornerR', 'top', 'wingL', 'top3', 'wingR'] and len(i['labels']) == 9 and all(re.match(r'^(\d+\.\d%|-)$', x) for x in i['labels']), where + ' player: nine zones in percent (%s)' % i['labels'])
+        check(i['icons'] == 3 and i['iconOn'] == ['Field goal percent'] and i['key'] == 6, where + ' player: three value icons, percent on, six step legend (%s)' % i['iconOn'])
+        check(i['cap'] == 'The colors represent the players shooting average compared to the league average by each area.' and i['tip'] == 'Tap image or icons to swap values', where + ' player: caption and tip (%s / %s)' % (i['cap'], i['tip']))
+        check(i['neutral'] and set(i['steps']) == {'shz-0'} and any(re.match(r'^From \d+ games?$', x) for x in i['notes']), where + ' player: one game of league data: neutral zones, said so, and the From N games note (%s %s)' % (i['notes'], set(i['steps'])))
+        check(i['tipRatio'] >= 4.5 and i['zoneRatio'] >= 4.5 and i['labelPx'] >= 13 and i['over'] <= 0 and 240 <= i['courtW'] <= 256, where + ' player: tip %.1f:1, zone label %.1f:1, label %.1f px, court %d wide, no overflow' % (i['tipRatio'], i['zoneRatio'], i['labelPx'], i['courtW']))
+        page.click('[data-child]:not([hidden]) .shm-modes .spl-i:has-text("Made")'); page.wait_for_timeout(150)
+        mk = page.evaluate(SHM_INFO)
+        check(0 < mk['heat'] < n and mk['sel'] == ['Made'], where + ' player: Made shows fewer spots (%s of %s)' % (mk['heat'], n))
+        page.click('[data-child]:not([hidden]) .shz-b[aria-label="Made and attempts"]'); page.wait_for_timeout(150)
+        m2 = page.evaluate(SHM_INFO)
+        check(all(re.match(r'^\d+/\d+$', x) for x in m2['labels']), where + ' player: the made icon swaps labels to made/attempts (%s)' % m2['labels'])
+        page.click('[data-child]:not([hidden]) .shz-court'); page.wait_for_timeout(150)
+        m3 = page.evaluate(SHM_INFO)
+        check(m3['iconOn'] == ['Share of shots'] and abs(sum(float(x[:-1]) for x in m3['labels']) - 100) < 0.6, where + ' player: a tap on the court moves to share of shots, adding to 100 (%s)' % m3['labels'])
+        page.click('[data-child]:not([hidden]) .shm-modes .spl-i:has-text("Total")'); page.click('[data-child]:not([hidden]) .shz-b[aria-label="Field goal percent"]'); page.wait_for_timeout(150)
+        page.evaluate("document.querySelector('[data-child]:not([hidden]) .clp.is-open').scrollIntoView()"); page.wait_for_timeout(200)
+        page.screenshot(path=out + 'player-390-%s.png' % theme)
+        page.evaluate("window.scrollBy(0, 400)"); page.wait_for_timeout(150)
+        page.screenshot(path=out + 'player-390-%s-zones.png' % theme)
+        # game Shots: open, team pills, player picker
+        go(page, '#game/nba/401909952/shots'); page.wait_for_selector('[data-child] .shz', timeout=8000); page.wait_for_timeout(300)
+        g = page.evaluate(SHM_INFO)
+        check(g['open'] and g['title'] == 'Shotmap' and g['pills'] == ['Made', 'Total', 'Missed'] and len(g['zones']) == 9 and g['heat'] > 0, where + ' game: Shotmap open with the same component (%s spots)' % g['heat'])
+        check(page.locator('[data-child] .clp .pills--card .pill').count() == 2, where + ' game: team pills')
+        opts = page.evaluate("[...document.querySelectorAll('[data-child] .shm-sel option')].map((o) => [o.value, o.textContent])")
+        check(opts and opts[0] == ['', 'All players'] and len(opts) > 2, where + ' game: player picker with All players first (%s)' % opts[:3])
+        pid, ptxt = opts[1]
+        page.select_option('[data-child] .shm-sel', pid); page.wait_for_timeout(200)
+        g2 = page.evaluate(SHM_INFO)
+        fg = re.search(r'\((\d+)-(\d+)\)', ptxt)
+        check(0 < g2['heat'] < g['heat'] and fg and g2['made'] == [int(fg.group(1)), int(fg.group(2)) - int(fg.group(1))], where + ' game: one player (%s): fewer spots (%s of %s), key is the player\'s box FG %s' % (ptxt, g2['heat'], g['heat'], g2['made']))
+        page.screenshot(path=out + 'game-390-%s.png' % theme)
+        page.select_option('[data-child] .shm-sel', ''); page.wait_for_timeout(150)
+        page.evaluate("document.querySelector('[data-child] .shz').scrollIntoView({ block: 'center' })"); page.wait_for_timeout(150)
+        page.screenshot(path=out + 'game-390-%s-zones.png' % theme)
+        tr = page.evaluate(TEXT_RULES)
+        check(not tr['dash'] and not tr['betting'], where + ' game: text rules (%s)' % tr)
+        errors_clear(log, where)
+        ctx.close()
+    # ?fx=real: the saved answers; the shot feeds may be out of reach here, the page still draws without errors
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844})
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE.replace('fx=1', 'fx=real') + '#player/nba/3945274')
+    page.wait_for_timeout(4000)
+    has = page.evaluate("!!document.querySelector('[data-child] .clp-h')")
+    if page.evaluate("[...document.querySelectorAll('[data-child] .clp')].some((c) => /Shotmap/.test(c.textContent))"):
+        page.click('[data-child]:not([hidden]) .clp:has-text("Season Shotmap") .clp-h'); page.wait_for_timeout(2500)
+    check(page.evaluate("!!document.querySelector('[data-child] .sh')"), '[r5 shotmap fx=real] the player page draws (shotmap card %s)' % has)
+    check(not [l for l in log if not l.startswith('external request') and 'ERR_FAILED' not in l and 'Failed to load resource' not in l], '[r5 shotmap fx=real] no page errors: %s' % log[:3])
+    ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -4815,6 +4933,7 @@ def main():
         r5_bracket(b)
         r5_game_extras(b)
         r5_v(b)
+        r5_shotmap(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

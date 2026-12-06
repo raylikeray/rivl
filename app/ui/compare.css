@@ -60,15 +60,6 @@
 .pcx-seg .seg-i { text-transform: uppercase; font-size: var(--t-sm); }
 .pcx-seg { padding: var(--s0) var(--cmp-card-x); }
 .shm-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); margin-top: var(--s3); padding: var(--s0) var(--cmp-card-x); }
-.shm-c { margin: var(--s0); }
-.shm-svg { display: block; width: var(--full); height: auto; border-radius: var(--r-chip); }
-.shm-floor { fill: var(--shm-floor); }
-.shm-ln { fill: none; stroke: var(--shm-line); stroke-width: .35; }
-.shm-ln circle:last-child { fill: none; }
-.shm-heat circle { fill: url(#shmHeat); }
-.shm-s1 { stop-color: var(--shm-hot1); stop-opacity: var(--shm-hot1-o); }
-.shm-s2 { stop-color: var(--shm-hot2); stop-opacity: var(--shm-hot2-o); }
-.shm-s3 { stop-color: var(--shm-hot3); }
 
 /* ---------- the "Search player" sheet ---------- */
 .ov--cmp .ov-sheet { height: calc(var(--full) - var(--s6)); max-height: none; display: flex; flex-direction: column; }

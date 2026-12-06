@@ -5,9 +5,12 @@
    is postponed or canceled). Win chance in FotMob's "Who will win" card with its reasons in plain words, never a line.
    Every string comes from the game model (app/models/game.js). */
 import { html, key, nothing } from '../core/html.js';
-import { query, later } from '../core/data.js';
+import { query, later, _entries } from '../core/data.js';
 import { formCard, h2hCard, missingCard, potgCard, eventCard } from '../ui/components/gamecards.js';
 import { team as teamModel } from '../models/team.js';
+import { leagueZones } from '../models/shotmap.js';
+import * as so from '../ui/components/sofa.js';
+import { teamStyle } from '../ui/color.js';
 import { openPlayerCard } from '../ui/components/quickcard.js';
 import * as ui from '../ui/components/index.js';
 import { hides } from '../core/spoiler.js';
@@ -176,14 +179,30 @@ function keepPlace() {
   });
 }
 
+/* Shots (round 5, stream W): Sofascore's Shotmap card, open by default: the team pills, a player picker (All players or one
+   player of that team), Made / Total / Missed over the heat court, the box score key, then the zone court shaded against
+   the league's average per zone (models/shotmap.js leagueZones). By zone and Shooting stay under it: the box score's
+   numbers. */
 function shots(m, app) {
   const { sel, toggle } = sidePick(m, app, 'shots');
-  const t = m.header[sel]; const pts = m.shots.points.filter((p) => p.side === sel);
+  const t = m.header[sel]; const side = m.shots.points.filter((p) => p.side === sel);
   const zones = m.shots.zones[sel] || [];
   const noPlace = zones.find((z) => z.zone === 'none');   // M4: two-pointers the play log never placed: one quiet line, not a zone row
   const tot = m.shots.totals[sel] || null; const un = m.shots.unplaced[sel] || { attempts: 0 };
   const players = m.shots.players.filter((p) => p.side === sel);
-  return html`${ui.card({ flush: true, body: html`${toggle}${ui.shotChart({ shots: pts, team: t, label: `${t.short} shots`, made: tot ? tot.made : null, attempts: tot ? tot.attempts : null, unplaced: un.attempts })}` })}
+  const who = S.shotWho && S.shotWho.side === sel && players.some((p) => String(p.player.id) === S.shotWho.id) ? S.shotWho.id : '';
+  const one = who ? players.find((p) => String(p.player.id) === who) : null;
+  const pts = one ? side.filter((p) => String(p.playerId) === who) : side;
+  const made = one ? one.made : tot ? tot.made : pts.filter((p) => p.made).length, att = one ? one.attempts : tot ? tot.attempts : pts.length;
+  const picker = players.length ? html`<div class="shm-pick"><select class="shm-sel" aria-label="Player" @change=${(e) => { S.shotWho = { side: sel, id: e.target.value }; app.update(); }}>
+    <option value="" ?selected=${!who}>All players</option>${players.map((p) => html`<option value=${String(p.player.id)} ?selected=${who === String(p.player.id)}>${p.player.name} (${p.text})</option>`)}</select></div>` : nothing;
+  const foot = html`<div class="shc-key"><span><span class="shc-k shc-k--make" aria-hidden="true"></span>Made <span class="w-semi">${made}</span></span>
+    <span><span class="shc-k shc-k--miss" aria-hidden="true"></span>Missed <span class="w-semi">${att - made}</span></span></div>
+    ${!one && un.attempts > 0 ? html`<p class="shc-fn">${un.attempts === 1 ? '1 shot had no court location' : un.attempts + ' shots had no court location'}</p>` : nothing}`;
+  const open = S.shotOpen !== false;
+  const body = html`${toggle}${picker}${ui.shotmapBody({ lk: m.league, shots: pts, mode: S.shotMode || 'total', onMode: (k) => { S.shotMode = k; app.update(); },
+    values: S.shotVal || 'pct', onValues: (k) => { S.shotVal = k; app.update(); }, league: leagueZones(m.league, _entries()), label: (one ? one.player.name : t.short) + ' shots', foot })}`;
+  return html`<div class="tc" style=${teamStyle(t)}>${so.collapse({ title: 'Shotmap', icon: html`<span class="clp-ic">${so.mark('court')}</span>`, open, body, onToggle: () => { S.shotOpen = !open; app.update(); } })}</div>
     ${zones.length ? ui.card({ title: 'By zone', body: html`<div class="zones">${zones.filter((z) => z.zone !== 'none').map((z) => html`<div class="zone"><span>${z.label}</span><span class="zone-n">${z.text}</span><span class="zone-p">${z.pctText || '-'}</span></div>`)}</div>
       ${noPlace ? html`<p class="zone-note">Two-pointers with no court location: <span class="zone-n">${noPlace.text}</span></p>` : nothing}` }) : nothing}
     ${players.length ? ui.card({ title: 'Shooting', body: html`${players.map((p) => key(p.player.id, ui.listRow({ lead: { player: p.player, team: t }, title: p.player.name, sub: p.threesText ? p.threesText + ' from three' : null, trail: p.text, href: p.player.href })))}` }) : nothing}`;
