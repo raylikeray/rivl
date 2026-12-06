@@ -3979,6 +3979,120 @@ def r5_standings(browser):
     ctx.close()
 
 
+# ---------- round 5, stream O: Sofascore's player and team pages ----------
+def r5_player_team(browser):
+    """Round 5, stream O: the dark slate header (back, compare for players, bell, follow star; the uncircled photo or the
+    logo, the name, the team or the scope line; the tabs on the same paint), the dropdown chips, the player's Season
+    (Average RIVL Rating from the game log's box scores, four stat boxes with league ranks, Season Shotmap, stat groups),
+    Games (stat pills, compact rows, a value box per game), Career with its legend, Media, Info; the team's Details (game
+    card with no odds, Recent form, videos, Info), Standings (the board), Roster views, Top players, Statistics with rank
+    badges, Media. Light and dark, 390 and 360, no overflow, no betting words; ?fx=real fails softly."""
+    for theme in ['light', 'dark']:
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, color_scheme=theme)
+        log = []
+        page = new_page(ctx, log)
+        where = '[r5 o %s]' % theme
+        page.goto(BASE + '#today'); settle(page)
+        go(page, '#player/nba/3945274'); page.wait_for_selector('[data-child] .sh .sh-name')
+        h = page.evaluate("""(() => { const c = document.querySelector('[data-child]:not([hidden])'), sh = c.querySelector('.sh'), r = (e) => e.getBoundingClientRect();
+          const ph = sh.querySelector('.sh-ph');
+          return { name: sh.querySelector('.sh-name').textContent.trim(), team: (sh.querySelector('.sh-sub') || {}).textContent, bg: getComputedStyle(sh).backgroundColor,
+            tabs: [...sh.querySelectorAll('[role=tab]')].map((t) => t.textContent.trim()), sel: (sh.querySelector('[role=tab][aria-selected=true]') || {}).textContent,
+            star: !!sh.querySelector('.sh-star[aria-pressed]'), bell: !!sh.querySelector('[aria-label=Notifications]'), cmp: (sh.querySelector('[aria-label=Compare]') || {}).getAttribute && sh.querySelector('[aria-label=Compare]').getAttribute('href'),
+            phH: ph ? r(ph).height : 0, phRound: ph ? getComputedStyle(ph).borderRadius : null, followers: /followers/i.test(sh.textContent), fb: !!sh.querySelector('.fb'),
+            chips: [...c.querySelectorAll('.fch')].map((x) => x.querySelector('.fch-t').textContent.trim()), selects: c.querySelectorAll('.fch select').length,
+            over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
+        check(h['name'] == 'Luka Doncic' and 'Los Angeles Lakers' in (h['team'] or ''), where + ' player header: name and full team name (%s)' % h)
+        check(h['tabs'] == ['Season', 'Games', 'Career', 'Media', 'Info'] and h['sel'].strip() == 'Season', where + ' player tabs Season, Games, Career, Media, Info (%s)' % h['tabs'])
+        check(h['star'] and h['bell'] and h['cmp'] == '#compare/3945274' and not h['fb'] and not h['followers'], where + ' star, bell and compare; no Follow pill, no followers (%s)' % h)
+        check(110 <= h['phH'] <= 130 and h['phRound'] in ('0px', None), where + ' the photo is 110 to 130 px tall and not a circle (%s, %s)' % (h['phH'], h['phRound']))
+        nums = [int(x) for x in re.findall(r'\d+', h['bg'])[:3]]
+        check(max(nums) - min(nums) < 30 and max(nums) < 70, where + ' header is dark slate, not team colour (%s)' % h['bg'])
+        check(h['chips'][:3] == ['NBA', '2026/2027', 'All'] and h['selects'] >= 3, where + ' chips NBA, 2026/2027, All, each a real select (%s)' % h['chips'])
+        check(h['over'] <= 0, where + ' player page has no sideways overflow')
+        s = page.evaluate("""(() => { const c = document.querySelector('[data-child]:not([hidden])'); const rt = c.querySelector('.rtc');
+          return { title: rt && rt.querySelector('.rtc-t').textContent, avg: rt && rt.querySelector('.rtc-v').textContent.trim(), boxes: rt ? rt.querySelectorAll('.rtc-b').length : 0,
+            logos: rt ? rt.querySelectorAll('.rtc-c').length : 0, legend: rt ? rt.querySelectorAll('.rtc-leg i').length : 0, note: !!(rt && rt.querySelector('.rtc-n')),
+            sbx: [...c.querySelectorAll('.sbx-i')].map((i) => i.querySelector('dt').textContent + ' ' + i.querySelector('b').textContent + ' ' + ((i.querySelector('dd span') || {}).textContent || '')),
+            shot: [...c.querySelectorAll('.clp-t')].map((x) => x.textContent), groups: [...c.querySelectorAll('.rwc-t')].map((x) => x.textContent),
+            played: [...c.querySelectorAll('.rwc-r')].filter((r) => r.querySelector('dt').textContent === 'Total played').map((r) => r.querySelector('dd').textContent)[0] }; })()""")
+        check(s['title'] == 'Average RIVL Rating' and re.match(r'^\d+\.\d\d$', s['avg'] or '') and s['boxes'] == 5 and s['logos'] == 5 and s['legend'] == 6 and s['note'], where + ' Average RIVL Rating: 2 decimals, 5 games, the legend, the note (%s)' % s)
+        check(s['sbx'][:4] == ['POINTS 36.3 #4', 'REBOUNDS 6.6 #10', 'ASSISTS 7.9 #17', 'STEALS 2 '] or [x.upper() for x in s['sbx'][:4]] == ['POINTS 36.3 #4', 'REBOUNDS 6.6 #10', 'ASSISTS 7.9 #17', 'STEALS 2 '],
+              where + ' stat boxes with real league ranks, none for steals (ESPN sends no steals rank) (%s)' % s['sbx'])
+        check('Season Shotmap' in s['shot'] and 'Games' in s['groups'] and s['played'] == '20', where + ' Season Shotmap and stat groups (%s)' % s)
+        # the average is the mean of the box score game ratings (models/game.js gameRating) over the log
+        avg = page.evaluate("""(async () => { const p = await RV.player('nba', '3945274'); const { gameRating } = await import('./models/game.js');
+          const v = p.gameLog.rows.filter((r) => r.stats).map((r) => gameRating(r.stats)).filter((x) => x != null); return (v.reduce((a, b) => a + b, 0) / v.length).toFixed(2); })()""")
+        check(avg == s['avg'], where + ' the average is the log\'s mean game rating (%s vs %s)' % (avg, s['avg']))
+        # Home / Away filters the season from the log
+        page.select_option('[data-child]:not([hidden]) .fch select[aria-label=Games]', 'away'); page.wait_for_timeout(300)
+        a = page.evaluate("(() => { const c = document.querySelector('[data-child]:not([hidden])'); return { t: c.querySelector('.fch:nth-child(3) .fch-t').textContent, ranks: c.querySelectorAll('.sbx-i dd span').length, played: [...c.querySelectorAll('.rwc-r')].filter((r) => r.querySelector('dt').textContent === 'Total played').map((r) => r.querySelector('dd').textContent)[0] }; })()")
+        check(a['t'] == 'Away' and a['ranks'] == 0 and a['played'] and int(a['played']) < 20, where + ' Away: away games only, no league ranks (%s)' % a)
+        page.select_option('[data-child]:not([hidden]) .fch select[aria-label=Games]', 'all'); page.wait_for_timeout(200)
+        page.click('[data-child]:not([hidden]) .clp-h'); page.wait_for_selector('[data-child]:not([hidden]) .clp-b .shc', timeout=5000)
+        check(page.locator('[data-child]:not([hidden]) .clp-b .spl-i').count() == 3, where + ' Season Shotmap opens with Made, Total, Missed and the court')
+        # Games
+        page.click('[data-child]:not([hidden]) .sh [role=tab]:has-text("Games")'); page.wait_for_timeout(500)
+        g = page.evaluate("""(() => { const c = document.querySelector('[data-child]:not([hidden])');
+          return { hash: location.hash, pills: [...c.querySelectorAll('.spl-i')].map((x) => x.textContent), rows: c.querySelectorAll('.pgl-r').length, cmp: c.querySelectorAll('.pgl-r .sr--c, .pgl-r [class*=sr]').length,
+            vals: c.querySelectorAll('.pgl-r .rbx').length, head: (c.querySelector('.pgl-h') || {}).textContent }; })()""")
+        check(g['hash'].endswith('/games') and g['pills'][:4] == ['Rating', 'Points', 'Rebounds', 'Assists'] and g['rows'] >= 5 and g['vals'] == g['rows'] and 'NBA' in (g['head'] or ''), where + ' Games: pills, rows under the NBA header, a rating box per game (%s)' % g)
+        page.click('[data-child]:not([hidden]) .spl-i:has-text("Points")'); page.wait_for_timeout(200)
+        check(page.locator('[data-child]:not([hidden]) .pgl-r .vbx').count() == g['rows'], where + ' Points: a plain value per game')
+        for tab, sel in [('Career', '#pf-legend'), ('Info', '.fg, .inf')]:
+            page.click('[data-child]:not([hidden]) .sh [role=tab]:has-text("%s")' % tab); page.wait_for_timeout(400)
+            check(page.locator('[data-child]:not([hidden]) ' + sel.split(',')[0]).count() >= 1 or page.locator('[data-child]:not([hidden]) ' + sel.split(',')[-1].strip()).count() >= 1, where + ' %s tab shows its content' % tab)
+        page.click('[data-child]:not([hidden]) .sh [role=tab]:has-text("Media")'); page.wait_for_timeout(400)
+        check(page.locator('[data-child]:not([hidden]) .mdc, [data-child]:not([hidden]) .nwc').count() >= 1, where + ' Media tab shows clips or news')
+        # star follows instantly
+        before = page.get_attribute('[data-child]:not([hidden]) .sh-star', 'aria-pressed')
+        page.click('[data-child]:not([hidden]) .sh-star'); page.wait_for_timeout(150)
+        check(page.get_attribute('[data-child]:not([hidden]) .sh-star', 'aria-pressed') != before, where + ' the star toggles follow')
+        page.click('[data-child]:not([hidden]) .sh-star'); page.wait_for_timeout(100)
+
+        # ---- team
+        go(page, '#team/nba/13'); page.wait_for_selector('[data-child]:not([hidden]) .sh--team .sh-name')
+        t = page.evaluate("""(() => { const c = document.querySelector('[data-child]:not([hidden])'), sh = c.querySelector('.sh');
+          return { name: sh.querySelector('.sh-name').textContent, scope: sh.querySelector('.sh-sub').textContent.trim(), flag: !!sh.querySelector('.sh-flag'),
+            tabs: [...sh.querySelectorAll('[role=tab]')].map((x) => x.textContent.trim()), star: !!sh.querySelector('.sh-star'),
+            game: !!c.querySelector('.bg'), gh: (c.querySelector('.bg-h') || {}).textContent, form: c.querySelectorAll('.rf-c').length, formT: (c.querySelector('.rf-t') || {}).textContent,
+            dots: c.querySelectorAll('.rf-dot').length, ex: c.querySelectorAll('.ex-v').length, more: (c.querySelector('.ex-more') || {}).textContent,
+            bet: /odds|gambl|1-800|spread|moneyline/i.test(c.textContent), over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
+        check(t['name'] == 'Los Angeles Lakers' and t['scope'] == 'USA' and t['flag'] and t['star'], where + ' team header: name, USA with flag, star (%s)' % t)
+        check(t['tabs'] == ['Details', 'Games', 'Standings', 'Roster', 'Top players', 'Statistics', 'Media'], where + ' team tabs (%s)' % t['tabs'])
+        check(t['game'] and 'USA, NBA' in (t['gh'] or '') and t['formT'] == 'Recent form' and 1 <= t['form'] <= 5 and t['dots'] == 1, where + ' Details: game card, Recent form with one dot (%s)' % t)
+        check(t['ex'] == 2 and (t['more'] or '').startswith('+'), where + ' Details: two real team clips and a +N tile (%s)' % t)
+        check(not t['bet'] and t['over'] <= 0, where + ' no betting words, no overflow')
+        for tab, sel in [('Standings', '.sb-card'), ('Roster', '.rr'), ('Top players', '.see'), ('Statistics', '.rkb'), ('Media', '.mdc')]:
+            page.click('[data-child]:not([hidden]) .sh [role=tab]:has-text("%s")' % tab); page.wait_for_timeout(500)
+            check(page.locator('[data-child]:not([hidden]) ' + sel).count() >= 1, where + ' team %s tab shows %s' % (tab, sel))
+        page.click('[data-child]:not([hidden]) .sh [role=tab]:has-text("Roster")'); page.wait_for_timeout(300)
+        page.click('[data-child]:not([hidden]) .spl-i:has-text("Age")'); page.wait_for_timeout(200)
+        check(re.match(r'^Average age\s*[\d.]+ yrs$', page.inner_text('[data-child]:not([hidden]) .rr-avg').replace('\n', ' ').strip()) is not None, where + ' Roster Age: average age card')
+        k = page.evaluate("(() => [...document.querySelectorAll('[data-child]:not([hidden]) .rkb')].map((b) => [+b.textContent, b.className]))()")
+        page.click('[data-child]:not([hidden]) .sh [role=tab]:has-text("Statistics")'); page.wait_for_timeout(300)
+        k = page.evaluate("(() => [...document.querySelectorAll('[data-child]:not([hidden]) .rkb')].map((b) => [+b.textContent, b.className]))()")
+        check(k and all(('top' in c) == (n <= 10) for n, c in k) and all(('low' in c) == (n > 20) for n, c in k), where + ' rank badges: green top 10, red past 20 (%s)' % k[:5])
+        errors_clear(log, where)
+        ctx.close()
+    # 360 wide: nothing runs off the side
+    ctx = browser.new_context(viewport={'width': 360, 'height': 780}); log = []; page = new_page(ctx, log)
+    page.goto(BASE + '#today'); settle(page)
+    for h in ['#player/nba/3945274', '#player/nba/3945274/games', '#player/nba/3945274/career', '#team/nba/13', '#team/nba/13/statistics', '#team/nba/13/top']:
+        go(page, h); page.wait_for_timeout(500)
+        check(page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth') <= 0, '[r5 o 360] no overflow on ' + h)
+    errors_clear(log, '[r5 o 360]')
+    ctx.close()
+    # ?fx=real: the shell has no ESPN, so the page says it could not load (no crash, no blank)
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}); page = ctx.new_page()
+    page.route(lambda u: not u.startswith('http://127.0.0.1:%d/' % PORT), lambda r: r.abort())
+    for h in ['#player/nba/3945274', '#team/nba/13']:
+        page.goto(BASE.replace('fx=1', 'fx=real') + h); page.wait_for_timeout(4000)
+        txt = page.evaluate("(() => { const c = document.querySelector('[data-child]:not([hidden])'); return c ? c.innerText : ''; })()")
+        check(page.locator('[data-child]:not([hidden]) .sh').count() == 1 and len(txt.strip()) > 0, '[r5 o real] %s draws the header and a message or the page (%r)' % (h, txt[:80]))
+    ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -4038,6 +4152,7 @@ def main():
         r5_schedule(b)
         r5_live_lineup(b)
         r5_standings(b)
+        r5_player_team(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')
