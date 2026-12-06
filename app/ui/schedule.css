@@ -12,22 +12,28 @@
 
   /* the compact row */
   .sch-l { padding: var(--s1) var(--s0); }
-  .sr { display: grid; grid-template-columns: var(--sr-when) minmax(0, 1fr) auto var(--sr-wl); align-items: center; column-gap: var(--sr-gap); min-height: var(--sr-h); padding: var(--s2) var(--s3) var(--s2) var(--s1); color: var(--ink); text-decoration: none; }
+  .sr { display: grid; grid-template-columns: var(--sr-when) minmax(0, 1fr) auto var(--sr-wl); grid-template-rows: auto auto; align-content: center; align-items: center; column-gap: var(--sr-gap); row-gap: var(--s1); min-height: var(--sr-h); padding: var(--s2) var(--s3) var(--s2) var(--s1); color: var(--ink); text-decoration: none; }
   .sr + .sr { box-shadow: inset 0 var(--hair) var(--line); }
-  .sr-when { display: flex; flex-direction: column; align-items: center; gap: var(--s1); color: var(--ink2); font-size: var(--t-sr-d); line-height: var(--lh-sr-d); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* a busy night: rows off screen skip layout and paint and keep their place by size, as the old match row did */
+  .lc .sr { content-visibility: auto; contain-intrinsic-size: auto var(--sr-h); }
+  .sr-when { grid-column: 1; grid-row: 1 / 3; display: flex; flex-direction: column; align-items: center; gap: var(--s1); color: var(--ink2); font-size: var(--t-sr-d); line-height: var(--lh-sr-d); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .sr-s { display: inline-flex; align-items: center; gap: var(--s1); }
   .sr-s.is-live { color: var(--live); font-weight: var(--w-bold); }
-  .sr-ts, .sr-sc { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
-  .sr-t { display: flex; align-items: center; gap: var(--s2); min-width: 0; height: var(--sr-line); }
+  /* the two team lines and the two scores share the row's grid (display: contents), so a long name that wraps keeps its score beside it */
+  .sr-ts, .sr-sc { display: contents; }
+  .sr-t:first-child, .sr-v:first-child { grid-row: 1; }
+  .sr-t:last-child, .sr-v:last-child { grid-row: 2; }
+  .sr-t { grid-column: 2; }
+  .sr-v { grid-column: 3; justify-self: end; min-width: var(--sr-sc-w); text-align: right; }
+  .sr-t { display: flex; align-items: center; gap: var(--s2); min-width: 0; min-height: var(--sr-line); }
   .sr-t .logo { width: var(--sr-logo); height: var(--sr-logo); flex: none; }
-  .sr-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-sr); line-height: var(--lh-sr); font-weight: var(--w-med); }
+  .sr-n { min-width: 0; overflow-wrap: anywhere; font-size: var(--t-sr); line-height: var(--lh-sr); font-weight: var(--w-med); }
   .sr-t.is-lost .sr-n { color: var(--sr-lost); }
-  .sr-sc { align-items: flex-end; min-width: var(--sr-sc-w); }
-  .sr-v { height: var(--sr-line); font-size: var(--t-sr); line-height: var(--lh-sr); font-variant-numeric: tabular-nums; font-weight: var(--w-med); }
+    .sr-v { font-size: var(--t-sr); line-height: var(--lh-sr); font-variant-numeric: tabular-nums; font-weight: var(--w-med); }
   .sr-v.is-win { font-weight: var(--w-heavy); }
   .sr-v.is-lost { color: var(--sr-lost); }
   .sr-sc.is-live .sr-v { color: var(--live); }
-  .sr-end { display: flex; justify-content: center; }
+  .sr-end { grid-column: 4; grid-row: 1 / 3; display: flex; justify-content: center; }
   .sr-wl { display: inline-grid; place-items: center; width: var(--sr-wl); height: var(--sr-wl); border-radius: var(--r-round); color: var(--on-chip); font-size: var(--t-sm); font-weight: var(--w-heavy); }
   .sr-wl--W, .sr-pill--W, .cl-r--W { background: var(--win); }
   .sr-wl--L, .sr-pill--L, .cl-r--L { background: var(--loss); }
@@ -45,7 +51,9 @@
   .pg-h { display: grid; align-items: center; min-height: var(--tabs-h); padding: var(--s0) var(--s3) var(--s0) var(--s1); color: var(--ink2); font-size: var(--t-xs); font-weight: var(--w-bold); box-shadow: inset 0 calc(-1 * var(--hair)) var(--line); }
   .pg-h-g { grid-column: 1 / 3; padding-left: var(--s3); }
   .pg-h-v { text-align: center; }
-  .pg-o { display: flex; align-items: center; gap: var(--s2); min-width: 0; max-width: 100%; height: var(--sr-line); }
+  .pg-o { display: flex; align-items: center; gap: var(--s2); min-width: 0; max-width: 100%; min-height: var(--sr-line); }
+  .sr.pg-r { grid-template-rows: auto; }
+  .pg-r .sr-when { grid-row: 1; }
   .pg-o .logo { width: var(--sr-logo); height: var(--sr-logo); flex: none; }
   .pg-res { display: flex; padding-left: calc(var(--sr-logo) + var(--s2)); }
   .sr-pill { padding: var(--pg-pill-y) var(--pg-pill-pad); border-radius: var(--r-chip); color: var(--on-chip); font-size: var(--t-xs); line-height: var(--lh-xs); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -93,7 +101,7 @@
 
 /* Round 5, stream G: the Games day row (Live, then the day pill) and the league header star. Unlayered, as shell.css's
    Live pill and day tabs are, so these win over them. */
-.dr5 { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--margin); }
+.dr5 { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--margin) var(--s0); }
 .livep.livep--r5 { flex: none; height: var(--dsw-h); margin: var(--s0); padding: var(--s0) var(--live5-pad); gap: var(--s2); border-radius: var(--r-round); background: var(--live5-bg); color: var(--live); box-shadow: inset 0 0 0 var(--out) var(--live5-line); font-weight: var(--w-semi); font-size: var(--t-dsw); }
 .livep.livep--r5::after { display: none; }
 .livep.livep--r5.is-on { background: var(--live); color: var(--white); box-shadow: none; }
@@ -106,7 +114,7 @@
 .lc-hw .lc-h { flex: 1; min-width: var(--s0); }
 .lc-tt { flex: 1; display: flex; flex-direction: column; min-width: var(--s0); }
 .lc-tt .lc-t { flex: none; }
-.lc-sc { color: var(--ink2); font-size: var(--t-lc-sc); line-height: var(--lh-xs); }
+.lc-sc { color: var(--ink-soft); font-size: var(--t-lc-sc); line-height: var(--lh-xs); }
 .lc-star { flex: none; display: grid; place-items: center; align-self: center; width: var(--tap); height: var(--tap); margin-right: var(--s2); border: 0; border-radius: var(--r-round); background: none; color: var(--ink3); cursor: pointer; }
 .lc-star .gly { width: var(--lc-star); height: var(--lc-star); padding: var(--s2); border-radius: var(--r-round); box-shadow: inset 0 0 0 var(--hair) var(--line); fill: none; stroke: currentColor; stroke-width: var(--live5-ring-w); }
 .lc-star.is-on { color: var(--accent); }
