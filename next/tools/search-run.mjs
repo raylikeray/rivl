@@ -235,7 +235,10 @@ for (const [name, prof] of Object.entries(input.profiles)) {
   for (const c of input.queries.filter(x => (x.profile || 'follow') === name)) {
     const t0 = RealDate.now(); let v, err = null;
     try { v = await RV.search(c.q); } catch (e) { err = String(e && e.stack || e); }
-    out[c.id] = { q: c.q, ms: RealDate.now() - t0, err, v, check: v ? RV.check('search', v).filter(k => !k.ok) : null, strays: v ? RV.strays(v) : null };
+    /* the game page's own win chance for the answer's game, so the test can hold the answer's percent to it */
+    const ag = v && v.answer && v.answer.game; let page = null;
+    if (ag && ag.id && ag.league) { try { const gp = await RV.game(ag.league, ag.id); page = gp && gp.winChance ? { homePct: gp.winChance.homePct, awayPct: gp.winChance.awayPct, homeId: gp.header && gp.header.home.id } : null; } catch (e) { page = null; } }
+    out[c.id] = { q: c.q, ms: RealDate.now() - t0, err, v, page, check: v ? RV.check('search', v).filter(k => !k.ok) : null, strays: v ? RV.strays(v) : null };
   }
 }
 process.stdout.write(JSON.stringify(out));

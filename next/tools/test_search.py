@@ -19,6 +19,17 @@ CASES = []   # (section, name, query, profile, check)
 def case(sec, name, q, check, profile='follow'): CASES.append((sec, name, q, profile, check))
 
 # ---------- helpers on the answer model ----------
+PAGE = {}   # the game page's win chance for the answer's game (search-run.mjs asks RV.game for it)
+def page_pct(team_id):
+    # the game page's percent for one side of the answer's game
+    if not PAGE: return None
+    return PAGE['homePct'] if str(team_id) == str(PAGE.get('homeId')) else PAGE['awayPct']
+def chance_is_page(v, team_id, pct_in_line=True):
+    # the answer's percent is exactly the game page's: in the line, and on the answer's game
+    p = page_pct(team_id); g = A(v).get('game') or {}; w = g.get('winChance') or {}
+    if p is None: return False
+    if pct_in_line and ('%d%%' % p) not in line(v): return False
+    return (w.get('homePct') if str(team_id) == str(g['home']['id']) else w.get('awayPct')) == p
 A = lambda v: v.get('answer') or {}
 K = lambda v: v.get('kind')
 def tiles(v): a = A(v); return a.get('tiles') or [] if K(v) == 'pair' else []
@@ -195,11 +206,11 @@ case(B, '"Big Ten women standings": one table, the women\'s Big Ten', 'Big Ten w
 case(B, '"college standings": the poll, and how to ask for a conference', 'college standings', lambda v: req(K(v) == 'standings' and A(v)['poll'] and 'conference' in (A(v)['note'] or ''), A(v).get('note')))
 case(B, '"AP poll": the women\'s or men\'s top 25 with a switch', 'AP poll', lambda v: req(K(v) == 'rankings' and A(v)['poll']['rows'] and alts(v), K(v)))
 case(B, '"Duke schedule": the men (followed), one tap for the women', 'Duke schedule', lambda v: req(K(v) == 'schedule' and A(v)['team']['gender'] == 'Men' and A(v)['games'] and any('Women' in x['label'] for x in alts(v)), K(v)))
-case(B, '"when does Cal play next": California\'s next game, labelled, no win chance (game page only)', 'when does Cal play next', lambda v: req(K(v) == 'nextGame' and A(v)['team']['short'] == 'California' and A(v)['team']['gender'] and A(v)['game']['winChance'] is None and alts(v), line(v)))
+case(B, '"when does Cal play next": California\'s next game, labelled, with a win chance', 'when does Cal play next', lambda v: req(K(v) == 'nextGame' and A(v)['team']['short'] == 'California' and A(v)['team']['gender'] and A(v)['game']['winChance'] and alts(v) and chance_is_page(v, A(v)['team']['id']) and A(v)['go']['to'] == 'game', line(v) + ' | page ' + str(PAGE)))
 case(B, '"Lakers score": the live score', 'Lakers score', lambda v: req(K(v) == 'score' and A(v)['game']['status'] == 'live' and '78-74' in line(v), line(v)))
 case(B, '"Lakers box score": with team totals', 'Lakers box score', lambda v: req(K(v) == 'score' and A(v)['totals'], K(v)))
 case(B, '"Lakers next game": tonight\'s game (live now) or the next', 'Lakers next game', lambda v: req(K(v) in ('score', 'nextGame') and A(v)['game'], K(v)))
-case(B, '"is Duke playing tonight": tonight\'s Duke game, no win chance (game page only)', 'is Duke playing tonight', lambda v: req(K(v) == 'nextGame' and A(v)['game']['start']['relative'] == 'Today' and A(v)['game']['winChance'] is None and '%' not in line(v), line(v)))
+case(B, '"is Duke playing tonight": tonight\'s Duke game, with the win chance', 'is Duke playing tonight', lambda v: req(K(v) == 'nextGame' and A(v)['game']['start']['relative'] == 'Today' and A(v)['game']['winChance'] and chance_is_page(v, A(v)['team']['id']) and A(v)['go']['to'] == 'game', line(v) + ' | page ' + str(PAGE)))
 case(B, '"what channel is the Celtics game": the channel', 'what channel is the Celtics game', lambda v: req(K(v) == 'channel' and 'ESPN' in A(v)['tv']['national'] and 'ESPN' in line(v), line(v)))
 case(B, '"who won last night": last night\'s results', 'who won last night', lambda v: req(K(v) == 'slate' and A(v)['counts']['final'] >= 3 and 'beat' in line(v) and A(v)['day']['relative'] == 'Yesterday', line(v)))
 case(B, '"who scored the most last night": the night\'s best lines', 'who scored the most last night', lambda v: req(K(v) == 'nightLeaders' and len(A(v)['rows']) >= 3, K(v)))
@@ -222,7 +233,8 @@ case(B, '"Williams": several players to choose from, not one guess', 'Williams',
 case(B, '"Curry": Stephen Curry\'s card', 'Curry', lambda v: req(K(v) == 'player' and A(v)['player']['name']['full'] == 'Stephen Curry', K(v)))
 case(B, '"Giannis Antetokumpo" (misspelt): Giannis, and says so', 'Giannis Antetokumpo', lambda v: req(K(v) == 'player' and v['corrected'] and 'Giannis' in v['corrected']['name'], str(v.get('corrected'))))
 case(B, '"Paige Bueckers": her WNBA card', 'Paige Bueckers', lambda v: req(K(v) == 'player' and A(v)['league'] == 'wnba', K(v)))
-case(B, '"Lakers without Luka tonight": no chance with and without (game page only)', 'Lakers without Luka tonight', lambda v: req(K(v) in ('score', 'nextGame', 'team') and '%' not in line(v), K(v)))
+case(B, '"Lakers without Luka tonight": the chance with and without', 'Lakers without Luka tonight', lambda v: req(K(v) in ('whatIf', 'score', 'nextGame'), K(v)))
+case(B, '"Duke without Cameron Boozer tonight": with and without, from the game page\'s number', 'Duke without Cameron Boozer tonight', lambda v: req(K(v) == 'whatIf' and A(v)['go']['to'] == 'game' and page_pct(A(v)['team']['id']) is not None and (A(v)['withoutPct'] if A(v)['listedOut'] else A(v)['withPct']) == page_pct(A(v)['team']['id']), str({k: A(v).get(k) for k in ('withPct', 'withoutPct', 'listedOut')}) + ' | page ' + str(PAGE) + ' | ' + K(v)))
 case(B, '"women": never a dead end, the women\'s places to go', 'women', lambda v: req(K(v) == 'none' and 'WNBA standings' in [s['label'] for s in A(v)['suggestions']], K(v)))
 
 # ===================== run =====================
@@ -247,7 +259,7 @@ def main():
             if r['check']: raise AssertionError('required fields: ' + str([c['path'] + ' ' + str(c['detail']) for c in r['check']][:3]))
             if r['strays']: raise AssertionError('empty string or undefined at ' + str(r['strays'][:3]))
             if '\u2014' in json.dumps(v.get('answer'), ensure_ascii=False): raise AssertionError('an em dash in the answer')
-            chk(v); ok = True
+            PAGE.clear(); PAGE.update(r.get('page') or {}); chk(v); ok = True
         except AssertionError as e: why = str(e)
         except Exception as e: why = f'{type(e).__name__}: {e}'
         res.setdefault(sec, []).append(ok)
