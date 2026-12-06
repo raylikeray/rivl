@@ -814,8 +814,6 @@
     --ls-h: 48px; --ls-r: 8px; --ls-mark: 22px; --ls-mark-pad: 2px; --ls-gap: 3px; --t-ls: 0.78125rem; --lh-ls: 1rem;
     --ls-sel: rgb(0 0 0 / .24); --ls-disc: #FFFFFF; --ls-ink-off: rgb(255 255 255 / .88); --ls-dot: 7px; --ls-dot-c: #3DDC84; --ls-dot-ring: 2px;
     --dsw-h: 32px; --dsw-arr: 40px; --t-dsw: 0.875rem; --live5-pad: 12px; --live5-ring: 8px;
-    --x-when: 60px; --x-logo: 24px; --x-gap: 8px; --x-line: 26px; --x-row: 64px; --x-pad-l: 4px; --x-pad-r: 12px; --x-sc-w: 28px; --x-rec-w: 40px;
-    --x-hair-in: 12px;
     --d-cap: 220ms; --cap-stretch: 1.35; --d-reveal: 220ms; --d-barhide: 240ms;
   }
   [data-theme="dark"] {
