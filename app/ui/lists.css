@@ -142,4 +142,19 @@ a.sp-c:active { background: var(--row-hi); }
 .st .st-team a { min-height: var(--row-table); }
 /* M1: a player's name wraps to a second line before it is cut (FotMob); the line under it stays one line */
 .sr-name { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+/* M1: a team name in the standings wraps to a second line before it is cut ("South Carolina", "Florida Gulf Coast") */
+.st .st-name { white-space: normal; overflow-wrap: break-word; line-height: var(--lh-tab); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+/* M1 and M9 on the Stats tab: a top-players row is at least 44 px tall and its name wraps to two lines before it is cut */
+.tp-row { height: auto; min-height: var(--tap); padding-top: var(--s1); padding-bottom: var(--s1); }
+.tp-row-n { white-space: normal; line-height: var(--lh-tab); overflow-wrap: break-word; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.pg--stats a.lr { min-height: var(--tap); }
+/* M9: pills, segmented items and the dropdown pill answer a tap 44 px tall; the row keeps its look (the pill row gets
+   the room as padding and gives it back as margin, so its scroller does not clip the taller hit area) */
+.pills:not(.pills--card), .tools > .pills { padding-top: calc((var(--tap) - var(--pill-h)) / 2); padding-bottom: calc((var(--tap) - var(--pill-h)) / 2);
+  margin-top: calc((var(--pill-h) - var(--tap)) / 2); margin-bottom: calc((var(--pill-h) - var(--tap)) / 2); }
+.pill { position: relative; }
+.pill::after { content: ""; position: absolute; left: var(--s0); right: var(--s0); top: calc((var(--pill-h) - var(--tap)) / 2); bottom: calc((var(--pill-h) - var(--tap)) / 2); }
+.seg-i { position: relative; }
+.seg-i::after { content: ""; position: absolute; left: var(--s0); right: var(--s0); top: calc((var(--seg-h) - 2 * var(--seg-in) - var(--tap)) / 2); bottom: calc((var(--seg-h) - 2 * var(--seg-in) - var(--tap)) / 2); }
+.mp-s { top: calc((var(--seg-h) - var(--tap)) / 2); bottom: calc((var(--seg-h) - var(--tap)) / 2); height: auto; }
 }
