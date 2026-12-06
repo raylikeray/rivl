@@ -83,7 +83,7 @@ function tagsOf(a, lk, tIdx, fIdx) {
   cats.forEach((c) => {
     if (c.type === 'team') {
       const id = String(c.teamId || (c.team && c.team.id) || ''); if (!id || seen.has('t' + id)) return; seen.add('t' + id); const t = tIdx[lk + ':' + id]; const tm = t ? teamOf(t, lk) : null;
-      tags.push({ kind: 'team', id, league: lk, label: tm ? tm.name : clean(c.description), logo: (tm && tm.logo) || teamLogo(lk, id), href: href.team(lk, id), followed: ('team:' + lk + ':' + id) in fIdx });
+      tags.push({ kind: 'team', id, league: lk, label: tm ? tm.name : clean(c.description), logo: (tm && tm.logo) || teamLogo(lk, id), color: (tm && tm.color) || null, altColor: (tm && tm.altColor) || null, href: href.team(lk, id), followed: ('team:' + lk + ':' + id) in fIdx });
     } else if (c.type === 'athlete') {
       const id = String(c.athleteId || (c.athlete && c.athlete.id) || ''); if (!id || seen.has('p' + id)) return; seen.add('p' + id);
       tags.push({ kind: 'player', id, league: lk, label: clean(c.description), logo: null, photo: headshot(lk, id), href: href.player(lk, id), followed: ('player:' + lk + ':' + id) in fIdx });

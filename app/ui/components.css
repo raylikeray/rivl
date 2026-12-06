@@ -389,6 +389,7 @@ button.sty { background: none; border: 0; padding: 0; color: inherit; font: inhe
 .src-m { width: var(--src-logo); height: var(--src-logo); object-fit: contain; }
 .na-row { display: flex; gap: var(--s4); padding: var(--s0) var(--margin-news); }
 .na-thumb { flex: none; width: var(--list-img-w); height: var(--list-img-h); object-fit: cover; border-radius: var(--r-img); background: var(--skel); }
+.na-thumb.na-tint { display: grid; place-items: center; animation: none; background: color-mix(in srgb, var(--team) 14%, var(--card)); }   /* minor 13 */
 .na-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: var(--s2); }
 .na-rhl { font-size: var(--t-body); line-height: var(--lh-body); font-weight: var(--w-med); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .na-list { display: flex; flex-direction: column; gap: var(--s5); }
