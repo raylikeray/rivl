@@ -3292,7 +3292,9 @@ def r5_speed(browser):
       await new Promise((r) => setTimeout(r, wait || 120));
       const mid = { ghost: document.querySelectorAll('.swg').length, ink: document.querySelectorAll('.swink').length, pager: document.documentElement.dataset.pager || null,
         moving: document.getAnimations().filter((a) => a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('main, .swg, .ov, .ss')).length,
-        tab: (document.querySelector('main > section:not([hidden]) [data-swipe] [aria-selected=true], main > section:not([hidden]) [data-pager] [aria-selected=true]') || {}).textContent };
+        tab: (document.querySelector('main > section:not([hidden]) [data-swipe] [aria-selected=true], main > section:not([hidden]) [data-pager] [aria-selected=true]') || {}).textContent,
+        games: ((r) => r ? [...r.querySelectorAll('[data-game]')].map((e) => e.dataset.game).join() + '|' + ((r.querySelector('.nxd-t') || {}).textContent || '') : '')(document.querySelector('main > section:not([hidden])')),
+        left: ((r) => r ? [...r.querySelectorAll('[data-game]')].map((e) => e.dataset.game).join() + '|' + ((r.querySelector('.nxd-t') || {}).textContent || '') : '')(document.querySelector('.swg')) };
       if (end) fire('touchend', x2, y2, true);
       return mid; }"""
     for motion in ['no-preference', 'reduce']:
@@ -3343,10 +3345,23 @@ def r5_speed(browser):
             y = page.evaluate(FREE_Y)
             if not check(y is not None and cur + 1 < len(tabs), '%s %s has room to drag' % (tag, h)):
                 continue
+            # round 5 G: Games has one day pill (arrow, day, arrow) that redraws around the picked day, so the selected
+            # tab stays the middle one and its label is what moves: Today, then Tomorrow
+            days = sel == '[data-pager]'
+            DAY = "(document.querySelector('main > section:not([hidden]) [data-pager] [aria-selected=true]') || {}).textContent.trim()"
+            # what the day shows: its games, or the empty-day line ("No games on Monday, December 7.")
+            GAMES = "((r) => [...r.querySelectorAll('[data-game]')].map((e) => e.dataset.game).join() + '|' + ((r.querySelector('.nxd-t') || {}).textContent || ''))(document.querySelector('main > section:not([hidden])'))"
+            if days:
+                check(page.evaluate(DAY) == 'Today', '%s %s starts on Today (%r)' % (tag, h, page.evaluate(DAY)))
+                today_games = page.evaluate(GAMES)
+                expect = 'Tomorrow'
+            else:
+                expect = tabs[cur + 1]
             mid = page.evaluate(HOLD, [300, y, 240, y + 2, False, 800])   # 60 px, then held past the quick-swipe time
             if motion == 'no-preference':
                 check(mid['ghost'] == 1 and mid['pager'] == '1' and mid['moving'] >= 2, '%s %s mid drag: the pane being left and the neighbour both move (%r)' % (tag, h, mid))
-                check((mid['tab'] or '').strip() == tabs[cur + 1], '%s %s mid drag: the neighbour pane is the real page (%r)' % (tag, h, mid['tab']))
+                check((mid['tab'] or '').strip() == expect, '%s %s mid drag: the neighbour pane is the real page (%r)' % (tag, h, mid['tab']))
+                if days: check(mid['games'] not in ('', '|') and mid['games'] != mid['left'] and mid['left'] == today_games, '%s %s mid drag: the page coming in holds Tomorrow\'s own content, the copy going out Today\'s (%r, %r)' % (tag, h, mid['games'][:60], mid['left'][:60]))
                 if sel == '[data-swipe]': check(mid['ink'] == 1, '%s %s mid drag: the underline rides with the finger' % (tag, h))
             else:
                 check(mid['ghost'] == 0 and mid['moving'] == 0, '%s %s reduced motion: nothing follows the finger (%r)' % (tag, h, mid))
@@ -3361,12 +3376,17 @@ def r5_speed(browser):
             after = page.evaluate("[...document.querySelector('main > section:not([hidden]) %s').querySelectorAll('[role=tab]')].findIndex(e => e.getAttribute('aria-selected') === 'true')" % sel)
             left = page.evaluate("[document.querySelectorAll('.swg, .swink').length, document.documentElement.dataset.pager || null, document.getAnimations().filter(a => a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('main')).length]")
             check(after == cur, '%s %s a short slow drag springs back to the tab it left (%s to %s)' % (tag, h, cur, after))
+            if days: check(page.evaluate(DAY) == 'Today' and page.evaluate(GAMES) == today_games, '%s %s the spring back shows Today and its games again (%r)' % (tag, h, page.evaluate(DAY)))
             check(left[0] == 0 and left[1] is None, '%s %s nothing is left behind after the drag (%r)' % (tag, h, left))
             touch_swipe(page, 320, y, 90, y + 4)
             page.wait_for_timeout(450)
             settle(page)
             after = page.evaluate("[...document.querySelector('main > section:not([hidden]) %s').querySelectorAll('[role=tab]')].findIndex(e => e.getAttribute('aria-selected') === 'true')" % sel)
-            check(after == cur + 1, '%s %s a full drag lands on the next tab (%s to %s)' % (tag, h, cur, after))
+            if days:
+                lab, now = page.evaluate(DAY), page.evaluate(GAMES)
+                check(lab == 'Tomorrow' and now not in ('', '|') and now != today_games and (motion != 'no-preference' or now == mid['games']), '%s %s a full drag lands on the next day: the pill says %r and the list is that day\'s (%r)' % (tag, h, lab, now[:60]))
+            else:
+                check(after == cur + 1, '%s %s a full drag lands on the next tab (%s to %s)' % (tag, h, cur, after))
             check(state(page)['overflow'] <= 0, '%s %s no sideways overflow after dragging' % (tag, h))
         # 5. sheets: a drag down from the grab handle closes the sheet; a nudge does not
         go(page, '#following')
