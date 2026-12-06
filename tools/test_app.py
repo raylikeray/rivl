@@ -188,6 +188,7 @@ def deep_links(browser, motion):
             # round 6 AA: the old Leagues sections are the Games tab's LEAGUES side (with All: the league list, the old
             # injuries picker keeps NBA and WNBA; recruits: High school recruits); #news/foryou is the For you tab
             LS = "(() => { const r = document.querySelector('#main > section:not([hidden])'); const t = r.querySelector('.topb-tabs [role=tab][aria-selected=true]'); if (t) return t.textContent; if (r.dataset.tab === 'foryou') return 'For you'; if (r.querySelector('.lgs[data-section=recruits]')) return 'High school recruits'; const l = [...r.querySelectorAll('.lgl-r')].map(a => a.dataset.league); return l.length ? 'Leagues: ' + l.join(' ') : null; })()"
+            page.evaluate("(() => { const p = JSON.parse(localStorage.getItem('hw:app:prefs') || '{}'); p.league = 'all'; localStorage.setItem('hw:app:prefs', JSON.stringify(p)); })()")   # the addresses above picked leagues: back to All
             for h, want, sec in [('#news', '#following/news', 'News'), ('#news/foryou', '#foryou', 'For you'), ('#news/latest', '#leagues/news', 'Leagues: nba wnba unrivaled ncaam ncaaw hs'),
                                  ('#news/injuries', '#leagues/injuries', 'Leagues: nba wnba'), ('#news/recruiting', '#leagues/recruits', 'High school recruits')]:
                 page.goto('about:blank')
@@ -362,8 +363,7 @@ def stats_search_settings(browser, motion):
     settle(page)
     kept = page.evaluate("document.querySelector('[data-child] .ss-in').value === 'luka doncic' && !!document.querySelector('[data-child] .sg a.sr')")
     check(kept, tag + ' Back from a result keeps the query and the results')
-    page.click('#tabbar [data-tab=foryou]')
-    settle(page)
+    go(page, '#foryou')   # round 5 X: no bottom bar on the Search page; leave for another tab by its address
     go(page, '#search')   # round 4: Search left the bar; its address is a page
     cleared = page.evaluate("document.querySelector('[data-child] .ss-in').value === '' && !document.querySelector('[data-child] .sg')")
     check(cleared, tag + ' leaving Search for another tab clears the field')
