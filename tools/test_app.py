@@ -479,7 +479,7 @@ LONG_NAMES = [('Austin Reaves', 'Shai Gilgeous-Alexander'), ('"Reaves"', '"Gilge
               ('Luka Doncic', 'Ivanna Wilson-Manyacka'), ('"Doncic"', '"Wilson-Manyacka"'), ('"Luka"', '"Ivanna"'),
               ('"short":"Hawks"', '"short":"South Carolina"')]
 CLAMPED = "(s) => [...document.querySelectorAll(s)].filter(e => e.offsetParent && (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1)).map(e => e.textContent.trim())"
-HIT = """(s) => { const el = [...document.querySelectorAll(s)].find(e => e.offsetParent); if (!el) return null; const r = el.getBoundingClientRect();
+HIT_ONE = """(s) => { const el = [...document.querySelectorAll(s)].find(e => e.offsetParent); if (!el) return null; const r = el.getBoundingClientRect();
   const at = (x, y) => { const e = document.elementFromPoint(x, y); return !!(e && (e === el || el.contains(e))); };
   return { h: r.height, top: at(r.left + r.width / 2, r.top + r.height / 2 - 21), bottom: at(r.left + r.width / 2, r.top + r.height / 2 + 21) }; }"""
 
@@ -549,7 +549,7 @@ def profiles_r2(browser):
             # M9: Follow keeps its 26 px look with a 44 px hit area; a game log row taps across the whole row
             page.goto(BASE + '#player/nba/3945274/games')
             settle(page)
-            hit = page.evaluate(HIT, '[data-child] .band-ab .fb')
+            hit = page.evaluate(HIT_ONE, '[data-child] .band-ab .fb')
             check(hit and hit['h'] < 44 and hit['top'] and hit['bottom'], '%s Follow: 44 px hit area around the pill (%s)' % (tag, hit))
             href = page.evaluate("document.querySelector('[data-child] .gl tbody tr.is-link .gl-g').getAttribute('href')")
             page.locator('[data-child] .gl tbody tr.is-link').first.locator('td').last.tap()

@@ -436,7 +436,8 @@ test('shots agree exactly with the box score: totals, threes, zones and every pl
 });
 
 test('plays: a team play tagged in its text ("(08:22) [Lakers] REF-INITIATED REVIEW") carries that team\'s mark, the tag dropped (minor 5)', () => {
-  const g = copy(A.final); const h = game(g, O).header;
+  const h = game(copy(A.final), O).header;   // a separate copy: game() caches by answer object
+  const g = copy(A.final);
   const p0 = g.plays.find((p) => p && p.id);
   g.plays = [Object.assign({}, p0, { id: 'tag1', side: null, scoring: false, text: '(08:22) [' + h.away.short + '] REF-INITIATED REVIEW (REPLAY SUPPORTS)' })];
   const pl = game(g, O).plays.periods[0].plays[0];
