@@ -35,7 +35,7 @@ const k = (name, body) => html`<div class="kit-k" data-k=${name}>${body}</div>`;
 function gamesScreen() {
   const myTeams = (today.myTeams || []).filter((m) => m.next || m.live).slice(0, 3);
   return html`<div class="kit-screen">
-    ${k('games-top', html`${ui.gamesBar({ day: 5 })}<div class="kit-onwhite">${ui.dateRow({ days, selected: state.day, onPick: (d) => { state.day = d; paintSoon(); } })}</div>`)}
+    ${k('games-top', html`${ui.gamesBar({ title: 'Games', live: { on: !!state.live, count: 2, onToggle: () => { state.live = !state.live; paintSoon(); } }, onCalendar: () => {} })}<div class="kit-onwhite">${ui.dayTabs({ items: days.slice(1, 4).map((d, i) => ({ key: d.key, label: d.label, sub: ['Fri, Dec 4', 'Sat, Dec 5', 'Sun, Dec 6'][i], long: d.label, selected: d.key === state.day })), onPick: (d) => { state.day = d; paintSoon(); } })}</div>`)}
     <div class="stack">
       ${k('pills', ui.leaguePills(today.pills, state.league, (x) => { state.league = x; paintSoon(); }))}
       ${stories.subjects && stories.subjects.length ? k('stories', ui.strip(stories.subjects.slice(0, 5).map((s) => ui.storyCircle({ name: s.short || s.name,

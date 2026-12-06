@@ -46,7 +46,8 @@ ROUTES = [
     ('#article/nba/990101', 'article', 'news', False),
     ('#article/nba/50446131', 'article', 'news', False),
     ('#watch', 'watch', 'watch', True),
-    ('#search', 'search', 'search', True),
+    ('#search', 'search', 'today', False),   # round 4: Search is a sheet in the app; its address is a page under Games
+    ('#following', 'following', 'following', True),
     ('#game/nba/401910201', 'game', 'today', False),
     ('#game/nba/401909952/p/3945274', 'game', 'today', False),
     ('#game/nba/401910203/box', 'game', 'today', False),
@@ -182,7 +183,7 @@ def flows(browser, motion):
     page.evaluate("document.querySelector('[data-tab=today]').__mark = 1; document.querySelector('[data-tab=today] h1').__mark = 2")
 
     # rapid taps between tabs, no waiting
-    seq = ['stats', 'watch', 'search', 'today', 'search', 'stats', 'today', 'watch', 'stats', 'search', 'today', 'watch', 'search', 'stats']
+    seq = ['stats', 'watch', 'news', 'today', 'following', 'stats', 'today', 'watch', 'stats', 'news', 'today', 'watch', 'following', 'stats']
     for t in seq:
         page.click('#tabbar [data-tab=%s]' % t, no_wait_after=True)
     settle(page)
@@ -318,22 +319,20 @@ def stats_search_settings(browser, motion):
         check(bad == 0, '%s %s standings: no team name runs into the numbers at 360 (%d rows)' % (tag, view, bad))
     errors_clear(log, tag + ' stats')
 
-    page.click('#tabbar [data-tab=search]')
-    settle(page)
-    page.fill('[data-tab=search] .sf-in', 'luka doncic')
-    page.wait_for_selector('[data-tab=search] .sg a.sr')
-    page.click('[data-tab=search] .sg a.sr >> nth=0')
+    go(page, '#search')   # round 4: Search left the bar; its address is a page
+    page.fill('[data-child] .ss-in', 'luka doncic')
+    page.wait_for_selector('[data-child] .sg a.sr')
+    page.click('[data-child] .sg a.sr >> nth=0')
     settle(page)
     check(state(page)['visible'] == ['child'], tag + ' a search result opens its page')
     page.go_back()
     settle(page)
-    kept = page.evaluate("document.querySelector('[data-tab=search] .sf-in').value === 'luka doncic' && !!document.querySelector('[data-tab=search] .sg a.sr')")
+    kept = page.evaluate("document.querySelector('[data-child] .ss-in').value === 'luka doncic' && !!document.querySelector('[data-child] .sg a.sr')")
     check(kept, tag + ' Back from a result keeps the query and the results')
     page.click('#tabbar [data-tab=stats]')
     settle(page)
-    page.click('#tabbar [data-tab=search]')
-    settle(page)
-    cleared = page.evaluate("document.querySelector('[data-tab=search] .sf-in').value === '' && !document.querySelector('[data-tab=search] .sg')")
+    go(page, '#search')   # round 4: Search left the bar; its address is a page
+    cleared = page.evaluate("document.querySelector('[data-child] .ss-in').value === '' && !document.querySelector('[data-child] .sg')")
     check(cleared, tag + ' leaving Search for another tab clears the field')
     errors_clear(log, tag + ' search')
 
@@ -773,11 +772,11 @@ def games_screens(browser, motion):
         page.click('[data-tab=today] .hide-p')
         page.wait_for_timeout(150)
         check(page.evaluate("document.querySelectorAll('[data-tab=today] .lc-b').length") > 0, t + ' Show all opens them again')
-        page.click('[data-tab=today] .dr [role=tab]:has-text("Yesterday")')
+        page.click('[data-tab=today] .day:has-text("Yesterday")')
         settle(page)
         page.wait_for_timeout(300)
-        check(page.evaluate("document.querySelector('[data-tab=today] .dr [aria-selected=true]').textContent.trim()") == 'Yesterday', t + ' the day row picks Yesterday')
-        page.click('[data-tab=today] .dr [role=tab]:has-text("Today")')
+        check(page.evaluate("document.querySelector('[data-tab=today] .day[aria-selected=true] .day-l').textContent.trim()") == 'Yesterday', t + ' the day row picks Yesterday')
+        page.click('[data-tab=today] .day:has-text("Today")')
         settle(page)
         page.click('[data-tab=today] .pills .pill:has-text("NBA")')
         settle(page)
@@ -1089,37 +1088,37 @@ def feeds_fixes(browser, motion):
         pill = page.evaluate("""(() => { const r = document.querySelector('[data-tab=today] .pills'), on = r.querySelector('[aria-selected=true]');
           const a = on.getBoundingClientRect(), b = r.getBoundingClientRect(); return { inView: a.left >= b.left - 1 && a.right <= b.right + 1, text: on.textContent }; })()""")
         check(pill['inView'], t + ' the selected pill is fully in view (%s)' % pill)
-        secs = page.evaluate("[...document.querySelectorAll('[data-tab=today] .lc-sh')].map(b => [b.querySelector('.lc-st').textContent, b.querySelector('.lc-sn').textContent, b.getAttribute('aria-expanded')])")
+        SECS = "[...document.querySelectorAll('[data-tab=today] .lc-sh')].map(b => [b.querySelector('.lc-st').textContent, b.querySelector('.lc-sn').textContent, b.getAttribute('aria-expanded')]).filter(x => x[0] !== 'My teams')"
+        secs = page.evaluate(SECS)
         check(secs and secs[0][0] == 'Top 25' and secs[0][1] == '3 games', t + ' Top 25 first with its count (%s)' % secs[:2])
-        check([x[0] for x in secs][1:3] == ['SEC', 'Big Ten'], t + ' then the big conferences (%s)' % [x[0] for x in secs])
-        check(secs[-1][0] == 'Other games', t + ' games with no conference last')
-        shut = [x for x in secs if x[2] == 'false']
-        check(shut, t + ' small conferences start closed on a busy night')
-        if shut:
+        check([x[0] for x in secs][1:] == ['ACC', 'Big Ten', 'SEC', 'Big East'], t + ' then the big conferences, in round 4 order (%s)' % [x[0] for x in secs])
+        check(all(x[2] == 'true' for x in secs), t + ' the open sections start open')
+        more = page.locator('[data-tab=today] .lc-more')
+        check(more.count() == 1, t + ' small conferences sit behind one More games row on a busy night')
+        if more.count():
             n0 = page.locator('[data-tab=today] .lc .mr').count()
-            page.click('[data-tab=today] .lc-sh:has-text("%s")' % shut[0][0])
+            page.click('[data-tab=today] .lc-more')
             page.wait_for_timeout(150)
-            check(page.locator('[data-tab=today] .lc .mr').count() > n0, t + ' a closed conference opens on a tap')
+            check(page.locator('[data-tab=today] .lc .mr').count() > n0, t + ' More games opens the small conferences on a tap')
+            check(page.evaluate(SECS)[-1][0] == 'Other games', t + ' games with no conference last')
         recs = page.evaluate("[...document.querySelectorAll('[data-tab=today] section.lc')].map(s => [s.getAttribute('aria-label'), [...s.querySelectorAll('.mr-rec')].some(e => /Women|Men/.test(e.textContent))])")
         check(any(r[0] == "Women's college" and not r[1] for r in recs), t + ' no Men or Women inside the women\'s card (%s)' % recs)
-        check(any(r[0] == 'Following' and r[1] for r in recs), t + ' Following keeps Men or Women (%s)' % recs)
         tr = page.evaluate(TEXT_RULES)
         check(not tr['small'] and not tr['dash'], t + ' busy night: no text under 11 px, no em dash (%s)' % tr)
-        # M12: every followed player on Games, the ones not playing with a dated last game
         page.click('[data-tab=today] .pills .pill:has-text("All")')
         settle(page)
-        pcs = page.evaluate("[...document.querySelectorAll('[data-tab=today] [aria-label=\"My players\"] .pc')].map(a => a.getAttribute('aria-label'))")
-        check(len(pcs) == 3, t + ' My players shows every followed player (%s)' % pcs)
-        check(any(re.search(r'(Yesterday|[A-Z][a-z]{2} \d+): \d+ PTS', x or '') for x in pcs), t + ' a player not playing today shows a dated last game (%s)' % pcs)
-        tiles = page.evaluate("[...document.querySelectorAll('[data-tab=today] .tt-sub')].map(e => e.scrollWidth <= e.clientWidth + 1)")
-        check(tiles and all(tiles), t + ' My teams times fit their tiles (minor 7)')
         names = page.evaluate("[...document.querySelectorAll('[data-tab=today] .sty-name')].map(e => e.textContent)")
         check('Duke Men' in names, t + ' a college story circle says Men or Women (%s)' % names)
         # calendar: a past date
-        page.evaluate("(() => { const i = document.querySelector('[data-tab=today] .gb-pick'); const d = new Date(Date.now() - 20 * 864e5).toISOString().slice(0, 10); i.value = d; i.dispatchEvent(new Event('change', { bubbles: true })); })()")
+        page.click('[data-tab=today] .gb-cal')
+        page.wait_for_selector('.ov .cal')
+        page.click('.cal-nav[aria-label="Previous month"]')
+        page.wait_for_timeout(150)
+        page.click('.cal-d:not(.is-off) >> nth=9')
+        page.wait_for_timeout(400)
         settle(page)
         page.wait_for_timeout(300)
-        sel = page.evaluate("document.querySelector('[data-tab=today] .dr [aria-selected=true]').textContent.trim()")
+        sel = page.evaluate("document.querySelector('[data-tab=today] .day[aria-selected=true] .day-l').textContent.trim()")
         check(sel not in ('Today', 'Yesterday', 'Tomorrow') and page.locator('[data-tab=today] .lc, [data-tab=today] .empty').count() > 0, t + ' the calendar opens a past date (%s)' % sel)
         check(state(page)['overflow'] <= 0, t + ' no sideways scroll on Games')
         errors_clear(log, t + ' games')
@@ -1131,14 +1130,14 @@ def feeds_fixes(browser, motion):
         check(page.evaluate("[...document.querySelectorAll('[data-tab=watch] video')].every(v => !v.hasAttribute('poster'))"), t + ' no video poster (it would take the cover crop)')
         # M7: a win chance question in plain words
         go(page, '#search')
-        page.fill('[data-tab=search] input', 'lakers chances tonight')
-        page.wait_for_selector('[data-tab=search] .ac, [data-tab=search] .card', timeout=8000)
+        page.fill('[data-child] .ss-in', 'lakers chances tonight')
+        page.wait_for_selector('[data-child] .ac, [data-child] .card', timeout=8000)
         page.wait_for_timeout(1200)
-        txt = page.evaluate("document.querySelector('[data-tab=search] .stack').textContent")
+        txt = page.evaluate("document.querySelector('[data-child] .ss-body').textContent")
         check('chance to win' in txt and 'Lakers' in txt and 'Mercyhurst' not in txt, t + ' "lakers chances tonight" answers with the Lakers win chance')
-        page.fill('[data-tab=search] input', '')
+        page.fill('[data-child] .ss-in', '')
         page.wait_for_timeout(400)
-        check(page.locator('[data-tab=search] .chips .pill').count() >= 6, t + ' the empty Search offers suggestions (minor 11)')
+        check(page.locator('[data-child] .ss-tag').count() >= 6, t + ' the empty Search offers suggestions (minor 11)')
         errors_clear(log, t + ' watch and search')
         ctx.close()
 
@@ -1148,7 +1147,7 @@ BAR = r"""(() => {
   const bar = document.getElementById('tabbar'); const r = bar.getBoundingClientRect();
   const links = [...bar.querySelectorAll('a[data-tab]')];
   const icons = links.map(a => { const s = a.querySelector('svg'); const p = s && s.querySelector('path'); const b = s && s.getBoundingClientRect();
-    return !!(s && p && (p.getAttribute('d') || '').length > 40 && b.width >= 20 && b.height >= 20 && getComputedStyle(s).fill !== 'none'); });
+    return !!(s && p && (p.getAttribute('d') || '').length > 20 && b.width >= 20 && b.height >= 20 && (getComputedStyle(s).fill !== 'none' || getComputedStyle(s).stroke !== 'none')); });
   /* who paints on top, at a grid of points over the bar: always the bar */
   const over = [];
   for (const fx of [0.02, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.98]) for (const fy of [0.1, 0.5, 0.9]) {
@@ -1163,7 +1162,7 @@ BAR = r"""(() => {
     pos: getComputedStyle(bar).position, z: getComputedStyle(bar).zIndex };
 })()"""
 
-BAR_ROUTES = [('#today', 'today'), ('#news', 'news'), ('#stats', 'stats'), ('#stats/nba/pts', 'stats'), ('#standings', 'stats'), ('#watch', 'watch'), ('#search', 'search'),
+BAR_ROUTES = [('#today', 'today'), ('#news', 'news'), ('#stats', 'stats'), ('#stats/nba/pts', 'stats'), ('#standings', 'stats'), ('#watch', 'watch'), ('#search', 'today'), ('#following', 'following'),
               ('#game/nba/401910201', 'today'), ('#game/nba/401909952/box', 'today'), ('#game/nba/401909952/plays', 'today'), ('#game/nba/401909952/shots', 'today'), ('#game/nba/401909952/meetings', 'today'),
               ('#team/nba/13', 'today'), ('#team/ncaam/150', 'today'), ('#team/nba/13/stats', 'today'), ('#player/nba/3945274', 'today'), ('#player/nba/3945274/gamelog', 'today'),
               ('#player/nba/3945274/stats', 'today'), ('#unr', 'today'), ('#unr/club/breeze', 'today'), ('#settings', 'today'), ('#recruit/girls/2027/jezelle-gg-banks', 'stats'),
@@ -1192,7 +1191,7 @@ def bottom_bar(browser):
                     b = page.evaluate(BAR)
                     t = '[bar %d %s] %s (%s)' % (w, theme, h, where)
                     check(b['pos'] == 'fixed' and abs(b['bottom'] - b['vh']) <= 1 and b['left'] == 0 and abs(b['width'] - b['vw']) <= 1, t + ': bar pinned to the bottom, full width (%s)' % b)
-                    check(all(b['icons']) and len(b['icons']) == 5, t + ': five filled icons (%s)' % b['icons'])
+                    check(all(b['icons']) and len(b['icons']) == 5, t + ': five drawn icons (%s)' % b['icons'])
                     check(b['current'] == [tab], '%s: %s lit (%s)' % (t, tab, b['current']))
                     check(not b['over'], t + ': nothing paints over the bar (%s)' % b['over'])
                     check(not b['chrome'], t + ': no fixed piece of the page sits on the bar (%s)' % b['chrome'])
@@ -1218,11 +1217,11 @@ def bar_ownership(browser):
     # a tap inside a tab keeps that tab
     page.goto(BASE + '#search')
     settle(page)
-    page.fill('[data-tab=search] .sf-in', 'luka doncic')
-    page.wait_for_selector('[data-tab=search] .sg a.sr')
-    page.click('[data-tab=search] .sg a.sr >> nth=0')
+    page.fill('[data-child] .ss-in', 'luka doncic')
+    page.wait_for_selector('[data-child] .sg a.sr')
+    page.click('[data-child] .sg a.sr >> nth=0')
     settle(page)
-    check(state(page)['visible'] == ['child'] and state(page)['current'] == ['search'], '[owner] a search result opened by a tap keeps Search lit (%s)' % state(page)['current'])
+    check(state(page)['visible'] == ['child'] and state(page)['current'] == ['today'], '[owner] a search result opened from the Search page keeps Games lit, the tab Search belongs to (%s)' % state(page)['current'])
     errors_clear(log, '[owner]')
     ctx.close()
 
@@ -1536,14 +1535,19 @@ def busy_night(browser):
     page.goto(BASE + '#today')
     settle(page)
     page.wait_for_timeout(800)
+    mores = page.locator('[data-tab=today] .lc-more').count()
+    check(mores >= 1, tag + ' a busy college card keeps its small conferences behind More games (%d rows)' % mores)
+    for i in range(mores):   # round 4: open every More games row, so the whole night is in the page
+        page.evaluate("document.querySelectorAll('[data-tab=today] .lc-more')[%d].click()" % i)
+    page.wait_for_timeout(500)
     s = page.evaluate("""(() => { const rows = document.querySelectorAll('[data-tab=today] .mr');
       const big = [...document.querySelectorAll('[data-tab=today] .card')].map(c => c.getBoundingClientRect().height);
-      return { rows: rows.length, cv: getComputedStyle(rows[0]).contentVisibility, split: document.querySelectorAll('[data-tab=today] .lc--split > .lc-c').length,
+      return { rows: rows.length, cv: getComputedStyle(rows[0]).contentVisibility, split: document.querySelectorAll('[data-tab=today] .lc--split').length, one: document.querySelectorAll('[data-tab=today] section.lc--one').length, secs: document.querySelectorAll('[data-tab=today] .lc-sec').length,
         tallest: Math.max(...big), anims: document.getAnimations().filter(a => a.playState === 'running').length,
         longShadow: [...document.querySelectorAll('[data-tab=today] .card.lc.is-long')].map(c => getComputedStyle(c).boxShadow) }; })()""")
     check(s['rows'] >= 250, tag + ' 250 or more rows (%d)' % s['rows'])
     check(s['cv'] == 'auto', tag + ' match rows skip layout and paint off screen')
-    check(s['split'] >= 2, tag + ' a card with competitions is split into one card per competition (%d)' % s['split'])
+    check(s['split'] == 0 and s['one'] >= 3 and s['secs'] >= 2, tag + ' round 4: one card per league, its competitions as sections inside (%d cards, %d sections)' % (s['one'], s['secs']))
     check(s['anims'] == 0, tag + ' no animation runs on Games (%d)' % s['anims'])
     check(all(x == 'none' for x in s['longShadow']), tag + ' a long single card has no shadow')
     cdp = ctx.new_cdp_session(page)
@@ -1618,7 +1622,7 @@ def safe_area(browser):
     for h in ['#today', '#news', '#stats', '#search', '#settings', '#game/nba/401909952', '#team/nba/13', '#player/nba/3945274', '#article/nba/12345', '#unr']:
         go(page, h)
         top = page.evaluate("""(() => { const sec = [...document.querySelectorAll('#main > section')].find(s => !s.hidden); let top = 1e9, who = '';
-          for (const e of sec.querySelectorAll('a, button, h1, .gb-mark, .tab')) { const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
+          for (const e of sec.querySelectorAll('a, button, h1, .gb-wm, .tab')) { const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
             const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || +cs.opacity === 0) continue; if (r.top < top) { top = r.top; who = String(e.className || e.tagName); } }
           return [Math.round(top), who.slice(0, 30)]; })()""")
         check(top[0] >= 59, '%s %s: the top bar clears the status bar (%s)' % (tag, h, top))
@@ -1804,15 +1808,16 @@ def r2_feeds(browser):
         # minor 4: the pill count matches what is shown (a league all in Following keeps its card)
         cnt = page.evaluate("""(() => { const pills = Object.fromEntries([...document.querySelectorAll('[data-tab=today] .pills .pill')].map(p => [p.querySelector('span:not(.lp-n):not(.live-dot)').textContent, +(p.querySelector('.lp-n') || {}).textContent || 0]));
           const cards = [...document.querySelectorAll('[data-tab=today] section.lc')].map(c => c.getAttribute('aria-label')); return { pills, cards }; })()""")
-        lost = [k for k, n in cnt['pills'].items() if k != 'All' and n and k not in cnt['cards']]
+        CARD = {'NCAAM': "Men's college", 'NCAAW': "Women's college"}   # round 4: short names on the pills
+        lost = [k for k, n in cnt['pills'].items() if k != 'All' and n and CARD.get(k, k) not in cnt['cards']]
         check(not lost, t + ' every league with games on its pill has a card (%s)' % lost)
         # minor 1: yesterday shows no live state on My teams or My players
-        page.click('[data-tab=today] .dr .tab:has-text("Yesterday")')
+        page.click('[data-tab=today] .day:has-text("Yesterday")')
         settle(page)
         page.wait_for_timeout(300)
-        lv = page.evaluate("[...document.querySelectorAll('[data-tab=today] .tt .live-dot, [data-tab=today] .pc-line.is-live, [data-tab=today] .tt-line.is-live')].length")
-        check(lv == 0, t + ' Yesterday: no live score on My teams or My players (%d)' % lv)
-        page.click('[data-tab=today] .dr .tab:has-text("Today")')
+        lv = page.evaluate("[...document.querySelectorAll('[data-tab=today] .mr--live, [data-tab=today] .pills .live-dot, [data-tab=today] .livep.is-on')].length")
+        check(lv == 0, t + ' Yesterday: no live row, no live dot on a pill, Live pill off (%d)' % lv)
+        page.click('[data-tab=today] .day:has-text("Today")')
         settle(page)
         errors_clear(log, t + ' games')
         # minor 13: no grey box for a story with no picture
@@ -1822,24 +1827,24 @@ def r2_feeds(browser):
         check(nw['none'] == 0 and nw['tint'] > 0, t + ' news rows with no picture show the team logo on a tint, never a grey box (%s)' % nw)
         # M1 and minor 17 in Search: names wrap; Duke shows record and next game for Men and Women
         go(page, '#search')
-        page.fill('[data-tab=search] input', 'Duke')
-        page.wait_for_selector('[data-tab=search] .sp-c', timeout=8000)
+        page.fill('[data-child] .ss-in', 'Duke')
+        page.wait_for_selector('[data-child] .sp-c', timeout=8000)
         page.wait_for_timeout(800)
-        bare = page.evaluate("[...document.querySelectorAll('[data-tab=search] .sp-c')].map(c => (c.querySelector('.sp-st') || {}).textContent || '')")
+        bare = page.evaluate("[...document.querySelectorAll('[data-child] .sp-c')].map(c => (c.querySelector('.sp-st') || {}).textContent || '')")
         check(len(bare) == 2 and all(bare), t + ' Search "Duke": neither card is bare when ESPN has no women\'s record yet (%s)' % bare)
         # the women's team with a record and a next game (the sample has none yet): both cards show them
-        page.fill('[data-tab=search] input', '')
+        page.fill('[data-child] .ss-in', '')
         page.evaluate("""(() => { const d = RVFIX.vm.search.duke; let men = null; const walk = (o, f) => { if (!o || typeof o !== 'object') return; f(o); Object.values(o).forEach((v) => walk(v, f)); };
           walk(d, (o) => { if (o.team && o.team.gender === 'Men' && o.next && 'record' in o) men = men || o; });
           walk(d, (o) => { if (o.team && o.team.gender === 'Women' && 'record' in o && !o.record && men) { o.record = { text: '7-2', wins: 7, losses: 2 }; o.next = JSON.parse(JSON.stringify(men.next)); o.state = 'upcoming'; } }); })()""")
-        page.fill('[data-tab=search] input', 'duke')   # another spelling: a fresh answer, not the cached one
-        page.wait_for_selector('[data-tab=search] .sp-c', timeout=8000)
+        page.fill('[data-child] .ss-in', 'duke')   # another spelling: a fresh answer, not the cached one
+        page.wait_for_selector('[data-child] .sp-c', timeout=8000)
         page.wait_for_timeout(1500)
-        sp = page.evaluate("[...document.querySelectorAll('[data-tab=search] .sp-c')].map(c => ({ l: c.querySelector('.sp-l').textContent, rec: (c.querySelector('.sp-rec') || {}).textContent || '', st: (c.querySelector('.sp-st') || {}).textContent || '' }))")
+        sp = page.evaluate("[...document.querySelectorAll('[data-child] .sp-c')].map(c => ({ l: c.querySelector('.sp-l').textContent, rec: (c.querySelector('.sp-rec') || {}).textContent || '', st: (c.querySelector('.sp-st') || {}).textContent || '' }))")
         check(len(sp) == 2 and all(re.search(r'\d+-\d+', x['rec']) and x['st'] for x in sp), t + ' Search "Duke": Men and Women both show a record and the next game (%s)' % sp)
-        page.fill('[data-tab=search] input', 'South Carolina')
+        page.fill('[data-child] .ss-in', 'South Carolina')
         page.wait_for_timeout(1800)
-        cut = page.evaluate("[...document.querySelectorAll('[data-tab=search] .mr-n, [data-tab=search] .sr-name, [data-tab=search] .lr-title')].filter(e => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)")
+        cut = page.evaluate("[...document.querySelectorAll('[data-child] .mr-n, [data-child] .sr-name, [data-child] .lr-title')].filter(e => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)")
         check(not cut, t + ' no name cut in Search results (%s)' % cut)
         check(state(page)['overflow'] <= 0, t + ' no sideways scroll')
         errors_clear(log, t + ' news and search')
@@ -1906,7 +1911,7 @@ def hide_scores(browser):
             check(s['shows'] > 0, tag + ' %s: a hidden game offers "Tap to show score" (%d)' % (h, s['shows']))
     # search: a team's answer and its games
     go(page, '#search')
-    page.fill('[data-tab=search] input', 'lakers')
+    page.fill('[data-child] .ss-in', 'lakers')
     page.keyboard.press('Enter')
     page.wait_for_timeout(1200)
     s = page.evaluate(SCORES)
@@ -2034,21 +2039,16 @@ def r3_data(browser):
     page.click('[data-tab=stats] .fail-b')
     page.wait_for_timeout(1200)
     check(page.locator('[data-tab=stats] .st tbody tr').count() > 0, t + ' item 1: Try again loads the table')
-    # item 3: Yesterday: My teams tiles show that day's game or "No game", never another night's result; nothing cut
+    # item 3 (My teams tiles on Yesterday) moved with the tiles to the Following tab in round 4 (stream B's screen)
     for w in (360, 390):
         page.set_viewport_size({'width': w, 'height': 800})
         go(page, '#today')
-        page.click('[data-tab=today] .dr .tab:has-text("Yesterday")')
+        page.click('[data-tab=today] .day:has-text("Yesterday")')
         settle(page)
         page.wait_for_timeout(300)
-        y = page.evaluate("""(() => { const tiles = [...document.querySelectorAll('[data-tab=today] .tt')].map(t => ({ line: (t.querySelector('.tt-line') || {}).textContent || '', sub: (t.querySelector('.tt-sub') || {}).textContent || '',
-            cut: [...t.querySelectorAll('.tt-line, .tt-sub')].some(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > t.getBoundingClientRect().right + 0.5) }));
-          return { tiles, text: document.querySelector('[data-tab=today] .stack').innerText }; })()""")
-        check(not any(re.match(r'^[WL] \d', x['line']) for x in y['tiles']), t + ' item 3 %d: no tile shows another day\'s W/L result on Yesterday (%s)' % (w, y['tiles']))
-        check(not any(x['cut'] for x in y['tiles']), t + ' item 3 %d: no tile text cut at the edge (%s)' % (w, [x for x in y['tiles'] if x['cut']]))
-        shows = any(re.search(r'\d+ - \d+', x['line']) for x in y['tiles'])
-        check(not (shows and re.search(r'No games on', y['text'])), t + ' item 3 %d: "No games on" never sits beside a tile with that day\'s game' % w)
-        page.click('[data-tab=today] .dr .tab:has-text("Today")')
+        y = page.evaluate("({ live: document.querySelectorAll('[data-tab=today] .mr--live').length, over: document.documentElement.scrollWidth - document.documentElement.clientWidth })")
+        check(y['live'] == 0 and y['over'] <= 0, t + ' item 3 %d: Yesterday shows no live game and fits (%s)' % (w, y))
+        page.click('[data-tab=today] .day:has-text("Today")')
         settle(page)
     page.set_viewport_size({'width': 390, 'height': 844})
     # item 4: unplaced shots: one quiet footnote under the chart, only when more than zero
@@ -2365,7 +2365,8 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
         if os.environ.get('RV_ONLY'):
-            globals()[os.environ['RV_ONLY']](b)
+            name, _, motion = os.environ['RV_ONLY'].partition(':')   # RV_ONLY=flows:reduce runs one function with that motion
+            globals()[name](b, motion) if motion else globals()[name](b)
             b.close(); srv.shutdown(); print('FAILED %d' % len(fails) if fails else 'all passed'); sys.exit(1 if fails else 0)
         for motion in ['no-preference', 'reduce']:
             deep_links(b, motion)
