@@ -353,6 +353,25 @@ function onLinkClick(e) {
   navigate(a.getAttribute('href'));
 }
 
+/* Round 5: a finger going down on a link starts that page's work before the tap ends (about 70 to 120 ms earlier): the
+   screen's module, and the answer its first paint asks for. A screen can export prefetch(route); games, teams, players
+   and articles are asked for here. Nothing is drawn and nothing is marked in use. */
+const PREFETCH = { game: (p) => ['game', p.league, p.id], team: (p) => ['team', p.league, p.id], player: (p) => ['player', p.league, p.id], article: (p) => ['newsArticle', p.league, p.id] };
+let lastPress = '';
+function onPress(e) {
+  const a = e.target && e.target.closest ? e.target.closest('a[href^="#"]') : null;
+  if (!a || a.target) return;
+  const hash = a.getAttribute('href');
+  if (hash === lastPress || hash === '#search') return;
+  lastPress = hash; setTimeout(() => { if (lastPress === hash) lastPress = ''; }, 1500);
+  const route = parse(hash);
+  ensureScreen(route.name).then((mod) => {
+    if (mod && typeof mod.prefetch === 'function') { mod.prefetch(route, app); return; }
+    const args = PREFETCH[route.name] && route.params.league && route.params.id ? PREFETCH[route.name](route.params) : null;
+    if (args) data.load(...args).catch(() => {});
+  }).catch(() => {});
+}
+
 /** Back inside the app: history when the previous entry is ours, else the tab root. */
 export function back() {
   const hs = history.state;
@@ -399,6 +418,8 @@ export async function start({ main, bar, screens }) {
   app.setState({ n: st.n, tab: first.tab ? undefined : st.tab });
   window.addEventListener('popstate', onPop);
   document.addEventListener('click', onLinkClick);
+  document.addEventListener('pointerdown', onPress, { passive: true, capture: true });
+  document.addEventListener('touchstart', onPress, { passive: true, capture: true });
   if (bar) bar.addEventListener('click', onBarClick);
   data.subscribe(repaint);
   document.addEventListener('rivl:follow', repaint);

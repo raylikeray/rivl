@@ -7,7 +7,7 @@
      Recruits: Boys / Girls, the class dropdown, FotMob list rows (photo, rank, position, height, school, commitment).
    Data: query() from core/data.js; models in models/stats.js. Live and fixture answers take the same path. */
 import { html, nothing, key } from '../core/html.js';
-import { query, refresh } from '../core/data.js';
+import { query, later, refresh } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
 import { statsPills, leadersAll, leaderBoard, standings as standingsModel, recruits as recruitsModel } from '../models/stats.js';
 
@@ -63,8 +63,15 @@ function leadersOpts(lk, stat, extra) {
 function leadersAllView(app) {
   const answers = [];
   let loading = false;
-  LEAGUES.forEach((lk) => BOARDS.forEach((k) => { const q = query('leaders', lk, { stat: k }); if (q.data) answers.push(q.data); else if (q.status === 'loading') loading = true; }));
-  const u = query('unrivaled');
+  /* round 5: the first league is asked for now; the others (and Unrivaled) load when the browser is idle, one at a time,
+     and each card appears as its league arrives. Answers kept from the last visit draw at once (core/data.js). */
+  /* a league's card is drawn once all three of its lists are in (or have failed), so it never grows a column at a time */
+  LEAGUES.forEach((lk, i) => {
+    const qs = BOARDS.map((k) => (i === 0 ? query : later)('leaders', lk, { stat: k }));
+    if (qs.some((q) => !q.data && q.status === 'loading')) { loading = true; return; }
+    qs.forEach((q) => { if (q.data) answers.push(q.data); });
+  });
+  const u = later('unrivaled');
   const m = leadersAll(answers, { unrivaled: u.data || null });
   const cards = m.cards.filter((c) => !c.empty);
   return html`${cards.map((c) => key(c.league, ui.topPlayers({

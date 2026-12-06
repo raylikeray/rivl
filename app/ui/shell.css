@@ -150,3 +150,21 @@ html.ss-on, html.ss-on body { overflow: hidden; }
   .ss-dim, .ss > .ss-sheet { transition: none; transform: none; }
 }
 .pills.pills--lg .pill.is-dim[aria-selected="true"] { color: var(--card); }
+
+/* ================= Round 5, stream B: motion =================
+   Page slide for push and pop (core/transition.js): two pictures moved by the compositor, transform and opacity only. */
+html[data-nav="push"]::view-transition-old(root), html[data-nav="push"]::view-transition-new(root),
+html[data-nav="pop"]::view-transition-old(root), html[data-nav="pop"]::view-transition-new(root) { mix-blend-mode: normal; animation-duration: var(--d-nav); animation-timing-function: var(--ease-nav); animation-fill-mode: both; }
+html[data-nav="push"]::view-transition-old(root) { animation-name: nav-under-out; }
+html[data-nav="push"]::view-transition-new(root) { animation-name: nav-over-in; }
+html[data-nav="pop"]::view-transition-old(root) { animation-name: nav-over-out; z-index: var(--z-sticky); }
+html[data-nav="pop"]::view-transition-new(root) { animation-name: nav-under-in; }
+@keyframes nav-over-in { from { transform: translateX(var(--nav-in)); } to { transform: none; } }
+@keyframes nav-over-out { from { transform: none; } to { transform: translateX(var(--nav-in)); } }
+@keyframes nav-under-out { from { transform: none; opacity: 1; } to { transform: translateX(var(--nav-under)); opacity: var(--nav-dim); } }
+@keyframes nav-under-in { from { transform: translateX(var(--nav-under)); opacity: var(--nav-dim); } to { transform: none; opacity: 1; } }
+::view-transition { background: var(--ground); }
+/* bottom tabs: drawn at once, a quick fade up, no slide */
+html[data-nav="tab"] main > section:not([hidden]) { animation: tab-in var(--d-tab) ease-out; }
+@keyframes tab-in { from { opacity: var(--tab-from); } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { html[data-nav="tab"] main > section:not([hidden]) { animation: none; } }

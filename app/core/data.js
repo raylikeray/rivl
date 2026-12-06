@@ -7,6 +7,7 @@
    load(fn, ...args) -> Promise of the data (shares an in-flight request).
    refresh(filter?) -> refresh the entries in use now (or those matching filter(entry)).
    invalidate(filter) -> mark matching entries expired; the ones in use refresh at once.
+   later(fn, ...args) -> entry, as query(), but a missing answer loads when the browser is idle, one at a time.
    subscribe(fn) -> unsubscribe. fn() is called (batched to one call per frame) after any entry changes.
    beginRender() / endRender() -> the shell brackets each screen render; entries queried in between are "in use", and
      only entries in use are polled.
@@ -100,11 +101,75 @@ function needSearch() {
   return searchReady;
 }
 
+/* ---------- kept answers (round 5): stale while revalidate across visits ----------
+   Leaders and standings (per league and season: the arguments are the key) and the Games answer are written to
+   localStorage after each good load and read back the first time they are asked for, so Stats and Games draw at once
+   from the last visit while the fresh answer loads. A kept answer is shown as 'stale' and refreshed straight away.
+   KEEP: how long an answer may be shown this way. The Games answer is only reused with the same follows. Fixture runs
+   (?fx=) never keep anything. */
+const KEEP = { leaders: 24 * 60 * MIN, standings: 24 * 60 * MIN, today: 10 * MIN };
+const KEEP_MAX = 400000;      // characters per answer
+const KEEP_PRE = 'rivl:dc:';
+let keepOn = null;
+function keeping() {
+  if (keepOn == null) { try { keepOn = !/[?&]fx=/.test(location.search) && !!window.localStorage; } catch (err) { keepOn = false; } }
+  return keepOn;
+}
+const followSig = () => { try { return (localStorage.getItem('hw:favs') || '') + '|' + (localStorage.getItem('hw:v5:players') || '').length; } catch (err) { return ''; } };
+function keep(e) {
+  if (!KEEP[e.fn] || !keeping() || !e.data || e.data.error) return;
+  const run = () => {
+    try {
+      const text = JSON.stringify({ at: e.at, sig: e.fn === 'today' ? followSig() : '', data: e.data });
+      if (text.length <= KEEP_MAX) localStorage.setItem(KEEP_PRE + e.key, text); else localStorage.removeItem(KEEP_PRE + e.key);
+    } catch (err) { dropKept(); }
+  };
+  (window.requestIdleCallback || ((fn) => setTimeout(fn, 200)))(run);
+}
+function dropKept() {
+  try { Object.keys(localStorage).filter((k) => k.startsWith(KEEP_PRE)).forEach((k) => localStorage.removeItem(k)); } catch (err) { /* nothing kept */ }
+}
+function kept(e) {
+  if (!KEEP[e.fn] || !keeping()) return;
+  try {
+    const text = localStorage.getItem(KEEP_PRE + e.key); if (!text) return;
+    const o = JSON.parse(text);
+    if (!o || !o.data || !(Date.now() - o.at < KEEP[e.fn]) || o.at > Date.now() || (e.fn === 'today' && o.sig !== followSig())) { localStorage.removeItem(KEEP_PRE + e.key); return; }
+    e.data = o.data; e.status = 'stale'; e.at = o.at; e.expires = 0; e.kept = true;
+    e.updatedAt = (o.data && o.data.updatedAt) || new Date(o.at).toISOString();
+  } catch (err) { /* unreadable: load as usual */ }
+}
+
+/* ---------- lazy loads (round 5) ----------
+   later(fn, ...args) -> entry, like query(), but an answer that is not there yet is loaded when the browser is idle,
+   one at a time, so a screen can draw what it has now and fill the rest in without a pile of work landing at once
+   (Stats: the first league now, the other leagues after). Once the answer is in, it behaves exactly as query(). */
+const lazyQueue = [];
+let lazyBusy = false;
+function lazyNext() {
+  if (lazyBusy) return;
+  const e = lazyQueue.shift(); if (!e) return;
+  lazyBusy = true;
+  const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 60));
+  idle(() => {
+    const p = e.promise || (e.data && Date.now() < e.expires ? null : start(e));
+    const next = () => { lazyBusy = false; e.lazy = false; lazyNext(); };
+    if (p) p.then(next, next); else next();
+  }, { timeout: 600 });
+}
+export function later(fn, ...args) {
+  const e = entryFor(fn, args);
+  if (e.promise || e.data) { if (!e.promise && Date.now() >= e.expires && !e.lazy) { e.lazy = true; lazyQueue.push(e); lazyNext(); } return e; }
+  if (e.status === 'loading' && !e.lazy) { e.lazy = true; lazyQueue.push(e); lazyNext(); }
+  return e;
+}
+
 function entryFor(fn, args) {
   const key = keyOf(fn, args);
   let e = entries.get(key);
   if (!e) {
     e = { key, fn, args, data: null, status: 'loading', updatedAt: null, error: null, at: 0, expires: 0, promise: null, used: 0 };
+    kept(e);
     entries.set(key, e);
     trim();
   }
@@ -113,13 +178,24 @@ function entryFor(fn, args) {
   return e;
 }
 
+/* after the frame that is being drawn now has reached the screen (or 60 ms, when no frame is coming) */
+const afterPaint = () => new Promise((res) => {
+  let done = false; const go = () => { if (!done) { done = true; res(); } };
+  if (typeof requestAnimationFrame === 'function' && document.visibilityState === 'visible') requestAnimationFrame(() => setTimeout(go, 0));
+  setTimeout(go, 60);
+});
+
 function start(e) {
   if (e.promise) return e.promise;
   if (e.data) e.status = 'stale';
   const before = e.data;
+  /* round 5: a load asked for while a screen is being drawn waits for that paint. RV shapes cached answers in the same
+     task, which used to hold the new screen's first frame back by hundreds of ms on a phone */
+  const wait = !!rendering;
   e.promise = (async () => {
     let out;
     try {
+      if (wait) await afterPaint();
       const RV = await whenReady();
       if (e.fn === 'search') await needSearch();
       if (LOCAL[e.fn]) out = await LOCAL[e.fn](...e.args);
@@ -143,6 +219,7 @@ function start(e) {
       const ttl = (TTL[e.fn] || (() => 5 * MIN))(out);
       e.expires = ttl === Infinity ? Infinity : e.at + ttl;
       seeFinals(before, out);
+      keep(e);
     }
     notify();
     return e.data;
@@ -271,5 +348,5 @@ document.addEventListener('rivl:follow', () => invalidate((e) => e.fn === 'today
 schedule();
 
 /** For tests: drop everything. */
-export function _reset() { entries.clear(); inUse = new Set(); }
+export function _reset() { entries.clear(); inUse = new Set(); lazyQueue.length = 0; dropKept(); }
 export function _entries() { return [...entries.values()]; }
