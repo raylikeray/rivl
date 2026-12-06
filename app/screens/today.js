@@ -89,6 +89,7 @@ export function view(route, app) {
   if (S.centred !== sel) { S.centred = sel; requestAnimationFrame(centreDay); }
   if (S.pill !== league) { S.pill = league; requestAnimationFrame(showPill); }
   const groups = m ? m.groups : [];
+  const anyGames = groups.some((g) => g.games.length);
   const isOpen = (k) => !S.allClosed && !S.closed.has(k);
   const toggle = (k) => () => { if (S.allClosed) { S.allClosed = false; S.closed = new Set(groups.map((g) => g.key).filter((x) => x !== k)); } else if (S.closed.has(k)) S.closed.delete(k); else S.closed.add(k); app.update(); };
   const quiet = m && league === 'all' ? m.pills.filter((p) => p.key !== 'all' && p.count === 0).map((p) => LEAGUE_NAMES[p.key]) : [];
@@ -114,12 +115,12 @@ export function view(route, app) {
       ${m && q.status === 'error' && !groups.length ? ui.card({ body: ui.failNote({ text: 'Could not load games', busy: !!q.promise, onRetry: () => { refresh((e) => e.fn === 'today'); app.update(); } }) }) : nothing}
       ${m && !groups.length && q.status !== 'error' ? ui.card({ body: ui.empty(`No games ${sel === ref ? 'today' : 'on ' + d.long}`) }) : nothing}
       ${groups.map((g) => key(g.key, ui.leagueCard({ title: g.key === 'following' ? 'Following' : LEAGUE_NAMES[g.key] || g.label, mark: ui.leagueMark(g.key), games: g.games, live: g.liveCount > 0,
-        open: g.games.length ? isOpen(g.key) : true, onToggle: g.games.length ? toggle(g.key) : null,
+        open: anyGames ? isOpen(g.key) : true, onToggle: anyGames ? toggle(g.key) : null,   /* minor 3: with no games anywhere a card never sits collapsed behind Show all */
         body: g.failed ? ui.failNote({ text: g.note, busy: !!q.promise, onRetry: () => { refresh((e) => e.fn === 'today'); app.update(); } }) : g.note && !g.games.length ? ui.empty(g.note) : null,
         gendered: g.key === 'ncaam' || g.key === 'ncaaw', sections: g.sections,
         isOpen: (k) => (g.sections.find((x) => x.key === k) || {}).open !== S.flipped.has(g.key + ':' + k),
         onSection: (k) => { const f = g.key + ':' + k; if (S.flipped.has(f)) S.flipped.delete(f); else S.flipped.add(f); app.update(); } })))}
-      ${groups.some((g) => g.games.length) ? ui.hideAll({ open: !S.allClosed, onToggle: () => { S.allClosed = !S.allClosed; S.closed.clear(); S.flipped.clear(); app.update(); }, note }) : nothing}
+      ${anyGames ? ui.hideAll({ open: !S.allClosed, onToggle: () => { S.allClosed = !S.allClosed; S.closed.clear(); S.flipped.clear(); app.update(); }, note }) : nothing}
     </div>
   </div>`;
 }
