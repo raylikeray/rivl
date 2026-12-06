@@ -29,7 +29,7 @@
           publishedText, href}
    Dropped on purpose: betting pieces (the feed files them under the "Sports Betting" league), ESPN+ pieces (premium:
    the feed stops at the paywall) and clips without text (type Media). */
-import { LEAGUE_ORDER, LEAGUE_LABEL, leaguePills, teamOf, href, plural, clean, BETTING, isNum, dayOf, ymdOf, basketballDay, injuryWord, injurySeverity, playerOf } from './util.js';
+import { LEAGUE_ORDER, LEAGUE_LABEL, leaguePills, teamOf, href, plural, clean, BETTING, isNum, dayOf, ymdOf, basketballDay, injuryWord, injurySeverity, playerOf, underPill } from './util.js';
 
 const NEWS_LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw'];
 const TYPE_TEXT = { Story: 'Story', HeadlineNews: 'News', Recap: 'Recap', Preview: 'Preview', Blog: 'Blog', Media: null };
@@ -366,3 +366,33 @@ function newsModel(input, opts) {
 }
 export const news = newsModel;
 export { isWire, paragraphs };
+
+/* ---------- Round 5, stream H: For you, the first section of News when the person follows anything ----------
+   forYou(model, injuries, {follows, league, now}) -> null (nothing followed) or
+     {stories: [{id, league, headline, image, team, tagText ("Trail Blazers"), whenText, href}]  stories about followed
+               teams and players (forYouFeed's followed part), newest first; the team shown is the story's own
+               (subjectOf), never the first team ESPN tags
+      injuries: [{key, player, team, detail, statusText, severe, returnText ("Back Dec 8" or null), href}] on followed
+               teams (RV.injuries rows whose team is followed), worst first; null while the report has not loaded}
+   league: a pill key ('all', 'nba', ...; Unrivaled sits under WNBA). Moved here from the Following tab. */
+export function forYou(m, injuries, { follows = null, league = 'all', now = null } = {}) {
+  const f = follows || {};
+  if (!((f.teams || []).length || (f.players || []).length || (f.clubs || []).length)) return null;
+  const ref = basketballDay(now);
+  const fy = m && m.latest ? forYouFeed(m, { now }) : { items: [], mineCount: 0 };
+  const stories = fy.items.slice(0, fy.mineCount).map((a) => {
+    const tag = a.tags.find((x) => x.followed && x.kind === 'team') || a.tags.find((x) => x.followed) || null;
+    const tm = a.subject && a.subject.team && a.subject.team.logo ? a.subject.team : null;
+    return { id: a.id, league: a.league || (tag && tag.league) || null, headline: a.headline, image: a.image ? a.image.url : null, team: tm, tagText: tag ? tag.label : a.leagueLabel || null, whenText: a.publishedText, href: a.href };
+  }).filter((s) => league === 'all' || (s.league && underPill(s.league, league)));
+  let inj = null;
+  if (injuries && Array.isArray(injuries.rows)) {
+    inj = injuries.rows.filter((r) => r.team && r.team.followed && r.player && underPill(r.league, league)).map((r) => {
+      const player = playerOf(r.player, r.league); const team = teamOf(r.team, r.league); const sev = injurySeverity(r.status);
+      const ret = r.returnDate && r.returnDate.ymd && r.returnDate.ymd >= ref ? dayOf(r.returnDate.ymd, ref) : null;
+      return { key: r.league + ':' + player.id, player, team, detail: clean(r.detail), statusText: injuryWord(r.statusWord || r.status), severity: sev, severe: sev >= 4 || /^out/i.test(r.status || ''),
+        returnText: ret ? 'Back ' + (ret.relative ? ret.relative.toLowerCase() : ret.short) : null, href: player.href };
+    }).sort((a, b) => b.severity - a.severity || String(a.player.name).localeCompare(String(b.player.name)));
+  }
+  return { stories, injuries: inj };
+}
