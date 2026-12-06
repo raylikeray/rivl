@@ -221,3 +221,33 @@
     --d-sheet: 220ms;
   }
 }
+
+/* Round 4, stream C: player header Option A, player traits, player quick card */
+@layer tokens {
+  :root {
+    --pha-id-h: 206px; --pha-cut-w: 286px; --pha-cut-h: 208px; --pha-cut-x: -34px; --pha-text-w: 60%;
+    --pha-big: 14.375rem; --pha-big-top: 26px; --pha-big-x: -6px; --pha-big-track: -.06em; --pha-big-o: .1;
+    --pha-ln: 2.25rem; --pha-lh: 2.375rem; --pha-ln-m: 1.75rem; --pha-lh-m: 1.9375rem; --pha-ln-s: 1.375rem; --pha-lh-s: 1.625rem;
+    --pha-disc: 136px; --pha-disc-x: 20px; --pha-disc-b: 30px; --pha-disc-t: 2.5rem;
+    --pha-shade: rgb(0 0 0 / .28); --pha-shade-soft: rgb(0 0 0 / .1); --pha-chip: rgb(0 0 0 / .26); --pha-chip-soft: rgb(0 0 0 / .1);
+    --pha-qs: 1.375rem; --pha-qs-lh: 1.625rem; --pha-chip-h: 26px;
+    --trc-l: 13.5px; --trc-p: 15px; --trc-edge-w: 1.5; --trc-line-w: 2.5; --trc-q: 20px; --trc-fill-o: .9;
+    --qc-r: 22px; --qc-r-box: 14px; --qc-r-tbl: 12px; --qc-gap: 8px; --qc-max: 480px;
+    --qc-hero-h: 204px; --qc-wedge-w: 214px; --qc-wedge: polygon(66px 0, 100% 0, 100% 100%, 0 100%);
+    --qc-ring: 210px; --qc-ring-w: 24px; --qc-ring-x: -28px; --qc-ring-y: -10px; --qc-wmk: 200px; --qc-wmk-x: -24px; --qc-wmk-y: -6px; --qc-wmk-o: .16;
+    --qc-cut-w: 226px; --qc-cut-h: 164px; --qc-cut-x: -18px; --qc-cut-b: 40px; --qc-disc: 112px; --qc-disc-x: 34px; --qc-disc-b: 56px;
+    --qc-lift: -40px; --qc-ln: 2rem; --qc-lh: 2.125rem; --qc-ln-s: 1.5rem; --qc-lh-s: 1.75rem; --qc-tx-w: 52%;
+    --qc-btn-h: 46px; --qc-shadow: 0 -8px 40px rgb(0 0 0 / .55); --qc-grab: rgb(255 255 255 / .55); --qc-wedge-bg: #F3F3F3;
+    --qc-col: 2.375rem;
+  }
+  :root, [data-theme="light"] {
+    --rd-bg: #F4F5F7; --rd-edge: #8E949E; --rd-grid: #BFC4CC; --rd-mix: #000000;
+    --q-raise: #FFFFFF; --q-raise-line: #DADCE0; --q-sunk: #F1F2F4; --q-sunk-head: #E3E5E9; --q-div: #DDDFE3;
+    --q-shadow: 0 6px 18px rgb(0 0 0 / .16); --q-btn: #EDEEF0;
+  }
+  [data-theme="dark"] {
+    --rd-bg: #141414; --rd-edge: #5A5A5A; --rd-grid: #3F3F3F; --rd-mix: #FFFFFF;
+    --q-raise: #2E2E31; --q-raise-line: #444448; --q-sunk: #121212; --q-sunk-head: #262626; --q-div: #353535;
+    --q-shadow: 0 8px 22px rgb(0 0 0 / .35); --q-btn: #2E2E31;
+  }
+}
