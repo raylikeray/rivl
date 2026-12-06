@@ -1,5 +1,5 @@
 // Pieces the Stats, Search and Settings screens add to the kit, in FotMob's language: league marks, the season
-// dropdown pill, selection pills, the leader row (photo with a team badge), the iOS switch, FotMob's More-page card,
+// dropdown pill, selection pills, the leader row (a large photo, no badge), the iOS switch, FotMob's More-page card,
 // check rows, Men and Women side by side, the direct-answer card and query chips.
 import { html, nothing, key } from '../../core/html.js';
 import { glyph } from './glyphs.js';
@@ -66,9 +66,10 @@ export function commitLine(r) {
 }
 
 /* ---------- the leader row: FotMob's player stats list ---------- */
-/** face(player, team): the round photo with the team crest on its corner, as FotMob's top stats rows. */
+/** face(player, team): the round photo, large enough to know the face (round 5: no team crest on its corner, it covered
+    faces; the team is in the line under the name). No photo: a clean initials disc of the same size. */
 export function face(player, team, size = 'm') {
-  return html`<span class=${'fbg fbg--' + size}>${avatar(player, team, size === 'l' ? 'm' : 's')}${team && team.logo ? html`<span class="fbg-b">${logo(team, 'xs')}</span>` : nothing}</span>`;
+  return html`<span class=${'fbg fbg--' + size}>${avatar(player, team, 'm')}</span>`;
 }
 /** statRow({rank, player, team, title, sub, value, top, href, lined}): rank, face, name (team under), value; the No. 1
     value sits in a pill in its team's colour (accent when the colour is unknown), as FotMob's top stats. */

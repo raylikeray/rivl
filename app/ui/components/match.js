@@ -99,7 +99,7 @@ export function playRow(p, { away, home }) {
 
 /** injuryRow(i, team): photo, name, what and when back, status at right. */
 export function injuryRow(i, team) {
-  return html`<a class="lr inj" href=${i.player.href}>${avatar(i.player, team, 's')}
+  return html`<a class="lr inj" href=${i.player.href}>${avatar(i.player, team, 'm')}
     <span class="lr-text"><span class="lr-title">${i.player.name}</span><span class="lr-sub">${[i.detail, i.returnText, i.ppgText].filter(Boolean).join(', ')}</span></span>
     <span class=${'inj-s inj-s--' + (i.severity >= 3 ? 'out' : 'dtd')}>${i.statusText}</span></a>`;
 }

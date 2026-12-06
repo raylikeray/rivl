@@ -19,9 +19,13 @@
 
 /* ---------- leader rows (FotMob top stats) ---------- */
 .fbg { position: relative; flex: none; display: inline-block; }
-.fbg-b { position: absolute; right: calc(-1 * var(--s1)); bottom: calc(-1 * var(--s-half)); display: grid; place-items: center; width: calc(var(--badge-logo) + var(--s1));
-  height: calc(var(--badge-logo) + var(--s1)); border-radius: var(--r-round); background: var(--card); }
-.fbg-b .logo { width: var(--badge-logo); height: var(--badge-logo); }
+.fbg .av, .ldr-p .av, .sq .av, .ij .av, .fw-inj .av, .lr > .av--m { width: var(--av-row); height: var(--av-row); }
+.fbg .face-num, .ldr-p .face-num, .sq .face-num, .ij .face-num, .fw-inj .face-num, .lr > .av--m .face-num { font-size: var(--t-body); font-weight: var(--w-bold); letter-spacing: 0; }
+.tp-row .av--s { width: var(--av-mini); height: var(--av-mini); }
+/* Following's circles and My players' faces: bigger */
+.fw .sty-ring { width: calc(var(--av-circle) + 2 * (var(--story-ring) + var(--story-gap))); }
+.fw .sty .av--xl, .fw .sty-logo, .pc .av--xl { width: var(--av-circle); height: var(--av-circle); }
+.fw .sty, .pc { width: calc(var(--av-circle) + var(--s4)); }
 .sr { display: flex; align-items: center; gap: var(--s3); min-height: var(--row-list); padding: var(--s2) var(--pad); }
 a.sr:active { background: var(--row-hi); }
 .sr--list + .sr--list { box-shadow: inset 0 var(--hair) var(--line); }
