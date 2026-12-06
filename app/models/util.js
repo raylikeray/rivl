@@ -174,11 +174,15 @@ export const LEAGUE_LABEL = { all: 'All', nba: 'NBA', wnba: 'WNBA', ncaam: "Men'
 /** the league pills' short names, so all six sit in one row at 360. The one label map for every screen's pill row;
     card headers and section headings keep the long names (LEAGUE_LABEL). */
 export const PILL_LABEL = { all: 'All', nba: 'NBA', wnba: 'WNBA', ncaam: 'NCAAM', ncaaw: 'NCAAW', unrivaled: 'Unrivaled' };
+/** round 5: the pill row has no Unrivaled pill; Unrivaled sits under WNBA. pillOf maps any league to its pill. */
+export const PILL_ORDER = ['nba', 'wnba', 'ncaam', 'ncaaw'];
+export const pillOf = (lk) => (lk === 'unrivaled' ? 'wnba' : lk || 'all');
+export const underPill = (lk, pill) => pill === 'all' || lk === pill || (pill === 'wnba' && lk === 'unrivaled');
 export const leagueRank = (lk) => { const i = LEAGUE_ORDER.indexOf(lk); return i < 0 ? 99 : i; };
 /** {key, label (short, the pill), name (long), selected, href} for All plus every league; `tab` picks the address family (today or stats) */
 export function leaguePills(selected, tab) {
-  const sel = selected || 'all';
-  return ['all', ...LEAGUE_ORDER].map((key) => ({ key, label: PILL_LABEL[key], name: LEAGUE_LABEL[key], selected: key === sel, href: tab === 'stats' ? href.stats(key) : key === 'all' ? '#today' : '#today/' + key }));
+  const sel = pillOf(selected);
+  return ['all', ...PILL_ORDER].map((key) => ({ key, label: PILL_LABEL[key], name: LEAGUE_LABEL[key], selected: key === sel, href: tab === 'stats' ? href.stats(key) : key === 'all' ? '#today' : '#today/' + key }));
 }
 /** "0:23", "1:05" from seconds */
 export const clockText = (sec) => (isNum(sec) && sec >= 0 ? Math.floor(sec / 60) + ':' + String(Math.round(sec % 60)).padStart(2, '0') : null);

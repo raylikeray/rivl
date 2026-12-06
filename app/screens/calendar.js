@@ -26,7 +26,8 @@ async function calendarLoader() {
     return L ? soft(HW.j(`${HW.API(L)}/scoreboard?dates=${HW.compact(HW.todayCT())}${L.sbParams}`, 5 * 60000)) : null; }));
   const t = fx ? await soft(load('today', {})) : null;
   const todayHasGames = !!(t && (t.leagues || []).some((l) => (l.games || []).length));
-  return calendarDays({ scoreboards: await boards, schedules: await schedules, today, todayHasGames });
+  const todayLeagues = t ? (t.leagues || []).filter((l) => (l.games || []).length).map((l) => l.league) : [];
+  return calendarDays({ scoreboards: await boards, leagues: LEAGUES, schedules: await schedules, today, todayHasGames, todayLeagues });
 }
 define('calendar', calendarLoader, () => 30 * 60000);
 

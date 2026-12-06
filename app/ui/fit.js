@@ -3,19 +3,23 @@
 export function fitWords(root) {
   if (!root || !root.querySelectorAll) return;
   const cells = root.querySelectorAll('.mr-n.is-word');
-  cells.forEach((e) => e.classList.remove('is-small'));
+  cells.forEach((e) => e.classList.remove('is-small', 'is-xsmall'));
   const over = [...cells].filter((e) => e.scrollWidth > e.clientWidth + 1);
   over.forEach((e) => e.classList.add('is-small'));
+  /* round 5: Games rows are 17 px, so a long word may need a second step (17, 15, 13) before it is cut */
+  over.filter((e) => e.scrollWidth > e.clientWidth + 1).forEach((e) => e.classList.add('is-xsmall'));
 }
 
-/* The league pill row (components/chrome.js leaguePills, class pills--lg) on every screen: all six pills in one row,
-   never scrolled and never clipped. When the labels and counts run long (a 150 game Saturday, a 360 wide phone) the row
-   steps down to tighter type and padding until it fits (tokens: --lp-*). Run after each paint and on resize. */
+/* The league pill row (components/chrome.js leaguePills, class pills--lg) on every screen. Round 5: the pills keep one
+   readable size (14 px text, 36 px tall) and the row scrolls sideways when it runs long; nothing is shrunk to fit. All
+   this does is keep the selected pill in view. Run after each paint and on resize. */
 export function fitPills(root = document) {
   root.querySelectorAll('.pills--lg').forEach((row) => {
-    if (!row.clientWidth) return;   // a hidden tab keeps its last fit
+    if (!row.clientWidth) return;   // a hidden tab keeps its place
     row.removeAttribute('data-fit');
-    for (const step of ['1', '2', '3']) { if (row.scrollWidth <= row.clientWidth + 1) break; row.setAttribute('data-fit', step); }
+    const on = row.querySelector('.pill[aria-selected="true"]'); if (!on) return;
+    const a = on.getBoundingClientRect(), b = row.getBoundingClientRect();
+    if (a.left < b.left) row.scrollLeft -= b.left - a.left + 8; else if (a.right > b.right) row.scrollLeft += a.right - b.right + 8;
   });
 }
 let pillsWired = false, pillsQueued = false;

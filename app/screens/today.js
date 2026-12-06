@@ -7,15 +7,15 @@
 import { html, key, nothing } from '../core/html.js';
 import { query, refresh } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
-import { today as todayModel, dateItem, gamesView, dayTabs } from '../models/today.js';
+import { today as todayModel, dateItem, gamesView, dayTabs, nextGameDay } from '../models/today.js';
 import { openCalendar } from './calendar.js';
-import { addDays, basketballDay } from '../models/util.js';
+import { addDays, basketballDay, pillOf } from '../models/util.js';
 
 export const title = 'Games';
 
 /* screen state, kept across tab switches: the day shown, the Live pill, which league cards are closed, which "More games" rows are open */
 const S = { ymd: null, live: false, closed: new Set(), allClosed: false, touch: null, flipped: new Set(), more: new Set() };   // flipped: sections closed by hand ('<league>:<section key>')
-const LEAGUE_NAMES = { nba: 'NBA', wnba: 'WNBA', ncaam: "Men's college", ncaaw: "Women's college", unrivaled: 'Unrivaled' };
+const LEAGUE_NAMES = { following: 'Following', nba: 'NBA', wnba: 'WNBA', ncaam: "Men's college", ncaaw: "Women's college", unrivaled: 'Unrivaled' };
 
 /* another day is never "live only": picking a day turns the Live pill off */
 function pick(app, ymd) { S.ymd = ymd === basketballDay() ? null : ymd; if (S.ymd) S.live = false; app.update(); }
@@ -41,7 +41,7 @@ function noLive(v) {
 export function view(route, app) {
   const ref = basketballDay();
   const sel = S.ymd || ref;
-  const league = route.params.league || 'all';
+  const league = pillOf(route.params.league || 'all');   // round 5: Unrivaled sits under the WNBA pill
   const q = query('today', sel === ref ? (league === 'all' ? {} : { league }) : Object.assign({ date: sel }, league === 'all' ? {} : { league }));
   const m = q.data ? todayModel(q.data, { league }) : null;
   const v = gamesView(m, { live: S.live, more: S.more });
@@ -52,6 +52,12 @@ export function view(route, app) {
   const toggle = (k) => () => { if (S.allClosed) { S.allClosed = false; S.closed = new Set(groups.map((g) => g.key).filter((x) => x !== k)); } else if (S.closed.has(k)) S.closed.delete(k); else S.closed.add(k); app.update(); };
   const quiet = m && league === 'all' && !S.live ? m.pills.filter((p) => p.key !== 'all' && p.count === 0).map((p) => LEAGUE_NAMES[p.key]) : [];
   const note = quiet.length ? `${quiet.length > 1 ? quiet.slice(0, -1).join(', ') + ' and ' + quiet[quiet.length - 1] : quiet[0]} ${quiet.length > 1 ? 'have' : 'has'} no games ${sel === ref ? 'today' : 'on ' + d.weekday + ', ' + d.short}` : null;
+  /* round 5, an empty day: the next day with games under this pill (from the calendar's days), as a button that goes there */
+  const emptyDay = !!m && !S.live && !anyGames && q.status !== 'error';
+  const cq = emptyDay ? query('calendar') : null;
+  const next = cq && cq.data ? nextGameDay(cq.data, sel, league) : null;
+  const nd = next ? dateItem(next) : null;
+  const emptyText = `No ${league !== 'all' && LEAGUE_NAMES[league] ? LEAGUE_NAMES[league] + ' ' : ''}games ${sel === ref ? 'today' : 'on ' + d.long}`;
   const retry = () => { refresh((e) => e.fn === 'today'); app.update(); };
   const liveOn = () => { S.live = !S.live; if (S.live) S.ymd = null; app.update(); };
 
@@ -65,8 +71,9 @@ export function view(route, app) {
       ${!m ? ui.card({ body: ui.skeleton('match', 4) }) : nothing}
       ${m && q.status === 'error' && !groups.length ? ui.card({ body: ui.failNote({ text: 'Could not load games', busy: !!q.promise, onRetry: retry }) }) : nothing}
       ${m && S.live && !groups.length && q.status !== 'error' ? noLive(v) : nothing}
-      ${m && !S.live && !groups.length && q.status !== 'error' ? ui.card({ body: ui.empty(`No ${league !== 'all' && LEAGUE_NAMES[league] ? LEAGUE_NAMES[league] + ' ' : ''}games ${sel === ref ? 'today' : 'on ' + d.long}`) }) : nothing}
-      ${groups.map((g) => key(g.key, ui.leagueCard({ one: true, tone: g.key, title: LEAGUE_NAMES[g.key] || g.label, mark: ui.leagueMark(g.key), games: g.games, kicker: g.games.length ? g.headText : null,
+      ${emptyDay && (next || !groups.length) ? html`<div class="card nxd"><p class="nxd-t">${emptyText}${next ? '.' : ''}</p>
+        ${next ? html`<button type="button" class="nxd-b" data-day=${next} aria-label=${`Next games: ${nd.long}. Go to that day`} @click=${() => pick(app, next)}>Next games: ${nd.weekday}, ${nd.short}${ui.glyph('right', { cls: 'gly gly--s' })}</button>` : nothing}</div>` : nothing}
+      ${groups.filter((g) => !(emptyDay && next && g.note && !g.failed)).map((g) => key(g.key, ui.leagueCard({ one: true, tone: g.key, title: LEAGUE_NAMES[g.key] || g.label, mark: ui.leagueMark(g.key, 'league'), games: g.games, kicker: g.games.length ? g.headText : null,
         open: anyGames ? isOpen(g.key) : true, onToggle: anyGames ? toggle(g.key) : null,   /* minor 3: with no games anywhere a card never sits collapsed behind Show all */
         body: g.failed ? ui.failNote({ text: g.note, busy: !!q.promise, onRetry: retry }) : g.note && !g.games.length ? ui.empty(g.note) : null,
         gendered: g.key === 'ncaam' || g.key === 'ncaaw', sections: g.sections,

@@ -332,3 +332,31 @@
     --cal-sel-ink: #06122B;
   }
 }
+/* Round 5, stream A: Ray's "everything is too tiny". The small type steps each go up one size (labels never under 12,
+   secondary text never under 13), and Games gets its own bigger row: 17 px names, 19 px bold score, 32 px logos, 72 px
+   rows, 14 px league pills 36 px tall, a 28 px league mark and an 18 px league title. */
+@layer tokens {
+  :root {
+    --t-lead: 1.0625rem;  --lh-lead: 1.375rem;    /* 17 / 22  (was 16) */
+    --t-body: 1rem;       --lh-body: 1.3125rem;   /* 16 / 21  (was 15) */
+    --t-tab: 0.9375rem;   --lh-tab: 1.1875rem;    /* 15 / 19  (was 14) */
+    --t-sm: 0.875rem;     --lh-sm: 1.125rem;      /* 14 / 18  (was 13) */
+    --t-xs: 0.8125rem;    --lh-xs: 1.0625rem;     /* 13 / 17  (was 12) */
+    --t-xxs: 0.75rem;     --lh-xxs: 0.9375rem;    /* 12 / 15  (was 11) */
+    --t-bar: 0.75rem;     --lh-bar: 0.875rem;     /* 12 / 14  (was 11) */
+    --fw-live-t: 0.75rem; --fw-live-h: 18px;      /* the Live tag on a followed team tile (was 10 px) */
+    --logo-flag: 20px;                            /* league marks on cards (was 16) */
+
+    --t-mr: 1.0625rem;    --lh-mr: 1.3125rem;     /* 17 / 21  team name in a game row */
+    --t-mr-1: 0.9375rem;  --lh-mr-1: 1.1875rem;   /* 15 / 19  a long one-word name, one step down */
+    --t-mr-2: 0.8125rem;  --lh-mr-2: 1.0625rem;   /* 13 / 17  two steps down */
+    --t-mr-score: 1.1875rem; --lh-mr-score: 1.5rem;   /* 19 / 24  score */
+    --t-mr-time: 1.0625rem;                       /* 17  tip time */
+    --mr-logo: 32px; --mr-row: 72px; --mr-mid: 86px; --mr-pad: 12px; --mr-div-in: 12px;
+    --lp5-h: 36px; --lp5-fs: 0.875rem; --lp5-pad: 14px; --lp5-gap: 8px;
+    --lc-mark: 28px; --lc-head: 56px; --t-lc: 1.125rem; --lh-lc: 1.375rem;   /* 18 / 22 league title */
+    --lc-tint: 16%; --lc-gap: 18px; --lc-sub-h: 40px; --lc-sub-gap: 8px; --lc-plate-pad: 3px;
+    --lm-plate: #FFFFFF; --lm-plate-ink: #0B5CAD;
+    --nxd-h: 48px; --lm-tx: 0.4375rem; --lm-tx-l: 0.5625rem; --pill-see: 8px;
+  }
+}

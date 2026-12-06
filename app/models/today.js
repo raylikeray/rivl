@@ -33,7 +33,7 @@
    venueText, note, winChance ({homeText, awayText, favorite} or null), followed, featured, hasHighlights}
 
    opts: {league ('all' default; the selected pill), now (ms, for tests), injuries (an RV.injuries() answer)} */
-import { memo, dayOf, addDays, basketballDay, gameRow, byStage, teamOf, playerOf, plural, recordText, whenOf, injuryWord, injurySeverity, dateOnly, clean, statText, href, LEAGUE_ORDER, LEAGUE_LABEL, PILL_LABEL, leagueRank } from './util.js';
+import { memo, dayOf, addDays, basketballDay, gameRow, byStage, teamOf, playerOf, plural, recordText, whenOf, injuryWord, injurySeverity, dateOnly, clean, statText, href, LEAGUE_ORDER, LEAGUE_LABEL, PILL_LABEL, PILL_ORDER, pillOf, underPill, leagueRank } from './util.js';
 
 /** the date switch for any day: yesterday, today and tomorrow around the real today, plus the picker range */
 export function dateSwitch(selectedYmd, nowMs) {
@@ -93,7 +93,7 @@ const PLAYER_STAGE = { live: 0, upcoming: 1, final: 2, last: 3, idle: 4 };
 
 function todayModel(t, opts) {
   opts = opts || {};
-  const sel = opts.league || (t && t.league && t.league !== 'all' ? t.league : 'all');
+  const sel = pillOf(opts.league || (t && t.league && t.league !== 'all' ? t.league : 'all'));
   const ref = basketballDay(opts.now);
   const ymd = (t && t.date) || ref;
   const d = dayOf(ymd, ref);
@@ -115,23 +115,26 @@ function todayModel(t, opts) {
   /* pills: All, NBA, WNBA, Men's college, Women's college, Unrivaled (fotmob-brief.md). RV files Unrivaled under the WNBA
      pill; here it is its own pill, counted from its own league block. RV leaves that block out of an answer asked for one
      other league, and then the split cannot be made: Unrivaled's count is null and WNBA's still includes it (wnbaIncludesUnrivaled). */
+  /* round 5: no Unrivaled pill. Unrivaled sits under WNBA: the WNBA pill counts both (RV's own WNBA pill already does
+     when its answer carries the Unrivaled block; when it does not, the block's games are added here). */
   const unrL = (t.leagues || []).find((l) => l.league === 'unrivaled');
-  const unrKnown = !!unrL || !t.league || t.league === 'all' || t.league === 'wnba' || t.league === 'unrivaled';
   const unrN = unrL ? (unrL.games || []).length : 0; const unrLive = unrL ? (unrL.games || []).filter((g) => g.status === 'live').length : 0;
+  const wnbaL = (t.leagues || []).find((l) => l.league === 'wnba');
+  const wnbaOwn = wnbaL ? (wnbaL.games || []).length : 0;
   const pill = (key, n, live, failed, known) => { known = known && !failed; return {
     key, label: LEAGUE_LABEL[key], count: known ? n : null, countText: known ? String(n) : null, live: known ? live : null, liveText: known && live ? live + ' live' : null,
     hasGames: known && n > 0, hasLive: known && live > 0, dimmed: known ? n === 0 : false, failed: !!failed,   /* M3: a feed that failed has no count and is never dimmed as "no games" */ selected: key === sel, href: key === 'all' ? '#today' : '#today/' + key,
   }; };
   const byKey = {}; (t.pills || []).forEach((p) => { byKey[p.key] = p; });
-  out.pills = ['all', ...LEAGUE_ORDER].map((key) => {
-    if (key === 'unrivaled') return pill(key, unrN, unrLive, unrL && unrL.failed, unrKnown);
+  out.pills = ['all', ...PILL_ORDER].map((key) => {
     const p = byKey[key]; if (!p) return pill(key, 0, 0, false, key !== 'all');
-    const minus = key === 'wnba' && unrKnown; const n = (p.gameCount || 0) - (minus ? unrN : 0), live = (p.liveCount || 0) - (minus ? unrLive : 0);
-    return Object.assign(pill(key, n, live, p.failed, true), key === 'wnba' ? { wnbaIncludesUnrivaled: !unrKnown } : {});
+    /* RV's WNBA count that left Unrivaled out (it equals the WNBA block's own games) gets the Unrivaled games added */
+    const add = key === 'wnba' && unrN && (p.gameCount || 0) === wnbaOwn;
+    return pill(key, (p.gameCount || 0) + (add ? unrN : 0), (p.liveCount || 0) + (add ? unrLive : 0), p.failed, true);
   });
 
   /* games: following first, then each league */
-  const include = (lk) => sel === 'all' || lk === sel;
+  const include = (lk) => underPill(lk, sel);
   const following = []; const leagues = [];
   const lgs = (t.leagues || []).slice().sort((a, b) => leagueRank(a.league) - leagueRank(b.league));
   /* conferences of followed teams (from their games on any league card and from My teams) lead a college card's sections */
@@ -154,7 +157,7 @@ function todayModel(t, opts) {
   /* a failed feed keeps its card (M3); a league whose games all sit in Following keeps its card too, saying so, so the
      pill's count always matches what is on screen (minor 4) */
   leagues.forEach((g) => { if (!g.count && g.inFollowing) g.note = `${plural(g.inFollowing, 'game')} in Following above`; });
-  out.groups.push(...leagues.filter((g) => g.count || g.failed || g.inFollowing || (sel !== 'all' && g.note)));
+  out.groups.push(...leagues.filter((g) => g.count || g.failed || g.inFollowing || (sel !== 'all' && g.note && g.key === sel)));
 
   /* followed players: who plays on this day */
   const pr = []; let elsewhere = 0;
@@ -296,6 +299,11 @@ export function gamesView(m, opts) {
   Object.keys(mineBy).forEach((lk) => { const games = opts.live ? mineBy[lk].filter((r) => r.isLive) : mineBy[lk]; all.push(...mineBy[lk]); if (!games.length) return;
     out.groups.push({ key: lk, label: LEAGUE_LABEL[lk] || lk, gender: null, count: games.length, liveCount: games.filter((r) => r.isLive).length, failed: false, note: null, games, sections: null, more: null, headText: plural(games.length, 'game') }); });
   out.groups.sort((a, b) => leagueRank(a.key) - leagueRank(b.key));
+  /* round 5: followed teams' games on this day lead the page in their own card (live first); they stay in their league below */
+  const folGames = ((fol && fol.games) || []).filter((r) => !opts.live || r.isLive).sort(byStage);
+  if (folGames.length) { const fl = folGames.filter((r) => r.isLive).length;
+    out.groups.unshift({ key: 'following', label: 'Following', gender: null, count: folGames.length, liveCount: fl, failed: false, note: null, games: folGames, sections: null, more: null,
+      headText: opts.live ? fl + ' live' : plural(folGames.length, 'game') }); }
   out.total = all.length; out.liveCount = all.filter((r) => r.isLive).length;
   const next = all.filter((r) => r.isPre && !r.timeTbd && r.start && r.start.time).sort((a, b) => a.sortMs - b.sortMs)[0] || null;
   if (next) {
@@ -348,11 +356,23 @@ export function monthGrid(ym, o) {
     stamped at the start of the US day); schedules: RV.team() answers of followed teams (schedule[].game.start).
     A calendar ESPN sends as date ranges (not days) is left out: it cannot say which days have games. */
 export function calendarDays(o) {
-  o = o || {}; const games = new Set(), mine = new Set();
-  (o.scoreboards || []).forEach((d) => { const L = d && d.leagues && d.leagues[0]; ((L && L.calendar) || []).forEach((c) => { if (typeof c === 'string' && /^\d{4}-\d\d-\d\d/.test(c)) games.add(c.slice(0, 10)); }); });
+  o = o || {}; const games = new Set(), mine = new Set(); const by = {};
+  const put = (lk, ymd) => { games.add(ymd); if (lk) (by[lk] = by[lk] || new Set()).add(ymd); };
+  /* round 5: each league's own days too (o.leagues names the scoreboards in order), for "Next games" on an empty day */
+  (o.scoreboards || []).forEach((d, i) => { const L = d && d.leagues && d.leagues[0]; const lk = (o.leagues || [])[i] || null; ((L && L.calendar) || []).forEach((c) => { if (typeof c === 'string' && /^\d{4}-\d\d-\d\d/.test(c)) put(lk, c.slice(0, 10)); }); });
+  if (o.today) (o.todayLeagues || []).forEach((lk) => put(pillOf(lk), o.today));
   (o.schedules || []).forEach((t) => ((t && t.schedule) || []).forEach((s) => { const g = s && s.game; if (!g || g.status === 'postponed' || g.status === 'cancelled') return; const w = whenOf(g.start, o.today); if (w && w.ymd) { mine.add(w.ymd); games.add(w.ymd); } }));
   if (o.todayHasGames && o.today) games.add(o.today);
-  return { games: [...games].sort(), mine: [...mine].sort() };
+  const byLeague = {}; Object.keys(by).forEach((k) => { byLeague[k] = [...by[k]].sort(); });
+  return { games: [...games].sort(), mine: [...mine].sort(), byLeague };
+}
+
+/** nextGameDay(cal, afterYmd, pill) -> the first day after afterYmd with games under the pill ('all' or a league), or null
+    when the calendar cannot say. cal: calendarDays()'s answer. */
+export function nextGameDay(cal, afterYmd, pill) {
+  if (!cal || !afterYmd) return null;
+  const list = !pill || pill === 'all' ? cal.games : (cal.byLeague || {})[pillOf(pill)];
+  return (list || []).find((d) => d > afterYmd) || null;
 }
 
 export const today = memo(todayModel);
