@@ -18,6 +18,7 @@ import { following as followingModel, moved } from '../models/following.js';
 import { storyCircles } from '../models/watch.js';
 import { openStory } from './watch.js';
 import { newsSection } from './news.js';
+import { holdBar } from '../core/barshrink.js';
 
 export const title = 'Following';
 
@@ -67,6 +68,7 @@ const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce
 function toToday(m, smooth) {
   const el = dayEl(m); if (!el) return false;
   const y = el.getBoundingClientRect().top + scrollY - barBottom();
+  holdBar();   // round 5 K: the page's own jump leaves the bottom bar as it is
   window.scrollTo({ top: Math.max(0, y), behavior: smooth && !reduced() ? 'smooth' : 'instant' });
   return true;
 }

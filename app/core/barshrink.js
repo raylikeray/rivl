@@ -28,6 +28,9 @@ function onScroll(e) {
   if (o.y > was + STEP) { set(true); last.set(o.key, o.y); } else if (o.y < was - STEP) { set(false); last.set(o.key, o.y); }
 }
 
+/** holdBar(): the page is about to scroll itself (Following's jump to today): that scroll leaves the bar as it is. */
+export function holdBar(ms = 300) { quietUntil = Math.max(quietUntil, performance.now() + ms); }
+
 export function installBarShrink() {
   document.addEventListener('scroll', onScroll, { capture: true, passive: true });
   /* a page change restores the full bar; the place a page comes back to (its kept scroll) is the new starting point */
