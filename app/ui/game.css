@@ -255,6 +255,33 @@
 .pn-ln { overflow-wrap: break-word; }
 .pn--pg { width: var(--pn-w5-pg); }   /* the top of the key has the whole width: Alexander-Walker fits on one line */
 
+/* ---------- Plays: Sofascore's play-by-play (round 5, stream N) ---------- */
+.pbp { margin-top: calc(-1 * var(--gap)); }
+.pbp-bar { padding: var(--pbp-strip-y) var(--pbp-edge); background: var(--card); }
+.pbp-seg { height: var(--pbp-seg-h); padding: var(--pbp-seg-in); background: var(--sw-bg); }
+.pbp-seg .seg-i { font-size: var(--t-pbp-seg); font-weight: var(--w-bold); color: var(--ink); }
+.pbp-seg .seg-i[aria-checked="true"] { background: var(--sw-on); color: var(--sw-on-ink); box-shadow: none; }
+.pbp-list { display: flex; flex-direction: column; gap: var(--pbp-gap); margin: var(--s0); padding: var(--pbp-gap) var(--pbp-edge) var(--pbp-gap) var(--s0); list-style: none; overflow-anchor: none; }
+.pl { display: flex; align-items: center; }
+.pl-l { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: var(--pbp-col); font-size: var(--t-pbp-c); line-height: var(--lh-pbp-c); color: var(--ink2); font-variant-numeric: tabular-nums; }
+.pl-p { color: var(--ink); font-weight: var(--w-bold); }
+.pl-c--end { display: grid; place-items: center; }
+.pl-ico { width: var(--pbp-ico); height: var(--pbp-ico); color: var(--ink2); }
+.pl-k { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s3); padding: var(--pbp-pad-y) var(--pbp-pad-x); border-radius: var(--r-card); background: var(--card); }
+.pl.is-score .pl-k { align-items: flex-start; }
+.pl-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s1); }
+.pl-x, .pl-t, .pl-s { margin: var(--s0); }
+.pl-x { font-size: var(--t-pbp); line-height: var(--lh-pbp); color: var(--ink); overflow-wrap: anywhere; }
+.pl-t { font-size: var(--t-pbp-t); line-height: var(--lh-pbp-t); font-weight: var(--w-bold); color: var(--ink); }
+.pl-s { font-size: var(--t-pbp); line-height: var(--lh-pbp); color: var(--ink3); font-variant-numeric: tabular-nums; }
+.pl-f { position: relative; flex: none; display: grid; place-items: center; width: var(--pbp-face); height: var(--pbp-face); }
+.pl-f .av { width: var(--pbp-face); height: var(--pbp-face); }
+.pl-b { position: absolute; left: var(--pbp-badge-x); bottom: var(--pbp-badge-x); display: grid; place-items: center; width: var(--pbp-badge); height: var(--pbp-badge); border-radius: var(--r-round); background: var(--card); box-shadow: 0 0 0 var(--pbp-badge-ring) var(--card); }
+.pl-b .logo { width: var(--pbp-badge); height: var(--pbp-badge); }
+.pl.is-new { animation: pbp-in var(--d-pbp-in) var(--ease-out) both; }
+@keyframes pbp-in { from { opacity: 0; transform: translateY(var(--pbp-in-y)); } }
+@media (prefers-reduced-motion: reduce) { .pl.is-new { animation: none; } }
+
 @media (prefers-reduced-motion: reduce) { .gh-dot { animation: none; } .mh-place { transition: none; } }
 
 }

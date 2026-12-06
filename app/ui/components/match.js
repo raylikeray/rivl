@@ -88,13 +88,18 @@ export function lineScore(p) {
 /** infoRows(items:[{label, value}]): match info, label over value. */
 export const infoRows = (items) => html`<dl class="info">${items.filter((i) => i.value).map((i) => html`<div class="info-r"><dt>${i.label}</dt><dd>${i.value}</dd></div>`)}</dl>`;
 
-/** playRow(play, {away, home}): clock left, team logo, the play, the score after it at right (scoring plays bold). */
-export function playRow(p, { away, home }) {
-  const t = p.side === 'away' ? away : p.side === 'home' ? home : null;
-  return html`<div class=${'pl' + (p.scoring ? ' is-score' : '')}>
-    <span class="pl-c">${p.clock || ''}</span>${t ? logo(t, 'xs') : html`<span class="logo logo--xs"></span>`}
-    <span class="pl-x">${p.text}${p.run ? html`<span class="pl-run">${p.run}</span>` : nothing}</span>
-    <span class="pl-s">${p.scoring && p.scoreText ? p.scoreText.replace('-', ' - ') : ''}</span></div>`;
+/** playRow(play): Sofascore's play-by-play row. The game clock sits outside the card on the left (a scoring play puts its
+    points in bold above it; a period end shows a small clock); the card holds the play in one line of regular text, or for
+    a scoring play a bold title, the text and the running score in grey; the player's face at the right with his team's
+    logo as a badge at its lower left (a team play whose text does not name the team shows the team's mark alone). */
+export function playRow(p, { fresh = false } = {}) {
+  const face = p.player ? html`<span class="pl-f">${avatar(p.player, p.playerTeam, 'm')}${p.playerTeam ? html`<span class="pl-b">${logo(p.playerTeam, 'xs')}</span>` : nothing}</span>`
+    : p.teamMark ? html`<span class="pl-f pl-f--team">${logo(p.teamMark, 's')}</span>` : nothing;
+  const left = p.isEnd ? html`<span class="pl-c pl-c--end">${glyph('clock', { cls: 'gly pl-ico', label: 'Period end' })}</span>`
+    : html`${p.scoring && p.points ? html`<b class="pl-p">${p.points}</b>` : nothing}<span class="pl-c">${p.clockText || p.clock || ''}</span>`;
+  return html`<li class=${'pl' + (p.title ? ' is-score' : '') + (p.isEnd ? ' is-end' : '') + (fresh ? ' is-new' : '')} data-id=${p.id} data-side=${p.side || null}>
+    <span class="pl-l">${left}</span>
+    <div class="pl-k"><div class="pl-tx">${p.title ? html`<p class="pl-t">${p.title}</p>` : nothing}<p class="pl-x">${p.text}</p>${p.title && p.scoreLine ? html`<p class="pl-s">${p.scoreLine}</p>` : nothing}</div>${face}</div></li>`;
 }
 
 /** injuryRow(i, team): photo, name, what and when back, status at right. */

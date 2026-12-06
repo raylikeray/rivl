@@ -13,7 +13,7 @@ import { game as gameModel } from '../models/game.js';
 
 export const title = 'Game';
 
-const S = { side: {}, period: 'all', scoring: false };
+const S = { side: {}, period: {} };
 
 const LIVE_TABS = [['summary', 'Summary'], ['lineup', 'Lineup'], ['box', 'Box score'], ['plays', 'Plays'], ['shots', 'Shots'], ['stats', 'Team stats'], ['meetings', 'Head to head']];
 const PRE_TABS = [['preview', 'Preview'], ['lineup', 'Lineup'], ['meetings', 'Head to head']];
@@ -106,14 +106,38 @@ function box(m, app, focus) {
     totals: { name: 'Totals', cells: Object.fromEntries(cols.map((c, i) => [c.key, T.totals[i]])) } })}${m.box.source ? html`<p class="wc-foot">${m.box.source}</p>` : nothing}` });
 }
 
-function plays(m, app) {
-  const P = m.plays; const h = m.header;
-  const per = P.periods.filter((p) => S.period === 'all' || String(p.period) === S.period);
-  const pills = [...P.filters.periods.map((f) => ({ key: f.key, label: f.label }))];
-  return html`<div class="pills" role="tablist" aria-label="Period">${pills.map((f) => html`<button type="button" role="tab" class="pill" aria-selected=${S.period === f.key ? 'true' : 'false'}
-      @click=${() => { S.period = f.key; app.update(); }}>${f.label}</button>`)}<button type="button" class="pill" aria-pressed=${S.scoring ? 'true' : 'false'} aria-selected=${S.scoring ? 'true' : 'false'}
-      @click=${() => { S.scoring = !S.scoring; app.update(); }}>Scoring only</button></div>
-    ${per.map((p) => key(p.period, ui.card({ title: p.label, flush: true, body: html`${p.plays.filter((x) => !S.scoring || x.scoring).map((x) => key(x.id, ui.playRow(x, { away: h.away, home: h.home })))}` })))}`;
+/* Plays: Sofascore's play-by-play. A white strip under the tabs holds the period control (Q1 to Q4, OT when played;
+   the latest period by default, so a live game opens on the current one and follows it into the next unless the person
+   picked another); below, newest first, each play its own card on the grey page. A live refresh that brings new plays
+   keeps the card the person is reading where it was (keepPlace) and the new ones fade in at the top. */
+const seenPlays = new Map();   // game id -> ids already drawn, so only plays that arrive on a refresh animate in
+function plays(m, app, id) {
+  const P = m.plays;
+  const pers = P.periods.slice().sort((a, b) => a.period - b.period);
+  const latest = P.periods[0];
+  const pick = S.period[id] && pers.find((p) => String(p.period) === S.period[id]);
+  const cur = pick || latest;
+  const seen = seenPlays.get(id); const fresh = new Set();
+  if (seen) cur.plays.forEach((x) => { if (!seen.has(x.id)) fresh.add(x.id); });
+  const all = seen || new Set(); P.periods.forEach((q) => q.plays.forEach((x) => all.add(x.id))); seenPlays.set(id, all);
+  if (fresh.size) keepPlace();
+  return html`<div class="pbp"><div class="pbp-bar"><div class="seg pbp-seg" role="radiogroup" aria-label="Period">${pers.map((q) => html`<button type="button" role="radio" class="seg-i"
+      aria-checked=${q === cur ? 'true' : 'false'} @click=${() => { S.period[id] = String(q.period); app.update(); }}>${q.label}</button>`)}</div></div>
+    <ol class="pbp-list" aria-label=${cur.label + ' plays, newest first'}>${cur.plays.map((x) => key(x.id, ui.playRow(x, { fresh: fresh.has(x.id) })))}</ol></div>`;
+}
+/* before the redraw that adds plays at the top: note the first card on screen and its place; right after the redraw (a
+   microtask, before paint) scroll by however far it moved, so nothing the person reads jumps */
+function keepPlace() {
+  if (typeof document === 'undefined') return;
+  const gp = onScreen(); const rows = gp ? [...gp.querySelectorAll('.pbp-list .pl')] : [];
+  const pin = gp && gp.querySelector('.mh-tabs'); const edge = pin ? pin.getBoundingClientRect().bottom : 0;
+  /* a person at the newest play sees the new ones arrive; one further down keeps his place */
+  const a = rows.find((r) => r.getBoundingClientRect().bottom > edge); if (!a || a === rows[0]) return;
+  const pid = a.dataset.id, top = a.getBoundingClientRect().top;
+  queueMicrotask(() => {
+    const b = gp.querySelector('.pbp-list .pl[data-id="' + CSS.escape(pid) + '"]'); if (!b) return;
+    const d = b.getBoundingClientRect().top - top; if (Math.abs(d) >= 1) window.scrollBy(0, d);
+  });
 }
 
 function shots(m, app) {
@@ -214,7 +238,7 @@ export function view(route, app) {
   const hg = Object.assign({ id }, h); const hid = hides(hg);
   const body = hid ? ui.card({ title: 'Score hidden', body: html`<p class="sc-hid">${ui.showScore(id)}</p>` })
     : sel === 'summary' ? summary(m) : sel === 'lineup' ? ui.lineupTab({ lineup: m.lineup }) : sel === 'preview' ? preview(m) : sel === 'box' ? box(m, app, route.params.player)
-    : sel === 'plays' ? plays(m, app) : sel === 'shots' ? shots(m, app) : sel === 'stats' ? teamStats(m) : headToHead(m);
+    : sel === 'plays' ? plays(m, app, league + '/' + id) : sel === 'shots' ? shots(m, app) : sel === 'stats' ? teamStats(m) : headToHead(m);
   /* the header names the competition ("NBA Cup - Quarterfinals") and only a real playoff series; ESPN's regular season
      head to head ("MEM leads series 1-0") is said once, in Head to head */
   return html`<div class="gp">

@@ -19,7 +19,8 @@
      leaders: {label ("Game leaders" or "Season leaders"), rows:[{key, label, away:{player, valueText}, home:{...}}]}
      plays: {count, filters:{periods:[{key, label}], teams:[{key, label}], players:[{key, label, side}], kinds:[{key, label}]},
              periods:[{period, label, plays:[play]}] (latest period first, latest play first), runs:[run]}
-             play: {id, period, periodLabel, clock, text, scoring, points, awayScore, homeScore, scoreText, side, teamAbbr,
+             play: {id, period, periodLabel, clock, clockText ("0:43" for ESPN's "43.1"), text, isEnd, title (scoring: "Layup made"), player, playerTeam, teamMark,
+                    scoreLine ("ATL 98 - 107": scoring team, then away - home), scoring, points, awayScore, homeScore, scoreText, side, teamAbbr,
                     kind, made, three, playerIds, run (run text when a scoring run ends here, else null)}
              run: {side, teamShort, text ("Lakers 10-0 run"), points, against, period, periodLabel, fromPeriodLabel, fromClock,
                    toClock, spanText ("Q2 3:07 to Q3 11:29"), endPlayId}
@@ -191,10 +192,29 @@ function runsOf(plays, h) {
   }));
 }
 
+/* the bold title of a scoring play, from ESPN's own play type ("Free Throw - 2 of 2", "Running Dunk Shot", "Driving
+   Finger Roll Layup"), the points when the type is missing */
+function scoreTitle(p) {
+  const t = String(p.type || '');
+  if (p.kind === 'freeThrow' || /free throw/i.test(t) || p.points === 1) return 'Free throw made';
+  if (p.three || p.points === 3) return '3-pointer made';
+  if (/dunk/i.test(t)) return 'Dunk made';
+  if (/layup|finger roll/i.test(t)) return 'Layup made';
+  if (/hook/i.test(t)) return 'Hook shot made';
+  if (/tip/i.test(t)) return 'Tip shot made';
+  if (/jump|fade|floating|bank|heave/i.test(t)) return 'Jump shot made';
+  return p.points === 2 ? '2-pointer made' : 'Basket made';
+}
+
+/* the game clock as Sofascore writes it: ESPN's last minute in seconds and tenths ("43.1", "4.0") reads "0:43", "0:04" */
+const clockOf = (c) => { const m = /^(\d{1,2})(?:\.\d+)?$/.exec(String(c || '').trim()); return m ? '0:' + String(+m[1]).padStart(2, '0') : c || null; };
+
 function playsOf(g, h) {
   const plays = (g.plays || []).filter((p) => p && p.id);
   const runs = runsOf(plays, h); const runAt = new Map(runs.map((r) => [r.endPlayId, r.text]));
   const per = new Map();
+  const faces = new Map(); const box = g.box || {};
+  ['away', 'home'].forEach((sd) => ((box[sd] && box[sd].players) || []).forEach((x) => { if (x && x.player && x.player.id) faces.set(String(x.player.id), { side: sd, player: playerOf(x.player, g.league) }); }));
   for (const p of plays) {
     const k = p.period || 0;
     if (!per.has(k)) per.set(k, { period: k, label: p.periodLabel || (k ? 'P' + k : null), plays: [] });
@@ -211,8 +231,19 @@ function playsOf(g, h) {
       if (side) raw = raw.slice(tagged[0].length);
     }
     const text = raw ? raw.replace(/\s+'s\b/g, "'s").replace(/\s{2,}/g, ' ').trim().replace(/^[a-z]/, (c) => c.toUpperCase()) : null;
+    /* round 5 (Sofascore's play-by-play): the face of the play is the player who made it (the blocker for a block, ESPN
+       lists him second), from the box score; a team play with no player shows its team's mark only when the text no
+       longer names the team (a "[Lakers]" tag dropped) */
+    const pid = blocked ? (p.playerIds || [])[1] : (p.playerIds || [])[0];
+    const who = pid ? faces.get(String(pid)) : null;
+    const tm = side && h[side] ? h[side] : null;
+    const named = tm && text && [tm.short, tm.name, tm.abbr, tm.location].some((x) => x && text.toLowerCase().includes(String(x).toLowerCase()));
+    const scored = !!p.scoring && isNum(p.awayScore) && isNum(p.homeScore);
     per.get(k).plays.push({
       id: p.id, period: p.period, periodLabel: p.periodLabel || null, clock: p.clock || null, text,
+      clockText: clockOf(p.clock), isEnd: p.kind === 'period' || /^end of /i.test(text || ''), title: p.scoring ? scoreTitle(p) : null,
+      player: who ? who.player : null, playerTeam: who ? h[who.side] || null : null, teamMark: !who && tm && !named ? tm : null,
+      scoreLine: scored ? [h[side] ? h[side].abbr : null, p.awayScore + ' - ' + p.homeScore].filter(Boolean).join(' ') : null,
       scoring: !!p.scoring, points: isNum(p.points) ? p.points : null, awayScore: p.awayScore, homeScore: p.homeScore,
       scoreText: isNum(p.awayScore) && isNum(p.homeScore) ? p.awayScore + '-' + p.homeScore : null,
       side, teamAbbr: side && h[side] ? h[side].abbr : null, blocked, kind: p.kind || 'other', made: p.made ?? null, three: p.three ?? null,
