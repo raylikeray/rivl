@@ -67,6 +67,7 @@
     --tap: 44px;
     --row-match: 60px; --row-head: 44px; --row-table: 45px; --row-list: 60px; --row-mini: 40px; --row-sheet: 50px;
     --row-fact: 64px;
+    --logo-plate-pad: 14%;
     --logo-row: 24px; --logo-table: 20px; --logo-head: 48px; --logo-flag: 16px; --logo-xs: 16px; --logo-list: 26px;
     --av-xs: 22px; --av-s: 26px; --av-m: 40px; --av-l: 52px; --av-xl: 64px; --av-top: 84px;
     --badge: 26px; --mr-side: 36px; --mr-mid: 56px;
@@ -170,6 +171,7 @@
     --pill-line: #3A3A3A;
     --hide: #1D1D1D;
     --badge-bg: #2A2A2A;
+    --logo-plate: #CCCCCC;            /* minor 8: a dark mark in dark mode stands on this disc */
     --bar: #1D1D1D;
     --bar-line: #333333;
     --bar-off: #7A7A7A;

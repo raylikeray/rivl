@@ -80,3 +80,12 @@ export function noPhoto(player) {
   const n = j != null ? String(j).replace(/[^0-9]/g, '') : '';
   return n ? { kind: 'number', text: n } : { kind: 'logo' };
 }
+
+// Cut-outs, circles otherwise. A picture may stand free on a band or block (option B's header, Top players) only when it
+// is one of the leagues' own clean transparent renders: ESPN's NBA and WNBA headshots and the leagues' HD copies.
+// ESPN's college headshots are cut from school photos and vary: some keep a light fringe of the old background round the
+// hair (Hannah Hidalgo's orange halo, Dec 5 audit), some are square photos never cut at all. On a light neutral disc the
+// fringe disappears and a square photo is cropped cleanly, so every other picture goes in a circle. Measured Dec 5 on six
+// cached headshots: no pixel rule told the fringe from studio rim light, so the rule is the source, which is exact.
+const CLEAN = [/\/i\/headshots\/(nba|wnba)\/players\/full\/\d+\.png(\?|$)/, /^https:\/\/cdn\.(nba|wnba)\.com\/headshots\//];
+export function cutoutOk(src) { return typeof src === 'string' && CLEAN.some((r) => r.test(src)); }

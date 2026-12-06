@@ -10,7 +10,7 @@
    2. SHRINKAGE (empirical Bayes). A small sample says little, so every rate is pulled toward what we already believe:
          estimate = (this season x minutes + last season x w x last minutes + position average x K) / (minutes + w x last minutes + K)
       K is how much evidence a stat needs before it speaks for itself. Shooting percentages are shrunk on attempts, not
-      minutes, with the slow-to-settle ones held hardest (3P% on 650 attempts, FT% on 200, true shooting on 450, close to where research finds each one starts to mean something). w fades
+      minutes, held back on 150 attempts for 3P% and true shooting and 60 for FT% (Dec 5: the career-length weights of 650, 200 and 450 squeezed a nine-game college season so flat that a few more threes read as the 99th percentile). w fades
       last season out as this one fills in. A rookie or an early-season hot streak lands near the position norm until
       the minutes back it up.
 
@@ -19,6 +19,9 @@
       run away with a trait), and each trait is a weighted blend of its features.
 
    4. TRAIT PERCENTILES are the share of qualified players at his position he beats on that trait (ties split), 1 to 99.
+      Shooting is the exception: it is judged against every qualified player, its percentages are held back on far fewer
+      attempts than the overall's evidence needs (a season comparison, not a career forecast), and shot volume can lift it
+      only a little. Rows without shot attempts get no rating at all.
 
    5. OVERALL weights the traits by what goes with winning: impact most, then scoring and playmaking, then shooting,
       defense and rebounding, plus the minutes his coach trusts him with. Impact is judged league-wide, not by position.
@@ -34,11 +37,17 @@
   const POS = p => { p = String(p || '').toUpperCase(); if (/^(C|F-C|C-F)$/.test(p)) return 'C'; if (/^(PG|SG|G)$/.test(p)) return 'G'; if (/^(SF|PF|F|G-F|F-G)$/.test(p)) return 'F'; return 'F'; };
   const POS_WORD = { G: 'guards', F: 'forwards', C: 'centers' };
   const K = { pts: 300, ast: 300, reb: 250, oreb: 350, dreb: 250, stl: 700, blk: 500, tov: 400, pf: 400, tsa: 300, tpa: 350, gms: 400 };
-  const KA = { ts: 450, tp: 650, ft: 200 };
+  const KA = { ts: 150, tp: 150, ft: 60 };
   const CAP = 3.5;
+  /* volume features may lift a trait a little but never carry it: a forward who takes more threes than other forwards is
+     not an elite shooter for that alone (Dec 5 audit: 99th percentile Shooting on 72% free throws) */
+  const CAPF = { tpa36: [-2, 1.25] };
+  /* a shot is a shot: shooting is judged against every qualified player, not only his position, so a forward who hits
+     threes is not ranked as an elite shooter just because few forwards take them */
+  const WIDE_TRAITS = new Set(['shooting']);
   const TRAITS = [
     ['scoring', 'Scoring', [['ppg', .45], ['pts36', .20], ['added36', .35]]],
-    ['shooting', 'Shooting', [['ts', .40], ['tp', .25], ['tpa36', .15], ['ft', .20]]],
+    ['shooting', 'Shooting', [['ts', .35], ['tp', .25], ['tpa36', .15], ['ft', .25]]],
     ['playmaking', 'Playmaking', [['ast36', .50], ['apg', .20], ['atov', .30]]],
     ['rebounding', 'Rebounding', [['oreb36', .35], ['dreb36', .45], ['rpg', .20]]],
     ['defense', 'Defense', [['stl36', .32], ['blk36', .30], ['dreb36', .10], ['pf36', -.08], ['tdef', .20]]],
@@ -55,6 +64,9 @@
   /* totals for one season's row: per-game values times games, with the gaps in the feed filled sensibly */
   function totals(r) {
     if (!r || !(r.gp > 0) || !(r.min > 0)) return null;
+    /* no shot attempts in the row: shooting and scoring efficiency cannot be judged, and treating them as zero made any
+       scorer a perfect shooter (Dec 5 audit). Such a row is left unrated rather than rated on made-up numbers. */
+    if (r.pts > 0 && num(r.fga) == null && num(r.fta) == null) return null;
     const g = r.gp, m = r.min * g;
     const fga = num(r.fga) ?? 0, fta = num(r.fta) ?? 0;
     const ftm = num(r.ftm) ?? (fta * (r.ft > 1 ? r.ft / 100 : r.ft || 0));
@@ -132,9 +144,9 @@
     // z-scores: by position for the traits, league-wide for impact and role
     const stat = {}; const keyOf = (feat, p) => feat + ':' + p;
     const featsAll = new Set(); TRAITS.forEach(([, , fs]) => fs.forEach(([k]) => featsAll.add(k))); featsAll.add('role');
-    const wide = new Set(['gms36', 'gmspg', 'tnet', 'role']);
+    const wide = new Set(['gms36', 'gmspg', 'tnet', 'role', 'ts', 'tp', 'ft', 'tpa36']);
     featsAll.forEach(k => { ['G', 'F', 'C', '*'].forEach(p => { const src = p === '*' ? pool : pool.filter(x => x.pos === p); const s = src.length >= 8 ? src : pool; const a = s.map(x => x.f[k]); const m = mean(a); stat[keyOf(k, p)] = { m, s: sd(a, m) }; }); });
-    const z = (x, k) => { const st = stat[keyOf(k, wide.has(k) ? '*' : x.pos)]; return clip((x.f[k] - st.m) / st.s); };
+    const z = (x, k) => { const st = stat[keyOf(k, wide.has(k) ? '*' : x.pos)]; const v = clip((x.f[k] - st.m) / st.s); const c = CAPF[k]; return c ? Math.max(c[0], Math.min(c[1], v)) : v; };
     P.forEach(x => {
       x.tr = {};
       TRAITS.forEach(([key, , fs]) => { let s = 0, w = 0; fs.forEach(([k, wt]) => { if (!hasTeam && (k === 'tnet' || k === 'tdef')) return; s += wt * z(x, k); w += Math.abs(wt); }); x.tr[key] = s / (w || 1); });
@@ -143,7 +155,7 @@
 
     // percentiles inside the position pool, and the overall on the 2K scale
     const rankIn = (v, arr) => { let lo = 0, eq = 0; arr.forEach(a => { if (a < v - 1e-9) lo++; else if (Math.abs(a - v) <= 1e-9) eq++; }); return (lo + eq / 2) / (arr.length || 1); };
-    const trArr = {}; ['G', 'F', 'C'].forEach(p => { const src = pool.filter(x => x.pos === p); const s = src.length >= 8 ? src : pool; TRAITS.forEach(([key]) => { trArr[key + ':' + p] = s.map(x => x.tr[key]); }); });
+    const trArr = {}; ['G', 'F', 'C'].forEach(p => { const src = pool.filter(x => x.pos === p); const s = src.length >= 8 ? src : pool; TRAITS.forEach(([key]) => { trArr[key + ':' + p] = (WIDE_TRAITS.has(key) ? pool : s).map(x => x.tr[key]); }); });
     const compArr = pool.map(x => x.comp).sort((a, b) => a - b);
     const q = p => compArr[Math.min(compArr.length - 1, Math.max(0, Math.round(p * (compArr.length - 1))))];
     const z99 = q(.99), zTop = compArr[compArr.length - 1];
@@ -169,7 +181,7 @@
   /* what the numbers behind each trait are, in words */
   function detail(R, key) {
     const f = R.f, r = R.raw, one = v => (Math.round(v * 10) / 10).toFixed(1), pc = v => `${(v * 100).toFixed(1)}%`;
-    const tr = R.traits.find(t => t.key === key); const tail = `Better than ${tr.pct}% of ${R.posWord}.`;
+    const tr = R.traits.find(t => t.key === key); const tail = `Better than ${tr.pct}% of ${WIDE_TRAITS.has(key) ? 'qualified players' : R.posWord}.`;
     const t = R.t;
     switch (key) {
       case 'scoring': return `${one(r.pts)} points a game, ${one(t.pts / t.m * 36)} per 36 minutes, ${f.added36 >= 0 ? `${one(f.added36)} more` : `${one(-f.added36)} fewer`} per 36 than an average shooter would score on the same shots. ${tail}`;
@@ -200,7 +212,10 @@
     const k = L.key; if (!memo[k] || Date.now() - memo[k].t > 30 * 60000) memo[k] = { t: Date.now(), p: (async () => {
       /* first choice: the app's own data file, one download for the whole league with last season alongside */
       const lg = HW.hub ? await HW.hub.league(L).catch(() => null) : null;
-      if (lg && lg.players && lg.players.length > 30 && (lg.lastSeason || lg.players.some(p => p.prev && p.prev.fga != null))) {   // only once the file carries last season's full lines
+      /* the file is used once it carries full lines (shot attempts included): with last season alongside for the pros, and
+         this season's alone for college, whose file has no last season. The feed's own list (below) is the fallback. */
+      const full = lg && lg.players ? lg.players.filter(p => p.s && p.s.fga != null).length : 0;
+      if (lg && lg.players && lg.players.length > 30 && (lg.lastSeason || lg.players.some(p => p.prev && p.prev.fga != null) || full >= lg.players.length * .8)) {
         const row = (p, s) => ({ id: String(p.id), name: p.n, pos: p.pos, teamId: p.team, gp: s.gp || 0, min: s.min || 0, pts: s.pts || 0, reb: s.reb || 0, ast: s.ast || 0, stl: s.stl || 0, blk: s.blk || 0, tov: s.to || 0,
           fga: s.fga, fta: s.fta, fgm: s.fgm, ftm: s.ftm, tpm: s.tpm, tpa: s.tpa, pf: s.pf, oreb: s.oreb, dreb: s.dreb, fg: s.fg, tp: s.tp, ft: s.ft });
         const rows = lg.players.map(p => row(p, p.s || {}));
@@ -257,7 +272,7 @@
       card.querySelectorAll('.hxw,.hxl').forEach(x => x.classList.toggle('on', x.dataset.hex === k));
       const d = card.querySelector('.hxdet'); d.innerHTML = `${detHead(t)}<span>${esc(detail(R, k))}</span>`; return; }
     const how = e.target.closest && e.target.closest('[data-act="rthow"]'); if (how) { e.preventDefault(); const card = how.closest('.hxcard'); let p = card.querySelector('.hxexp'); if (p) { p.remove(); how.classList.remove('on'); return; }
-      card.insertAdjacentHTML('beforeend', `<div class="hxexp"><p><b>Built only from the player's stats.</b> Every stat is turned into a rate per 36 minutes and compared with players at his position. Six traits come from those rates, and the percentage is the share of ${R.posWord} this player beats.</p><p><b>Small samples are held back.</b> A few hot games barely move a player until the minutes back them up. Last season counts too, fading out as this season fills in.</p><p><b>The overall</b> weights impact most, then scoring, playmaking, shooting, defense and rebounding, plus the minutes the coach gives, and is placed on the 2K scale: a 74 is a typical rotation player, 82 is the top 15%, 90 the top 3%, and the league's best is a 99.</p><p><b>Defense is the hardest to measure</b> from a box score: steals, blocks, defensive rebounds, fouls and the team's defense in those minutes.</p><p>Tap any trait on the chart for the numbers behind it.</p></div>`); how.classList.add('on'); }
+      card.insertAdjacentHTML('beforeend', `<div class="hxexp"><p><b>Built only from the player's stats.</b> Every stat is turned into a rate per 36 minutes and compared with players at his position; shooting is compared with every qualified player. Six traits come from those rates, and the percentage is the share of ${R.posWord} this player beats.</p><p><b>Small samples are held back.</b> A few hot games barely move a player until the minutes back them up. Last season counts too, fading out as this season fills in.</p><p><b>The overall</b> weights impact most, then scoring, playmaking, shooting, defense and rebounding, plus the minutes the coach gives, and is placed on the 2K scale: a 74 is a typical rotation player, 82 is the top 15%, 90 the top 3%, and the league's best is a 99.</p><p><b>Defense is the hardest to measure</b> from a box score: steals, blocks, defensive rebounds, fouls and the team's defense in those minutes.</p><p>Tap any trait on the chart for the numbers behind it.</p></div>`); how.classList.add('on'); }
   });
 
   const done = {}; const leagueNow = L => L && done[L.key] || null;   // a league already worked out, with no wait

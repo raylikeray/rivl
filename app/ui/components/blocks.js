@@ -2,7 +2,7 @@
 // stat card, top players card, story circle, sideways strip, empty state, skeleton. FotMob's measures.
 import { html, nothing } from '../../core/html.js';
 import { teamStyle } from '../../ui/color.js';
-import { photoStyle } from '../../ui/photo.js';
+import { photoStyle, cutoutOk } from '../../ui/photo.js';
 import { logo, teamName } from './util.js';
 import { avatar } from './avatar.js';
 import { followButton } from './chrome.js';
@@ -64,7 +64,8 @@ function topCard({ label, first, rest = [], href = null }) {
       <span class="tp-l">${label}</span>
       <span class="tp-first">${n.first}</span><span class="tp-last">${[n.last, n.suffix].filter(Boolean).join(' ')}</span>
       <span class="tp-v">${first.value}</span>
-      ${p.photo ? html`<span class="tp-photo photo" aria-hidden="true"><img class="shot" src=${p.photo} alt="" width="600" height="436" decoding="async" style=${photoStyle('top')}
+      ${p.photo && !cutoutOk(p.photo) ? html`<span class="tp-disc" aria-hidden="true">${avatar(p, first.team, 'xl', { ring: true })}</span>` : nothing}
+      ${cutoutOk(p.photo) ? html`<span class="tp-photo photo" aria-hidden="true"><img class="shot" src=${p.photo} alt="" width="600" height="436" decoding="async" style=${photoStyle('top')}
         @error=${(e) => { e.currentTarget.hidden = true; }}></span>` : nothing}
     </a>
     ${rest.map((r) => html`<a class="tp-row" href=${r.href || null}>${avatar(r.player, r.team, 'xs')}<span class="tp-row-n">${r.player.name.full}</span><span class="tp-row-v">${r.value}</span></a>`)}

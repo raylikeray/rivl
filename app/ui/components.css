@@ -9,6 +9,7 @@
 .logo-d { display: none; }
 [data-theme="dark"] .logo:has(.logo-d:not([hidden])) .logo-l { display: none; }
 [data-theme="dark"] .logo-d:not([hidden]) { display: block; }
+[data-theme="dark"] .logo img[data-art="dark"] { background: var(--logo-plate); border-radius: var(--r-round); padding: var(--logo-plate-pad); }
 .logo--xs { width: var(--logo-xs); height: var(--logo-xs); }
 .logo--table { width: var(--logo-table); height: var(--logo-table); }
 .logo--list { width: var(--logo-list); height: var(--logo-list); }
@@ -247,6 +248,9 @@ a.mr:active { background: var(--row-hi); }
 
 .tb th, .tb td { height: var(--row-table); padding: var(--s0) var(--s2); text-align: center; white-space: nowrap; box-shadow: inset 0 var(--hair) var(--line); }
 .tb .tb-h th { height: var(--row-head); font-size: var(--t-xs); font-weight: var(--w-reg); box-shadow: none; }
+/* B2 (Dec 5 audit): a sticky name column (z-index 1) and the Top players block's raised text escaped into the page's
+   stacking order and painted over the bottom bar. Each component keeps its own layers. */
+.tbl, .tbl-s, .tp-b, .band { isolation: isolate; }
 .tb .tb-name { position: sticky; left: var(--s0); z-index: 1; text-align: left; padding-left: var(--pad); background: var(--card); font-weight: var(--w-reg); }
 .tb .tb-h .tb-name { font-weight: var(--w-semi); font-size: var(--t-sm); }
 .tb .tb-sub { margin-left: var(--s2); font-size: var(--t-xs); color: var(--ink3); }
@@ -293,6 +297,8 @@ a.mr:active { background: var(--row-hi); }
 .tp-last { font-size: var(--t-topname); line-height: var(--lh-band); font-weight: var(--w-bold); position: relative; z-index: 1; max-width: 60%; }
 .tp-v { margin-top: auto; font-size: var(--t-top); line-height: var(--lh-band); font-weight: var(--w-semi); position: relative; z-index: 1; }
 .tp-photo { position: absolute; inset: var(--s0); }
+/* a college photo is not a clean cut-out (photo.js cutoutOk): it sits in a ringed circle in the block's corner instead */
+.tp-disc { position: absolute; right: var(--pad); bottom: var(--s3); }
 .tp-row { display: flex; align-items: center; gap: var(--s3); height: var(--row-mini); padding: var(--s0) var(--pad); }
 .tp-row-n { flex: 1; font-size: var(--t-tab); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tp-row-v { font-size: var(--t-tab); font-weight: var(--w-semi); }

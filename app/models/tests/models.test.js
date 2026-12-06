@@ -2,7 +2,7 @@
 import { test, eq, ok, run } from '../../tests/harness.js';
 import { today, dateSwitch, dateItem } from '../today.js';
 import { game } from '../game.js';
-import { player, playerShots } from '../player.js';
+import { player, playerShots, rankShort } from '../player.js';
 import { team } from '../team.js';
 import { zone, byStage } from '../util.js';
 
@@ -332,6 +332,27 @@ test('win chance: on the game page only, never on a row or card', () => {
   const rows = [M.today, M.todayNba, M.quiet].flatMap((t) => t.groups.flatMap((g) => g.games));
   ok(rows.length > 3 && rows.every((r) => r.winChance === null), 'Games rows: no win chance');
   ok(game(A.pre, O).winChance && game(A.pre, O).winChance.awayText === '60%', 'the game page keeps it');
+});
+
+test('player: the season line and the Last 5 describe the same games (Dec 5 audit, minor 12)', () => {
+  // the fixture's line counts 20 games; give the log one more of this season's games than the line has seen
+  const lag = copy(A.luka); const rows = lag.gameLog.rows; const gp = lag.seasonAverages.stats.find((s) => s.key === 'gp');
+  gp.value = rows.length - 1; gp.text = String(rows.length - 1);
+  const m = player(lag, O);
+  ok(m.season.fromLog, 'averages worked out again from the log');
+  eq(m.season.gamesText, rows.length + ' games');
+  const pts = rows.reduce((a, r) => a + +r.stats.pts, 0) / rows.length;
+  eq(m.season.main.find((x) => x.key === 'pts').text, (Math.round(pts * 10) / 10).toFixed(1));
+  const fg = rows.reduce((a, r) => { const [mm, aa] = r.stats.fg.split('-').map(Number); return [a[0] + mm, a[1] + aa]; }, [0, 0]);
+  eq(m.season.main.find((x) => x.key === 'fgPct').text, (Math.round((fg[0] / fg[1]) * 1000) / 10).toFixed(1) + '%');
+  ok(!M.luka.season.fromLog, 'a line that is current is kept as ESPN sent it');
+  eq(M.luka.season.main.find((x) => x.key === 'pts').text, '36.3');
+});
+
+test('player: rank text like ESPN\'s, scores winner first', () => {
+  eq(rankShort('Tied-182nd'), '150+'); eq(rankShort('151st'), '150+'); eq(rankShort('Tied-56th'), 'Tied-56th'); eq(rankShort('19th'), '19th'); eq(rankShort(null), null);
+  ok(M.luka.gameLog.rows.every((r) => !r.scoreText || +r.scoreText.split('-')[0] >= +r.scoreText.split('-')[1]), 'every log score reads winner first');
+  ok(M.luka.lastGames.some((r) => r.resultText === 'W 113-106'), 'ESPN\'s "W 106-113" reads "W 113-106"');
 });
 
 run();

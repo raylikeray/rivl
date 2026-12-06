@@ -127,7 +127,7 @@ def new_page(ctx, log):
     def external(route):
         req = route.request
         if req.resource_type == 'image':
-            return route.fulfill(status=200, content_type='image/png', body=PNG)
+            return route.fulfill(status=200, content_type='image/png', body=PNG, headers={'access-control-allow-origin': '*'})   # ESPN sends this (checked Dec 5); logos are read for minor 8
         if req.resource_type == 'media':   # clips in Watch and stories: an empty answer (the player moves on to the next source)
             return route.fulfill(status=200, content_type='video/mp4', body=b'')
         log.append('external request in fixture mode: ' + req.url)
@@ -422,6 +422,15 @@ def profiles(browser, motion):
     check('27 years' in facts and '1999' in facts, '%s age with birth date (%s)' % (tag, facts.replace(chr(10), ' ')))
     check(page.locator('[data-child] .sc').count() >= 1, tag + ' season card')
     check(page.locator('[data-child] .gl tbody tr').count() == 5, tag + ' last 5 games')
+
+    # B2: the sticky Game column and the Top players text stay under the bottom bar while they scroll past it
+    for h, sel in [('#player/nba/3945274', '[data-child] .gl'), ('#team/ncaam/150', '[data-child] .tp-b')]:
+        page.goto(BASE + h)
+        settle(page)
+        page.evaluate("(s) => { const el = document.querySelector(s); const bar = document.getElementById('tabbar').getBoundingClientRect(); window.scrollBy(0, el.getBoundingClientRect().top - bar.top + 30); }", sel)
+        page.wait_for_timeout(150)
+        hit = page.evaluate("() => { const b = document.getElementById('tabbar').getBoundingClientRect(); if (b.height === 0) return true; return [20, 60, b.width / 2].every(x => { const e = document.elementFromPoint(x, b.top + b.height / 2); return !!(e && e.closest('#tabbar')); }); }")
+        check(hit, '%s %s: nothing paints over the bottom bar' % (tag, h))
 
     # a player with no clips has no Videos tab; an injured player shows the injury card
     page.goto(BASE + '#player/nba/3934672')

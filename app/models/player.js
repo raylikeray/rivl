@@ -41,10 +41,33 @@ function logRow(r, lk, columns, ref) {
   return {
     gameId: r.gameId, href: r.gameId && /^\d+$/.test(r.gameId) ? href.game(lk, r.gameId) : null, dayText: w ? w.short : null, day: w ? w.day : null, sortMs: w && w.ms != null ? w.ms : 0,
     opponent: opp, opponentText: opp ? (r.isHome === false ? '@ ' : 'vs ') + (opp.abbr || opp.short) : null, isHome: r.isHome !== false,
-    resultText: res && r.score ? res + ' ' + r.score : res, won: res === 'W', scoreText: r.score || null,
+    resultText: res && r.score ? res + ' ' + winnerFirst(r.score) : res, won: res === 'W', scoreText: r.score ? winnerFirst(r.score) : null,
     cells: cellsOf(columns, r.stats), line: lineText(r.stats),
   };
 }
+/* ESPN's log writes most scores winner first ("W 124-114", "L 111-103") but not all ("W 106-113"); RIVL always does */
+function winnerFirst(score) { const m = /^(\d+)-(\d+)$/.exec(String(score).trim()); return m ? Math.max(+m[1], +m[2]) + '-' + Math.min(+m[1], +m[2]) : score; }
+/* ESPN's league ranks read "Tied-56th"; past 150 ESPN's own page says "150+" and so does RIVL */
+export function rankShort(text) { if (!text) return null; const n = parseInt(String(text).replace(/^\D+/, ''), 10); return isFinite(n) && n > 150 ? '150+' : String(text); }
+
+/* ESPN's season line (the overview) can trail the game log by a night: the Dec 5 audit saw 9 games of averages under a
+   Last 5 that already held the 10th. When the log has more of this season's games than the line counts, the averages are
+   worked out again from the log, so the two always describe the same games. */
+const AVG_KEYS = ['pts', 'reb', 'ast', 'stl', 'blk', 'to', 'min', 'pf'];
+const SHOT_KEYS = [['fg', 'fgPct'], ['tp', 'tpPct'], ['ft', 'ftPct']];
+function fromLog(rows, sa) {
+  const gp = sa.stats.find((x) => x.key === 'gp'); const have = gp && isNum(+gp.value) ? +gp.value : null;
+  const label = String(sa.season || '');
+  const mine = (rows || []).filter((r) => r.stats && !/post|play|pre/i.test(r.seasonType || '') && (!label || !r.seasonType || String(r.seasonType).includes(label)));
+  if (have == null || mine.length <= have) return null;
+  const n = mine.length; const out = {};
+  AVG_KEYS.forEach((k) => { const v = mine.map((r) => +r.stats[k]).filter(isFinite); if (v.length === n) out[k] = Math.round((v.reduce((a, b) => a + b, 0) / n) * 10) / 10; });
+  SHOT_KEYS.forEach(([k, pk]) => { let m = 0, a = 0, ok = true; mine.forEach((r) => { const x = /^(\d+)-(\d+)$/.exec(String(r.stats[k] || '')); if (x) { m += +x[1]; a += +x[2]; } else ok = false; });
+    if (ok) { out[k] = (Math.round((m / n) * 10) / 10) + '-' + (Math.round((a / n) * 10) / 10); out[pk] = a ? Math.round((m / a) * 1000) / 10 : null; } });
+  out.gp = n;
+  return out;
+}
+
 function lineText(s) { if (!s) return null; const p = [['pts', 'PTS'], ['reb', 'REB'], ['ast', 'AST']].filter(([k]) => s[k] != null).map(([k, l]) => statText(s[k], 'num') + ' ' + l); return p.length ? p.join(', ') : null; }
 
 function findRecruit(name, recruits) {
@@ -80,11 +103,13 @@ function playerModel(p, opts) {
     reportedText: H.injury.date ? dateOnly(H.injury.date, ref) : null, returnText: H.injury.returnDate ? 'Back ' + dateOnly(H.injury.returnDate, ref) : null, severity: injurySeverity(H.injury.status),
   } : null;
 
-  const sa = p.seasonAverages || { stats: [] };
+  const sa0 = p.seasonAverages || { stats: [] };
+  const redo = sa0.stats && sa0.stats.length ? fromLog(p.gameLog && p.gameLog.rows, sa0) : null;
+  const sa = redo ? { season: sa0.season, stats: sa0.stats.map((x) => (x.key in redo && redo[x.key] != null ? Object.assign({}, x, { value: redo[x.key], text: statText(redo[x.key], x.unit) }) : x)) } : sa0;
   const byKey = {}; (sa.stats || []).forEach((s) => { byKey[s.key] = s; });
-  const rankBy = {}; (p.seasonRanks || []).forEach((s) => { rankBy[s.key] = s.rankText || null; });
+  const rankBy = {}; (p.seasonRanks || []).forEach((s) => { rankBy[s.key] = rankShort(s.rankText); });
   const season = {
-    label: sa.season || null, ranksLabel: p.seasonRanksLabel || null,
+    label: sa.season || null, ranksLabel: p.seasonRanksLabel || null, fromLog: !!redo,
     gamesText: byKey.gp && isNum(byKey.gp.value) ? byKey.gp.value + ' games' : null,
     main: MAIN.filter((k) => byKey[k] && byKey[k].value != null).map((k) => ({ key: k, label: byKey[k].label, long: byKey[k].long, text: byKey[k].text || statText(byKey[k].value, byKey[k].unit), rankText: rankBy[k] || null })),
     averages: (sa.stats || []).map((s) => ({ key: s.key, label: s.label, long: s.long, text: s.text || statText(s.value, s.unit) })),

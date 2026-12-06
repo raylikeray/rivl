@@ -2,12 +2,13 @@
 //   A  FotMob exactly: team colour band, nav row (back, bell, Follow), 50 logo or 52 photo circle, name 22 bold,
 //      subtitle or team chip, tab row in the band with a 3 px underline. Dark mode: neutral #1D1D1D band.
 //   B  The same band with the player's photo standing on the tab row's top edge at the right (FotMob's transfer
-//      cards use the same cut-out); a team shows its logo large in the same place.
+//      cards use the same cut-out); a team shows its logo large in the same place. Only a clean league render stands
+//      free (photo.js cutoutOk); a college photo keeps option A's circle.
 //   C  FotMob's scrolled state as the resting state: name in the nav row with a small logo, tabs straight under it.
 // All three are in the markup; html.hdr-a / hdr-b / hdr-c picks one in CSS, so switching needs no repaint.
 import { html, nothing } from '../../core/html.js';
 import { teamStyle } from '../../ui/color.js';
-import { photoStyle } from '../../ui/photo.js';
+import { photoStyle, cutoutOk } from '../../ui/photo.js';
 import { logo, teamName, rowName, timeParts } from './util.js';
 import { navBar, tabRow, followButton } from './chrome.js';
 import { avatar } from './avatar.js';
@@ -27,9 +28,9 @@ export function bandShell({ team, title, ident, side = nothing, small, tabs, sel
 export function teamHeader({ team, line = null, sections = [], selected = null, onPick = null, following = false, onFollow = null, back = '#today' }) {
   const name = teamName(team);
   return bandShell({ team, title: name, back, following, onFollow, tabs: sections, selected, onPick,
-    small: logo(team, 'xs', { onTeam: true }),
-    ident: html`${logo(team, 'band', { onTeam: true })}<div class="band-t"><h1 class="band-name">${name}</h1>${line ? html`<p class="band-sub">${line}</p>` : nothing}</div>`,
-    side: html`<span class="band-big" aria-hidden="true">${logo(team, 'big', { onTeam: true })}</span>` });
+    small: logo(team, 'xs', { onTeam: true, darkBand: true }),
+    ident: html`${logo(team, 'band', { onTeam: true, darkBand: true })}<div class="band-t"><h1 class="band-name">${name}</h1>${line ? html`<p class="band-sub">${line}</p>` : nothing}</div>`,
+    side: html`<span class="band-big" aria-hidden="true">${logo(team, 'big', { onTeam: true, darkBand: true })}</span>` });
 }
 
 /** playerHeader({player, team, sections, selected, following, onFollow, back}) */
@@ -38,8 +39,8 @@ export function playerHeader({ player, team, sections = [], selected = null, onP
   return bandShell({ team, title: n.full, back, following, onFollow, tabs: sections, selected, onPick,
     small: avatar(player, team, 'xs'),
     ident: html`<span class="band-av">${avatar(player, team, 'l', { ring: true })}</span><div class="band-t"><h1 class="band-name">${n.full}</h1>
-      <p class="band-chip">${logo(team, 'xs', { onTeam: true })}<span>${teamName(team)}</span></p></div>`,
-    side: player.photo ? html`<span class="band-photo photo" aria-hidden="true"><img class="shot" src=${player.photo} alt="" width="600" height="436"
+      <p class="band-chip">${logo(team, 'xs', { onTeam: true, darkBand: true })}<span>${teamName(team)}</span></p></div>`,
+    side: cutoutOk(player.photo) ? html`<span class="band-photo photo" aria-hidden="true"><img class="shot" src=${player.photo} alt="" width="600" height="436"
       decoding="async" style=${photoStyle('band-b')} @error=${(e) => { e.currentTarget.closest('.band').classList.add('is-nophoto'); }}></span>` : nothing });
 }
 

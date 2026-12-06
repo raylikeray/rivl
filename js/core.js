@@ -897,7 +897,8 @@ async function leaguePlayers(L, season) {
     const pts = v.avgPoints || 0, fga = v.avgFieldGoalsAttempted || 0, fta = v.avgFreeThrowsAttempted || 0;
     rows.push({ id: String(at.id), name: at.displayName, short: at.shortName, team: at.teamShortName || at.teamName || '', teamId: String(at.teamId || ''), pos: at.position && at.position.abbreviation || '', img: at.headshot && at.headshot.href,
       gp: v.gamesPlayed || 0, min: v.avgMinutes || 0, pts, reb: v.avgRebounds || 0, ast: v.avgAssists || 0, stl: v.avgSteals || 0, blk: v.avgBlocks || 0, tov: v.avgTurnovers || 0,
-      fg: v.fieldGoalPct || 0, tp: v.threePointFieldGoalPct || 0, ft: v.freeThrowPct || 0, tpm: v.avgThreePointFieldGoalsMade || 0, ts: (fga + 0.44 * fta) > 0 ? pts / (2 * (fga + 0.44 * fta)) * 100 : 0 });
+      fg: v.fieldGoalPct || 0, tp: v.threePointFieldGoalPct || 0, ft: v.freeThrowPct || 0, tpm: v.avgThreePointFieldGoalsMade || 0,
+      fga: v.avgFieldGoalsAttempted ?? null, fgm: v.avgFieldGoalsMade ?? null, fta: v.avgFreeThrowsAttempted ?? null, ftm: v.avgFreeThrowsMade ?? null, tpa: v.avgThreePointFieldGoalsAttempted ?? null, ts: (fga + 0.44 * fta) > 0 ? pts / (2 * (fga + 0.44 * fta)) * 100 : 0 });
   }));
   /* Which season these numbers actually describe. Before a season tips off the feed keeps serving the last completed one,
      so a college list in October is last year's — a player drafted in June is still listed with his old school and his old

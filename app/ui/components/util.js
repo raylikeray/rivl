@@ -24,11 +24,54 @@ export function logoOnTeam(team) {
   return team.logoDark || team.logo;
 }
 
-/** A logo straight on the surface: no box, no ring. Equal slot sizes; the art is contained. */
-export function logo(team, size = 's', { onTeam = false, dim = false } = {}) {
+/* ESPN's dark-page art lives beside the light one (teamlogos/<league>/500/<id>.png and 500-dark/), so a team that came
+   with only its light logo (story circles, recruit chips) still gets the dark one on a dark page. */
+const ESPN_LOGO = /^(https:\/\/a\.espncdn\.com\/i\/teamlogos\/[a-z]+)\/500\/([^/?]+\.png)$/;
+export function darkLogoOf(team) {
+  if (!team) return null;
+  if (team.logoDark) return team.logoDark;
+  const m = ESPN_LOGO.exec(team.logo || '');
+  return m ? `${m[1]}/500-dark/${m[2]}` : null;
+}
+
+/* Minor 8 (Dec 5 audit): some marks stay dark even in their dark-page art (Duke's navy D when no dark art loads,
+   Oklahoma State's black letters). Once a logo has loaded, its pixels are read (ESPN's logos are served with
+   Access-Control-Allow-Origin: *, checked Dec 5) and art that is mostly near-black is marked data-art="dark"; on a dark
+   page that art stands on a light disc. One reading per address, kept for the visit. */
+const ART = new Map();
+export function artOf(img) {
+  try {
+    const n = 24, c = document.createElement('canvas'); c.width = n; c.height = n;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, n, n);
+    const d = x.getImageData(0, 0, n, n).data; let solid = 0, dark = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 128) continue;
+      solid++;
+      const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+      if (0.2126 * lin(d[i]) + 0.7152 * lin(d[i + 1]) + 0.0722 * lin(d[i + 2]) < 0.1) dark++;   // under about 2.5:1 on the dark card
+    }
+    return solid && dark / solid > 0.4 ? 'dark' : 'ok';
+  } catch (e) { return 'ok'; }   // a picture that cannot be read keeps its look
+}
+const CORS = /^https:\/\/a\.espncdn\.com\//;
+/* the reading uses its own copy of the picture, asked for with CORS, so the logo on screen loads exactly as before */
+function judge(src) {
+  if (!ART.has(src)) ART.set(src, new Promise((res) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.decoding = 'async';
+    im.onload = () => res(artOf(im)); im.onerror = () => res('ok'); im.src = src; }));
+  return ART.get(src);
+}
+const readArt = (e) => {
+  const img = e.currentTarget; const src = img.currentSrc || img.src;
+  if (!CORS.test(src)) return;
+  judge(src).then((art) => { if ((img.currentSrc || img.src) === src && img.dataset.art !== art) img.dataset.art = art; });
+};
+
+/** A logo straight on the surface: no box, no ring. Equal slot sizes; the art is contained. darkBand: the logo sits on
+    a band that turns neutral in dark mode (team and player headers), so the dark-page art is used there. */
+export function logo(team, size = 's', { onTeam = false, dim = false, darkBand = false } = {}) {
   if (!team) return html`<span class=${'logo logo--' + size} aria-hidden="true"></span>`;
   const src = onTeam ? logoOnTeam(team) : team.logo;
-  const dark = onTeam ? null : team.logoDark;
+  const dark = onTeam && !darkBand ? null : darkLogoOf(team);
   // A failed dark-page or on-colour logo falls back to the light art once, then hides.
   const fallback = (e) => {
     const img = e.currentTarget;
@@ -37,8 +80,8 @@ export function logo(team, size = 's', { onTeam = false, dim = false } = {}) {
   };
   const hide = (e) => { e.currentTarget.hidden = true; };
   return html`<span class=${'logo logo--' + size + (dim ? ' is-dim' : '')} aria-hidden="true">${src
-    ? html`<img class="logo-l" src=${src} alt="" loading="lazy" decoding="async" @error=${onTeam ? fallback : hide}>${dark
-      ? html`<img class="logo-d" src=${dark} alt="" loading="lazy" decoding="async" @error=${hide}>` : nothing}`
+    ? html`<img class="logo-l" src=${src} alt="" loading="lazy" decoding="async" @load=${readArt} @error=${onTeam ? fallback : hide}>${dark && dark !== src
+      ? html`<img class="logo-d" src=${dark} alt="" loading="lazy" decoding="async" @load=${readArt} @error=${hide}>` : nothing}`
     : nothing}</span>`;
 }
 
