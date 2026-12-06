@@ -204,6 +204,7 @@ a.mr:active { background: var(--row-hi); }
 .mr-t.is-lost .mr-n { color: var(--ink2); }
 .mr-n { max-width: var(--full); font-size: var(--t-body); line-height: var(--lh-body); overflow: hidden; text-overflow: ellipsis;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: normal; -webkit-hyphens: auto; hyphens: auto; }   /* M1: FotMob wraps a long name to two lines; cut only past two */
+.mr-n.is-small { font-size: var(--t-sm); line-height: var(--lh-sm); }   /* r3 item 9: one long word steps down a size before a cut */
 .mr-rank { font-size: var(--t-xs); color: var(--ink3); margin-right: var(--s1); }
 .mr-rec { max-width: var(--full); font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mr-mid { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-half); min-width: var(--mr-mid); }

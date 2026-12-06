@@ -1934,6 +1934,24 @@ def r3_data(browser):
     order = page.evaluate("[...document.querySelectorAll('#h2t .h2-g, #h2t .h2-series')].map(e => e.className.split(' ')[0])")
     check(order == ['h2-g', 'h2-series'], t + ' item 5: meetings first, then the season series line (%s)' % order)
     page.evaluate("document.getElementById('h2t').remove()")
+    # item 9: one long word ("Mercyhurst") steps down to 13 before any cut at 360
+    page.set_viewport_size({'width': 360, 'height': 780})
+    go(page, '#today')
+    page.wait_for_selector('[data-tab=today] .lc .mr')
+    fit = page.evaluate("""(async () => { const ui = await import('/rivl/app/ui/components/index.js'); const { render } = await import('/rivl/app/core/html.js'); const { fitWords } = await import('/rivl/app/ui/fit.js');
+      const host = document.querySelector('[data-tab=today] .lc'); const d = document.createElement('div'); d.id = 'fitt'; host.appendChild(d);
+      const T = (id, short) => ({ id, short, name: short, abbr: short.slice(0, 4).toUpperCase(), gender: 'Women', record: '4-5', league: 'ncaaw' });
+      const out = []; for (const nm of ['Mercyhurst', 'Northwestern', 'Duke']) {
+        render(ui.matchRow({ id: 'x', league: 'ncaaw', status: 'final', isFinal: true, statusText: 'Final', away: Object.assign(T('1', nm), { score: 70 }), home: Object.assign(T('2', 'Tennessee'), { score: 68 }), href: '#' }), d);
+        fitWords(d); const n = d.querySelector('.mr-n'); out.push({ nm, size: getComputedStyle(n).fontSize, cut: n.scrollWidth > n.clientWidth + 1 }); }
+      d.remove(); return out; })()""")
+    merc = fit[0]
+    print('fit', fit) if os.environ.get('RV_DEBUG') else None
+    check(all(not x['cut'] for x in fit if x['size'] == '15px'), t + ' item 9: no name is cut at 15 at 360; a long word steps down first (%s)' % fit)
+    check(fit[1]['size'] == '13px', t + ' item 9: "Northwestern" steps down to 13 at 360 (%s)' % fit[1])
+    check(fit[2]['size'] == '15px', t + ' item 9: a short name keeps 15 (%s)' % fit[2])
+    check(all(x['size'] in ('15px', '13px') for x in fit), t + ' item 9: only one step down (%s)' % fit)
+    page.set_viewport_size({'width': 390, 'height': 844})
 #R3MORE
     errors_clear(log, t)
     ctx.close()

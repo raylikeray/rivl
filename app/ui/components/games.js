@@ -22,7 +22,7 @@ function team(t, role, g, gender = true) {
   const name = tbd ? 'To be decided' : college ? t.short || rowName(t) : rowName(t);
   const sub = [college && gender ? t.gender : null, t && t.record].filter(Boolean).join(', ');
   return html`<span class=${'mr-t mr-t--' + role + (lost ? ' is-lost' : '')}>
-    <span class="mr-n">${t && t.rank ? html`<span class="mr-rank">${t.rank}</span>` : nothing}${name}</span>
+    <span class=${'mr-n' + (/^\S{8,}$/.test(name) ? ' is-word' : '')}>${t && t.rank ? html`<span class="mr-rank">${t.rank}</span>` : nothing}${name}</span>
     ${sub ? html`<span class="mr-rec">${sub}</span>` : nothing}</span>`;
 }
 
