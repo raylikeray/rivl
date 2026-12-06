@@ -969,8 +969,7 @@ const recruitPhoto = u => (!u ? null : /^https?:\/\//.test(u) ? u : /^\//.test(u
 const SCHOOL_ALIAS = { 'connecticut-huskies': 'UConn Huskies', connecticut: 'UConn', 'miami': 'Miami Hurricanes', 'miami-fl': 'Miami Hurricanes', 'pitt': 'Pittsburgh', 'st-bonaventure-university': 'St. Bonaventure', 'george-washington-university': 'George Washington' };
 const genderKey = g => (/^(girls|women|w|ncaaw)$/i.test(String(g || '')) ? 'girls' : 'boys');
 function recruitRow(r, lk, ctx) {
-  const L = LEAGUES[lk]; const to = schoolName(r.commitTo); const want = slug(SCHOOL_ALIAS[slug(to)] || to); let team = null;
-  if (want && ctx && ctx.idx && ctx.idx[lk]) { const all = Object.values(ctx.idx[lk].byId); const hit = all.find(t => slug(t.name) === want) || all.find(t => slug(t.short) === want) || all.find(t => slug(t.loc) === want) || all.find(t => slug(t.name).startsWith(want + '-')); if (hit) team = teamModel(L, hit, ctx); }
+  const to = schoolName(r.commitTo); const team = to ? schoolTeam(to, lk, ctx) : null;
   return { rank: r.rank || null, name: personName(r.n), slug: nameSlugOf(r), sourceSlug: sourceSlugOf(r) || null, position: str(r.pos), positionRank: num(r.posRank), height: str(r.ht), weight: r.wt ? `${r.wt} lbs` : null,
     hometown: str(r.home), school: str(r.hs), tier: str(r.tier), score: num(r.score), status: str(r.status), committed: !!to, committedTo: to ? { name: to, team, logo: team ? team.logo : null } : null, committedOn: whenDay(r.commitSince),
     topSchools: r.commitTo ? [] : (r.top || []), services: Object.keys(r.svc || {}).map(k => ({ name: k, rank: r.svc[k].rank == null ? null : r.svc[k].rank, rating: r.svc[k].rating == null ? null : r.svc[k].rating })), photo: recruitPhoto(r.img) };
@@ -1339,7 +1338,36 @@ const recruitId = (gender, cls, r) => `${gender}-${cls}-${nameSlugOf(r)}`;
 const inClass = (r, cls) => r && (r.cls == null || String(r.cls) === String(cls));
 /* PrepRanks prints a badge before some committed schools ("LOCK Baylor Bears"); the school is what follows it */
 const schoolName = n => (n == null ? null : String(n).replace(/^(?:(?:LOCK|FLIP WATCH|SIGNED|ENROLLED|COMMITTED)\s+)+/i, '').trim() || null);
-function schoolTeam(name, lk, ctx) { const want = slug(SCHOOL_ALIAS[slug(name)] || name); if (!want || !ctx || !ctx.idx || !ctx.idx[lk]) return null; const all = Object.values(ctx.idx[lk].byId); const hit = all.find(t => slug(t.name) === want) || all.find(t => slug(t.short) === want) || all.find(t => slug(t.loc) === want) || all.find(t => slug(t.name).startsWith(want + '-')); return hit ? teamModel(LEAGUES[lk], hit, ctx) : null; }
+/* r3 item 6: a school's ESPN team id (the same id for its men's and women's teams), so a commitment or a top school has
+   its logo even when the team list did not load or spells the school its own way. Keys are schoolKey() forms. */
+const SCHOOL_IDS = { indiana: 84, rutgers: 164, 'st-johns': 2599, duke: 150, 'north-carolina': 153, unc: 153, kentucky: 96, kansas: 2305, uconn: 41, connecticut: 41, michigan: 130, 'michigan-state': 127,
+  'ohio-state': 194, purdue: 2509, illinois: 356, iowa: 2294, wisconsin: 275, minnesota: 135, nebraska: 158, northwestern: 77, maryland: 120, 'penn-state': 213, ucla: 26, usc: 30, 'southern-california': 30,
+  oregon: 2483, washington: 264, arizona: 12, 'arizona-state': 9, utah: 254, colorado: 38, baylor: 239, texas: 251, 'texas-tech': 2641, tcu: 2628, oklahoma: 201, 'oklahoma-state': 197, 'iowa-state': 66,
+  'kansas-state': 2306, 'west-virginia': 277, houston: 248, cincinnati: 2132, byu: 252, ucf: 2116, alabama: 333, auburn: 2, arkansas: 8, florida: 57, georgia: 61, lsu: 99, 'ole-miss': 145, mississippi: 145,
+  'mississippi-state': 344, missouri: 142, 'south-carolina': 2579, tennessee: 2633, 'texas-a-and-m': 245, 'texas-am': 245, vanderbilt: 238, villanova: 222, georgetown: 46, marquette: 269, creighton: 156,
+  xavier: 2752, providence: 2507, 'seton-hall': 2550, butler: 2086, depaul: 305, gonzaga: 2250, virginia: 258, 'virginia-tech': 259, louisville: 97, syracuse: 183, 'notre-dame': 87, miami: 2390,
+  'miami-fl': 2390, 'florida-state': 52, clemson: 228, 'nc-state': 152, 'wake-forest': 154, 'georgia-tech': 59, pittsburgh: 221, pitt: 221, 'boston-college': 103, stanford: 24, california: 25, cal: 25,
+  smu: 2567, memphis: 235, 'san-diego-state': 21, 'st-marys': 2608, dayton: 2168, vcu: 2670, 'oregon-state': 204, 'washington-state': 265, 'utah-state': 328, unlv: 2439, 'wichita-state': 2724 };
+const SCHOOL_MASCOT = / (hoosiers|scarlet knights|red storm|blue devils|tar heels|wildcats|jayhawks|huskies|wolverines|spartans|buckeyes|boilermakers|fighting illini|hawkeyes|badgers|golden gophers|cornhuskers|terrapins|nittany lions|bruins|trojans|ducks|sun devils|utes|buffaloes|bears|longhorns|red raiders|horned frogs|sooners|cowboys|cyclones|mountaineers|cougars|bearcats|knights|crimson tide|tigers|razorbacks|gators|bulldogs|rebels|gamecocks|volunteers|aggies|commodores|golden eagles|bluejays|musketeers|friars|pirates|blue demons|cavaliers|hokies|cardinals|orange|fighting irish|hurricanes|seminoles|wolfpack|demon deacons|yellow jackets|panthers|eagles|cardinal|golden bears|mustangs|aztecs|gaels|flyers|rams|beavers|rebels|shockers)$/;
+/* one form for a school's name however a source spells it: "St. John's" = "St John's" = "Saint John's (NY)", "Indiana Hoosiers" = "Indiana" */
+function schoolKey(n) {
+  let t = String(n || '').toLowerCase().replace(/[‘’']/g, '').replace(/\./g, '').replace(/&/g, ' and ').replace(/\(.*?\)/g, ' ').replace(/\s+/g, ' ').trim();
+  t = t.replace(/^the /, '').replace(/^university of /, '').replace(/ university$/, '').replace(/^saint /, 'st ').replace(SCHOOL_MASCOT, '').trim();
+  return slug(t);
+}
+function schoolTeam(name, lk, ctx) {
+  const L = LEAGUES[lk]; const want = schoolKey(SCHOOL_ALIAS[slug(name)] || name); if (!want || !L) return null;
+  const all = ctx && ctx.idx && ctx.idx[lk] ? Object.values(ctx.idx[lk].byId) : [];
+  const hit = all.find(t => schoolKey(t.name) === want) || all.find(t => schoolKey(t.short) === want) || all.find(t => schoolKey(t.loc) === want);
+  if (hit) return teamModel(L, hit, ctx);
+  const id = SCHOOL_IDS[want];
+  /* a prefix match last, and never for a school the id list knows ("Indiana" is not "Indiana State") */
+  if (!id) { const pre = all.find(t => slug(t.name).startsWith(slug(name) + '-') && !/-state-/.test(slug(t.name).slice(slug(name).length))); return pre ? teamModel(L, pre, ctx) : null; }
+  if (ctx && ctx.idx && ctx.idx[lk] && ctx.idx[lk].byId[String(id)]) return teamModel(L, ctx.idx[lk].byId[String(id)], ctx);
+  const nm = String(name).replace(/ University$/, '').replace(SCHOOL_MASCOT_TITLE, '').trim();
+  return teamModel(L, { id: String(id), name: nm, short: nm, loc: nm }, ctx);
+}
+const SCHOOL_MASCOT_TITLE = new RegExp(SCHOOL_MASCOT.source, 'i');
 PX.recruitRow = function (row, r, o, gender, cls, ctx) {
   const lk = gender === 'girls' ? 'ncaaw' : 'ncaam';
   return Object.assign(row, { id: recruitId(gender, cls, r) + (o.dup ? '-' + o.dup : ''), gender, genderLabel: GENDERS[gender], cls: String(cls), rank: o.board, sourceRank: r.rank || null, tied: o.tied, consensusRank: num(r.cons),
@@ -1798,7 +1826,7 @@ const RV = {
   required: REQUIRED, check, strays,
   _shape: shape, _util: { pickLogos, photoOf, headshotUrl, clean, clipIndex, clipFromFeed, clipFromPost, teamModel, perGameMargin, cellsFrom, confOrder, pollModels, recordsOf, recruitId, schoolName, lineFromHub, emptyOf, indexFrom, todayYmd, addDays, EMPTY,
     /* for next/search.js, which adds RV.search */
-    ready: () => FX.ready, fxGet, newerRecord, currentRecords, finish, fail, soft, stamp, realToday, nowMs, dataFile, teamsIndex, baseCtx, readFollows, hasTeam, hasPlayer, teamByAbbr, hubPlayer, playerMini, fromEspnTeam, pickGames, lastBlock, resultFor, injuryRow, ppgMap, recruitRow, clipIndex, statDef, fmtStat, personName, str, num, LEAGUE_LABEL, genderOf, COMMON_REQUIRED: COMMON, TILE_REQUIRED: TILE }
+    ready: () => FX.ready, fxGet, newerRecord, currentRecords, finish, fail, soft, stamp, realToday, nowMs, dataFile, teamsIndex, baseCtx, readFollows, hasTeam, hasPlayer, teamByAbbr, hubPlayer, playerMini, fromEspnTeam, pickGames, lastBlock, resultFor, injuryRow, ppgMap, recruitRow, schoolTeam, schoolKey, clipIndex, statDef, fmtStat, personName, str, num, LEAGUE_LABEL, genderOf, COMMON_REQUIRED: COMMON, TILE_REQUIRED: TILE }
 };
 root.RV = RV;
 })(typeof window !== 'undefined' ? window : globalThis);

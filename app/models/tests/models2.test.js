@@ -182,7 +182,7 @@ test('recruits: boys and girls by class, no stars unless real, commitment with l
   const b = M.boys; eq(b.genders.map((g) => g.label).join(), 'Boys,Girls'); eq(b.classes.map((c) => c.label).join(), 'Class of 2027,Class of 2028'); eq(b.classes[0].selected, true);
   for (let i = 1; i < b.rows.length; i++) ok(b.rows[i - 1].rank < b.rows[i].rank, 'board order');
   const u = b.rows[0]; eq(u.name, 'Lewis Uvwo'); eq(u.heightText, '6\'11"'); eq(u.weightText, '225 lb'); eq(u.statusText, 'Uncommitted'); eq(u.stars, null); eq(u.starsText, null); ok(b.missing.stars);
-  eq(u.schools[0].name, 'Kentucky'); ok(u.schools[0].logo); eq(u.schools[1].logo, null); eq(u.href, '#recruit/boys/2027/lewis-uvwo');
+  eq(u.schools[0].name, 'Kentucky'); ok(u.schools[0].logo); ok(u.schools[1].logo, 'r3 item 6: every top school ESPN knows has its logo (' + u.schools[1].name + ')'); eq(u.href, '#recruit/boys/2027/lewis-uvwo');
   const c = b.rows.find((r) => r.status === 'committed'); eq(c.statusText, 'Committed'); ok(c.commitment.name); eq(c.schools.length, 0);
   const g = M.girls; eq(g.gender, 'girls'); ok(g.rows.some((r) => r.tied && r.sourceRankText)); ok(g.rows.every((r) => r.photo || r.initials));
 });
@@ -568,6 +568,16 @@ test('r3 item 1: an empty standings table says why: feed error, off season only 
   eq(standings(none('nba'), Object.assign({}, O, { now: jul })).emptyText, 'No standings in the off season');
   eq(standings(none('wnba'), Object.assign({}, O, { now: dec })).offSeason, true);
   eq(standings(A.stNba, Object.assign({}, O, { now: dec })).emptyText, null);
+});
+
+test('r3 item 6: recruit schools match ESPN teams for logos: Indiana, Rutgers, St. John\'s, however spelled', () => {
+  const U = RV._util; const noIdx = { idx: {} }; const ix = { idx: { ncaam: { byId: { 2599: { id: '2599', name: "St. John's Red Storm", short: "St. John's", loc: "St. John's", abbr: 'SJU' }, 282: { id: '282', name: 'Indiana State Sycamores', short: 'Indiana St', loc: 'Indiana State', abbr: 'INST' } } } }, follows: { teams: [], players: [] } };
+  eq(U.schoolKey("St. John's"), U.schoolKey("St John's")); eq(U.schoolKey('Indiana Hoosiers'), 'indiana'); eq(U.schoolKey('Rutgers Scarlet Knights'), 'rutgers'); eq(U.schoolKey('Saint John\u2019s'), U.schoolKey("St. John's"));
+  for (const [n, id] of [['Indiana', '84'], ['Indiana Hoosiers', '84'], ['Rutgers', '164'], ["St John's", '2599'], ["St. John's", '2599'], ['St. John\u2019s Red Storm', '2599']]) {
+    const a = U.schoolTeam(n, 'ncaam', ix), b = U.schoolTeam(n, 'ncaaw', noIdx);
+    eq(a && a.id, id, n + ' (with the team list)'); eq(b && b.id, id, n + ' (no team list)'); ok(b && /teamlogos\/ncaa\/500\/\d+\.png/.test(b.logo || ''), n + ' has a logo: ' + (b && b.logo));
+  }
+  eq(U.schoolTeam('Indiana', 'ncaam', ix).name, 'Indiana', 'Indiana is never Indiana State');
 });
 
 run();
