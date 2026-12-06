@@ -76,6 +76,7 @@ export function photoStyle(kind) {
 
 // The jersey-number face for a missing photo, or the logo when there is no number.
 export function noPhoto(player) {
-  const n = player && player.jersey != null ? String(player.jersey).replace(/[^0-9]/g, '') : '';
+  const j = player ? (player.jersey != null ? player.jersey : player.number) : null;   // RV players carry jersey, model players number
+  const n = j != null ? String(j).replace(/[^0-9]/g, '') : '';
   return n ? { kind: 'number', text: n } : { kind: 'logo' };
 }

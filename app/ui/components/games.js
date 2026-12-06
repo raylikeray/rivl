@@ -1,7 +1,8 @@
 // Games: FotMob's league card with match rows, the live mark, form chips and the "Who will win" card.
-// Match row, FotMob layout: status at the left, home name right-aligned, logo, score or time centred on the row,
-// logo, away name. Basketball adds each team's record in quiet grey under its name.
-import { html, nothing } from '../../core/html.js';
+// Match row, FotMob layout with basketball's order (Ray, Dec 5: no left status column): away name right-aligned, logo,
+// the centre column (status above the score, or the tip time), logo, home name. Basketball adds each team's record in quiet grey under its name.
+// Rows take RV game rows or the models' game rows (models/util.gameRow): both shapes are read here.
+import { html, nothing, key } from '../../core/html.js';
 import { gameColors, sideStyle } from '../../ui/color.js';
 import { logo, timeParts, teamName, rowName } from './util.js';
 import { glyph } from './glyphs.js';
@@ -11,60 +12,88 @@ const OFF = { postponed: 'Postponed', cancelled: 'Canceled', suspended: 'Suspend
 /** liveMark(text): the red live mark (dot and clock). */
 export const liveMark = (text) => html`<span class="live" data-live><span class="live-dot" aria-hidden="true"></span>${text}</span>`;
 
-function team(t, role) {
+/* One line per name, never wrapping: a pro team's nickname, a college's short name (ESPN's shortDisplayName, "FGCU",
+   "Texas A&M-CC"); Men or Women goes in the grey line under it with the record, so the two teams of a school can never be
+   mistaken and the row keeps its height. */
+function team(t, role, g) {
   const tbd = !t || t.tbd;
-  return html`<span class=${'mr-t mr-t--' + role}>
-    <span class="mr-n">${t && t.rank ? html`<span class="mr-rank">${t.rank}</span>` : nothing}${tbd ? 'To be decided' : rowName(t)}</span>
-    ${t && t.record ? html`<span class="mr-rec">${t.record}</span>` : nothing}</span>`;
+  const lost = g.status === 'final' && t && (t.loser || (t.winner === false && (g.home && g.home.winner || g.away && g.away.winner)));
+  const college = t && !tbd && t.gender;
+  const name = tbd ? 'To be decided' : college ? t.short || rowName(t) : rowName(t);
+  const sub = [college ? t.gender : null, t && t.record].filter(Boolean).join(', ');
+  return html`<span class=${'mr-t mr-t--' + role + (lost ? ' is-lost' : '')}>
+    <span class="mr-n">${t && t.rank ? html`<span class="mr-rank">${t.rank}</span>` : nothing}${name}</span>
+    ${sub ? html`<span class="mr-rec">${sub}</span>` : nothing}</span>`;
 }
 
-function middle(g) {
-  if (g.status === 'live' || g.status === 'final') return html`<span class="mr-score">${g.home.score} - ${g.away.score}</span>`;
-  if (OFF[g.status]) return html`<span class="mr-time mr-off">${OFF[g.status]}</span>`;
-  const t = g.start && !g.start.timeTbd ? timeParts(g.start.time) : null;
-  const tv = g.tv && g.tv.label ? html`<span class="mr-tv">${g.tv.label}</span>` : nothing;
-  return html`${t ? html`<span class="mr-time">${t.digits}<br>${t.unit}</span>` : html`<span class="mr-time">TBD</span>`}${tv}`;
+/** The live clock in two lines: "Q3" over "4:39"; "Half" over "time". */
+export function clockParts(g) {
+  const c = g.clock && typeof g.clock === 'object' ? g.clock : null;
+  if (c && c.periodLabel) return [c.periodLabel, c.display || ''];
+  const t = String(g.clockText || g.statusText || '');
+  if (/half/i.test(t)) return ['Half', 'time'];
+  const m = /^(\S+)\s+(.+)$/.exec(t);
+  return m ? [m[1], m[2]] : [t || 'Live', ''];
 }
 
-function left(g) {
-  if (g.status === 'live') {
-    const c = g.clock || {};
-    return html`<span class="mr-l mr-live" data-live><span>${c.periodLabel || 'Live'}</span><span>${c.display || ''}</span></span>`;
+const tvOf = (g) => g.tvText || (g.tv && g.tv.label) || null;
+const timeOf = (g) => (g.start && !g.start.timeTbd && !g.timeTbd ? timeParts(g.start.time || g.start.timeText) : null);
+
+/** The centre column, one spot in every state: the status small on top (live clock in red with the live mark, "Half",
+    "Final", "Final/OT", "Postponed"), the score under it; before tip the tip time takes the score's place and the TV
+    network sits small under it. */
+function middle(g, result) {
+  if (g.status === 'live' || g.status === 'final') {
+    const live = g.status === 'live';
+    const st = live ? clockParts(g).join(' ').trim() : /OT/.test(g.statusText || '') ? 'Final/' + ((/(\d*OT)/.exec(g.statusText) || [])[1] || 'OT') : 'Final';
+    const half = live && /half/i.test(st);
+    return html`<span class=${'mr-st' + (live ? ' is-live' : '')} ?data-live=${live}>${live ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing}${half ? 'Half' : st}</span>
+      ${result ? html`<span class=${'mr-pill mr-pill--' + result}>${g.away.score} - ${g.home.score}</span>` : html`<span class="mr-score">${g.away.score} - ${g.home.score}</span>`}`;
   }
-  if (g.status === 'final') return html`<span class="mr-l"><span class="mr-badge">${g.statusText && g.statusText.length <= 5 ? g.statusText : 'Final'}</span></span>`;
-  return html`<span class="mr-l"></span>`;
+  if (OFF[g.status]) return html`<span class="mr-st">${OFF[g.status]}</span><span class="mr-score mr-score--off">-</span>`;
+  const t = timeOf(g);
+  return html`${t ? html`<span class="mr-time">${t.digits} ${t.unit}</span>` : html`<span class="mr-time">TBD</span>`}${tvOf(g) ? html`<span class="mr-tv">${tvOf(g)}</span>` : nothing}`;
 }
 
 /** matchRow(game, {href, result}) result: 'W' | 'L' colours the score pill from one team's side (team schedule). */
-export function matchRow(g, { href = null, result = null } = {}) {
-  const mid = result && (g.status === 'final')
-    ? html`<span class=${'mr-pill mr-pill--' + result}>${g.home.score} - ${g.away.score}</span>` : middle(g);
-  const body = html`${left(g)}${team(g.home, 'home')}${logo(g.home && !g.home.tbd ? g.home : null, 'row')}
+export function matchRow(g, { href = null, result = null, note = true } = {}) {
+  const mid = middle(g, result && g.status === 'final' ? result : null);
+  const body = html`${team(g.away, 'away', g)}${logo(g.away && !g.away.tbd ? g.away : null, 'row')}
     <span class="mr-mid">${mid}</span>
-    ${logo(g.away && !g.away.tbd ? g.away : null, 'row')}${team(g.away, 'away')}<span class="mr-r"></span>
-    ${g.note ? html`<span class="mr-note">${g.note}</span>` : nothing}`;
+    ${logo(g.home && !g.home.tbd ? g.home : null, 'row')}${team(g.home, 'home', g)}
+    ${note && g.note ? html`<span class="mr-note">${g.note}</span>` : nothing}`;
   const label = describe(g);
-  return href ? html`<a class=${'mr mr--' + g.status} href=${href} aria-label=${label}>${body}</a>`
+  return href ? html`<a class=${'mr mr--' + g.status} href=${href} data-game=${g.id} aria-label=${label}>${body}</a>`
     : html`<div class=${'mr mr--' + g.status} role="group" aria-label=${label}>${body}</div>`;
 }
 
-/** The sentence a screen reader hears for one row. */
+/** The sentence a screen reader hears for one row. Away first, as basketball says it. */
 export function describe(g) {
   const a = teamName(g.away), h = teamName(g.home);
-  if (g.status === 'final') return `${h} ${g.home.score}, ${a} ${g.away.score}, final`;
-  if (g.status === 'live') return `${h} ${g.home.score}, ${a} ${g.away.score}, ${g.clock ? g.clock.text : 'live'}`;
+  if (g.status === 'final') return `${a} ${g.away.score}, ${h} ${g.home.score}, ${(g.statusText || 'final').toLowerCase()}`;
+  if (g.status === 'live') return `${a} ${g.away.score}, ${h} ${g.home.score}, ${(g.clock && g.clock.text) || g.clockText || g.statusText || 'live'}`;
   if (OFF[g.status]) return `${a} at ${h}, ${OFF[g.status].toLowerCase()}`;
-  return `${a} at ${h}, ${g.start && g.start.text ? g.start.text : 'time to be decided'}`;
+  return `${a} at ${h}, ${g.start && g.start.text ? g.start.text : g.statusText || 'time to be decided'}`;
 }
 
 /** leagueCard({league:{label, logo}, games, open, onToggle, href, rowHref}): FotMob's league card. */
-export function leagueCard({ title, mark = null, games, open = true, onToggle = null, rowHref = null, kicker = null }) {
+export function leagueCard({ title, mark = null, games, open = true, onToggle = null, rowHref = null, kicker = null, live = false, body = null }) {
   return html`<section class="card lc" aria-label=${title}>
     <button type="button" class="lc-h" aria-expanded=${open ? 'true' : 'false'} @click=${onToggle}>
-      <span class="lc-mark">${mark}</span><span class="lc-t">${title}</span>${kicker ? html`<span class="lc-k">${kicker}</span>` : nothing}
+      <span class="lc-mark">${mark}</span><span class="lc-t">${title}</span>${live ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing}${kicker ? html`<span class="lc-k">${kicker}</span>` : nothing}
       ${glyph(open ? 'chevronUp' : 'chevronDown', { cls: 'gly gly--s lc-chev' })}</button>
-    ${open ? html`<div class="lc-b">${games.map((g) => matchRow(g, { href: rowHref ? rowHref(g) : null }))}</div>` : nothing}
+    ${open ? html`<div class="lc-b">${games.map((g) => key(g.league + ':' + g.id, matchRow(g, { href: rowHref ? rowHref(g) : g.href || null })))}${body || nothing}</div>` : nothing}
   </section>`;
+}
+
+/** leagueMark(league): the league's own logo (NBA, WNBA, NCAA, Unrivaled), never a team's. */
+const LEAGUE_ART = { nba: 'https://a.espncdn.com/i/teamlogos/leagues/500/nba.png', wnba: 'https://a.espncdn.com/i/teamlogos/leagues/500/wnba.png',
+  ncaam: 'https://a.espncdn.com/i/espn/misc_logos/500/ncaa.png', ncaaw: 'https://a.espncdn.com/i/espn/misc_logos/500/ncaa.png' };
+export function leagueMark(lk, size = 'flag') {
+  if (lk === 'following') return html`<span class=${'logo logo--' + size + ' lm lm--star'} aria-hidden="true">${glyph('star', { cls: 'gly lm-g' })}</span>`;
+  const src = LEAGUE_ART[lk];
+  return src ? html`<span class=${'logo logo--' + size + ' lm'} aria-hidden="true"><img src=${src} alt="" loading="lazy" decoding="async" @error=${(e) => { e.currentTarget.hidden = true; }}></span>`
+    : html`<span class=${'logo logo--' + size + ' lm lm--text'} aria-hidden="true">${lk === 'unrivaled' ? 'U' : ''}</span>`;
 }
 
 /** formChips(results:['W','L',...], {latest}) newest last; the newest gets FotMob's underline. */
@@ -73,20 +102,23 @@ export function formChips(results, { label = 'Recent results' } = {}) {
     <span class=${'fc fc--' + r + (i === results.length - 1 ? ' is-last' : '')} aria-hidden="true">${r}</span>`)}</span>`;
 }
 
-/** whoWillWin({home, away, chance:{homePct, awayPct, live}, basis}): FotMob's "Who will win" card, two teams, one bar. */
-export function whoWillWin({ home, away, chance, basis = null }) {
+/** whoWillWin({home, away, chance:{homePct, awayPct, live}, basis, title, reasons, foot}): FotMob's "Who will win" card,
+    two teams (away left, home right), one bar in the two teams' colours, then the reasons in plain words. Never a line. */
+export function whoWillWin({ home, away, chance, basis = null, title = 'Who will win?', reasons = [], foot = null }) {
   const c = gameColors(home, away);
   const h = Math.round(chance.homePct), a = Math.round(chance.awayPct);
-  const label = `Win chance${chance.live ? ', live' : ''}: ${home.short} ${h} percent, ${away.short} ${a} percent`;
+  const label = `${title} ${away.short} ${a} percent, ${home.short} ${h} percent${chance.live ? ', live' : ''}`;
   return html`<section class="card wc" aria-label=${label}>
-    <div class="card-h"><h2 class="card-t">Who will win?</h2>${basis ? html`<span class="card-aside">${basis}</span>` : nothing}</div>
+    <div class="card-h"><h2 class="card-t">${title}</h2>${basis ? html`<span class="card-aside">${basis}</span>` : nothing}</div>
     <div class="wc-row">
-      <span class=${'wc-side' + (h >= a ? ' is-fav' : '')}>${logo(home, 'table')}<span class="wc-pct">${h}%</span></span>
-      <span class=${'wc-side wc-side--a' + (a > h ? ' is-fav' : '')}><span class="wc-pct">${a}%</span>${logo(away, 'table')}</span>
+      <span class=${'wc-side' + (a > h ? ' is-fav' : '')}>${logo(away, 'table')}<span class="wc-pct">${a}%</span></span>
+      <span class=${'wc-side wc-side--h' + (h >= a ? ' is-fav' : '')}><span class="wc-pct">${h}%</span>${logo(home, 'table')}</span>
     </div>
     <svg class="wc-bar" aria-hidden="true" width="100%">
-      <rect class="wc-h tc" style=${sideStyle(c, 'home')} x="0" y="0" height="100%" width=${h + '%'} rx="3"></rect>
-      <rect class="wc-a tc" style=${sideStyle(c, 'away')} x=${h + '%'} y="0" height="100%" width=${a + '%'} rx="3"></rect>
+      <rect class="wc-a tc" style=${sideStyle(c, 'away')} x="0" y="0" height="100%" width=${a + '%'} rx="3"></rect>
+      <rect class="wc-h tc" style=${sideStyle(c, 'home')} x=${a + '%'} y="0" height="100%" width=${h + '%'} rx="3"></rect>
     </svg>
+    ${reasons.length ? html`<ul class="wc-why">${reasons.map((r) => html`<li class="wc-r">${r.team ? logo(r.team, 'xs') : html`<span class="logo logo--xs"></span>`}<span>${r.text}</span></li>`)}</ul>` : nothing}
+    ${foot ? html`<p class="wc-foot">${foot}</p>` : nothing}
   </section>`;
 }

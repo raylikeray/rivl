@@ -44,6 +44,12 @@ ROUTES = [
     ('#game/nba/401910201', 'game', 'today', False),
     ('#game/nba/401909952/p/3945274', 'game', 'today', False),
     ('#game/nba/401910203/box', 'game', 'today', False),
+    ('#game/nba/401910201/shots', 'game', 'today', False),
+    ('#game/nba/401909952/plays', 'game', 'today', False),
+    ('#game/nba/401909952/stats', 'game', 'today', False),
+    ('#game/nba/401909952/meetings', 'game', 'today', False),
+    ('#game/nba/401910203/meetings', 'game', 'today', False),
+    ('#today/nba', 'today', 'today', True),
     ('#team/nba/13', 'team', 'today', False),
     ('#team/ncaaw/2579/roster', 'team', 'today', False),
     ('#player/nba/3945274', 'player', 'today', False),
@@ -179,10 +185,11 @@ def flows(browser, motion):
     page.wait_for_timeout(100)
     y0 = page.evaluate('Math.round(scrollY)')
     check(y0 > 0, '%s Today scrolls at this height (y=%d)' % (tag, y0))
-    link = page.evaluate("(() => { const a = [...document.querySelectorAll('[data-tab=today] [data-game]')].find(a => { const r = a.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }); return a ? a.getAttribute('href') : null; })()")
+    # on screen means below the pinned top bar and day row too (a link under them would make the click scroll first)
+    link = page.evaluate("(() => { const bar = document.querySelector('[data-tab=today] .games-top'); const top = bar ? bar.getBoundingClientRect().bottom : 0; const a = [...document.querySelectorAll('[data-tab=today] [data-game]')].find(a => { const r = a.getBoundingClientRect(); return r.top > top && r.bottom < innerHeight && r.left >= 0 && r.right <= innerWidth; }); if (a) a.dataset.pick = '1'; return a ? a.getAttribute('href') : null; })()")
     check(link is not None, tag + ' a game link is on screen')
     if link:
-        page.click('[data-tab=today] [href="%s"]' % link)
+        page.click('[data-tab=today] [data-pick]')
         settle(page)
         s = state(page)
         check(s['hash'] == link and s['visible'] == ['child'], '%s game opens in the child slot (%s)' % (tag, s))
@@ -204,7 +211,7 @@ def flows(browser, motion):
         check(s['visible'] == ['today'] and abs(s['y'] - y0) <= 2, '%s in-app Back returns to Today at its place (%s)' % (tag, s))
 
         # each tab returns to where it was left
-        page.click('[data-tab=today] [href="%s"]' % link)
+        page.click('[data-tab=today] [data-game][href="%s"] >> nth=0' % link)
         settle(page)
         page.click('#tabbar [data-tab=stats]')
         settle(page)
@@ -258,6 +265,111 @@ def flows(browser, motion):
     ctx.close()
 
 
+TEXT_RULES = """(() => {
+  const out = { small: [], dash: false, betting: [] };
+  const root = document.querySelector('main');
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const n = walker.currentNode; const el = n.parentElement; const t = n.textContent.trim();
+    if (!t || !el || el.closest('[hidden], .vh, svg')) continue;
+    const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
+    if (parseFloat(getComputedStyle(el).fontSize) < 11) out.small.push(t.slice(0, 20));
+    if (t.includes('\u2014')) out.dash = true;
+    if (/\b(spread|over\/under|moneyline|odds|o\/u)\b/i.test(t)) out.betting.push(t.slice(0, 40));
+  }
+  return out;
+})()"""
+
+# states the fixtures do not have, made from fixture answers in the page: overtime, postponed, no win chance
+INJECT = """(() => {
+  const G = window.RVFIX.vm.game; const c = (x) => JSON.parse(JSON.stringify(x));
+  const ot = c(G['nba/401909952']); ot.id = ot.header.id = 'ot1'; ot.header.statusText = 'Final/OT';
+  ot.lineScore.periods.push('OT'); ot.lineScore.away.push(9); ot.lineScore.home.push(7); G['nba/ot1'] = ot;
+  const pp = c(G['nba/401910203']); pp.id = pp.header.id = 'pp1'; pp.header.status = 'postponed'; pp.header.statusText = 'Postponed'; pp.header.winChance = null; pp.winChance = null; G['nba/pp1'] = pp;
+  const nw = c(G['nba/401910203']); nw.id = nw.header.id = 'nw1'; nw.header.winChance = null; nw.winChance = null; nw.winChanceReasons = []; G['nba/nw1'] = nw;
+})()"""
+
+
+def go(page, h):
+    page.evaluate('location.hash = %r' % h)
+    settle(page)
+    page.wait_for_timeout(250)
+
+
+def games_screens(browser, motion):
+    tag = '[%s games]' % motion
+    for theme in ['light', 'dark']:
+        ctx = browser.new_context(viewport={'width': 390, 'height': 800}, reduced_motion=motion)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE + '#today')
+        settle(page)
+        page.wait_for_selector('[data-tab=today] .mr[data-game]')
+        t = '%s [%s]' % (tag, theme)
+        row = page.evaluate("""(() => { const r = document.querySelector('[data-tab=today] .lc .mr[data-game="401910201"]');
+          return r && { first: r.querySelector('.mr-t .mr-n').textContent.trim(), recs: [...r.querySelectorAll('.mr-rec')].map(e => e.textContent.trim()),
+            midFirst: r.querySelector('.mr-mid').firstElementChild.className, left: !!r.querySelector('.mr-l') }; })()""")
+        check(row is not None, t + ' the live game is on Games')
+        if row:
+            check(row['first'] == 'Lakers', t + ' away team first in a row (%s)' % row['first'])
+            check(row['midFirst'].startswith('mr-st') and not row['left'], t + ' status sits above the score in the centre column, no left column')
+        marks = page.evaluate("[...document.querySelectorAll('[data-tab=today] .lc-mark img')].map(i => i.getAttribute('src'))")
+        check(marks and all(('/leagues/' in m or 'misc_logos' in m) for m in marks), t + ' league cards use league logos (%s)' % marks[:3])
+        tr = page.evaluate(TEXT_RULES)
+        check(not tr['small'] and not tr['dash'] and not tr['betting'], t + ' Games: no text under 11 px, no em dash, no betting words (%s)' % tr)
+        page.click('[data-tab=today] .hide-p')
+        page.wait_for_timeout(150)
+        check(page.evaluate("document.querySelectorAll('[data-tab=today] .lc-b').length") == 0, t + ' Hide all closes every league card')
+        page.click('[data-tab=today] .hide-p')
+        page.wait_for_timeout(150)
+        check(page.evaluate("document.querySelectorAll('[data-tab=today] .lc-b').length") > 0, t + ' Show all opens them again')
+        page.click('[data-tab=today] .dr [role=tab]:has-text("Yesterday")')
+        settle(page)
+        page.wait_for_timeout(300)
+        check(page.evaluate("document.querySelector('[data-tab=today] .dr [aria-selected=true]').textContent.trim()") == 'Yesterday', t + ' the day row picks Yesterday')
+        page.click('[data-tab=today] .dr [role=tab]:has-text("Today")')
+        settle(page)
+        page.click('[data-tab=today] .pills .pill:has-text("NBA")')
+        settle(page)
+        check(state(page)['hash'] == '#today/nba', t + ' the NBA pill shows NBA (%s)' % state(page)['hash'])
+        go(page, '#today')
+
+        # the game page: same records as Games, tabs, states
+        go(page, '#game/nba/401910201')
+        recs = page.evaluate("[...document.querySelectorAll('[data-child] .mh-rec')].map(e => e.textContent.trim())")
+        check(row is not None and recs == row['recs'], t + ' game header records match Games for the same game (%s vs %s)' % (recs, row and row['recs']))
+        names = page.evaluate("[...document.querySelectorAll('[data-child] .mh-name')].map(e => e.textContent.trim())")
+        check(names == ['Lakers', 'Hawks'], t + ' game header: away left, home right (%s)' % names)
+        check(page.evaluate("!!document.querySelector('[data-child] .wc .wc-why li')"), t + ' live: Who will win with reasons')
+        check(page.evaluate("!!document.querySelector('[data-child] .gf svg path')"), t + ' live: game flow drawn')
+        page.click('[data-child] .mh .tab:has-text("Box score")')
+        settle(page)
+        check(state(page)['hash'] == '#game/nba/401910201/box' and page.evaluate("!!document.querySelector('[data-child] .tb table')"), t + ' Box score tab')
+        for sec, sel in [('shots', '.shc circle'), ('plays', '.pl'), ('stats', '.srow'), ('meetings', '.h2-g')]:
+            go(page, '#game/nba/401909952/' + sec)
+            check(page.evaluate("!!document.querySelector('[data-child] %s')" % sel), '%s final: %s tab draws (%s)' % (t, sec, sel))
+            tr = page.evaluate(TEXT_RULES)
+            check(not tr['small'] and not tr['dash'] and not tr['betting'], '%s %s: text rules (%s)' % (t, sec, tr))
+        go(page, '#game/nba/401910203')
+        tabs = page.evaluate("[...document.querySelectorAll('[data-child] .mh .tab')].map(e => e.textContent.trim())")
+        check(tabs == ['Preview', 'Head to head'], t + ' pregame tabs (%s)' % tabs)
+        check(page.evaluate("!!document.querySelector('[data-child] .mh-time')"), t + ' pregame: tip time in the header')
+        page.evaluate(INJECT)
+        go(page, '#game/nba/ot1')
+        st = page.evaluate("document.querySelector('[data-child] .mh-st').textContent.trim()")
+        check(st == 'Final/OT', t + ' overtime final status (%s)' % st)
+        check(page.evaluate("[...document.querySelectorAll('[data-child] .ls thead th')].some(e => e.textContent.trim() === 'OT')"), t + ' overtime column in scoring by period')
+        go(page, '#game/nba/pp1')
+        check(page.evaluate("document.querySelector('[data-child] .mh-off').textContent.trim()") == 'Postponed', t + ' postponed header')
+        check(not page.evaluate("!!document.querySelector('[data-child] .wc')"), t + ' postponed: no win chance')
+        go(page, '#game/nba/nw1')
+        check(not page.evaluate("!!document.querySelector('[data-child] .wc')") and page.evaluate("!!document.querySelector('[data-child] .card')"), t + ' no win chance: page draws without the card')
+        check(state(page)['overflow'] <= 0, t + ' no sideways scroll')
+        errors_clear(log, t)
+        ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -265,6 +377,7 @@ def main():
         for motion in ['no-preference', 'reduce']:
             deep_links(b, motion)
             flows(b, motion)
+            games_screens(b, motion)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

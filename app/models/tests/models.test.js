@@ -118,9 +118,19 @@ test('today: quiet and empty days', () => {
 
 test('game: header, live clock, venue, broadcast', () => {
   const h = M.live.header;
-  eq(h.statusText, 'Q3 4:39'); eq(h.clockText, 'Q3 4:39'); ok(h.isLive); eq(h.away.short, 'Lakers'); eq(h.home.record, '7-5'); eq(h.away.score, '83');
+  eq(h.statusText, 'Q3 4:39'); eq(h.clockText, 'Q3 4:39'); ok(h.isLive); eq(h.away.short, 'Lakers'); eq(h.home.record, '13-8'); eq(h.away.record, '17-5');   // current overall records (the summary's own 7-5 and 10-2 were as of that game) eq(h.away.score, '83');
   eq(h.venueText, 'State Farm Arena, Atlanta, GA'); eq(h.attendanceText, '15,561'); eq(h.broadcastText, 'ESPN'); ok(h.away.logo && h.home.logo);
   const f = M.final.header; eq(f.statusText, 'Final'); eq(f.winner, 'away'); ok(f.away.winner && f.home.loser); eq(f.broadcastText, 'Spectrum Sports Net, Spectrum Sports Net +');
+});
+
+test('game: the header carries the current overall record, the same as Today and the team page for the same game', () => {
+  const row = M.today.groups.flatMap((g) => g.games).find((g) => g.id === '401910201');
+  ok(row, 'the live game is on Today');
+  eq(M.live.header.away.record, row.away.record); eq(M.live.header.home.record, row.home.record);
+  eq(M.live.header.away.record, M.lakers.header.recordText);
+  /* the rule: of the summary's record and the standings', the one with more games is the newer one */
+  const I = RV._util || {};
+  ok(I.newerRecord, 'RV._util.newerRecord'); if (I.newerRecord) { eq(I.newerRecord('10-2', '17-5'), '17-5'); eq(I.newerRecord('18-5', '17-5'), '18-5'); eq(I.newerRecord(null, '17-5'), '17-5'); eq(I.newerRecord('17-5', null), '17-5'); }
 });
 
 test('game: win chance with percents, favourite, reasons; none for a game without one', () => {

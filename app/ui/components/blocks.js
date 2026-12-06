@@ -73,8 +73,8 @@ function topCard({ label, first, rest = [], href = null }) {
 }
 
 /** storyCircle({name, player, team, unseen, href}): video only; accent ring when unwatched, hairline when watched. */
-export function storyCircle({ name, player = null, team, unseen = true, href = null }) {
-  const inner = player ? avatar(player, team, 'xl') : html`<span class="sty-logo">${logo(team, 'band')}</span>`;
+export function storyCircle({ name, player = null, team, unseen = true, href = null, mark = null }) {
+  const inner = player ? avatar(player, team, 'xl') : html`<span class="sty-logo">${mark || logo(team, 'band')}</span>`;
   const body = html`<span class=${'sty-ring' + (unseen ? ' is-new' : '')}>${inner}</span><span class="sty-name">${name}</span>`;
   return href ? html`<a class="sty" href=${href} aria-label=${name + (unseen ? ', new video' : ', video')}>${body}</a>` : html`<div class="sty">${body}</div>`;
 }

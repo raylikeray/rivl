@@ -224,7 +224,8 @@ function parseTeamSide(x, L) {
     id: String(t.id), abbr: t.abbreviation || t.shortDisplayName || '', name: t.displayName || t.name || '', short: t.shortDisplayName || t.name || t.displayName || '', loc: t.location || '',
     color: hx(t.color), alt: hx(t.alternateColor), logo: t.logo || (t.logos && t.logos[0] && t.logos[0].href) || logoUrl(L, t.abbreviation),
     score: sc != null && sc !== '' ? +sc : null, rank,
-    rec: (x.records && x.records[0] && x.records[0].summary) || (x.record && x.record[0] && (x.record[0].displayValue || x.record[0].summary)) || '',
+    /* the overall record: the scoreboard's records[0] is it; the summary's record[] lists splits too, so it is picked by type */
+    rec: (x.records && x.records[0] && x.records[0].summary) || (Array.isArray(x.record) && (r => r && (r.displayValue || r.summary))(x.record.find(r => /^(total|overall)$/i.test(r.type || r.name || '')) || x.record[0])) || '',
     recIn: !!(x.records && x.records[0] && /^game$/i.test(x.records[0].abbreviation || '')),   // v516: ESPN marks the overall record "Game" once it includes this game ("Total" before)
     winner: !!x.winner, lines: (x.linescores || []).map(l => l.displayValue ?? l.value), leaders: x.leaders || [], conf: t.conferenceId,
     tbd: !t.id || +t.id < 0 || /^tbd$/i.test(t.abbreviation || t.displayName || '')   // a side not decided yet: ESPN files it as team -1 / -2, 'TBD'

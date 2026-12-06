@@ -44,30 +44,36 @@ export function playerHeader({ player, team, sections = [], selected = null, onP
 }
 
 function mhSide(t, role, g) {
-  const lost = g.status === 'final' && t && !t.winner;
-  return html`<a class=${'mh-team' + (lost ? ' is-lost' : '')} href=${t && t.id ? `#team/${g.league}/${t.id}` : null}>
+  return html`<a class=${'mh-team mh-team--' + role} href=${t && t.id && !t.tbd ? `#team/${g.league}/${t.id}` : null}>
     ${logo(t && !t.tbd ? t : null, 'head')}
     <span class="mh-name">${t && t.tbd ? 'To be decided' : rowName(t)}</span>
     ${t && t.record ? html`<span class="mh-rec">${t.record}</span>` : nothing}</a>`;
 }
 
-/** matchHeader({game, sections, selected, onPick, back, note}): FotMob's calm match header, home left. */
-export function matchHeader({ game: g, sections = [], selected = null, onPick = null, back = '#today', note = null }) {
+const OFF_WORDS = { postponed: 'Postponed', cancelled: 'Canceled', suspended: 'Suspended', delayed: 'Delayed' };
+
+/** matchHeader({game, sections, selected, onPick, back, note, line, actions}): FotMob's calm match header. Basketball's
+    order: away left, home right, score "away - home". Takes an RV game header or the game model's header. */
+export function matchHeader({ game: g, sections = [], selected = null, onPick = null, back = '#today', note = null, line = null, actions = null }) {
   const live = g.status === 'live', final = g.status === 'final';
   let mid;
   if (live || final) {
-    mid = html`<span class="mh-score">${g.home.score} - ${g.away.score}</span>
-      <span class=${'mh-st' + (live ? ' is-live' : '')}>${live ? (g.clock ? g.clock.text : 'Live') : g.statusText || 'Final'}</span>`;
+    const st = live ? (g.clock && g.clock.text) || g.clockText || g.statusText || 'Live' : g.statusText || 'Final';
+    mid = html`<span class="mh-score">${g.away.score} - ${g.home.score}</span>
+      <span class=${'mh-st' + (live ? ' is-live' : '')}>${live ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing}${st}</span>`;
+  } else if (OFF_WORDS[g.status]) {
+    mid = html`<span class="mh-score mh-off">${OFF_WORDS[g.status]}</span><span class="mh-st">${(g.start && (g.start.day || g.start.relative)) || ''}</span>`;
   } else {
-    const t = g.start && !g.start.timeTbd ? timeParts(g.start.time) : null;
+    const t = g.start && !g.start.timeTbd && !g.timeTbd ? timeParts(g.start.time || g.start.timeText) : null;
     mid = html`<span class="mh-score mh-time">${t ? html`${t.digits}<span class="mh-unit">${t.unit}</span>` : 'TBD'}</span>
-      <span class="mh-st">${g.status === 'pre' ? (g.start && g.start.day) || '' : g.statusText}</span>`;
+      <span class="mh-st">${(g.start && (g.start.day || g.start.relative)) || g.dayText || ''}</span>`;
   }
   return html`<header class="mh">
-    ${navBar({ back, actions: [{ icon: 'share', label: 'Share', onClick: () => {} }, { icon: 'bell', label: 'Notifications', onClick: () => {} }] })}
+    ${navBar({ back, actions: actions || [{ icon: 'share', label: 'Share', onClick: () => {} }, { icon: 'bell', label: 'Notifications', onClick: () => {} }] })}
     ${note ? html`<p class="mh-note"><span>${note}</span></p>` : nothing}
-    <div class="mh-row">${mhSide(g.home, 'home', g)}<div class="mh-mid">${mid}</div>${mhSide(g.away, 'away', g)}</div>
-    ${tabRow(sections, selected, { onPick })}
+    <div class="mh-row">${mhSide(g.away, 'away', g)}<div class="mh-mid">${mid}</div>${mhSide(g.home, 'home', g)}</div>
+    ${line ? html`<p class="mh-line">${line}</p>` : nothing}
+    ${sections.length ? tabRow(sections, selected, { onPick, label: 'Game sections' }) : nothing}
   </header>`;
 }
 
