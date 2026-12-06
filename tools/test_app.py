@@ -183,7 +183,8 @@ def deep_links(browser, motion):
         # round 5 K: an old News address is replaced by its new home's address, with that section picked
         if w == 390:
             # round 5, stream Z: Stats' sections are the Leagues hub picking a league for that section (recruits: High school recruits)
-            for h, want, sec in [('#news', '#following/news', 'News'), ('#news/foryou', '#following/news', 'News'), ('#news/latest', '#stats/news', 'News: pick a league'),
+            # round 6 AD: Following has no News tab (stories about follows are on For you); #news keeps landing on Following
+            for h, want, sec in [('#news', '#following/news', 'Games'), ('#news/foryou', '#following/news', 'Games'), ('#news/latest', '#stats/news', 'News: pick a league'),
                                  ('#news/injuries', '#stats/injuries', 'Injuries: pick a league'), ('#news/recruiting', '#stats/recruits', 'High school recruits')]:
                 page.goto('about:blank')
                 page.goto(BASE + h)
@@ -626,8 +627,8 @@ def news_watch(browser, motion):
     page.goto(BASE + '#following/news')
     settle(page)
     F = '[data-tab=following] '
-    check(page.locator(F + '.topb-tabs .tab').all_inner_texts() == ['Games', 'Teams', 'Players', 'Leagues', 'News'], tag + ' Following tabs end with News')
-    check(page.locator(F + '.topb-tabs .tab[aria-selected=true]').inner_text() == 'News', tag + ' #following/news opens the News tab')
+    check(page.locator(F + '.topb-tabs .tab').all_inner_texts() == ['Games', 'Teams', 'Leagues', 'Players'], tag + ' Following tabs Games, Teams, Leagues, Players (round 6 AD: News moved to For you)')
+    check(page.locator(F + '.topb-tabs .tab[aria-selected=true]').count() == 1, tag + ' #following/news still opens Following on one tab')
     errors_clear(log, tag + ' news')
 
     # the reader from Stats News: full story from the content answer, game card, Categories, Related news
@@ -2637,7 +2638,7 @@ def r4_following(browser):
             tag = '%s %d %s' % (t, w, theme)
             s = state(page)
             check(s['page'] == 'following' and s['overflow'] <= 0, '%s opens with no sideways overflow: %r' % (tag, s))
-            check(page.locator(TAB).all_inner_texts() == ['Games', 'Teams', 'Players', 'Leagues', 'News'], '%s tabs Games, Teams, Players, Leagues, News (%s)' % (tag, page.locator(TAB).all_inner_texts()))
+            check(page.locator(TAB).all_inner_texts() == ['Games', 'Teams', 'Leagues', 'Players'], '%s tabs Games, Teams, Leagues, Players (round 6 AD, Sofascore order) (%s)' % (tag, page.locator(TAB).all_inner_texts()))
             check(page.locator(V + '.topb h1').inner_text() == 'Following', tag + ' title (for screen readers, round 5 K)')
             top = page.evaluate("""(() => { const q = (s) => [...document.querySelectorAll('main > section:not([hidden]) ' + s)];
               return { n: q('.fw-circles .sty').length, icons: q('.topb .topb-sf, .topb .ib').map(e => e.getAttribute('aria-label')),
@@ -2671,17 +2672,17 @@ def r4_following(browser):
                 heads: q('.fw-st-t').map(e => e.textContent.trim()), cols: (() => { const c = q('.fw-grid .fw-tile'); return c.length > 1 ? Math.round(c[1].getBoundingClientRect().left - c[0].getBoundingClientRect().left) : 0; })() }; })()""")
             check(tm['tiles'] == 7 and tm['stars'] == 7 and tm['add'] == 1 and tm['cols'] > 100, '%s Teams: a two-column grid of the 7 follows with filled stars, and Add (%s)' % (tag, tm['names']))
             check(not tm['cut'], '%s Teams: no name cut (%s)' % (tag, tm['cut']))
-            check(tm['heads'][:2] == ['My teams', 'Popular teams'] and tm['pop'] >= 3 and tm['popOff'] == tm['pop'], '%s Teams: Popular teams with outlined stars (%s, %d)' % (tag, tm['heads'], tm['pop']))
+            check(tm['heads'][:2] == ['My teams', 'Trending teams'] and tm['pop'] >= 3 and tm['popOff'] == tm['pop'], '%s Teams: Trending teams with outlined stars (%s, %d)' % (tag, tm['heads'], tm['pop']))
             small += page.evaluate(SMALL)
-            page.click(TAB + ' >> nth=2'); page.wait_for_timeout(500)
+            page.click(TAB + ' >> nth=3'); page.wait_for_timeout(500)
             page.wait_for_selector(V + '.fw-pop .fw-row')
             pp = page.evaluate("""(() => { const q = (s) => [...document.querySelectorAll('main > section:not([hidden]) ' + s)];
               return { tiles: q('.fw-grid .fw-tile:not(.fw-tile--add)').length, faces: q('.fw-grid .fw-tile .av').length, badges: q('.fw-grid .fw-tile .av .logo, .fw-grid .fw-tile .av-team').length, pop: q('.fw-pop .fw-row').length }; })()""")
-            check(pp['tiles'] == 3 and pp['faces'] == 3 and pp['badges'] == 0 and pp['pop'] >= 3, '%s Players: photos with no team badge over the faces, Popular players (%s)' % (tag, pp))
+            check(pp['tiles'] == 3 and pp['faces'] == 3 and pp['badges'] == 0 and pp['pop'] >= 3, '%s Players: photos with no team badge over the faces, Trending players (%s)' % (tag, pp))
             small += page.evaluate(SMALL)
-            page.click(TAB + ' >> nth=3'); page.wait_for_timeout(400)
+            page.click(TAB + ' >> nth=2'); page.wait_for_timeout(400)
             lg = page.evaluate("[...document.querySelectorAll('main > section:not([hidden]) .fw-pop .fw-row-n')].map(e => e.textContent.trim())")
-            check(lg == ['NBA', 'WNBA', "Men's college", "Women's college", 'Unrivaled'], '%s Leagues: All leagues lists every league (%s)' % (tag, lg))
+            check(lg == ['NBA', 'WNBA', "Men's college", "Women's college", 'Unrivaled'], '%s Leagues: Trending leagues lists every league (%s)' % (tag, lg))
             small += page.evaluate(SMALL)
             check(not small, '%s tap targets 44 px or more (%s)' % (tag, small))
             if w == 390:
@@ -2730,7 +2731,7 @@ def r4_following(browser):
     page.wait_for_timeout(200)
     order = page.evaluate("HW.favs.all().nba")
     check(order == ['13', '25'] and page.locator(V + '.fw-grid .fw-tile:not(.fw-tile--add)').count() == 2, '%s the filled star unfollows (%s)' % (t, order))
-    page.click(TAB + ' >> nth=2')
+    page.click(TAB + ' >> nth=3')  # Players (round 6 AD order)
     page.wait_for_selector(V + '.fw-grid .fw-star.is-on')
     page.locator(V + '.fw-grid .fw-star.is-on').first.click()
     page.wait_for_timeout(200)
@@ -3919,7 +3920,7 @@ def r5_following_tabs(browser):
                 touch_swipe(page, w - 50, y, 60, y + 6); page.wait_for_timeout(300); seen.append(page.evaluate(SEL_TAB))
             touch_swipe(page, w - 50, y, 60, y + 6); seen.append(page.evaluate(SEL_TAB))
             touch_swipe(page, 60, y, w - 50, y + 6); seen.append(page.evaluate(SEL_TAB))
-            check(seen == ['Teams', 'Players', 'Leagues', 'News', 'Leagues'], '%s a sideways swipe moves between the tabs (News last, round 5 K) (%s)' % (tag, seen))
+            check(seen == ['Teams', 'Leagues', 'Players', 'Players', 'Leagues'], '%s a sideways swipe moves between the tabs (round 6 AD: Games, Teams, Leagues, Players; no News) (%s)' % (tag, seen))
             page.screenshot(path=shots + 'players-%d-%s.png' % (w, theme))
             # Teams: a star on Popular follows at once; the filled star unfollows at once
             page.evaluate(FOLLOW_SHIM)
@@ -3943,7 +3944,7 @@ def r5_following_tabs(browser):
             check(chip == 'Teams', '%s Add opens Search on Teams (%s)' % (tag, chip))
             page.keyboard.press('Escape'); page.wait_for_timeout(350)
             # Leagues: follow a league with its star, it fills the grid; unfollow again
-            page.click(TAB + ' >> nth=3'); page.wait_for_selector(V + '.fw-pop .fw-row')
+            page.click(TAB + ' >> nth=2'); page.wait_for_selector(V + '.fw-pop .fw-row')
             page.locator(V + '.fw-pop .fw-row:has-text("WNBA") .fw-star').click(); page.wait_for_timeout(150)
             lf = page.evaluate("({ store: JSON.parse(localStorage.getItem('rivl:follow:leagues') || '[]'), grid: [...document.querySelectorAll('main > section:not([hidden]) .fw-grid .fw-tile-n')].map(e => e.textContent.trim()) })")
             check(lf['store'] == ['wnba'] and lf['grid'] == ['WNBA'], '%s a league star follows (rivl:follow:leagues) and fills the grid (%s)' % (tag, lf))
@@ -3951,26 +3952,20 @@ def r5_following_tabs(browser):
             page.locator(V + '.fw-grid .fw-star.is-on').first.click(); page.wait_for_timeout(150)
             check(page.evaluate("JSON.parse(localStorage.getItem('rivl:follow:leagues') || '[]')") == [], tag + ' the filled star unfollows the league')
             check(state(page)['overflow'] <= 0, tag + ' no sideways overflow')
-            # News (round 5 K: the last Following tab): For you first, with stories about follows and injuries on followed teams
-            page.evaluate("window.scrollTo(0, 0)"); page.click(TAB + ' >> nth=4'); settle(page); page.wait_for_selector(V + '.nw-fy')
-            fy = page.evaluate("""(() => { const r = document.querySelector('main > section:not([hidden]) .nw-body'); const f = r.querySelector('.nw-fy');
-              return { first: r.firstElementChild === f || (r.firstElementChild && r.firstElementChild.contains(f)) || f.previousElementSibling === null, stories: f.querySelectorAll('.fw-sto').length, inj: f.querySelectorAll('.fw-inj').length,
-                head: (f.querySelector('.fw-st-t') || {}).textContent }; })()""")
-            check(fy['first'] and fy['head'] == 'For you' and fy['stories'] >= 1 and fy['inj'] >= 1, '%s News: For you comes first, with stories and injuries on my teams (%s)' % (tag, fy))
-            page.screenshot(path=shots + 'news-%d-%s.png' % (w, theme))
+            # round 6 AD: no News tab (stories about follows are on For you)
+            check(page.locator(TAB).all_inner_texts() == ['Games', 'Teams', 'Leagues', 'Players'], tag + ' tabs Games, Teams, Leagues, Players, no News')
             errors_clear(log, tag)
             ctx.close()
 
-    # nothing followed: News has no For you
+    # round 6 AD: the old #following/news opens Following (For you, stream AB, takes it once on the bar), never a News tab
     ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, reduced_motion='reduce')
     page = new_page(ctx, [])
-    page.goto(BASE + '#today')
-    settle(page)
-    page.evaluate("RV.follows.all = () => ({ teams: [], players: [], clubs: [] })")   # nothing followed (fixture follows are fixed, see FOLLOW_SHIM)
-    page.goto(BASE + '#following/news'); settle(page)
-    page.wait_for_selector(V + '.nw-body .empty', timeout=15000)
-    check(page.locator(V + '.nw-fy').count() == 0, t + ' nothing followed: Following News has no For you, it says so')
+    page.goto(BASE + '#following/news'); settle(page); page.wait_for_timeout(300)
+    s = state(page)
+    check(s['page'] in ('following', 'foryou') and (s['page'] != 'following' or page.locator(V + '.nw-fy, ' + TAB + ':has-text("News")').count() == 0), t + ' #following/news: no News tab on Following (%s)' % s)
     ctx.close()
+
+
 def r5_schedule(browser):
     """Round 5, stream G: the team Games tab copied from Sofascore. List first: one season list that opens at today (the
     last result at the top of the view, today's game under it), compact rows with no Men or Women and no records, a W or L
