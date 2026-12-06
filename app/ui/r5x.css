@@ -36,3 +36,35 @@
 :root .dsw-a:first-child { border-radius: var(--r-round) var(--s0) var(--s0) var(--r-round); }
 :root .dsw-a:last-child { border-radius: var(--s0) var(--r-round) var(--r-round) var(--s0); }
 :root .dsw-l { font-size: var(--t-dsw); }
+
+/* ---------- 3. the stacked game row (Games, Following, team schedule, head to head, player log) ---------- */
+:root .sr--c.sr--x { position: relative; grid-template-columns: var(--x-when) minmax(0, 1fr) auto auto auto; grid-template-rows: var(--x-line) var(--x-line);
+  column-gap: var(--s0); row-gap: var(--s0); align-items: center; min-height: var(--x-row); padding: var(--s1) var(--x-pad-r) var(--s1) var(--x-pad-l); box-shadow: none; }
+:root .lc .sr--c.sr--x { contain-intrinsic-size: auto var(--x-row); }
+:root .sr--c.sr--x + .sr--c.sr--x::before, :root .pgl-r + .pgl-r .sr--c.sr--x::before { content: ""; position: absolute; top: var(--s0); left: var(--x-hair-in); right: var(--x-hair-in); height: var(--hair); background: var(--line); }
+:root .sr--x .sr-when { grid-column: 1; grid-row: 1 / 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s0); color: var(--ink2);
+  font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-reg); }
+:root .sr--x .sr-d, :root .sr--x .sr-s { line-height: var(--x-line); }
+:root .sr--x .sr-s.is-live { color: var(--live); font-weight: var(--w-bold); }
+:root .sr--x .sr-ts, :root .sr--x .sr-sc, :root .sr--x .sr-recs { display: contents; }
+:root .sr--x .sr-t { grid-column: 2; display: flex; align-items: center; gap: var(--x-gap); min-width: var(--s0); min-height: var(--x-line); margin-left: var(--x-gap); }
+:root .sr--x .sr-t--away { grid-row: 1; }
+:root .sr--x .sr-t--home { grid-row: 2; }
+:root .sr--x .sr-t .logo { width: var(--x-logo); height: var(--x-logo); flex: none; }
+:root .sr--x .sr-n { min-width: var(--s0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal;
+  font-size: var(--t-mr); line-height: var(--x-line); font-weight: var(--w-semi); color: var(--ink); }
+:root .sr--x .sr-t.is-lost .sr-n { font-weight: var(--w-reg); color: var(--ink2); }
+:root .sr--x .sr-rank { margin-right: var(--s1); font-size: var(--t-xs); font-weight: var(--w-semi); color: var(--ink2); }
+:root .sr--x .sr-rec { grid-column: 3; min-width: var(--x-rec-w); margin-left: var(--x-gap); text-align: right; white-space: nowrap; font-size: var(--t-sm); line-height: var(--x-line);
+  color: var(--ink2); font-variant-numeric: tabular-nums; }
+:root .sr--x .sr-rec--away { grid-row: 1; }
+:root .sr--x .sr-rec--home { grid-row: 2; }
+:root .sr--x .sr-v { grid-column: 4; min-width: var(--x-sc-w); margin-left: var(--x-gap); text-align: right; justify-self: end; font-size: var(--t-mr-score); line-height: var(--x-line);
+  font-weight: var(--w-semi); color: var(--ink); font-variant-numeric: tabular-nums lining-nums; }
+:root .sr--x .sr-v:first-child { grid-row: 1; }
+:root .sr--x .sr-v:last-child { grid-row: 2; }
+:root .sr--x .sr-v.is-win { font-weight: var(--w-heavy); }
+:root .sr--x .sr-v.is-lost { color: var(--ink2); }
+:root .sr--x .sr-sc.is-live .sr-v { color: var(--live); font-weight: var(--w-bold); }
+:root .sr--x .sr-end { grid-column: 5; grid-row: 1 / 3; display: flex; align-items: center; justify-content: center; margin-left: var(--x-gap); }
+:root .sr--x .sc-show { white-space: normal; text-align: center; }
