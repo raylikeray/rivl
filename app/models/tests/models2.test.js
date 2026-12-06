@@ -76,7 +76,8 @@ function walk(v, fn, path = '') {
 }
 
 test('stats: the pill row is All, NBA, WNBA, Men\'s college, Women\'s college, Unrivaled', () => {
-  eq(statsPills('ncaaw').map((p) => p.label).join('|'), "All|NBA|WNBA|Men's college|Women's college|Unrivaled");
+  eq(statsPills('ncaaw').map((p) => p.label).join('|'), "All|NBA|WNBA|NCAAM|NCAAW|Unrivaled");   // one short label map on every pill row
+  eq(statsPills('ncaaw').map((p) => p.name).join('|'), "All|NBA|WNBA|Men's college|Women's college|Unrivaled");
   eq(statsPills('ncaaw').find((p) => p.selected).href, '#stats/ncaaw');
 });
 

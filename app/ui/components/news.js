@@ -88,7 +88,3 @@ export const recruitCard = (c) => html`<a class="tr" href=${c.href || null} aria
   <span class="tr-move"><span class="tr-rank">${[c.rank, c.flip ? 'Flip' : null].filter(Boolean).join(' · ') || c.classText}</span><span class="tr-arrow" aria-hidden="true">${glyph('chevronRight', { cls: 'gly' })}</span>${logo(c.to, 'head')}</span>
   <span class="tr-cap">${c.school}</span>
   ${c.photo ? html`<img class="tr-ph" src=${c.photo} alt="" loading="lazy" decoding="async" @error=${hide}>` : nothing}</a>`;
-
-/** newsPills(pills, selected, onPick): the league pill row on News and Watch (same pills as Games, no game counts). */
-export const newsPills = (pills, selected, onPick = null) => html`<div class="pills" role="tablist" aria-label="Leagues">${pills.map((p) => key(p.key, html`
-  <button type="button" role="tab" class="pill" aria-selected=${p.key === selected ? 'true' : 'false'} @click=${onPick ? () => onPick(p.key) : null}><span>${p.label}</span></button>`))}</div>`;

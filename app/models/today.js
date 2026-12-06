@@ -33,7 +33,7 @@
    venueText, note, winChance ({homeText, awayText, favorite} or null), followed, featured, hasHighlights}
 
    opts: {league ('all' default; the selected pill), now (ms, for tests), injuries (an RV.injuries() answer)} */
-import { memo, dayOf, addDays, basketballDay, gameRow, byStage, teamOf, playerOf, plural, recordText, whenOf, injuryWord, injurySeverity, dateOnly, clean, statText, href, LEAGUE_ORDER, LEAGUE_LABEL, leagueRank } from './util.js';
+import { memo, dayOf, addDays, basketballDay, gameRow, byStage, teamOf, playerOf, plural, recordText, whenOf, injuryWord, injurySeverity, dateOnly, clean, statText, href, LEAGUE_ORDER, LEAGUE_LABEL, PILL_LABEL, leagueRank } from './util.js';
 
 /** the date switch for any day: yesterday, today and tomorrow around the real today, plus the picker range */
 export function dateSwitch(selectedYmd, nowMs) {
@@ -239,8 +239,7 @@ function sectionsOf(games, conf) {
 
 /* ---------- round 4: the Games screen's own shape ---------- */
 
-/** the league pills' short names, so all six sit in one row at 360 */
-export const PILL_LABEL = { all: 'All', nba: 'NBA', wnba: 'WNBA', ncaam: 'NCAAM', ncaaw: 'NCAAW', unrivaled: 'Unrivaled' };
+export { PILL_LABEL };   // the pills' short names live in models/util.js (one map for every screen)
 /* college sections shown open: My teams, Top 25, then ACC, Big Ten, Big 12, SEC, Big East (ESPN conference ids); every
    other conference sits behind the league's one "More games" row */
 const OPEN_CONF = ['2', '7', '8', '23', '4'];

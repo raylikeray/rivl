@@ -884,12 +884,12 @@ def stats_fixes(browser, motion):
         ink = page.evaluate("""(() => { const r = document.querySelector('[data-tab=stats] .st tbody tr'); return [getComputedStyle(r.querySelector('td.st-w')).color, getComputedStyle(r.querySelector('.st-name')).color, r.querySelector('td.st-gb').textContent.trim()]; })()""")
         check(ink[0] == ink[1] and ink[2] == '-', '%s minor 4: standings digits in the name\'s ink, leader GB "-" (%s)' % (t, ink))
         # M11: college tables ranked by conference record, overall beside it
-        page.click('[data-tab=stats] .pill:has-text("Men\'s college")')
+        page.click('[data-tab=stats] .pill:has-text("NCAAM")')
         settle(page)
         heads = page.evaluate("[...document.querySelector('[data-tab=stats] .st thead tr').querySelectorAll('th')].map(th => th.textContent.trim())")
         check(heads[2:4] == ['Conf', 'Overall'], '%s M11 college Short heads Conf then Overall (%s)' % (t, heads))
         # B9: a poll row's record is the team's current record (the standings', which Games and the team page print)
-        page.click('[data-tab=stats] .pill:has-text("Women\'s college")')
+        page.click('[data-tab=stats] .pill:has-text("NCAAW")')
         settle(page)
         page.click('[data-tab=stats] .pill:has-text("AP Top 25")')
         settle(page)
@@ -1713,7 +1713,7 @@ def game_minors(browser):
     ctx.close()
 
 
-HIT = r"""(() => { const out = []; const sel = '.pill, .seg-i, .seg-menu, .fb, .sheet-done, .wt-pill, .wt-tab, .lc-sh, a.lr, .ib, .tab, .hide-p, a.mr, .mh-team';
+HIT = r"""(() => { const out = []; const sel = '.pill, .seg-i, .seg-menu, .fb, .sheet-done, .wt-tab, .lc-sh, a.lr, .ib, .tab, .hide-p, a.mr, .mh-team';
   for (const el of document.querySelectorAll(sel)) { const r = el.getBoundingClientRect(); if (!r.width || !r.height || r.top < 60 || r.bottom > innerHeight - 60 || r.left < 0 || r.right > innerWidth) continue;
     if (el.closest('[hidden]')) continue; const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     const hit = (y) => { const e = document.elementFromPoint(cx, y); return !!e && (e === el || el.contains(e)); };

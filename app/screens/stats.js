@@ -284,7 +284,7 @@ export function view(route, app) {
     S.lastLeague = pill;
   }
   const cat = route.params.cat;
-  const pills = statsPills(pill).map((p) => ({ key: p.key, label: p.label }));
+  const pills = statsPills(pill).map((p) => ({ key: p.key, label: p.label, name: p.name }));
   const pickLeague = (k) => app.navigate(app.href('stats', { league: k === 'all' ? undefined : k }), { replace: true });
   const pickSection = (k) => { S.section = k; if (cat) app.navigate(app.href('stats', { league: pill === 'all' ? undefined : pill }), { replace: true }); else app.update(); };
   let body;
@@ -296,8 +296,8 @@ export function view(route, app) {
     ${ui.pageHeader({ title: 'Stats', actions: [{ icon: 'find', label: 'Search', href: '#search' }] })}
     ${ui.tabRow(SECTIONS, S.section, { onPick: pickSection, label: 'Stats sections' })}
     <div class="stack">
-      ${S.section === 'recruits' ? nothing : ui.choicePills(pills, pill, pickLeague, 'Leagues')}
-      ${cat && S.section === 'leaders' && pill !== 'all' ? html`<a class="crumb" href=${app.href('stats', { league: pill })}>${ui.glyph('back', { cls: 'gly gly--s' })}All ${pills.find((p) => p.key === pill).label} leaders</a>` : nothing}
+      ${S.section === 'recruits' ? nothing : ui.leaguePills(pills, pill, pickLeague)}
+      ${cat && S.section === 'leaders' && pill !== 'all' ? html`<a class="crumb" href=${app.href('stats', { league: pill })}>${ui.glyph('back', { cls: 'gly gly--s' })}All ${pills.find((p) => p.key === pill).name} leaders</a>` : nothing}
       ${body}
     </div></div>`;
 }

@@ -48,15 +48,15 @@ main > section:focus { outline: none; }
 .day[aria-selected="true"] { color: var(--ink); }
 .day[aria-selected="true"]::after { content: ""; position: absolute; left: var(--day-ul-in); right: var(--day-ul-in); bottom: var(--s0); height: var(--ul); border-radius: var(--r-line); background: var(--accent); }
 
-/* ---- league pills: all six in one row, never scrolled, never clipped ---- */
-.games .pills { gap: var(--lp-gap); padding-inline: var(--margin); overflow: visible; }
-.games .pills .pill { flex: 1 0 auto; justify-content: center; gap: var(--s-3q); height: var(--lp-h); padding: var(--s0) var(--lp-pad); font-size: var(--lp-fs); line-height: 1; }
-.games .pills[data-fit="1"] .pill { padding: var(--s0) var(--lp-pad-1); font-size: var(--lp-fs-1); }
-.games .pills[data-fit="2"] { gap: var(--lp-gap-2); }
-.games .pills[data-fit="2"] .pill { padding: var(--s0) var(--lp-pad-2); font-size: var(--lp-fs-2); }
-.games .pills[data-fit="3"] { gap: var(--lp-gap-2); }
-.games .pills[data-fit="3"] .pill { padding: var(--s0) var(--lp-pad-3); font-size: var(--lp-fs-3); letter-spacing: -.01em; }
-.games .pills .pill .live-dot { position: absolute; top: var(--lp-dot-up); right: var(--lp-dot-in); width: var(--lp-dot); height: var(--lp-dot); background: var(--go); box-shadow: 0 0 0 var(--ring) var(--ground); animation: none; }
+/* ---- league pills (Games, Stats, News, Watch: one component): all six in one row, never scrolled, never clipped ---- */
+.pills.pills--lg { gap: var(--lp-gap); padding-inline: var(--margin); overflow: visible; }
+.pills.pills--lg .pill { flex: 1 0 auto; justify-content: center; gap: var(--s-3q); height: var(--lp-h); padding: var(--s0) var(--lp-pad); font-size: var(--lp-fs); line-height: 1; }
+.pills.pills--lg[data-fit="1"] .pill { padding: var(--s0) var(--lp-pad-1); font-size: var(--lp-fs-1); }
+.pills.pills--lg[data-fit="2"] { gap: var(--lp-gap-2); }
+.pills.pills--lg[data-fit="2"] .pill { padding: var(--s0) var(--lp-pad-2); font-size: var(--lp-fs-2); }
+.pills.pills--lg[data-fit="3"] { gap: var(--lp-gap-2); }
+.pills.pills--lg[data-fit="3"] .pill { padding: var(--s0) var(--lp-pad-3); font-size: var(--lp-fs-3); letter-spacing: -.01em; }
+.pills.pills--lg .pill .live-dot { position: absolute; top: var(--lp-dot-up); right: var(--lp-dot-in); width: var(--lp-dot); height: var(--lp-dot); background: var(--go); box-shadow: 0 0 0 var(--ring) var(--ground); animation: none; }
 
 /* ---- one card per league ---- */
 .lc--one .lc-h { box-shadow: inset var(--lc-edge) 0 0 var(--lc-tone, transparent); }
@@ -149,4 +149,4 @@ html.ss-on, html.ss-on body { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .ss-dim, .ss > .ss-sheet { transition: none; transform: none; }
 }
-.games .pills .pill.is-dim[aria-selected="true"] { color: var(--card); }
+.pills.pills--lg .pill.is-dim[aria-selected="true"] { color: var(--card); }

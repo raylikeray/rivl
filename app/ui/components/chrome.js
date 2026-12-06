@@ -3,6 +3,7 @@
 import { html, svg, nothing, key } from '../../core/html.js';
 import { glyph, calendarGlyph } from './glyphs.js';
 import { installSwipe } from '../../core/swipe.js';
+import { fitPillsSoon } from '../fit.js';
 
 installSwipe();   // in-page tab rows swipe left and right (core/swipe.js); a row opts out with swipe: false
 
@@ -75,11 +76,15 @@ export function dateRow({ days, selected, onPick = null }) {
       @click=${onPick ? (e) => { e.preventDefault(); onPick(d.key); } : null}><span class="tab-l">${d.label}</span></a>`))}</div>`;
 }
 
-/** leaguePills(pills, selected, onPick): All, NBA, WNBA, Men's, Women's, Unrivaled. FotMob's selection pills. */
+/** leaguePills(pills, selected, onPick): All, NBA, WNBA, NCAAM, NCAAW, Unrivaled (labels: models/util.js PILL_LABEL).
+    The one league pill row, on Games, Stats, News and Watch: all six in one row, never scrolled (ui/fit.js steps the
+    type down when it runs long). Game counts and live dots show only where the pills carry them (Games). */
 export function leaguePills(pills, selected, onPick = null) {
-  return html`<div class="pills" role="tablist" aria-label="Leagues">${pills.map((p) => key(p.key, html`
+  const counted = pills.some((p) => 'gameCount' in p);
+  fitPillsSoon();
+  return html`<div class="pills pills--lg" role="tablist" aria-label="Leagues">${pills.map((p) => key(p.key, html`
     <button type="button" role="tab" class=${'pill' + (p.dimmed ? ' is-dim' : '')} aria-selected=${p.key === selected ? 'true' : 'false'}
-      aria-label=${`${p.label}, ${p.gameCount ? p.gameCount + (p.gameCount === 1 ? ' game' : ' games') : 'no games'}${p.liveCount ? ', ' + p.liveCount + ' live' : ''}`}
+      aria-label=${counted ? `${p.label}, ${p.gameCount ? p.gameCount + (p.gameCount === 1 ? ' game' : ' games') : 'no games'}${p.liveCount ? ', ' + p.liveCount + ' live' : ''}` : nothing}
       @click=${onPick ? () => onPick(p.key) : null}>
       ${p.hasLive ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing}<span>${p.label}</span>${p.gameCount ? html`<span class="lp-n">${p.gameCount}</span>` : nothing}
     </button>`))}</div>`;

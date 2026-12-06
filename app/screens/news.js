@@ -86,7 +86,7 @@ export function view(route, app) {
       { icon: 'find', label: 'Search', href: '#search' },
     ] })}
     ${ui.tabRow(SECTIONS, sec, { onPick: (k) => app.navigate(k === 'latest' ? '#news' : '#news/' + k, { replace: true }), label: 'News sections' })}
-    <div class="nw-pills">${ui.newsPills(pills, st.league, (k) => { st.league = k; app.update(); })}</div>
+    <div class="nw-pills">${ui.leaguePills(pills, st.league, (k) => { st.league = k; app.update(); })}</div>
     <div class="nw-body" data-key=${MODEL_KEY[sec]}>${body}</div>
   </div>`;
 }

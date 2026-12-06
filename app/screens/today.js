@@ -32,16 +32,6 @@ function teamNames() {
 /* another day is never "live only": picking a day turns the Live pill off */
 function pick(app, ymd) { S.ymd = ymd === basketballDay() ? null : ymd; if (S.ymd) S.live = false; app.update(); }
 
-/* All six league pills in one row, never scrolled and never clipped: when the counts run long (a 150 game Saturday) the
-   row steps down to tighter type and padding until it fits (tokens: --lp-*). */
-function fitPills() {
-  const row = document.querySelector('[data-tab=today] .pills'); if (!row) return;
-  row.removeAttribute('data-fit');
-  for (const step of ['1', '2', '3']) { if (row.scrollWidth <= row.clientWidth + 1) break; row.setAttribute('data-fit', step); }
-}
-let fitWired = false;
-function wireFit() { if (fitWired) return; fitWired = true; let t = 0; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(fitPills, 80); }); }
-
 function onTouchStart(e) { const t = e.touches[0]; S.touch = { x: t.clientX, y: t.clientY, scroller: !!e.target.closest('.tabs, .strip, .tts') }; }
 function swipe(app, sel) {
   return (e) => {
@@ -70,7 +60,6 @@ export function view(route, app) {
   const st = query('stories').data; const w = query('watch').data;
   const circles = !S.live && (st || w) ? storyCircles(st || {}, { watch: w, seen: readSeen(), teamNames: teamNames() }).circles : [];
   const d = dateItem(sel);
-  wireFit(); requestAnimationFrame(fitPills);
   const groups = v.groups;
   const anyGames = groups.some((g) => g.games.length);
   const isOpen = (k) => !S.allClosed && !S.closed.has(k);

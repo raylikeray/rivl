@@ -156,10 +156,10 @@
 .pill { flex: none; display: inline-flex; align-items: center; gap: var(--s-6); height: var(--pill-h); padding: var(--s0) var(--s4); border-radius: var(--r-round); background: var(--card); box-shadow: inset 0 0 0 var(--hair) var(--pill-line); font-size: var(--t-tab); font-weight: var(--w-med); white-space: nowrap; }
 .pill[aria-selected="true"] { background: var(--ink); color: var(--card); box-shadow: none; }
 .pill.is-dim { color: var(--ink3); }
-/* M9 (Games, News, Search): each pill answers a 44 px tall touch; the row pads for the larger hit area and gives the room back */
-.games .pills, .nw-pills .pills { padding-block: calc((var(--tap) - var(--pill-h)) / 2); margin-block: calc((var(--pill-h) - var(--tap)) / 2); }
-.games .pills .pill, .nw-pills .pill, .pg--search .chips .pill { position: relative; }
-.games .pills .pill::after, .nw-pills .pill::after, .pg--search .chips .pill::after { content: ""; position: absolute; inset: calc((var(--pill-h) - var(--tap)) / 2) var(--s0); }
+/* M9 (the league pill row, Search): each pill answers a 44 px tall touch; the row pads for the larger hit area and gives the room back */
+.pills--lg { padding-block: calc((var(--tap) - var(--pill-h)) / 2); margin-block: calc((var(--pill-h) - var(--tap)) / 2); }
+.pills--lg .pill, .pg--search .chips .pill { position: relative; }
+.pills--lg .pill::after, .pg--search .chips .pill::after { content: ""; position: absolute; inset: calc((var(--pill-h) - var(--tap)) / 2) var(--s0); }
 .pg--search .chips { row-gap: calc(var(--tap) - var(--pill-h)); }
 .lp-n { color: var(--ink3); font-weight: var(--w-reg); }
 .pill[aria-selected="true"] .lp-n { color: inherit; opacity: .7; }
@@ -639,10 +639,10 @@ button.sty { background: none; border: 0; padding: 0; color: inherit; font: inhe
    Pills, segments, Follow buttons, the sheet's Done and Watch's chips keep their FotMob size; an invisible extension above
    and below takes the tap. A row of pills that scrolls sideways gets the same room inside it (padding) and gives it back
    outside (negative margin), so nothing moves. */
-.pill, .seg-i, .seg-menu, .fb, .sheet-done, .wt-pill, .wt-tab { position: relative; }
-.pill::before, .seg-i::before, .seg-menu::before, .fb::before, .sheet-done::before, .wt-pill::before, .wt-tab::before {
+.pill, .seg-i, .seg-menu, .fb, .sheet-done, .wt-tab { position: relative; }
+.pill::before, .seg-i::before, .seg-menu::before, .fb::before, .sheet-done::before, .wt-tab::before {
   content: ""; position: absolute; left: var(--s0); right: var(--s0); top: 50%; height: max(var(--full), var(--tap)); transform: translateY(-50%); }
-.pills, .wt-pills, .wt-tabs { padding-block: var(--hit-pad); margin-block: calc(-1 * var(--hit-pad)); }
+.pills, .wt-tabs { padding-block: var(--hit-pad); margin-block: calc(-1 * var(--hit-pad)); }
 
 /* Hide scores (core/spoiler.js): the small "Tap to show score" control in a hidden game's score spot, and the grey
    blank chip a hidden result leaves in team form */

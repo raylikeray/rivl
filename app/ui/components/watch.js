@@ -4,6 +4,7 @@
 import { html, nothing, key } from '../../core/html.js';
 import { logo } from './util.js';
 import { avatar } from './avatar.js';
+import { leaguePills } from './chrome.js';
 
 const LINE = {
   close: 'M6 6l12 12M18 6 6 18',
@@ -44,7 +45,7 @@ export function watchTop({ feeds, feed, onFeed, pills, league, onLeague, muted, 
       <div class="wt-tabs" role="tablist" aria-label="Clips">${feeds.map((f) => key(f.key, html`<button type="button" role="tab" class="wt-tab" aria-selected=${f.key === feed ? 'true' : 'false'} @click=${() => onFeed(f.key)}>${f.label}</button>`))}</div>
       <button type="button" class="ib wt-snd" aria-label=${muted ? 'Turn sound on' : 'Turn sound off'} @click=${onMute}>${wglyph(muted ? 'soundOff' : 'soundOn')}</button>
     </div>
-    <div class="wt-pills" role="tablist" aria-label="Leagues">${pills.map((p) => key(p.key, html`<button type="button" role="tab" class="wt-pill" aria-selected=${p.key === league ? 'true' : 'false'} @click=${() => onLeague(p.key)}>${p.label}</button>`))}</div>
+    <div class="wt-pills">${leaguePills(pills, league, onLeague)}</div>
   </div>`;
 }
 
