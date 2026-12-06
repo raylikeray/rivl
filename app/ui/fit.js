@@ -3,11 +3,14 @@
 export function fitWords(root) {
   if (!root || !root.querySelectorAll) return;
   const cells = root.querySelectorAll('.mr-n.is-word');
-  cells.forEach((e) => e.classList.remove('is-small', 'is-xsmall'));
-  const over = [...cells].filter((e) => e.scrollWidth > e.clientWidth + 1);
+  cells.forEach((e) => e.classList.remove('is-small', 'is-xsmall', 'is-tight'));
+  const over = [...cells].filter((e) => e.scrollWidth > e.clientWidth);
   over.forEach((e) => e.classList.add('is-small'));
   /* round 5: Games rows are 17 px, so a long word may need a second step (17, 15, 13) before it is cut */
-  over.filter((e) => e.scrollWidth > e.clientWidth + 1).forEach((e) => e.classList.add('is-xsmall'));
+  over.filter((e) => e.scrollWidth > e.clientWidth).forEach((e) => e.classList.add('is-xsmall'));
+  /* round 5 F: a twelve letter word at 13 px on a 360 px phone ("Northwestern") can still be a few pixels over: it closes
+     its letter spacing a little rather than be cut (no third size step) */
+  over.filter((e) => e.scrollWidth > e.clientWidth).forEach((e) => e.classList.add('is-tight'));
 }
 
 /* The league pill row (components/chrome.js leaguePills, class pills--lg) on every screen. Round 5: the pills keep one

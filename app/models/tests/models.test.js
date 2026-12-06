@@ -551,9 +551,9 @@ test('r4 game: lineup has five placed starters a side, ratings, bench by minutes
     const m = game(copy(RVFIX.vm.game[k]), O); const L = m.lineup;
     ok(L.available && L.hasCourt && L.rated, k + ' court');
     for (const s of ['away', 'home']) {
-      eq(L[s].starters.length, 5); const spots = L[s].starters.map((p) => p.spot.slot); eq(spots.slice().sort().join(), 'll,lr,pg,wl,wr', 'one player per spot: ' + spots);
-      ok(L[s].starters.every((p) => p.posTag && p.stats && p.stats.map((x) => x.label).join() === 'PTS,REB,AST' && p.stats.every((x) => /^\d+$/.test(x.text))), 'position tag and points, rebounds, assists');
-      ok(/G/.test(L[s].starters.find((p) => p.spot.slot === 'pg').posTag), 'a guard at the top of the key');
+      eq(L[s].court.length, 5); const spots = L[s].court.map((p) => p.spot.slot); eq(spots.slice().sort().join(), 'll,lr,pg,wl,wr', 'one player per spot: ' + spots);
+      ok(L[s].court.every((p) => p.posTag && p.stats && p.stats.map((x) => x.label).join() === 'PTS,REB,AST' && p.stats.every((x) => /^\d+$/.test(x.text))), 'position tag and points, rebounds, assists');
+      ok(/G/.test(L[s].court.find((p) => p.spot.slot === 'pg').posTag), 'a guard at the top of the key');
       ok(L[s].starters.every((p) => p.rating && /^\d+\.\d$/.test(p.rating.text) && p.rating.value >= 3 && p.rating.value <= 10), 'ratings');
       ok(L[s].rating && L[s].rating.value >= 3 && L[s].rating.value <= 10, 'team rating');
       ok(L[s].bench.every((p, i, a) => i === 0 || a[i - 1].minutes >= p.minutes), 'bench by minutes'); ok(L[s].bench.every((p) => /^\d+ MIN · \d+ PTS · \d+ REB · \d+ AST$/.test(p.line)), 'bench line');
@@ -563,12 +563,43 @@ test('r4 game: lineup has five placed starters a side, ratings, bench by minutes
     eq(L.coaches, null, 'no coach in the feed');
   }
   const live = game(copy(RVFIX.vm.game['nba/401910201']), O).lineup;
-  eq([...live.away.starters, ...live.away.bench].filter((p) => p.onCourt).length, 5, 'five on the floor'); ok(live.away.starters.some((p) => p.satAt), 'a starter who sat has the time');
-  const fin = game(copy(RVFIX.vm.game['nba/401909952']), O).lineup; ok(![...fin.away.starters, ...fin.home.starters].some((p) => p.onCourt || p.satAt), 'final: no on-court marks');
+  eq([...live.away.court, ...live.away.bench].filter((p) => p.onCourt).length, 5, 'five on the floor'); ok(live.away.bench.some((p) => p.starter), 'a starter who sat is on the bench');
+  const fin = game(copy(RVFIX.vm.game['nba/401909952']), O).lineup; ok(![...fin.away.court, ...fin.home.court].some((p) => p.onCourt || p.inText) && fin.away.court.every((p) => p.starter), 'final: the starters, no on-court marks');
   eq(fin.foulWarnAt, 5); ok(fin.away.starters.some((p) => p.foulWarn) === fin.away.starters.some((p) => p.fouls >= 5));
-  const pre = game(copy(RVFIX.vm.game['nba/401910203']), O).lineup; ok(pre.hasCourt && !pre.rated && pre.away.startersLabel === 'Announced starters' && pre.away.starters.every((p) => !p.rating), 'announced fives, no ratings');
+  const pre = game(copy(RVFIX.vm.game['nba/401910203']), O).lineup; ok(pre.hasCourt && !pre.rated && pre.away.startersLabel === 'Announced starters' && pre.away.courtLabel === 'Announced starters' && pre.away.court.every((p) => !p.rating), 'announced fives, no ratings');
   const raw = copy(RVFIX.vm.game['nba/401910203']); raw.lineups = { home: null, away: null }; const none = game(raw, O).lineup; ok(!none.hasCourt && none.emptyText === 'Lineups appear at tip', 'no fives before tip');
   const col = copy(RVFIX.vm.game['nba/401909952']); col.league = 'ncaam'; eq(game(col, O).lineup.foulWarnAt, 4, 'college warns at 4');
+});
+/* round 5, stream F: the live court holds the five on the floor now */
+test('r5 lineup: live, the court is the five on the floor and the rest is Bench; before tip and after the final, starters', () => {
+  const base = copy(RVFIX.vm.game['nba/401910201']); const L = game(copy(base), O).lineup;
+  ok(L.onCourt && L.courtLabel === 'On the court' && L.howText === 'On the court now, placed by position' && L.away.courtLabel === 'On the court', 'live labels');
+  for (const s of ['away', 'home']) {
+    eq(L[s].court.map((p) => p.player.id).sort().join(), base.onFloor[s].map((p) => String(p.id)).sort().join(), s + ': the court is onFloor');
+    eq(L[s].court.length + L[s].bench.length, base.box[s].players.filter((p) => p.played !== false).length, s + ': everyone else who played is on the bench');
+    ok(L[s].court.every((p) => p.onCourt) && L[s].bench.every((p) => !p.onCourt), s + ': on and off');
+  }
+  ok(![...L.away.court, ...L.home.court].some((p) => p.inText) && ![...L.away.bench, ...L.home.bench].some((p) => p.outText), 'the latest change (Q3 7:32) is older than a minute at Q3 4:39: no marks');
+  /* a substitution 29 seconds ago */
+  const before = game(copy(base), O).lineup; const st = before.away.court.find((p) => p.starter); const sub = before.away.bench.find((p) => !p.starter && p.minutes > 0);
+  ok(st && sub, 'a starter on the floor and a bench player');
+  const g = copy(base); g.plays.push({ id: 'sub1', period: 3, periodLabel: 'Q3', clock: '5:08', text: sub.player.name + ' enters the game for ' + st.player.name, scoring: false, side: 'away', playerIds: [sub.player.id, st.player.id], kind: 'substitution', type: 'Substitution' });
+  g.onFloor.away = g.onFloor.away.filter((p) => String(p.id) !== st.player.id).concat([g.box.away.players.find((r) => String(r.player.id) === sub.player.id).player]);
+  const A = game(g, O).lineup; const inn = A.away.court.find((p) => p.player.id === sub.player.id); const outp = A.away.bench.find((p) => p.player.id === st.player.id);
+  ok(inn && inn.inText === 'In 5:08' && inn.spot, 'the sub is on the court with In 5:08'); ok(outp && outp.outText === 'Out 5:08', 'the starter is on the bench with Out 5:08');
+  ok(A.key.subIn && A.key.subOut, 'the key names In and Out'); eq(A.away.court.filter((p) => p.inText).length, 1, 'only the new man is marked');
+  eq(A.away.court.map((p) => p.spot.slot).sort().join(), 'll,lr,pg,wl,wr', 'five spots after the change');
+  /* no clock in the plays: each team's latest substitution is the one marked */
+  const nc = copy(g); nc.plays.forEach((p) => { p.clock = null; }); const N = game(nc, O).lineup;
+  ok(N.away.court.find((p) => p.player.id === sub.player.id).inText === 'In' && N.away.bench.find((p) => p.player.id === st.player.id).outText === 'Out', 'no clock: the latest change of the team, no time');
+  /* the feed cannot tell (no onFloor, or a side without five): the starters, labelled Starters, no marks */
+  for (const f of [null, { away: base.onFloor.away.slice(0, 4), home: base.onFloor.home }]) {
+    const u = copy(g); u.onFloor = f; const U = game(u, O).lineup;
+    ok(!U.onCourt && U.courtLabel === 'Starters' && U.howText === 'Starters, placed by position' && U.away.courtLabel === 'Starters', 'unknown: Starters');
+    ok(['away', 'home'].every((s) => U[s].court.length === 5 && U[s].court.every((p) => p.starter) && U[s].bench.every((p) => !p.starter)), 'unknown: the starters on the court');
+    ok(![...U.away.court, ...U.away.bench].some((p) => p.inText || p.outText || p.onCourt), 'unknown: no marks');
+  }
+  const fin = copy(RVFIX.vm.game['nba/401909952']); fin.onFloor = base.onFloor; const F = game(fin, O).lineup; ok(!F.onCourt && F.howText === 'Starters, placed by position', 'final: starters even with a stale onFloor');
 });
 test('r4 game: flow has a drawn line through its real peaks, period bands, time led', () => {
   const f = game(copy(RVFIX.vm.game['nba/401909952']), O).flow;

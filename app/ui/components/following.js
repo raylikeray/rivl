@@ -172,6 +172,6 @@ import { matchRow, leagueMark } from './games.js';
 export function comingUp({ days = [] }) {
   return html`<section class="fw-cu" aria-label="Coming up">${days.map((d) => key(d.key, html`<div class="card fw-cu-day">
     <h3 class="fw-cu-h">${d.title}</h3>
-    ${d.leagues.map((L) => key(L.league, html`<div class="fw-cu-l">${leagueMark(L.league, 'table')}<span>${L.label}</span></div>
+    ${d.leagues.map((L) => key(L.league, html`<div class="fw-cu-l">${leagueMark(L.league, 'table')}<span class="fw-cu-ln">${L.label}</span></div>
       ${L.games.map((g) => key(g.id, matchRow(g, { href: g.href })))}`))}</div>`))}</section>`;
 }

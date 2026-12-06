@@ -36,7 +36,7 @@
     --t-top: 1.375rem;                            /* 22  top players value */
     --t-topname: 1.125rem;                        /* 18  top players last name */
     --w-reg: 400; --w-med: 500; --w-semi: 600; --w-bold: 700; --w-heavy: 800;
-    --track-large: 0.01em; --track-0: 0; --track-caps: 0.02em;
+    --track-large: 0.01em; --track-0: 0; --track-caps: 0.02em; --track-tight: -0.03em;
 
     /* Space */
     --s0: 0;
@@ -244,7 +244,7 @@
     --rt-top: #1976D2; --rt-good: #17803D; --rt-mid: #B95E04; --rt-low: #D03A30;   /* white on each at 4.5:1 or more */
     --rat-w: 30px; --rat-h: 20px; --rat-r: 6px; --rat-w-l: 36px; --rat-h-l: 24px;
     --mk: 18px; --mk-ring: rgb(0 0 0 / .25); --mk-pf: #FFD23F; --mk-pf-ink: #222222; --mk-warn: #D12D27; --mk-out-ink: #C62B26;
-    --mk-star-ico: 11px; --oncourt: 12px; --oncourt-c: #1FC466;
+    --mk-star-ico: 11px; --oncourt: 12px; --oncourt-c: #1FC466; --mk-in: #17803D; --mk-in-ink: #FFFFFF;   /* round 5 "In 7:32": white on green at 5:1 */
     --ct-line: rgb(255 255 255 / .55); --ct-lane: rgb(0 0 0 / .18); --ct-jump: rgb(0 0 0 / .28); --ct-line-w: 1.6px; --ct-board-w: 2.4px;
     --ct-mix: 78%; --ct-shadow: 0 2px 8px rgb(0 0 0 / .35); --ct-text: 0 1px 3px rgb(0 0 0 / .6);
     --pn-w: 108px; --tb-h: 46px; --ot-x: 16px;
@@ -350,7 +350,7 @@
     --t-gscore: clamp(2.5rem, 11.4vw, 3.25rem); --lh-gscore: 3.5rem; --t-gdash: 1.125rem;   /* 41 (360 wide) to 52 score: a 148 - 146 still clears both logos */
     --t-gname: 1.0625rem; --lh-gname: 1.375rem;   /* 17 / 22 team name */
     --t-gtab: 0.9375rem;                      /* 15 game tabs */
-    --pn-w5: 98px; --pn-w5-in: 128px; --pn-sv: 24px; --pn-pos: rgb(0 0 0 / .42);   /* court player: width, one stat column, the position tag */
+    --pn-w5: 98px; --pn-w5-in: 128px; --pn-w5-pg: 160px; --pn-sv: 24px; --pn-pos: rgb(0 0 0 / .42);   /* court player: width, one stat column, the position tag */
     --av-court: clamp(52px, 15.4vw, 62px); --av-bench: 48px; --av-out: 44px;   /* lineup photos: court, bench, out */
   }
 }

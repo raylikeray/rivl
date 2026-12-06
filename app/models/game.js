@@ -33,10 +33,13 @@
             bands:[{from, to, label ("1st", "1st half", "OT")}], peaks:{away, home: {t, lead} or null}, end:{t, lead},
             timeLed: null or {away, home (whole percents), leader, text}, throughText (live only)}
      lineup: {available, hasCourt, live, rated, foulWarnAt, coaches (null: the feed has none), emptyText, key:{...},
-              away, home: {team, source (box|announced|null), startersLabel, rating:{value, text, band} or null,
-                starters:[person + spot:{slot}], bench:[person], out:[{player, reason, returnText}]}}
+              onCourt (true: a live game whose five on the floor are known; the court shows them), courtLabel
+              ("On the court" or "Starters"), howText (the quiet line over the court),
+              away, home: {team, source (box|announced|null), startersLabel, courtLabel, rating:{value, text, band} or null,
+                starters:[person], court:[person + spot:{slot}] (the five on the court: on the floor now, else the starters),
+                bench:[person] (everyone else who played), out:[{player, reason, returnText}]}}
               person: {player, minutes, rating (kept for the top performer star; not shown since round 5), fouls, foulWarn,
-                foulNote, onCourt, satAt, star, posTag ("PG"), stats ([{label, text}] PTS REB AST or null before tip),
+                foulNote, onCourt, inText ("In 7:32"), outText ("Out 7:32"), star, posTag ("PG"), stats ([{label, text}] PTS REB AST or null before tip),
                 line ("24 MIN · 19 PTS · 4 REB · 2 AST")}; spot: {slot (pg | wl | wr | ll | lr)}
      matchup, lineups, onFloor, officialsText, highlights, sections, updatedText, empty, error, missing
    }
@@ -333,55 +336,82 @@ function placeFive(players) {
   return out;
 }
 
+/* ON THE COURT (round 5, Ray). During a live game the court shows the five each team has on the floor right now and the
+   list under it, Bench, everyone else who has played; before tip and after the final it shows the starters.
+   Who is on the floor comes from the game answer's onFloor (next/vm.js PX.game), worked out there from ESPN's game summary:
+     1. ESPN's box score: in a live summary each athlete carries `active`, true for exactly the five on the floor (checked
+        against a live NBA summary, 9:08 left in the 4th: five a side, starters and bench players mixed). Used when it
+        gives five a side.
+     2. Otherwise the starters with every substitution play applied in order ("X enters the game for Y": ESPN lists the
+        player coming in first). ESPN marks no lineup at the start of a period; changes between periods come as
+        substitution plays stamped with the new period's starting clock, so applying them in order stays right. Used when
+        every team ends with exactly five.
+     3. Neither: onFloor is null and the court shows the starters under "Starters" (the page never guesses).
+   Substitution marks: a player who came in within the last minute of game clock (same period, the substitution's clock
+   at most 60 seconds above the game clock) shows "In 7:32"; a player who went out in that minute shows "Out 7:32" in the
+   Bench list. When the plays or the game carry no clock, each team's latest substitution is the one marked. */
 function lineupOf(g, h, ref) {
   const lk = g.league; const warn = FOUL_WARN[lk] || 5;
   const live = h.isLive, started = h.isLive || h.isFinal;
-  const plays = g.plays || []; const curPeriod = Math.max(0, ...plays.map((p) => p.period || 0));
-  const onIds = (side) => (live && g.onFloor && g.onFloor[side] ? new Set(g.onFloor[side].map((p) => String(p.id))) : null);
-  /* when a starter who is not on the floor sat down: the latest substitution that names him going out (ESPN names the
-     player coming in first) */
-  const satAt = (id) => { for (let i = plays.length - 1; i >= 0; i--) { const p = plays[i]; if (p.kind !== 'substitution' || !p.playerIds || p.playerIds.length < 2) continue; if (String(p.playerIds[1]) === id) return p.period === curPeriod ? p.clock || null : p.periodLabel || null; if (String(p.playerIds[0]) === id) return null; } return null; };
+  const plays = g.plays || [];
+  const floorIds = (side) => { const f = live && g.onFloor && g.onFloor[side]; return f && f.length === 5 ? new Set(f.map((p) => String(p.id))) : null; };
+  const subs = plays.filter((p) => p.kind === 'substitution' && p.side && p.playerIds && p.playerIds.length >= 2);
+  const now = g.header && g.header.clock; const nowP = now && now.period; const nowS = now ? clockSecs(now.display) : null;
+  const latest = { away: null, home: null }; subs.forEach((p) => { latest[p.side] = p; });
+  const recent = (p) => { const s = clockSecs(p.clock); if (s == null || nowS == null || !nowP || !p.period) return latest[p.side] === p; return p.period === nowP && s - nowS >= 0 && s - nowS <= 60; };
+  /* the latest substitution that names this player, and whether he came in (0) or went out (1) in it */
+  const lastSub = (id, side) => { for (let i = subs.length - 1; i >= 0; i--) { const p = subs[i]; if (p.side !== side) continue; const k = p.playerIds.slice(0, 2).map(String).indexOf(id); if (k >= 0) return { p, k }; } return null; };
+  const mark = (id, side, k, word) => { const x = lastSub(id, side); return x && x.k === k && recent(x.p) ? (x.p.clock ? word + ' ' + x.p.clock : word) : null; };
+  const rowsOf = (side) => { const T = (g.box && g.box.available && g.box[side]) || null; return T ? (T.players || []).filter((p) => p.player && p.played !== false) : []; };
+  /* both teams' fives must be known (and in the box score): one half on the floor now and the other the starters would mislead */
+  const ons = {}; ['away', 'home'].forEach((side) => { const f = floorIds(side); const rows = rowsOf(side); ons[side] = f && [...f].every((id) => rows.some((r) => String(r.player.id) === id)) ? f : null; });
+  if (!ons.away || !ons.home) ons.away = ons.home = null;
   const sides = {}; let best = null;
   ['away', 'home'].forEach((side) => {
-    const T = (g.box && g.box.available && g.box[side]) || null; const on = onIds(side);
-    const rows = T ? (T.players || []).filter((p) => p.player && p.played !== false) : [];
+    const rows = rowsOf(side); const on = ons[side];
     const person = (r) => {
       const st = r.stats || {}; const rt = started ? gameRating(st) : null; const pf = isNum(st.pf) ? st.pf : 0; const id = String(r.player.id);
       const o = { player: playerOf(r.player, lk), starter: !!r.starter, minutes: isNum(st.min) ? st.min : 0, rating: ratingOut(rt),
-        fouls: pf, foulWarn: pf >= warn, foulNote: pf >= warn - 2 && pf > 0 ? pf + ' PF' : null, onCourt: on ? on.has(id) : false, satAt: null, star: false,
+        fouls: pf, foulWarn: pf >= warn, foulNote: pf >= warn - 2 && pf > 0 ? pf + ' PF' : null, onCourt: on ? on.has(id) : false, inText: null, outText: null, star: false,
         posTag: r.player.position ? String(r.player.position).toUpperCase() : null,
         /* round 5: the plain stat line replaces the rating badge. stats: the three numbers under a court player */
         stats: started && isNum(st.min) ? [['PTS', st.pts], ['REB', st.reb], ['AST', st.ast]].map(([label, v]) => ({ label, text: String(isNum(v) ? v : 0) })) : null,
-        line: isNum(st.min) ? [st.min + ' MIN', (isNum(st.pts) ? st.pts : 0) + ' PTS', (isNum(st.reb) ? st.reb : 0) + ' REB', (isNum(st.ast) ? st.ast : 0) + ' AST'].join(' \u00b7 ') : null };
-      if (on && r.starter && !o.onCourt) o.satAt = satAt(id);
+        line: isNum(st.min) ? [st.min + ' MIN', (isNum(st.pts) ? st.pts : 0) + ' PTS', (isNum(st.reb) ? st.reb : 0) + ' REB', (isNum(st.ast) ? st.ast : 0) + ' AST'].join(' · ') : null };
+      if (on) { if (o.onCourt) o.inText = mark(id, side, 0, 'In'); else o.outText = mark(id, side, 1, 'Out'); }
       if (rt != null && (!best || rt > best.rating.value || (rt === best.rating.value && o.minutes > best.minutes))) best = o;
       return o;
     };
-    let starters = rows.filter((r) => r.starter).map(person);
-    const bench = rows.filter((r) => !r.starter).map(person).sort((a, b) => b.minutes - a.minutes || (b.rating ? b.rating.value : 0) - (a.rating ? a.rating.value : 0));
+    const byMin = (a, b) => b.minutes - a.minutes || (b.rating ? b.rating.value : 0) - (a.rating ? a.rating.value : 0);
+    const everyone = rows.map(person);
+    let starters = everyone.filter((p) => p.starter);
     let source = starters.length ? 'box' : null;
     if (!starters.length) { const x = g.lineups && g.lineups[side]; if (x && x.source === 'announced' && (x.starters || []).length === 5) { source = 'announced';
-      starters = x.starters.map((p) => ({ player: playerOf(p, lk), posTag: p.position ? String(p.position).toUpperCase() : null, stats: null, starter: true, minutes: 0, rating: null, fouls: 0, foulWarn: false, foulNote: null, onCourt: false, satAt: null, star: false, line: null })); } }
-    const spots = placeFive(starters.map((s) => s.player)); starters.forEach((s) => { s.spot = spots.get(s.player); });
-    const played = [...starters, ...bench].filter((p) => p.rating && p.minutes > 0); const mins = played.reduce((a, p) => a + p.minutes, 0);
+      starters = x.starters.map((p) => ({ player: playerOf(p, lk), posTag: p.position ? String(p.position).toUpperCase() : null, stats: null, starter: true, minutes: 0, rating: null, fouls: 0, foulWarn: false, foulNote: null, onCourt: false, inText: null, outText: null, star: false, line: null })); } }
+    const court = on ? everyone.filter((p) => p.onCourt) : starters;
+    const bench = (on ? everyone.filter((p) => !p.onCourt) : everyone.filter((p) => !p.starter)).sort(byMin);
+    const spots = placeFive(court.map((s) => s.player)); court.forEach((s) => { s.spot = spots.get(s.player); });
+    const played = everyone.filter((p) => p.rating && p.minutes > 0); const mins = played.reduce((a, p) => a + p.minutes, 0);
     const teamRt = mins > 0 ? Math.round((played.reduce((a, p) => a + p.rating.value * p.minutes, 0) / mins) * 10) / 10 : null;
     /* out: the injury report's players who are ruled out (or doubtful, or suspended) and are not in tonight's box score */
     const inBox = new Set([...rows.map((r) => String(r.player.id)), ...starters.map((p) => String(p.player.id))]);
     const out = ((g.injuries && g.injuries[side]) || []).filter((r) => r.player && /out|doubt|suspen/i.test(r.status || '') && !inBox.has(String(r.player.id)))
       .map((r) => ({ player: playerOf(r.player, lk), reason: sentenceCase(clean(r.detail)) || injuryWord(r.status), statusText: injuryWord(r.status), returnText: r.returnDate ? 'Back ' + String(dateOnly(r.returnDate, ref) || '').replace(/^[A-Z][a-z]{2}, /, '') : null, ppg: isNum(r.pointsPerGame) ? r.pointsPerGame : 0 }))
       .sort((a, b) => b.ppg - a.ppg);
-    sides[side] = { side, team: h[side], source, starters, bench, out, rating: ratingOut(teamRt), startersLabel: source === 'announced' ? 'Announced starters' : 'Starters' };
+    const startersLabel = source === 'announced' ? 'Announced starters' : 'Starters';
+    sides[side] = { side, team: h[side], source, starters, court, bench, out, rating: ratingOut(teamRt), startersLabel, courtLabel: on ? 'On the court' : startersLabel, onCourt: !!on };
   });
   if (best && started) best.star = true;
   const any = (k) => sides.away[k].length > 0 || sides.home[k].length > 0;
-  const all = [...sides.away.starters, ...sides.away.bench, ...sides.home.starters, ...sides.home.bench];
+  const all = [...sides.away.court, ...sides.away.bench, ...sides.home.court, ...sides.home.bench];
+  const onCourt = !!ons.away;
   return {
-    available: any('starters') || any('out') || h.isPre, hasCourt: sides.away.starters.length > 0 && sides.home.starters.length > 0,
-    away: sides.away, home: sides.home, live, rated: started && all.some((p) => p.rating), foulWarnAt: warn,
+    available: any('starters') || any('out') || h.isPre, hasCourt: sides.away.court.length > 0 && sides.home.court.length > 0,
+    away: sides.away, home: sides.home, live, onCourt, courtLabel: onCourt ? 'On the court' : 'Starters', howText: onCourt ? 'On the court now, placed by position' : 'Starters, placed by position',
+    rated: started && all.some((p) => p.rating), foulWarnAt: warn,
     /* the feed carries no coaches (ESPN's game summary has none): the Coach block stays hidden until one does */
     coaches: null,
     emptyText: !any('starters') ? (h.isPre ? 'Lineups appear at tip' : 'No lineups for this game') : null,
-    key: { fouls: all.some((p) => p.starter && p.fouls > 0), warn: all.some((p) => p.starter && p.foulWarn), sat: all.some((p) => p.satAt), onCourt: all.some((p) => p.onCourt), star: all.some((p) => p.star), out: any('out') },
+    key: { fouls: all.some((p) => p.fouls > 0 && p.spot), warn: all.some((p) => p.foulWarn && p.spot), subIn: all.some((p) => p.inText), subOut: all.some((p) => p.outText), star: all.some((p) => p.star), out: any('out') },
   };
 }
 

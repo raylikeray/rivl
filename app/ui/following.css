@@ -12,6 +12,9 @@
 .fw-edit::after { content: ""; position: absolute; inset: calc((var(--fw-edit-h) - var(--tap)) / 2) var(--s0); }
 [data-theme="light"] .fw-edit { background: var(--card); box-shadow: inset 0 0 0 var(--hair) var(--pill-line); }
 .fw-edit:active, .fw-btn:active, .fw-st-a:active { opacity: var(--press); }
+/* round 5 F: the Edit button's 44 px touch area and the league pills' below it overlapped (6 px apart, each needs room past its
+   edge): the title row keeps them apart so each gets its whole 44 px */
+.fw-lt { padding-bottom: calc(var(--s1) + var(--hit-pad)); }
 .fw-st { display: flex; align-items: baseline; gap: var(--s3); padding: var(--s-20) var(--pad) var(--s0); }
 .fw-st-t { flex: 1; min-width: 0; font-size: var(--fw-st); line-height: var(--fw-st-lh); font-weight: var(--w-heavy); }
 .fw-st-n { font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-semi); color: var(--ink2); }

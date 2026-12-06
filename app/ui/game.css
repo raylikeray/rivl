@@ -103,6 +103,7 @@
 .mk--pf { background: var(--mk-pf); color: var(--mk-pf-ink); }
 .mk--pf.is-warn { background: var(--mk-warn); color: var(--white); }
 .mk--out { background: var(--white); color: var(--mk-out-ink); }
+.mk--in { background: var(--mk-in); color: var(--mk-in-ink); }
 .mk--star { background: var(--rt-top); color: var(--white); padding: var(--s0); }
 .mk--star svg { width: var(--mk-star-ico); height: var(--mk-star-ico); fill: currentColor; }
 .oncourt { display: inline-block; flex: none; width: var(--oncourt); height: var(--oncourt); border-radius: var(--r-round); background: var(--oncourt-c); box-shadow: 0 0 0 var(--ring) var(--white); }
@@ -243,6 +244,16 @@
 .pn-sv b { font-size: var(--t-tab); line-height: var(--lh-tab); font-weight: var(--w-heavy); }
 .pn-sv small { font-size: var(--t-xxs); line-height: var(--lh-xxs); font-weight: var(--w-semi); color: var(--gh-ink2); letter-spacing: var(--track-caps); }
 .pn-ph .mk--out { left: auto; right: var(--pn-off-out-x); }
+/* round 5: "In 7:32" on a player who just came on, top left of the photo; "Out 7:32" sits after the name on the Bench list */
+.pn-ph .mk--in { left: var(--pn-off-out-x); top: var(--pn-off-rat-y); }
+.bn-n .mk--out { vertical-align: middle; box-shadow: inset 0 0 0 var(--hair) var(--line); }
+/* round 5 F: never cut. A bench line too wide for a 360 phone puts its fouls on a second line; a court name too wide for
+   its spot breaks onto two lines (at the hyphen of Alexander-Walker first) rather than run out of its box */
+.bn-l { white-space: normal; }
+.bn-ls { white-space: nowrap; }
+.pn-nm { white-space: normal; }
+.pn-ln { overflow-wrap: break-word; }
+.pn--pg { width: var(--pn-w5-pg); }   /* the top of the key has the whole width: Alexander-Walker fits on one line */
 
 @media (prefers-reduced-motion: reduce) { .gh-dot { animation: none; } .mh-place { transition: none; } }
 

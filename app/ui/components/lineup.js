@@ -1,6 +1,7 @@
 // Lineup tab (round 4, approved mockup 8): one full court, the away five on the top half and the home five on the bottom
-// half, each placed by position, with the game rating badge, fouls, on-court dot, the time a starter sat down and the top
-// performer's star; a team bar with the team rating on each end; then Bench, Out and the Key. Everything comes from the
+// half, each placed by position, with fouls and the top performer's star. Round 5: during a live game the court holds the
+// five on the floor now ("On the court"), a player who just came in shows "In 7:32" and one who just went out "Out 7:32" on
+// the Bench list; before tip, after the final, or when the feed cannot tell who is on the floor, the starters; a team bar with the team rating on each end; then Bench, Out and the Key. Everything comes from the
 // game model's `lineup` (app/models/game.js, where the rating is described). A tap on a player opens the player quick
 // card (quickcard.js, openPlayerCard(league, id, seed)); if that file is not there the link leads to the profile.
 import { html, key, nothing } from '../../core/html.js';
@@ -30,15 +31,16 @@ const foulMark = (n, warn) => html`<span class=${'mk mk--pf' + (warn ? ' is-warn
 
 function say(p) {
   return [p.player.name, p.posTag || p.player.position, p.stats ? p.stats.map((x) => x.text + ' ' + x.label).join(', ') : null, p.fouls ? p.fouls + (p.fouls === 1 ? ' foul' : ' fouls') : null,
-    p.onCourt ? 'on court' : null, p.satAt ? 'sat down at ' + p.satAt : null, p.star ? 'top performer' : null].filter(Boolean).join(', ');
+    p.inText ? p.inText.replace(/^In( |$)/, (m, sp) => (sp ? 'came in at ' : 'came in')) : null, p.outText ? p.outText.replace(/^Out( |$)/, (m, sp) => (sp ? 'went out at ' : 'went out')) : null,
+    p.star ? 'top performer' : null].filter(Boolean).join(', ');
 }
 
 /* round 5: no rating badge. Under the photo: the position tag and the last name, then points, rebounds, assists. */
 function node(p, team) {
   const pl = p.player; const last = String(pl.last || pl.short || pl.name || '');
   return html`<a class=${'pn pn--' + p.spot.slot} href=${pl.href} aria-label=${say(p)} @click=${tapPlayer(pl, team)}>
-    <span class="pn-ph">${avatar(pl, team, 'l')}${p.fouls > 0 ? foulMark(p.fouls, p.foulWarn) : nothing}${p.satAt ? html`<span class="mk mk--out">${p.satAt}</span>` : nothing}${p.star
-      ? starMark() : nothing}${p.onCourt ? html`<span class="oncourt"></span>` : nothing}</span>
+    <span class="pn-ph">${avatar(pl, team, 'l')}${p.fouls > 0 ? foulMark(p.fouls, p.foulWarn) : nothing}${p.inText ? html`<span class="mk mk--in">${p.inText}</span>` : nothing}${p.star
+      ? starMark() : nothing}</span>
     <span class=${'pn-nm' + (last.length > 13 ? ' is-xlong' : last.length > 9 ? ' is-long' : '')}>${p.posTag ? html`<small class="pn-pos">${p.posTag}</small>` : nothing}<span class="pn-ln">${last}</span></span>
     ${p.stats ? html`<span class="pn-st" aria-hidden="true">${p.stats.map((x) => html`<span class="pn-sv"><b>${x.text}</b><small>${x.label}</small></span>`)}</span>` : nothing}</a>`;
 }
@@ -53,14 +55,15 @@ const isBright = (t) => { const c = teamColors(t); return !!(c && c.light.inkNam
 
 function teamBar(S, where) {
   return html`<div class=${'ltb tc ltb--' + where + (isBright(S.team) ? ' is-bright' : '')} style=${teamStyle(S.team)}>${logo(S.team, 's', { onTeam: true, darkBand: true })}
-    <span class="ltb-n">${teamName(S.team)}</span><span class="ltb-s">${S.startersLabel}</span></div>`;
+    <span class="ltb-n">${teamName(S.team)}</span><span class="ltb-s">${S.courtLabel}</span></div>`;
 }
 
-/** court({lineup}): the full court with both fives. */
+/** court({lineup}): the full court with both fives (on the floor now when live and known, else the starters). Keyed by
+ *  player id so a live refresh that swaps one player redraws only that node. */
 export function court({ lineup: L }) {
   const c = gameColors(L.home.team, L.away.team);
-  const side = (S, k) => html`<div class=${'crt-half tc crt-half--' + k + (isBright(S.team) ? ' is-bright' : '')} style=${sideStyle(c, k)}>${half()}${S.starters.map((p) => key(p.player.id, node(p, S.team)))}</div>`;
-  return html`<section class="lu" aria-label="Starters"><p class="lu-how">Starters, placed by position</p>${teamBar(L.away, 'top')}<div class="crt">${side(L.away, 'away')}${side(L.home, 'home')}</div>${teamBar(L.home, 'bot')}</section>`;
+  const side = (S, k) => html`<div class=${'crt-half tc crt-half--' + k + (isBright(S.team) ? ' is-bright' : '')} style=${sideStyle(c, k)}>${half()}${S.court.map((p) => key(p.player.id, node(p, S.team)))}</div>`;
+  return html`<section class="lu" aria-label=${L.courtLabel}><p class="lu-how">${L.howText}</p>${teamBar(L.away, 'top')}<div class="crt">${side(L.away, 'away')}${side(L.home, 'home')}</div>${teamBar(L.home, 'bot')}</section>`;
 }
 
 const teamHead = (t, aside = null) => html`<div class="lu-th">${logo(t, 'xs')}<span>${shortName(t)}</span>${aside ? html`<span class="lu-th-a">${aside}</span>` : nothing}</div>`;
@@ -68,8 +71,8 @@ const teamHead = (t, aside = null) => html`<div class="lu-th">${logo(t, 'xs')}<s
 function benchRow(p, team) {
   const pl = p.player;
   return html`<a class="bn" href=${pl.href} aria-label=${say(p)} @click=${tapPlayer(pl, team)}>
-    <span class="bn-av">${avatar(pl, team, 'm')}${p.onCourt ? html`<span class="oncourt"></span>` : nothing}${p.star ? starMark() : nothing}</span>
-    <span class="bn-tx"><span class="bn-n">${pl.name}</span><span class="bn-l">${p.line}${p.foulNote ? html` · <span class=${'bn-pf' + (p.foulWarn ? ' is-warn' : '')}>${p.foulNote}</span>` : nothing}</span></span></a>`;
+    <span class="bn-av">${avatar(pl, team, 'm')}${p.star ? starMark() : nothing}</span>
+    <span class="bn-tx"><span class="bn-n">${pl.name}${p.outText ? html` <span class="mk mk--out">${p.outText}</span>` : nothing}</span><span class="bn-l"><span class="bn-ls">${p.line}</span>${p.foulNote ? html` <span class="bn-ls">· <span class=${'bn-pf' + (p.foulWarn ? ' is-warn' : '')}>${p.foulNote}</span></span>` : nothing}</span></span></a>`;
 }
 
 /** bench({lineup}): one player per line, full name, "24 MIN · 4 PTS · 3 REB · 1 AST" (round 5: no rating column). */
@@ -98,7 +101,7 @@ export function lineupKey({ lineup: L }) {
   const item = (mark, text) => html`<div class="lk-i">${mark}<span>${text}</span></div>`;
   return html`<div class="lk" aria-label="Key">
     ${k.fouls ? item(foulMark(2, false), 'Fouls') : nothing}${k.fouls || k.warn ? item(foulMark(n, true), n + ' or more fouls') : nothing}
-    ${k.sat ? item(html`<span class="mk mk--out">9:40</span>`, 'Sat down at') : nothing}${k.onCourt ? item(html`<span class="oncourt"></span>`, 'On court now') : nothing}
+    ${k.subIn ? item(html`<span class="mk mk--in">In</span>`, 'Came in, last minute') : nothing}${k.subOut ? item(html`<span class="mk mk--out">Out</span>`, 'Went out, last minute') : nothing}
     ${k.star ? item(starMark(), 'Top performer') : nothing}${k.out ? item(html`<span class="ot-x" aria-hidden="true">+</span>`, 'Injured') : nothing}
   </div>`;
 }
@@ -106,5 +109,5 @@ export function lineupKey({ lineup: L }) {
 /** lineupTab({lineup}): the whole tab. Before tip with no announced fives: a short note and the Out list. */
 export function lineupTab({ lineup: L }) {
   return html`${L.hasCourt ? court({ lineup: L }) : card({ body: empty(L.emptyText || 'Lineups appear at tip') })}
-    ${bench({ lineup: L })}${outList({ lineup: L })}${L.key.fouls || L.key.warn || L.key.sat || L.key.onCourt || L.key.star || L.key.out ? lineupKey({ lineup: L }) : nothing}`;
+    ${bench({ lineup: L })}${outList({ lineup: L })}${L.key.fouls || L.key.warn || L.key.subIn || L.key.subOut || L.key.star || L.key.out ? lineupKey({ lineup: L }) : nothing}`;
 }

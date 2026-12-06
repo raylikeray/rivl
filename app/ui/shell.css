@@ -193,7 +193,8 @@ html[data-pager] main > section:not([hidden]) { overflow-x: clip; }
 /* ---- league pills: 14 px text, 36 px tall; the row scrolls sideways ---- */
 .pills.pills--lg { gap: var(--lp5-gap); padding-inline: var(--margin-list); overflow-x: auto; overflow-y: hidden; padding-block: calc((var(--tap) - var(--lp5-h)) / 2 + var(--s1)); margin-block: calc((var(--lp5-h) - var(--tap)) / 2 - var(--s1)); scroll-padding-inline: var(--margin-list); }
 .pills.pills--lg .pill, .pills.pills--lg[data-fit] .pill { flex: none; height: var(--lp5-h); padding: var(--s0) var(--lp5-pad); gap: var(--s-6); font-size: var(--lp5-fs); font-weight: var(--w-semi); letter-spacing: var(--track-0); }
-.pills.pills--lg .pill::after { inset: calc((var(--lp5-h) - var(--tap)) / 2) var(--s0); }
+/* the 36 px pill keeps a touch area taller than 44 px: its hit layer fills the row's padding (round 5 F, M9) */
+.pills.pills--lg .pill::after { inset: calc(-1 * var(--hit-pad)) var(--s0); }
 .pills.pills--lg .pill .live-dot { top: var(--lp-dot-up); right: var(--s1); box-shadow: 0 0 0 var(--ring) var(--ground); }
 
 /* ---- league cards: more air between them, a stronger header ---- */
@@ -236,6 +237,7 @@ html[data-pager] main > section:not([hidden]) { overflow-x: clip; }
 .lc--one .mr-n { font-size: var(--t-mr); line-height: var(--lh-mr); font-weight: var(--w-semi); }
 .lc--one .mr-n.is-small { font-size: var(--t-mr-1); line-height: var(--lh-mr-1); }
 .lc--one .mr-n.is-xsmall { font-size: var(--t-mr-2); line-height: var(--lh-mr-2); }
+.lc--one .mr-n.is-tight { letter-spacing: var(--track-tight); }   /* round 5 F: never cut a long word (fit.js) */
 .lc--one .mr-t.is-lost .mr-n { font-weight: var(--w-reg); }
 .lc--one .mr-rank { font-size: var(--t-xs); font-weight: var(--w-semi); }
 .lc--one .mr-rec { font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink2); }
