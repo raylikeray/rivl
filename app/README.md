@@ -22,6 +22,7 @@ Add `?fx=1` to the address to answer from RV's fixtures (no network). Add `?hdr=
 | `screens/*.js` | One module per route name. Stubs for now: today, stats, watch, search, game, team, player, recruit, unrivaled, settings. |
 | `ui/shell.css` | Structure only (hidden sections, sticky bar). |
 | `ui/tokens.css`, `ui/base.css`, `ui/components.css`, `ui/components/*.js` | The design system: FotMob's language for basketball, measured in `/home/claude/audit/fotmob/spec.md`. One design; team and player headers come in options A, B, C (`html.hdr-a/b/c`). `kit.html?fx=1` shows every component, light and dark. The bottom bar component has five tabs (Games, News, Stats, Watch, Search); the shell and router still have four until the News screen lands. |
+| `ui/components/lists.js`, `ui/lists.css` | Pieces the Stats, Search and Settings screens add: league marks, the season dropdown pill, selection pills, leader rows, the switch, FotMob's More-page card, check rows, Men and Women side by side, the direct-answer card. |
 | `tests/` | Browser unit tests (`index.html?t=<suite>`), run by `tools/test_unit.py`. |
 
 ## Renderer: `core/html.js`
@@ -89,7 +90,7 @@ The old app's grammar, so bookmarks, shared links, push links and manifest short
 | Address | Screen |
 |---|---|
 | `#today` (also none, `#home`, `#scores`, `#daily`), `#nba` `#wnba` `#ncaam` `#ncaaw`, `#today/<lk>` | today (tab root) |
-| `#stats`, `#stats/<lk>`, `#standings`, `#record[/<lk>]` | stats (tab root) |
+| `#stats`, `#stats/<lk>`, `#stats/<lk>/<stat>` (a full leader list), `#standings`, `#record[/<lk>]` | stats (tab root) |
 | `#watch` | watch (tab root) |
 | `#search` | search (tab root) |
 | `#game/<lk>/<id>[/p/<pid>\|/<section>]` | game |

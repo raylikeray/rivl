@@ -20,7 +20,7 @@ const VIEWS = [{ key: 'short', label: 'Short' }, { key: 'full', label: 'Full' },
 const GIRLS = { wnba: true, ncaaw: true, unrivaled: true };
 
 /* screen state: kept while the tab root lives (FotMob keeps a tab where it was left) */
-const S = { section: 'leaders', view: 'short', mode: 'perGame', season: {}, group: {}, college: {}, gender: null, cls: {}, lastLeague: null };
+const S = { lastRoute: null, section: 'leaders', view: 'short', mode: 'perGame', season: {}, group: {}, college: {}, gender: null, cls: {}, lastLeague: null };
 
 const pillOf = (route) => route.params.league || 'all';
 const isCollege = (lk) => lk === 'ncaam' || lk === 'ncaaw';
@@ -79,8 +79,8 @@ function categoryBoard(lk, stat) {
   return { status: per.status, board: pm, per: pm, perGameOnly: S.mode === 'totals' && !totalsOk };
 }
 
-const rowFace = (r, i, b, { top = true, lined = false } = {}) => ui.statRow({ lined, rank: r.rankText, player: P(r.player), team: r.team, title: r.player ? r.player.name : '',
-  sub: [r.teamText, r.gamesText].filter(Boolean).join(', '), value: val(r, b.stat.key, b.mode), top: top && i === 0, href: r.href });
+const rowFace = (r, i, b, { top = true, lined = false } = {}) => ui.statRow({ lined, compact: !lined, rank: lined ? r.rankText : null, player: P(r.player), team: r.team, title: r.player ? r.player.name : '',
+  sub: lined ? [r.teamText, r.gamesText].filter(Boolean).join(', ') : null, value: val(r, b.stat.key, b.mode), top: top && i === 0, href: r.href });
 
 function seasonTools(lk, base, app) {
   const modes = [{ key: 'perGame', label: 'Per game' }, { key: 'totals', label: 'Totals' }];
@@ -230,7 +230,11 @@ function recruitsView(pill, app) {
 /* ================================================================ page */
 export function view(route, app) {
   const pill = pillOf(route);
-  if (route.params.view === 'standings' && S.lastLeague === null) S.section = 'standings';
+  if (route !== S.lastRoute) {   // a new navigation (repaints keep the same route object)
+    S.lastRoute = route;
+    if (route.params.view === 'standings') S.section = 'standings';
+    if (route.params.cat) S.section = 'leaders';
+  }
   if (S.lastLeague !== pill) { if (S.lastLeague !== null && S.gender && !route.params.cat) S.gender = null; S.lastLeague = pill; }
   const cat = route.params.cat;
   const pills = statsPills(pill).map((p) => ({ key: p.key, label: p.label }));

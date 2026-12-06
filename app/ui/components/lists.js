@@ -5,6 +5,7 @@ import { html, nothing, key } from '../../core/html.js';
 import { glyph } from './glyphs.js';
 import { avatar } from './avatar.js';
 import { logo } from './util.js';
+import { teamStyle } from '../../ui/color.js';
 
 /* ---------- glyphs these screens need (same 24 grid, solid with knocked-out detail) ---------- */
 const MORE = {
@@ -63,14 +64,14 @@ export const toolRow = (...parts) => html`<div class="tools">${parts.filter(Bool
 export function face(player, team, size = 'm') {
   return html`<span class=${'fbg fbg--' + size}>${avatar(player, team, size === 'l' ? 'm' : 's')}${team && team.logo ? html`<span class="fbg-b">${logo(team, 'xs')}</span>` : nothing}</span>`;
 }
-/** statRow({rank, player, team, title, sub, value, top, href}): rank, face, name (team under), value; the No. 1 value
-    sits in an accent pill. */
-export function statRow({ rank = null, player, team, title, sub = null, value, top = false, href = null, extra = null, lined = false }) {
+/** statRow({rank, player, team, title, sub, value, top, href, lined}): rank, face, name (team under), value; the No. 1
+    value sits in a pill in its team's colour (accent when the colour is unknown), as FotMob's top stats. */
+export function statRow({ rank = null, player, team, title, sub = null, value, top = false, href = null, extra = null, lined = false, compact = false }) {
   const body = html`${rank != null ? html`<span class="sr-rank">${rank}</span>` : nothing}${face(player, team)}
     <span class="sr-text"><span class="sr-name">${title}</span>${sub ? html`<span class="sr-sub">${sub}</span>` : nothing}</span>
     ${extra ? html`<span class="sr-extra">${extra}</span>` : nothing}
-    <span class=${'sr-v' + (top ? ' is-top' : '')}>${value}</span>`;
-  const c = 'sr' + (lined ? ' sr--list' : '');
+    ${top && team && team.color ? html`<span class="sr-v is-top tc" style=${teamStyle(team)}>${value}</span>` : html`<span class=${'sr-v' + (top ? ' is-top' : '')}>${value}</span>`}`;
+  const c = 'sr' + (lined ? ' sr--list' : '') + (compact ? ' sr--top' : '');
   return href ? html`<a class=${c} href=${href}>${body}</a>` : html`<div class=${c}>${body}</div>`;
 }
 
