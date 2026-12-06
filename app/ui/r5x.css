@@ -91,3 +91,6 @@ html[data-page]:not([data-page="today"]):not([data-page="stats"]):not([data-page
 :root .fw-head.is-hid { transform: translateY(calc(-1 * var(--full))); }
 :root .fw-head .fw-bar { position: static; }
 @media (prefers-reduced-motion: reduce) { :root .fw-head { transition: none; } }
+/* the day label keeps its ellipsis on an inner span, so the button's hit area is not clipped */
+:root .dsw-l { overflow: visible; }
+:root .dsw-t { display: block; min-width: var(--s0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
