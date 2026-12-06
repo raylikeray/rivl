@@ -15,7 +15,8 @@
       missing}
    input: {follows: RV.follows.all(), leagues: followedLeagues() (core/follows.js), today: RV.today() (names, optional),
            schedules: {'nba:13': RV.team answer, ...}, clubs: RV.unrivaled().clubs or null,
-           standings: {nba: RV.standings answer, ...}, leaders: {nba: RV.leaders answer, ...}}
+           standings: {nba: RV.standings answer, ...}, leaders: {nba: RV.leaders answer, ...},
+           known: {'nba:20': team} teams the screen has shown before (a Popular team just followed is named at once)}
    opts:  {now (ms, for tests), league ('all' or a pill key)}
    Popular teams (the rule): NBA and WNBA, the best records in the standings (win share, then wins); NCAAM and NCAAW, the
    AP Top 25 in rank order. Popular players: the league's points leaders (RV.leaders, the Stats default). Under All, the
@@ -37,6 +38,7 @@ function teamFrom(lk, id, input) {
   const t = input.today && (input.today.myTeams || []).find((m) => m && m.team && m.team.league === lk && String(m.team.id) === String(id));
   if (t) return teamOf(t.team, lk);
   const a = input.schedules && input.schedules[key(lk, id)];
+  if (input.known && input.known[key(lk, id)]) return input.known[key(lk, id)];
   if (a && Array.isArray(a.schedule)) {
     for (const s of a.schedule) { const g = s && s.game; if (!g) continue; const side = [g.home, g.away].find((x) => x && String(x.id) === String(id)); if (side) return teamOf(side, lk); }
   }

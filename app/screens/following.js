@@ -31,8 +31,10 @@ let APP = null;
 
 /* one model per set of answers (the screen repaints often; the model is pure) */
 let memo = { sig: null, model: null };
+const known = {};   // teams seen in a Popular list: one followed from there is named in the grid before its answer loads
 function modelOf(input) {
-  const sig = [input.today, input.clubs, JSON.stringify(input.follows), input.leagues.join(), S.league,
+  input.known = known;
+  const sig = [input.today, input.clubs, Object.keys(known).length, JSON.stringify(input.follows), input.leagues.join(), S.league,
     ...Object.values(input.schedules), ...Object.values(input.standings), ...Object.values(input.leaders)];
   if (!memo.sig || memo.sig.length !== sig.length || sig.some((x, i) => x !== memo.sig[i])) memo = { sig, model: followingModel(input, { league: S.league }) };
   return memo.model;
@@ -164,6 +166,7 @@ export function view(route, app) {
   if (S.tab === 'players') lks.forEach((lk) => { const q = query('leaders', lk); if (q.data) leaders[lk] = q.data; });
   const m = modelOf({ today: tq.data || null, follows: f, leagues: lfol, clubs: uq && uq.data ? uq.data.clubs || null : null, schedules, standings, leaders });
   lastModel = m;
+  m.teams.popular.forEach((it) => { if (!known[it.key]) known[it.key] = it.team; });
 
   const top = html`<header class="fw-top"><span class="nav-act">${ui.iconButton({ icon: 'find', label: 'Search', href: '#search' })}${ui.iconButton({ icon: 'gear', label: 'Settings', href: '#settings' })}</span></header>`;
   /* a new tab starts at its top (the tab row stays where it sticks); Games opens at today again */
