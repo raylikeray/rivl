@@ -68,7 +68,7 @@ export function gameFlow({ flow, away, home, id = 'g' }) {
   const abbr = (t) => t.abbr || shortName(t);
   const pill = (pk, team, sideKey) => {
     if (!pk || !pk.lead) return nothing;
-    const text = `${abbr(team)} +${Math.abs(pk.lead)}`; const w = Math.round(text.length * 7.1 + 16), h = 20;
+    const text = `${abbr(team)} +${Math.abs(pk.lead)}`; const w = Math.round(text.length * 7.4 + 16), h = 20;
     const px = X(pk.t), py = Y(pk.lead);
     const x = Math.max(L + 2, Math.min(W - R - w, px - w / 2)); const y = sideKey === 'away' ? py - h - 7 : py + 8;
     return svg`<g class="tc" style=${sideStyle(c, sideKey)}><circle class="gf-pt" cx=${px.toFixed(1)} cy=${py.toFixed(1)} r="3.5"></circle>
