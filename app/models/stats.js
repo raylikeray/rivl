@@ -12,9 +12,12 @@
    and returns the full list for one category:
      {league, label, stat:{key, label, long}, tabs:[{key, label, long, selected}] (every category RV offers),
       mode ('perGame' or 'totals'), modes:[{key, label, selected, available}], rows:[row], qualifierText, seasonText,
-      seasons:[{key, label, selected, available, final, reason}] (the season picker), rookies:{available, on}, missing}
-     Totals are per-game averages times games played (RV sends averages only), rounded to whole numbers, re-sorted and
-     re-ranked; `totalsBasis` says so. Percentages and the season counts (double-doubles, triple-doubles) have one list.
+      seasons:[{key, year, label, selected, available, final, reason}] (the season picker), seasonYear, rookies:{available, on}, missing}
+     The mode is the answer's: RV.leaders(lk, {stat, mode: 'totals'}) lists ESPN's own season totals (never an average
+     times games); rows then carry perGameText beside the total. modes[].available says which categories have totals
+     (the WNBA feed: points only). Percentages and the season counts (double-doubles, triple-doubles) have one list.
+     seasons[] is exactly RV's list of seasons the feed answers (newest first, {key, year, label, selected}); pass
+     RV.leaders(lk, {stat, season: year}) for a past season.
 
    standings(answer, opts) takes RV.standings(lk) (or RV.unrivaled() for Unrivaled) and returns FotMob's table:
      {league, label, seasonText, views:[short, full, form], columns:{short, full, form}, groups:[{id, name, followed,
@@ -44,10 +47,6 @@ const UNIT = { pts: 'PPG', reb: 'RPG', ast: 'APG', stl: 'SPG', blk: 'BPG', tpm: 
 const TOTAL_UNIT = { pts: 'PTS', reb: 'REB', ast: 'AST', stl: 'STL', blk: 'BLK', tpm: '3PM', min: 'MIN' };
 const LONG = { pts: 'Points', reb: 'Rebounds', ast: 'Assists' };
 const ALL_BOARDS = ['pts', 'reb', 'ast'];
-const prevSeason = (label) => {
-  const m = /^(\d{4})-(\d{2})$/.exec(label || ''); if (m) return (+m[1] - 1) + '-' + m[1].slice(2);
-  const y = /^(\d{4})$/.exec(label || ''); return y ? String(+y[1] - 1) : null;
-};
 const statKey = (a) => (a && a.stat && a.stat.key) || 'pts';
 
 /** ranks that share a printed value share a number ("T-3" is not FotMob; it prints the number and marks the tie) */
@@ -97,32 +96,42 @@ function leaderBoardModel(answer, opts) {
   if (a && a.clubs) a = unrivaledLeaders(a, opts.stat || 'pts');
   if (!a || !a.league) return { league: null, empty: true, rows: [], tabs: [], modes: [], seasons: [], error: (answer && answer.error) || null, missing: { all: 'No leaders answer.' } };
   const lk = a.league; const st = a.stat || { key: 'pts' }; const k = st.key;
-  const canTotal = !!TOTAL_UNIT[k] && !a.unrivaled;
-  const mode = opts.mode === 'totals' && canTotal ? 'totals' : 'perGame';
-  let rows = (a.rows || []).slice().sort((x, y) => x.rank - y.rank).map((r) => leaderRow(r, lk, UNIT[k] || st.label));
-  if (mode === 'totals') {
-    rows = rows.filter((r) => isNum(r.value) && isNum(r.games)).map((r) => Object.assign(r, { value: Math.round(r.value * r.games), unitText: TOTAL_UNIT[k] }))
-      .sort((x, y) => y.value - x.value || String(x.player && x.player.last).localeCompare(String(y.player && y.player.last)));
-    rows.forEach((r) => { r.valueText = r.value.toLocaleString('en-US'); });
-  }
+  /* the mode is the answer's: a totals list is RV.leaders(lk, {stat, mode: 'totals'}), the feed's own season totals */
+  const mode = a.mode === 'totals' ? 'totals' : 'perGame';
+  if (opts.mode === 'totals' && mode !== 'totals') missing.totals = `This is a per-game list; pass RV.leaders('${lk}', {stat: '${k}', mode: 'totals'}) for season totals.`;
+  if (opts.mode === 'perGame' && mode === 'totals') missing.perGame = `This is a totals list; pass RV.leaders('${lk}', {stat: '${k}'}) for per-game figures.`;
+  const unitText = mode === 'totals' ? TOTAL_UNIT[k] || st.label : UNIT[k] || st.label;
+  const rows = (a.rows || []).slice().sort((x, y) => x.rank - y.rank).map((r) => {
+    const row = leaderRow(r, lk, unitText);
+    if (mode === 'totals') row.valueText = isNum(r.value) ? r.value.toLocaleString('en-US') : row.valueText;
+    row.perGameText = r.perGame ? r.perGame.text : null; row.totalText = r.total && isNum(r.total.value) ? r.total.value.toLocaleString('en-US') : null;
+    return row;
+  });
   rankRows(rows, (r) => r.valueText);
-  if (canTotal) missing.totals = 'RV sends per-game averages only; totals are averages times games played, rounded, so a total can be off by one or two.';
+  const modes = a.unrivaled ? [{ key: 'perGame', label: 'Per game', available: true }, { key: 'totals', label: 'Totals', available: false }]
+    : (a.modes && a.modes.length ? a.modes : [{ key: 'perGame', label: 'Per game', available: true }, { key: 'totals', label: 'Totals', available: false }]);
+  const totalsMode = modes.find((m) => m.key === 'totals');
   if (a.unrivaled) missing.totals = 'Unrivaled leaders come as per-game figures only.';
-  /* the season picker: what an answer can show. data/leaders.json keeps each player's previous season ("prev"), but
-     RV.leaders has no season option, so the previous season is listed and marked unavailable until RV takes one. */
-  const cur = a.unrivaled ? (a.season || '').replace(/ season$/, '') : a.season;
-  const prev = prevSeason(cur);
-  const seasons = [{ key: 'current', label: cur || null, selected: true, available: true, final: !!a.seasonFinal, reason: null }];
-  if (prev && !a.unrivaled) seasons.push({ key: 'previous', label: prev, selected: false, available: false, final: true, reason: 'The data keeps last season for every player, but RV.leaders has no season option yet.' });
-  missing.olderSeasons = 'No leader data older than last season exists in the app (data/leaders.json keeps this season and the one before).';
-  if (!a.rookiesAvailable && !a.unrivaled) missing.rookies = lk === 'nba' ? 'No rookies flagged in this list.' : 'No rookie flag for the WNBA or college in the source (parity X).';
+  else if (totalsMode && !totalsMode.available) missing.totals = lk === 'wnba' ? 'ESPN\'s WNBA statistics feed carries a season total for points only.' : 'No season total for this category (percentages and counts have one list).';
+  if (a.error && a.error.code === 'no-totals') missing.totals = a.error.message;
+  /* the season picker: exactly the seasons RV says the feed answers, newest first */
+  let seasons;
+  if (a.unrivaled) {
+    seasons = [{ key: 'current', year: null, label: (a.season || '').replace(/ season$/, '') || null, selected: true, available: true, final: !!a.seasonFinal, reason: null }];
+  } else {
+    const sel = a.seasonYear || null;
+    seasons = (a.seasons || []).map((s) => ({ key: String(s.year), year: s.year, label: s.label, selected: s.year === sel, available: true, final: !s.current || (s.year === sel && !!a.seasonFinal), reason: null }));
+    if (!seasons.length) missing.seasons = 'This answer lists no seasons (RV.leaders carries seasons[]).';
+  }
+  if (!a.rookiesAvailable && !a.unrivaled) missing.rookies = lk === 'nba' ? (a.seasonYear && a.seasons && a.seasons[0] && a.seasonYear !== a.seasons[0].year ? 'Rookie flags exist for this season only.' : 'No rookies flagged in this list.') : 'No rookie flag for the WNBA or college in the source (parity X).';
   return {
     league: lk, label: LEAGUE_LABEL[lk], href: href.stats(lk), stat: { key: k, label: st.label, long: st.long || null },
     tabs: (a.stats || []).map((s) => ({ key: s.key, label: s.label, long: s.long || null, selected: s.key === k })),
-    mode, modes: [{ key: 'perGame', label: 'Per game', selected: mode === 'perGame', available: true }, { key: 'totals', label: 'Totals', selected: mode === 'totals', available: canTotal }],
-    totalsBasis: mode === 'totals' ? 'Per-game average times games played' : null,
-    rows, qualifierText: a.qualifier ? a.qualifier.text || null : null, seasonText: seasonText(a), seasons,
+    mode, modes: modes.map((m) => ({ key: m.key, label: m.label, selected: m.key === mode, available: !!m.available })),
+    totalsBasis: mode === 'totals' ? 'Season totals as ESPN reports them' : null,
+    rows, qualifierText: a.qualifier ? a.qualifier.text || null : null, seasonText: seasonText(a), seasons, seasonYear: a.seasonYear || null,
     rookies: { available: !!a.rookiesAvailable, on: !!a.rookies }, updatedText: a.updatedAt ? a.updatedAt.text : null,
+    sourceText: a.source && a.source.name ? a.source.name : null,
     empty: !rows.length, error: a.error || null, missing,
   };
 }
@@ -205,9 +214,11 @@ function standingsModel(answer, opts) {
   const legend = (s.playoffLines || []).length ? [{ zone: 'playoff', label: 'Playoffs' }].concat(s.playoffLines[1] ? [{ zone: 'play-in', label: 'Play-in' }] : []) : [];
   if (groups.some((g) => g.rows.some((r) => r.formSource !== 'results'))) missing.form = 'The standings feed has each team\'s streak and last 10 only; the last five results come from opts.forms or opts.teams (RV.team answers). Without them the form is filled from the streak as far as it is certain.';
   if (college && groups.some((g) => g.rows.every((r) => r.conferenceText === '0-0'))) missing.conferencePlay = 'Conference play has not started for some conferences (every conference record is 0-0).';
-  const rk = s.rankings; const isAp = rk && /\bAP\b/i.test(rk.poll || '');
-  const ap = college ? pollOf(isAp ? rk : null, lk, 'ap') : null; const coaches = college && rk && !isAp ? pollOf(rk, lk, 'coaches') : null;
-  if (college && !coaches) missing.coaches = 'The Coaches Poll is in ESPN\'s rankings feed, but the engine (HW.rankings) keeps only the AP poll, so RV.standings carries one poll.';
+  /* every poll RV carries (s.polls): the AP Top 25 and the Coaches Poll for college */
+  const polls = (s.polls && s.polls.length ? s.polls : s.rankings ? [s.rankings] : []);
+  const byKey = (key) => polls.find((p) => (p.key || (/\bAP\b/i.test(p.poll || '') ? 'ap' : /coach/i.test(p.poll || '') ? 'coaches' : null)) === key) || null;
+  const ap = college ? pollOf(byKey('ap'), lk, 'ap') : null; const coaches = college ? pollOf(byKey('coaches'), lk, 'coaches') : null;
+  if (college && !coaches) missing.coaches = 'No Coaches Poll in this answer (preseason, or the rankings feed did not answer).';
   if (college && !ap) missing.ap = 'No AP poll in this answer (preseason or the rankings feed did not answer).';
   if (!college) missing.rankings = 'Pro leagues have no poll.';
   return {
