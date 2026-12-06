@@ -1,5 +1,6 @@
-// The design system on one page (app/kit.html). Every token and component, light and dark, Set A and Set B,
-// drawn from RV (?fx=1 answers from the fixtures). ?col=la shows one column: l or d (theme) + a or b (set).
+// The design system on one page (app/kit.html): FotMob's language for basketball, light and dark, every component
+// drawn from RV (?fx=1 answers from the fixtures). ?col=l or ?col=d shows one theme. Blocks carry data-k for the
+// side-by-side compare shots (tools in /home/claude/audit/fotmob/tools).
 import { html, render, nothing } from '../core/html.js';
 import * as ui from './components/index.js';
 import { teamStyle } from '../ui/color.js';
@@ -9,237 +10,194 @@ const RV = window.RV;
 if (q.get('fx') === '1') await RV.useFixtures(true);
 
 const LIVE = ['nba', '401910201'], FINAL = ['nba', '401909952'], PRE = ['nba', '401910203'];
-const [today, live, final, pre, lakers, scw, luka, proctor, leaders, stories, shots] = await Promise.all([
+const [today, live, final, pre, lakers, scw, luka, proctor, leaders, wnbaLeaders, stand, stories] = await Promise.all([
   RV.today(), RV.game(...LIVE), RV.game(...FINAL), RV.game(...PRE), RV.team('nba', '13'), RV.team('ncaaw', '2579'),
-  RV.player('nba', '3945274'), RV.player('ncaaw', '5315599'), RV.leaders('nba', { stat: 'pts', limit: 6 }), RV.stories(),
-  RV.playerShots('nba', '3945274'),
+  RV.player('nba', '3945274'), RV.player('ncaaw', '5315599'), RV.leaders('nba', { stat: 'pts', limit: 6 }),
+  RV.leaders('wnba', { stat: 'pts', limit: 3 }).catch(() => null), RV.standings('nba'), RV.stories(),
 ]);
 
-// Real teams for the edge-case rows (long names, a ranked college game, postponed, still to be decided).
-const teams = new Map();
-(function walk(o, d = 0) {
-  if (!o || typeof o !== 'object' || d > 9) return;
-  if (Array.isArray(o)) { o.forEach((x) => walk(x, d + 1)); return; }
-  if (o.displayName && o.league && 'color' in o) teams.set(o.displayName, o);
-  for (const v of Object.values(o)) walk(v, d + 1);
-})(window.RVFIX ? window.RVFIX.vm : { today, lakers, scw }, 0);
-const T = (name) => teams.get(name) || null;
+const state = { league: 'all', day: 'today', open: { nba: true, col: true }, all: true, view: 'short', tab: 'overview', news: 'foryou',
+  follow: false, sugg: [false, true, false], cats: [true, false, true], filter: [true, false, true, true], q: '' };
+const paintSoon = () => paint();
 
-const allGames = today.leagues.flatMap((l) => l.games);
-const byStatus = (s) => allGames.find((g) => g.status === s);
-const preGame = allGames.find((g) => g.status === 'pre' && g.winChance && g.start && !g.start.timeTbd) || byStatus('pre');
-const edge = [];
-if (T('South Carolina Upstate Women') && T('Coastal Carolina Women')) {
-  edge.push({ ...preGame, id: 'kit-long', league: 'ncaaw', away: { ...T('South Carolina Upstate Women'), score: null, record: '4-6', rank: null, winner: false, tbd: false },
-    home: { ...T('Coastal Carolina Women'), score: null, record: '7-2', rank: 24, winner: false, tbd: false }, tv: { label: 'ESPN+' } });
-}
-edge.push({ ...preGame, id: 'kit-pp', status: 'postponed', statusText: 'Postponed', winChance: null });
-edge.push({ ...preGame, id: 'kit-tbd', home: { ...preGame.home, tbd: true, record: null }, winChance: null, note: 'NBA Cup final, Dec 16' });
-
-const pills = today.pills;
-const myPlayers = today.myPlayers || [];
-const sectionsGame = (g) => g.sections || [{ key: 'summary', label: 'Summary' }, { key: 'box', label: 'Box score' }, { key: 'plays', label: 'Plays' }, { key: 'shots', label: 'Shots' }, { key: 'team', label: 'Team stats' }];
-const teamSections = lakers.sections || [{ key: 'overview', label: 'Overview' }, { key: 'schedule', label: 'Schedule' }, { key: 'roster', label: 'Roster' }, { key: 'stats', label: 'Stats' }, { key: 'injuries', label: 'Injuries' }];
-const playerSections = luka.sections || [{ key: 'overview', label: 'Overview' }, { key: 'stats', label: 'Stats' }, { key: 'log', label: 'Game log' }, { key: 'bio', label: 'Bio' }, { key: 'videos', label: 'Videos' }];
-
-const state = { league: 'all', day: 'today', follow: false, search: '' };
-
-// ---------- pieces built from RV answers ----------
-
-function boxTable(g, side) {
-  const box = g.box[side];
-  const cols = g.box.columns.slice(0, 10);
-  const fmt = (c, v) => (v == null ? null : String(v));
-  const rows = (list) => list.map((p) => ({ name: p.player.name.short, sub: p.player.position,
-    reason: p.played ? null : p.reason || 'Did not play', cells: Object.fromEntries(cols.map((c) => [c.key, fmt(c, p.stats ? p.stats[c.key] : null)])) }));
-  return ui.statTable({ caption: `${ui.teamName(box.team)} box score`, columns: cols, sort: 'pts',
-    sections: [{ label: 'Starters', rows: rows(box.players.filter((p) => p.starter)) }, { label: 'Bench', rows: rows(box.players.filter((p) => !p.starter)) }],
-    totals: { name: 'Totals', cells: Object.fromEntries(cols.map((c) => [c.key, fmt(c, box.totals[c.key])])) } });
-}
-
-function logTable(p) {
-  const cols = p.gameLog.columns.slice(0, 9);
-  return ui.statTable({ caption: 'Game log', columns: cols, sections: [{ label: 'Game', rows: p.gameLog.rows.slice(0, 6).map((r) => ({
-    name: `${r.isHome ? 'vs' : 'at'} ${r.opponent ? r.opponent.abbr || r.opponent.short : ''}`, sub: r.result ? r.result.text || r.result : null,
-    cells: Object.fromEntries(cols.map((c) => [c.key, r.stats[c.key] == null ? null : String(r.stats[c.key])])) })) }] });
-}
+const days = [{ key: 'tue', label: 'Tue 2 Dec' }, { key: 'yesterday', label: 'Yesterday' }, { key: 'today', label: 'Today' }, { key: 'tomorrow', label: 'Tomorrow' }, { key: 'sat', label: 'Sat 6 Dec' }];
+const nba = today.leagues.find((l) => l.league === 'nba');
+const college = today.leagues.filter((l) => l.league === 'ncaam' || l.league === 'ncaaw');
+const mark = (t) => ui.logo(t, 'flag');
+const lakersTeam = lakers.header.team;
 
 const statOf = (p, k) => (p.seasonAverages.stats.find((s) => s.key === k) || {}).value;
 const bioOf = (p, k) => (p.bio.find((b) => b.key === k) || {}).value || null;
+const ago = (w) => (w && (w.relative || w.day)) || '';
+const k = (name, body) => html`<div class="kit-k" data-k=${name}>${body}</div>`;
 
-function myPlayerLine(m) {
-  if (m.state === 'live' && m.live) return { line: m.live.line ? `${m.live.line.pts} PTS, ${m.live.game.statusText}` : m.live.game.statusText, live: true };
-  if (m.next) {
-    const opp = m.next.opponent ? m.next.opponent.abbr || m.next.opponent.short : '';
-    const when = m.next.day === 'Today' ? m.next.time : m.next.day;
-    return { line: `${when}, ${m.next.isHome ? 'vs' : 'at'} ${opp}`, live: false };
-  }
-  return { line: m.last ? m.last.text : null, live: false };
-}
-
-function leadersPanel() {
-  const [first, ...rest] = leaders.rows;
-  return ui.section({ title: 'Points per game', action: { label: 'All', href: '#stats' }, flush: true, body: html`
-    ${ui.leaderTop({ player: first.player, team: first.team, value: ui.perGame(first.value), label: 'PTS' })}
-    ${rest.map((r) => ui.leaderRow({ rank: r.rank, player: r.player, team: r.team, value: ui.perGame(r.value), href: '#player' }))}` });
-}
-
-// ---------- the kit, one column ----------
-
-function tokensBlock() {
-  const sw = ['ground', 'sheet', 'raised', 'field', 'ink', 'ink2', 'ink3', 'mark', 'line', 'edge', 'live', 'chip-on'];
-  const sample = [...new Map(allGames.flatMap((g) => [g.home, g.away]).filter((t) => t && t.color).map((t) => [t.displayName, t])).values()].slice(0, 12);
-  return html`
-    <div class="kit-block"><h2 class="kit-h">Colour</h2>
-      <div class="kit-sw">${sw.map((s) => html`<div><i class=${'sw-' + s}></i>${s}</div>`)}</div></div>
-    <div class="kit-block"><h2 class="kit-h">Team colour</h2>
-      <p class="kit-sub">Stage fill with its ink, and the chart mark on the sheet.</p>
-      <div class="kit-teams">${sample.map((t) => html`<div class="kit-team tc" style=${teamStyle(t)}><b>${t.short}</b><span class="chart"><i></i>${t.abbr}</span></div>`)}</div></div>
-    <div class="kit-block"><h2 class="kit-h">Type</h2>
-      <div class="kit-type">
-        <div class="row"><span class="t-title">Title</span><span>28 / 700</span></div>
-        <div class="row"><span class="t-sec">Section</span><span>20 / 700</span></div>
-        <div class="row"><span class="t-body">Body, <b class="w-semi">one name</b></span><span>17 / 400, 600</span></div>
-        <div class="row"><span class="t-2">Secondary, records 17-5</span><span>15</span></div>
-        <div class="row"><span class="t-cap">Caption, PTS REB AST</span><span>13</span></div>
-        <div class="row"><span class="num n-xl">124</span><span class="num n-fig">36.3</span><span class="num n-row">7:30</span><span>60, 36, 24</span></div>
-      </div></div>
-    <div class="kit-block"><h2 class="kit-h">Space and shape</h2>
-      <div class="kit-sp">${[1, 2, 3, 4, 5, 6, 7].map((n) => html`<i class=${'sp' + n}></i>`)}</div>
-      <div class="kit-rad"><i class="rad-ctl"></i><i class="rad-panel"></i><i class="rad-round"></i></div></div>
-    <div class="kit-block"><h2 class="kit-h">Icons</h2>
-      <div class="kit-ico">${ICONS.map((n) => html`<span>${ui.icon(n)}</span>`)}${ICONS.slice(0, 9).map((n) => html`<span>${ui.icon(n, { fill: true })}</span>`)}</div></div>`;
-}
-const ICONS = ['basketball', 'chart-bar', 'play-circle', 'magnifying-glass', 'star', 'calendar-blank', 'caret-left', 'caret-right', 'caret-down',
-  'x', 'x-circle', 'plus', 'check', 'speaker-high', 'speaker-x', 'play', 'pause', 'first-aid', 'graduation-cap', 'trophy', 'television-simple',
-  'map-pin', 'arrows-down-up', 'clock-counter-clockwise', 'user', 'funnel-simple', 'caret-up'];
-
-function todayBlock() {
-  const days = [{ key: 'yesterday', label: 'Yesterday' }, { key: 'today', label: 'Today' }, { key: 'tomorrow', label: 'Tomorrow' }];
-  const nba = today.leagues.find((l) => l.league === 'nba');
-  const col = today.leagues.filter((l) => l.league === 'ncaam' || l.league === 'ncaaw').flatMap((l) => l.games);
+// ---------- Games ----------
+function gamesScreen() {
+  const myTeams = (today.myTeams || []).filter((m) => m.next || m.live).slice(0, 3);
   return html`<div class="kit-screen">
-    ${ui.pageHeader({ title: 'Today', actions: [{ icon: 'calendar-blank', label: 'Pick a date', onClick: () => {} }] })}
-    ${ui.searchField({ value: state.search, onInput: (e) => { state.search = e.target.value; paint(); }, onClear: () => { state.search = ''; paint(); } })}
-    <div class="sheet sheet--flat">
-      ${ui.section({ title: 'My players', open: true, body: html`
-        <span class="only-a">${ui.strip(myPlayers.map((m) => { const l = myPlayerLine(m); return ui.playerCircle({ player: m.player, team: m.team, line: l.line, live: l.live, href: '#player' }); }))}</span>
-        <span class="only-b">${ui.strip(myPlayers.map((m) => ui.photoTile({ player: m.player, team: m.team, line: myPlayerLine(m).line, href: '#player' })))}</span>` })}
-      ${stories.subjects && stories.subjects.length ? ui.section({ title: 'Stories', open: true, body: ui.strip(stories.subjects.map((s) => ui.storyCircle({
-        name: s.short || s.name, player: s.kind === 'player' ? { name: { full: s.name, short: s.short }, photo: s.image, jersey: null } : null, team: s.team || { color: s.color, logo: s.image }, unseen: s.unseen, href: '#watch' }))) }) : nothing}
-      <div class="kit-block">
-        ${ui.leaguePills(pills, state.league, (k) => { state.league = k; paint(); })}
-        ${ui.daySwitch({ days, selected: state.day, onPick: (k) => { state.day = k; paint(); }, date: 'Dec 5' })}
-      </div>
-      ${ui.section({ title: 'NBA', action: { label: 'All', href: '#today' }, flush: true, body: nba.games.map((g) => ui.scoreRow(g, { href: '#game' })) })}
-      ${ui.section({ title: 'College', flush: true, body: col.map((g) => ui.scoreRow(g, { href: '#game' })) })}
-      ${ui.section({ title: 'Edge cases', flush: true, body: edge.map((g) => ui.scoreRow(g)) })}
-      ${ui.section({ title: 'Loading', flush: true, body: ui.skeleton('score', 2) })}
-      ${ui.section({ title: 'Injuries', body: ui.empty('No injuries reported') })}
+    ${k('games-top', html`${ui.gamesBar({ day: 5 })}<div class="kit-onwhite">${ui.dateRow({ days, selected: state.day, onPick: (d) => { state.day = d; paintSoon(); } })}</div>`)}
+    <div class="stack">
+      ${k('pills', ui.leaguePills(today.pills, state.league, (x) => { state.league = x; paintSoon(); }))}
+      ${stories.subjects && stories.subjects.length ? k('stories', ui.strip(stories.subjects.slice(0, 5).map((s) => ui.storyCircle({ name: s.short || s.name,
+        player: s.kind === 'player' ? { name: { full: s.name, short: s.short }, photo: s.image, jersey: null } : null, team: s.team || { color: s.color, logo: s.image }, unseen: s.unseen, href: '#watch' })), 'Stories')) : nothing}
+      ${myTeams.length ? k('myteams', ui.leagueCard({ title: 'My teams', mark: ui.glyph('games', { cls: 'gly gly--s' }), games: myTeams.map((m) => m.live || m.next), rowHref: () => '#game' })) : nothing}
+      ${k('league-card', ui.leagueCard({ title: 'NBA', mark: mark(lakersTeam), games: nba.games.slice(0, 4), open: state.open.nba, onToggle: () => { state.open.nba = !state.open.nba; paintSoon(); }, rowHref: () => '#game' }))}
+      ${ui.leagueCard({ title: "Men's and Women's College", mark: ui.glyph('games', { cls: 'gly gly--s' }), games: college.flatMap((l) => l.games).slice(0, 3), open: state.open.col, onToggle: () => { state.open.col = !state.open.col; paintSoon(); } })}
+      ${k('hide-all', ui.hideAll({ open: state.all, onToggle: () => { state.all = !state.all; paintSoon(); }, note: 'WNBA and Unrivaled are in their off season' }))}
+      ${ui.card({ title: 'Loading', body: ui.skeleton('match', 2) })}
+      ${ui.card({ title: 'Injuries', body: ui.empty('No injuries reported') })}
     </div>
-    ${ui.bottomBar('today')}
+    ${k('bottom-bar', ui.bottomBar('today'))}
   </div>`;
 }
 
-// One tile per player: each side's leaders, a player shown once with their first category.
-function leaderPairs(g) {
-  const out = [];
-  for (const [side, team] of [['away', g.header.away], ['home', g.header.home]]) {
-    const seen = new Set();
-    for (const l of g.leaders[side] || []) { if (seen.has(l.player.id) || seen.size >= 2) continue; seen.add(l.player.id); out.push([l, team]); }
-  }
+// ---------- Game page ----------
+const gameSections = [{ key: 'summary', label: 'Summary' }, { key: 'box', label: 'Box score' }, { key: 'plays', label: 'Plays' }, { key: 'shots', label: 'Shots' }, { key: 'team', label: 'Team stats' }, { key: 'h2h', label: 'Head to head' }];
+function boxTable(g, side) {
+  const box = g.box[side];
+  const cols = g.box.columns.slice(0, 8);
+  const rows = (list) => list.map((p) => ({ name: p.player.name.short, sub: p.player.position, reason: p.played ? null : p.reason || 'Did not play',
+    cells: Object.fromEntries(cols.map((c) => [c.key, p.stats && p.stats[c.key] != null ? String(p.stats[c.key]) : null])) }));
+  return ui.statTable({ caption: `${ui.teamName(box.team)} box score`, columns: cols, sort: 'pts',
+    sections: [{ label: 'Starters', rows: rows(box.players.filter((p) => p.starter)) }, { label: 'Bench', rows: rows(box.players.filter((p) => !p.starter).slice(0, 4)) }],
+    totals: { name: 'Totals', cells: Object.fromEntries(cols.map((c) => [c.key, box.totals[c.key] == null ? null : String(box.totals[c.key])])) } });
+}
+function gameScreen(g, name) {
+  const h = g.header;
+  return html`<div class="kit-screen">
+    ${k('match-header-' + name, ui.matchHeader({ game: h, sections: gameSections, selected: 'summary', note: h.status === 'pre' ? 'NBA Cup' : null }))}
+    <div class="stack">
+      ${g.winChance && h.status !== 'final' ? k('who-will-win', ui.whoWillWin({ home: h.home, away: h.away, chance: g.winChance, basis: g.winChance.live ? 'Live' : 'RIVL model' })) : nothing}
+      ${g.box && g.box.available ? ui.card({ title: ui.teamName(h.home), mark: ui.logo(h.home, 'flag'), flush: true, body: boxTable(g, 'home') }) : nothing}
+    </div></div>`;
+}
+
+// ---------- Team page ----------
+const teamSections = [{ key: 'overview', label: 'Overview' }, { key: 'news', label: 'News' }, { key: 'schedule', label: 'Schedule' }, { key: 'table', label: 'Table' }, { key: 'roster', label: 'Roster' }, { key: 'stats', label: 'Stats' }];
+function headerTrio(fn, name) {
+  return html`${['a', 'b', 'c'].map((o) => html`<p class="kit-label">Header ${o.toUpperCase()}</p><div class=${'hdr-' + o}>${k(name + '-' + o, fn())}</div>`)}`;
+}
+function westRows() {
+  const g = stand.groups.find((x) => x.id === 'western-conference') || stand.groups[0];
+  return g.rows.slice(0, 11);
+}
+function teamScreen(t) {
+  const team = t.header.team;
+  const sched = (t.schedule || []).filter((s) => s.result).slice(-3);
+  return html`<div class="kit-screen">
+    ${headerTrio(() => ui.teamHeader({ team, line: t.standing ? t.standing.text : t.header.conference, sections: teamSections, selected: 'table', following: state.follow, onFollow: () => { state.follow = !state.follow; paintSoon(); } }), 'team-header')}
+    <div class="stack">
+      ${k('segmented', ui.segmented({ items: [{ key: 'short', label: 'Short' }, { key: 'full', label: 'Full' }, { key: 'form', label: 'Form' }], selected: state.view, onPick: (v) => { state.view = v; paintSoon(); }, menu: { label: 'West', onClick: () => {} } }))}
+      ${['short', 'full', 'form'].map((v) => k('table-' + v, ui.card({ title: 'NBA 2026-27, West', mark: ui.logo(team, 'flag'), href: '#stats', flush: true,
+        body: html`${ui.standings({ rows: westRows(), view: v, highlight: team.id })}${v === 'short' ? ui.legend([{ zone: 'playoff', label: 'Playoffs' }, { zone: 'play-in', label: 'Play-in' }]) : nothing}` })))}
+      ${sched.length ? k('team-matches', ui.card({ title: 'Recent games', href: '#', flush: true, body: sched.map((s) => ui.matchRow(s.game, { result: s.result.won ? 'W' : 'L', href: '#game' })) })) : nothing}
+      ${ui.card({ title: 'Roster', flush: true, href: '#', body: t.roster.slice(0, 4).map((r) => ui.listRow({ lead: { player: r.player, team }, title: r.player.name.full, sub: [r.player.position, r.player.jersey ? 'No. ' + r.player.jersey : null].filter(Boolean).join(', '), trail: ui.perGame(r.stats && r.stats.pts), href: '#player' })) })}
+    </div></div>`;
+}
+
+// ---------- Player page ----------
+const playerSections = [{ key: 'profile', label: 'Profile' }, { key: 'games', label: 'Games' }, { key: 'stats', label: 'Stats' }, { key: 'career', label: 'Career' }];
+function playerScreen(p, name) {
+  const pl = p.header.player, team = p.header.team;
+  const ranks = p.seasonRanks || [];
+  const rk = (key) => { const r = ranks.find((x) => x.key === key); return r ? r.rankText : null; };
+  return html`<div class="kit-screen">
+    ${headerTrio(() => ui.playerHeader({ player: pl, team, sections: playerSections, selected: 'profile', following: true }), 'player-header-' + name)}
+    <div class="stack">
+      ${k('facts-' + name, ui.card({ body: ui.factsGrid([{ label: 'Height', value: bioOf(p, 'height') }, { label: 'Age', value: bioOf(p, 'age') ? bioOf(p, 'age') + ' years' : null, sub: bioOf(p, 'born') },
+        { label: 'Country', value: bioOf(p, 'country') }, { label: 'Jersey', value: pl.jersey }, { label: 'Position', value: bioOf(p, 'position') }, { label: 'Experience', value: bioOf(p, 'experience') || bioOf(p, 'class') }]) }))}
+      ${k('stat-card-' + name, ui.statCard({ title: `${team.leagueLabel || 'NBA'} ${p.seasonAverages.season || ''}`, mark: ui.logo(team, 'flag'), href: '#',
+        items: [{ label: 'Games', value: statOf(p, 'gp') }, { label: 'Rebounds', sub: rk('reb'), value: ui.perGame(statOf(p, 'reb')) }, { label: 'Points', sub: rk('pts'), value: ui.perGame(statOf(p, 'pts')), pill: true }] }))}
+    </div></div>`;
+}
+
+// ---------- Stats ----------
+function topCards() {
+  const mk = (L, label) => { const [f, ...r] = L.rows; return { label, first: { player: f.player, team: f.team, value: ui.perGame(f.value), href: '#player' },
+    rest: r.slice(0, 2).map((x) => ({ player: x.player, team: x.team, value: ui.perGame(x.value), href: '#player' })), href: '#stats' }; };
+  const out = [mk(leaders, 'NBA points per game')];
+  if (wnbaLeaders && wnbaLeaders.rows && wnbaLeaders.rows.length) out.push(mk(wnbaLeaders, 'WNBA points per game'));
+  (today.topScorers || []).filter((t) => t.league !== 'nba' && t.league !== 'wnba' && t.rows.length).forEach((t) => out.push(mk(t, `${t.label} points per game`)));
   return out;
 }
-
-function gameBlock(g, label) {
-  const h = g.header;
-  return html`<div class="kit-screen" aria-label=${label}>
-    ${ui.gameStage({ game: h, winChance: g.winChance, sections: sectionsGame(g), selected: 'summary', meta: h.venue ? `${h.venue.name}${h.venue.city ? ', ' + h.venue.city : ''}` : null })}
-    <div class="sheet">
-      ${g.leaders && g.leaders.away && g.leaders.away.length ? ui.section({ title: 'Game leaders', open: true, body: ui.strip(leaderPairs(g).map(([l, t]) =>
-        html`<span class="only-a">${ui.playerCircle({ player: l.player, team: t, line: `${l.text} ${l.key.toUpperCase()}` })}</span><span class="only-b">${ui.photoTile({ player: l.player, team: t, line: `${l.text} ${l.key.toUpperCase()}`, small: true })}</span>`)) }) : nothing}
-      ${g.box && g.box.available ? ui.section({ title: `${ui.teamName(h.home)}`, flush: true, body: boxTable(g, 'home') }) : nothing}
-      ${g.plays && g.plays.length ? ui.section({ title: 'Game flow', body: ui.gameFlow({ plays: g.plays, home: h.home, away: h.away, periods: g.lineScore ? g.lineScore.periods : [], league: h.league }) }) : nothing}
-      ${g.shots && g.shots.list ? ui.section({ title: 'Shots', body: ui.shotChart({ shots: g.shots.list.filter((s) => s.side === 'away'), team: h.away, label: `${h.away.short} shots` }) }) : nothing}
-    </div>
-  </div>`;
-}
-
-function teamBlock(t) {
-  const team = t.header.team;
-  const groups = { G: 'Guards', F: 'Forwards', C: 'Centers' };
-  const roster = Object.entries(groups).map(([k, label]) => [label, t.roster.filter((r) => (r.player.position || '')[0] === k)]).filter(([, l]) => l.length);
+function statsScreen() {
+  const [first, ...rest] = leaders.rows;
   return html`<div class="kit-screen">
-    ${ui.teamStage({ team, line: t.standing ? t.standing.text : t.header.conference, record: t.record ? t.record.text : null, sections: teamSections, selected: 'overview', following: state.follow, onFollow: () => { state.follow = !state.follow; paint(); } })}
-    <div class="sheet">
-      ${t.next ? ui.section({ title: 'Next game', flush: true, body: ui.scoreRow(t.live || t.next) }) : nothing}
-      ${ui.section({ title: 'Record', body: ui.figures([{ label: 'Home', value: t.record.home }, { label: 'Road', value: t.record.road }, { label: 'Last 10', value: t.record.last10 }, { label: 'Streak', value: t.record.streak ? t.record.streak.text : '-' }]) })}
-      ${roster.map(([label, list]) => html`
-        <span class="only-a">${ui.section({ title: label, flush: true, body: list.map((r) => ui.listRow({ lead: { player: r.player, team }, title: r.player.name.full, sub: [r.player.jersey ? `No. ${r.player.jersey}` : null, r.height].filter(Boolean).join(', ') || null, trail: ui.perGame(r.stats && r.stats.pts), trailSub: 'PTS', href: '#player' })) })}</span>
-        <span class="only-b">${ui.section({ title: label, open: true, body: ui.strip(list.map((r) => ui.photoTile({ player: r.player, team, line: `${r.positionLabel || label.slice(0, -1)}, No. ${r.player.jersey || '-'}`, href: '#player' }))) })}</span>`)}
-    </div>
-  </div>`;
+    ${k('page-header', html`${ui.pageHeader({ title: 'Stats', actions: [{ icon: 'find', label: 'Search', href: '#search' }] })}${ui.tabRow([{ key: 'leaders', label: 'Leaders' }, { key: 'standings', label: 'Standings' }, { key: 'recruits', label: 'Recruits' }], 'leaders')}`)}
+    <div class="stack">
+      ${ui.leaguePills(today.pills, 'all')}
+      ${k('top-players', ui.topPlayers({ title: 'Top scorers', href: '#stats', cards: topCards() }))}
+      ${k('leader-list', ui.card({ title: 'Points per game', href: '#stats', flush: true, body: [first, ...rest].slice(0, 4).map((r, i) => ui.listRow({ rank: r.rank, lead: { player: r.player, team: r.team }, title: r.player.name.full,
+        trail: i === 0 ? html`<span class="lr-trail is-top">${ui.perGame(r.value)}</span>` : ui.perGame(r.value), href: '#player' })) }))}
+    </div></div>`;
 }
 
-function playerBlock(p, { log = true } = {}) {
-  const pl = p.header.player, team = p.header.team;
-  const line = [p.header.positionLabel, pl.jersey ? `No. ${pl.jersey}` : null].filter(Boolean).join(', ');
-  const games = (p.lastGames || []).slice().reverse().map((g) => ({ value: g.stats.pts, opp: g.opponent ? g.opponent.abbr || g.opponent.short : '', result: g.result }));
-  return html`<div class="kit-screen">
-    ${ui.playerStage({ player: pl, team, line, sections: playerSections, selected: 'overview', following: true })}
-    <div class="sheet">
-      ${ui.section({ title: p.seasonAverages.season ? `${p.seasonAverages.season} season` : 'Season', body: ui.figures(['pts', 'reb', 'ast'].map((k) => { const r = (p.seasonRanks || []).find((x) => x.key === k); return { label: k.toUpperCase(), value: ui.perGame(statOf(p, k)), rank: r ? r.rankText : null }; })) })}
-      ${ui.section({ title: 'Facts', body: ui.factsGrid([{ label: 'Height', value: bioOf(p, 'height') }, { label: 'Age', value: bioOf(p, 'age') }, { label: 'Position', value: bioOf(p, 'position') },
-        { label: 'From', value: bioOf(p, 'birthplace') || bioOf(p, 'hometown') }, { label: 'Experience', value: bioOf(p, 'experience') || bioOf(p, 'class') }, { label: 'Jersey', value: bioOf(p, 'jersey') }]) })}
-      ${games.length ? ui.section({ title: `Last ${games.length} games`, body: ui.lastGames({ games, average: statOf(p, 'pts'), team }) }) : ui.section({ title: 'Last games', body: ui.empty('No games yet this season') })}
-      ${log && p.gameLog && p.gameLog.rows.length ? ui.section({ title: 'Game log', flush: true, body: logTable(p) }) : nothing}
-      ${log && shots && shots.list && shots.list.length ? ui.section({ title: 'Shots, last game', body: ui.shotChart({ shots: shots.list, team, label: 'Shots' }) }) : nothing}
-    </div>
-  </div>`;
+// ---------- News ----------
+const newsTabs = [{ key: 'foryou', label: 'For you' }, { key: 'latest', label: 'Latest' }, { key: 'injuries', label: 'Injuries' }, { key: 'recruiting', label: 'Recruiting' }];
+const articles = () => [...(lakers.news || []), ...(luka.news || []), ...(scw.news || [])].map((n) => ({ image: n.image, headline: n.headline, source: 'ESPN', when: ago(n.published), href: '#news' }));
+function newsScreen() {
+  const a = articles();
+  return html`<div class="kit-screen news">
+    ${k('news-top', html`${ui.pageHeader({ title: 'News', actions: [{ icon: 'sliders', label: 'Filter', onClick: () => {} }] })}${ui.tabRow(newsTabs, state.news, { onPick: (t) => { state.news = t; paintSoon(); } })}`)}
+    <div class="kit-news">
+      ${k('trending', html`${ui.trending()}<div class="kit-gap"></div>${a[0] ? ui.heroArticle(a[0]) : nothing}`)}
+      ${k('news-list', html`<div class="na-list">${a.slice(1, 4).map(ui.listArticle)}</div>`)}
+    </div></div>`;
+}
+function articleScreen() {
+  const a = articles();
+  const h = final.header;
+  const clip = (final.highlights || [])[0];
+  return k('article', ui.articlePage({ image: a[0] && a[0].image, headline: a[0] ? a[0].headline : 'Lakers hold off the Hawks', source: 'ESPN', when: 'Dec 4, 2026 at 11:10 PM',
+    body: ['Luka Doncic scored 41 points and the Lakers held off a late Atlanta run to win their fourth straight at home.', 'Doncic hit three threes in the final five minutes, and Austin Reaves added 22 points and eight assists.'],
+    game: { game: h, day: h.start ? h.start.day : 'Yesterday', label: 'NBA' }, clip: clip ? { image: clip.thumbnail || clip.image, title: clip.title || clip.headline, duration: clip.durationText || null, href: '#watch' } : null,
+    categories: [{ team: null, label: 'NBA', following: state.cats[0] }, { team: h.home, label: ui.teamName(h.home), following: state.cats[1] }, { team: h.away, label: ui.teamName(h.away), following: state.cats[2] }]
+      .map((c, i) => ({ ...c, onToggle: () => { state.cats[i] = !state.cats[i]; paintSoon(); } })),
+    related: a.slice(1, 3) }));
+}
+function filterScreen() {
+  const teams = (today.myTeams || []).slice(0, 4).map((m) => m.team);
+  return k('filter', ui.filterSheet({ items: teams.map((t, i) => ({ team: t, label: ui.teamName(t), on: state.filter[i] })), onToggle: (i) => { state.filter[i] = !state.filter[i]; paintSoon(); } }));
 }
 
-function controlsBlock() {
-  const lak = lakers.header.team;
+// ---------- Controls ----------
+function controls() {
+  const sugg = [lakersTeam, scw.header.team, live.header.away];
   return html`<div class="kit-block"><h2 class="kit-h">Controls</h2>
-    <div class="kit-row">${ui.followButton({ following: false, name: 'Lakers' })}${ui.followButton({ following: true, name: 'Lakers' })}
-      ${ui.iconButton({ icon: 'caret-left', label: 'Back', href: '#' })}${ui.iconButton({ icon: 'x', label: 'Close', onClick: () => {} })}</div>
-    <div class="kit-onteam tc" style=${teamStyle(lak)}>${ui.followButton({ following: false, name: 'Lakers' })}${ui.followButton({ following: true, name: 'Lakers' })}</div>
-    ${ui.searchField({ value: 'injuries', onInput: () => {}, onClear: () => {} })}
-    <div class="kit-row">${[['s', 'Luka'], ['m', 'Luka'], ['l', 'Luka'], ['xl', 'Luka']].map(([s]) => ui.avatar(luka.header.player, luka.header.team, s))}
-      ${ui.avatar(proctor.header.player, proctor.header.team, 'l')}${ui.avatar(proctor.header.player, proctor.header.team, 'xl')}
-      ${ui.avatar({ ...luka.header.player, photo: null, jersey: null }, luka.header.team, 'xl')}</div>
-    <div class="kit-row">${ui.photoTile({ player: luka.header.player, team: luka.header.team, line: 'Guard, No. 77' })}
-      ${ui.photoTile({ player: proctor.header.player, team: proctor.header.team, line: 'Forward, No. 12' })}</div>
-    ${ui.section({ title: 'Lists', flush: true, body: html`
-      ${(lakers.injuries || []).slice(0, 2).map((i) => ui.listRow({ lead: { player: i.player, team: lakers.header.team }, title: i.player.name.full, sub: [i.status, i.detail].filter(Boolean).join(', '), trail: i.pointsPerGame != null ? ui.perGame(i.pointsPerGame) : null, trailSub: 'PTS', href: '#player' }))}
-      ${ui.listRow({ lead: { team: lakers.header.team }, title: 'Los Angeles Lakers', sub: 'NBA, 17-5', href: '#team' })}
-      ${ui.listRow({ lead: { icon: 'clock-counter-clockwise' }, title: 'injuries', href: '#search' })}` })}
-    ${ui.section({ title: 'Loading', flush: true, body: ui.skeleton('list', 2) })}
-    <div class="kit-block"><h2 class="kit-h">Bottom bar</h2>${ui.bottomBar('stats')}</div>
+    ${k('follow-band', html`<div class="band tc kit-onband" style=${teamStyle(lakersTeam)}>${ui.followButton({ following: false, name: 'Lakers' })}${ui.followButton({ following: true, name: 'Lakers' })}</div>`)}
+    ${k('follow-list', html`${ui.secTitle('Suggested', { action: { label: 'Not now', href: '#' } })}<div class="kit-gap"></div><div class="frs">${sugg.map((t, i) => ui.followRow({ lead: { team: t }, title: ui.teamName(t), following: state.sugg[i], onToggle: () => { state.sugg[i] = !state.sugg[i]; paintSoon(); } }))}</div>`)}
+    ${k('form-chips', html`<div class="kit-row">${ui.formChips(['W', 'W', 'L', 'W', 'W'])}${ui.liveMark('Q3 4:39')}</div>`)}
+    ${ui.searchField({ value: state.q, onInput: (e) => { state.q = e.target.value; paintSoon(); }, onClear: () => { state.q = ''; paintSoon(); }, onCancel: () => {}, placeholder: 'Search teams, players, games' })}
+    <div class="kit-row">${[['xs'], ['s'], ['m'], ['l'], ['xl']].map(([s]) => ui.avatar(luka.header.player, luka.header.team, s))}${ui.avatar({ ...proctor.header.player, photo: null }, proctor.header.team, 'xl')}</div>
+    <div class="kit-row">${['games', 'news', 'stats', 'watch', 'search', 'trend', 'check', 'play', 'back', 'chevronRight', 'bell', 'share', 'sliders', 'gear', 'history'].map((n) => ui.glyph(n))}${ui.calendarGlyph(5)}</div>
   </div>`;
 }
 
-function column(theme, set) {
-  return html`<div class=${'kit-col set-' + set} data-theme=${theme}>
-    <p class="kit-label">${theme === 'light' ? 'Light' : 'Dark'}, Set ${set.toUpperCase()} ${set === 'a' ? '(FotMob)' : '(MLS)'}</p>
-    ${todayBlock()}
-    ${gameBlock(live, 'Live game')}
-    ${gameBlock(final, 'Final')}
-    ${gameBlock(pre, 'Before the game')}
-    ${teamBlock(lakers)}
-    ${teamBlock(scw)}
-    ${playerBlock(luka)}
-    ${playerBlock(proctor, { log: false })}
-    <div class="kit-screen"><div class="sheet sheet--flat">${leadersPanel()}</div></div>
-    ${controlsBlock()}
-    ${tokensBlock()}
+function tokens() {
+  const sw = ['ground', 'card', 'card-head', 'ink', 'ink2', 'ink3', 'line', 'row-hi', 'seg-track', 'hide', 'accent', 'live', 'win', 'loss', 'zone-top', 'zone-mid'];
+  return html`<div class="kit-block"><h2 class="kit-h">Colour</h2><div class="kit-sw">${sw.map((s) => html`<div><i class=${'sw-' + s}></i>${s}</div>`)}</div>
+    <h2 class="kit-h">Type</h2><div class="kit-type">
+      <span class="ph-title">Large 34</span><span class="band-name">Band 22 bold</span><span class="st-t">Section 20 bold</span>
+      <span class="art-p">Read 17</span><span class="mr-n">Body 15, match names</span><span class="card-t">Card title 15 semibold</span>
+      <span class="tab">Tab 14 semibold</span><span class="fact-l">Label 13</span><span class="mr-rec">Record 12</span><span class="tab-label">Bar 10</span></div></div>`;
+}
+
+function column(theme) {
+  return html`<div class="kit-col" data-theme=${theme}>
+    <p class="kit-label">${theme === 'light' ? 'Light' : 'Dark'}</p>
+    ${gamesScreen()}
+    ${gameScreen(live, 'live')}${gameScreen(final, 'final')}${gameScreen(pre, 'pre')}
+    ${teamScreen(lakers)}
+    ${playerScreen(luka, 'luka')}${playerScreen(proctor, 'proctor')}
+    ${statsScreen()}
+    ${newsScreen()}${articleScreen()}${filterScreen()}
+    ${controls()}${tokens()}
   </div>`;
 }
 
-const COLS = { la: ['light', 'a'], lb: ['light', 'b'], da: ['dark', 'a'], db: ['dark', 'b'] };
-const pick = (q.get('col') || 'la,lb,da,db').split(',').filter((c) => COLS[c]);
+const pick = (q.get('col') || 'l,d').split(',').filter((c) => c === 'l' || c === 'd');
 const root = document.getElementById('kit');
 root.classList.toggle('is-one', pick.length === 1);
-function paint() { render(html`${pick.map((c) => column(...COLS[c]))}`, root); }
+function paint() { render(html`${pick.map((c) => column(c === 'l' ? 'light' : 'dark'))}`, root); }
 paint();
 document.documentElement.dataset.ready = '1';

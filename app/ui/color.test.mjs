@@ -130,9 +130,9 @@ test('similar pairs from the spec are separated', () => {
 test('sheet and ground constants match tokens.css', () => {
   const tok = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
   const light = tok.slice(tok.indexOf(':root, [data-theme="light"]'), tok.indexOf('[data-theme="dark"] {'));
-  const dark = tok.slice(tok.indexOf('[data-theme="dark"] {'), tok.indexOf('@media (prefers-color-scheme: dark)', tok.indexOf('[data-theme="dark"] {')));
+  const dark = tok.slice(tok.indexOf('[data-theme="dark"] {'));
   const get = (block, name) => block.match(new RegExp(`--${name}:\\s*(#[0-9A-Fa-f]{6})`))[1].toUpperCase();
-  assert.equal(get(light, 'sheet'), SHEET.light); assert.equal(get(dark, 'sheet'), SHEET.dark);
+  assert.equal(get(light, 'card'), SHEET.light); assert.equal(get(dark, 'card'), SHEET.dark);
   assert.equal(get(light, 'ground'), GROUND.light); assert.equal(get(dark, 'ground'), GROUND.dark);
 });
 

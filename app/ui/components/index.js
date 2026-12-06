@@ -1,11 +1,10 @@
 // Every component, one import for screens: import * as ui from '../ui/components/index.js'
 export { icon, logo, tc, timeParts, perGame, pct, ordinal, teamName, rowName } from './util.js';
-export { avatar, photoTile, playerCircle } from './avatar.js';
-export { scoreRow, describe } from './scorerow.js';
-export { pageHeader, iconButton, topBar, followButton, bottomBar, searchField, daySwitch, leaguePills, profilePills } from './chrome.js';
-export { gameStage, teamStage, playerStage } from './stage.js';
-export { winChance } from './chance.js';
-export { section, strip, listRow, factsGrid, figures, empty, skeleton } from './blocks.js';
-export { statTable } from './table.js';
-export { leaderRow, leaderTop, storyCircle } from './people.js';
-export { lastGames, gameFlow, shotChart } from './charts.js';
+export { glyph, calendarGlyph } from './glyphs.js';
+export { avatar, playerCircle } from './avatar.js';
+export { iconButton, navBar, gamesBar, pageHeader, tabRow, dateRow, leaguePills, segmented, hideAll, followButton, bottomBar, searchField } from './chrome.js';
+export { teamHeader, playerHeader, matchHeader } from './headers.js';
+export { matchRow, describe, liveMark, leagueCard, formChips, whoWillWin } from './games.js';
+export { card, secTitle, strip, listRow, followRow, factsGrid, statCard, topPlayers, storyCircle, empty, skeleton } from './blocks.js';
+export { standings, legend, statTable, formFromStreak } from './table.js';
+export { sourceLine, trending, heroArticle, listArticle, gameEmbed, clipEmbed, categoryRow, articlePage, filterSheet } from './news.js';

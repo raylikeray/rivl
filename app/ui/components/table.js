@@ -1,52 +1,47 @@
-// Stat table: Name and PTS pinned, the other columns scroll behind a fade, a More button when they overflow.
-// Sections (Starters, Bench) repeat the column heads; Totals sits on the raised fill; DNP spans the stat columns.
+// Tables, FotMob's: the standings table (Short, Full, Form; zone bar on the card's left edge; own team highlighted)
+// and the stat table (box score, game log) with the name column pinned and the rest scrolling.
 import { html, nothing } from '../../core/html.js';
-import { icon } from './util.js';
+import { logo, teamName } from './util.js';
+import { formChips } from './games.js';
 
-const sentence = (t) => (t && t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t);
-const end = (button = false) => html`<td class="tbl-end" aria-hidden=${button ? null : 'true'}>${button
-  ? html`<button class="tbl-more ib" type="button" aria-label="More columns" @click=${more}>${icon('caret-right')}</button>` : nothing}</td>`;
-
-const more = (e) => {
-  const wrap = e.currentTarget.closest('.tbl').querySelector('.tbl-s');
-  wrap.scrollBy({ left: wrap.clientWidth * 0.6, behavior: 'smooth' });
-};
-const onScroll = (e) => {
-  const s = e.currentTarget;
-  s.parentElement.toggleAttribute('data-end', s.scrollLeft + s.clientWidth >= s.scrollWidth - 2);
+const COLS = {
+  short: [['w', 'W'], ['l', 'L'], ['pct', 'PCT'], ['gb', 'GB']],
+  full: [['w', 'W'], ['l', 'L'], ['pct', 'PCT'], ['gb', 'GB'], ['home', 'HOME'], ['road', 'AWAY'], ['l10', 'L10'], ['diff', 'DIFF']],
 };
 
-function head(columns, label, sort, first) {
-  return html`<tr class="tbl-h">
-    <th scope="col" class="tbl-name">${label}</th>
-    ${columns.map((c, i) => html`<th scope="col" class=${(i === 0 ? 'tbl-pin ' : '') + (c.key === sort ? 'is-sort' : '')} title=${c.long || null}
-      aria-sort=${c.key === sort ? 'descending' : null}>${c.label}${c.key === sort ? icon('arrows-down-up', { size: 's' }) : nothing}</th>`)}
-    ${end(first)}
-  </tr>`;
+const cell = (r, k) => ({ w: r.wins, l: r.losses, pct: r.pct && r.pct.text, gb: r.gamesBehind, home: r.home, road: r.road, l10: r.last10,
+  diff: r.margin && r.margin.text != null ? r.margin.text : r.margin })[k];
+
+/** Only what is known: a streak of W3 means the last three were wins. Newest last. */
+export const formFromStreak = (s) => (s && s.type && s.count ? Array.from({ length: Math.min(5, s.count) }, () => s.type[0].toUpperCase()) : []);
+
+/** standings({rows, view, highlight, caption}) rows: RV standings rows (position, team, wins, ..., zone). */
+export function standings({ rows, view = 'short', highlight = null, caption = 'Standings', teamHref = null }) {
+  const cols = COLS[view] || COLS.short;
+  return html`<div class=${'tbl st st--' + view}><div class="tbl-s" tabindex="0" role="region" aria-label=${caption}><table>
+    <caption class="vh">${caption}</caption>
+    <thead><tr><th scope="col" class="st-rank">#</th><th scope="col" class="st-team">Team</th>${view === 'form'
+      ? html`<th scope="col" class="st-form">Last games</th>`
+      : cols.map(([k, l]) => html`<th scope="col" class=${'st-n st-' + k}>${l}</th>`)}</tr></thead>
+    <tbody>${rows.map((r) => html`<tr class=${(r.zone ? 'z-' + r.zone : '') + (highlight && r.team.id === highlight ? ' is-hi' : '')}>
+      <td class="st-rank">${r.position}</td>
+      <th scope="row" class="st-team"><a href=${teamHref ? teamHref(r.team) : null}>${logo(r.team, 'table')}<span>${r.team.short || teamName(r.team)}</span></a></th>
+      ${view === 'form' ? html`<td class="st-form">${formChips(formFromStreak(r.streak), { label: r.team.short })}</td>`
+        : cols.map(([k]) => html`<td class=${'st-n st-' + k}>${cell(r, k) == null ? '-' : cell(r, k)}</td>`)}
+    </tr>`)}</tbody></table></div></div>`;
 }
 
-function row(r, columns) {
-  if (r.reason) {
-    return html`<tr class="tbl-r is-dnp"><th scope="row" class="tbl-name">${r.name}</th>
-      <td class="tbl-pin">-</td><td class="tbl-span" colspan=${columns.length - 1}>${sentence(r.reason)}</td>${end()}</tr>`;
-  }
-  return html`<tr class=${'tbl-r' + (r.total ? ' is-total' : '')}>
-    <th scope="row" class="tbl-name">${r.name}${r.sub ? html`<span class="tbl-sub">${r.sub}</span>` : nothing}</th>
-    ${columns.map((c, i) => html`<td class=${i === 0 ? 'tbl-pin' : ''}>${r.cells[c.key] == null ? '-' : r.cells[c.key]}</td>`)}
-    ${end()}
-  </tr>`;
-}
+/** legend(items:[{zone, label}]) */
+export const legend = (items) => html`<ul class="lgd">${items.map((i) => html`<li><span class=${'lgd-d z-' + i.zone}></span>${i.label}</li>`)}</ul>`;
 
-/** statTable({caption, columns:[{key,label,long}], sections:[{label, rows:[{name, sub, cells:{key:text}, reason}]}],
-    totals:{name, cells}, sort}). The first column after the name is pinned (PTS, by the shared column order). */
+/** statTable({caption, columns:[{key,label}], sections:[{label, rows:[{name, sub, cells, reason}]}], totals, sort}) */
 export function statTable({ caption, columns, sections, totals = null, sort = null }) {
-  return html`<div class="tbl">
-    <div class="tbl-s" tabindex="0" role="region" aria-label=${caption} @scroll=${onScroll}>
-      <table>
-        <caption class="vh">${caption}</caption>
-        ${sections.map((s, i) => html`<tbody>${head(columns, s.label, sort, i === 0)}${s.rows.map((r) => row(r, columns))}</tbody>`)}
-        ${totals ? html`<tbody>${row({ ...totals, total: true }, columns)}</tbody>` : nothing}
-      </table>
-    </div>
-  </div>`;
+  const head = (label) => html`<tr class="tb-h"><th scope="col" class="tb-name">${label}</th>${columns.map((c) => html`<th scope="col" class=${c.key === sort ? 'is-sort' : ''}>${c.label}</th>`)}</tr>`;
+  const row = (r, total = false) => (r.reason
+    ? html`<tr class="tb-r is-dnp"><th scope="row" class="tb-name">${r.name}</th><td class="tb-span" colspan=${columns.length}>${r.reason}</td></tr>`
+    : html`<tr class=${'tb-r' + (total ? ' is-total' : '')}><th scope="row" class="tb-name">${r.name}${r.sub ? html`<span class="tb-sub">${r.sub}</span>` : nothing}</th>
+      ${columns.map((c) => html`<td class=${c.key === sort ? 'is-sort' : ''}>${r.cells[c.key] == null ? '-' : r.cells[c.key]}</td>`)}</tr>`);
+  return html`<div class="tbl tb"><div class="tbl-s" tabindex="0" role="region" aria-label=${caption}><table><caption class="vh">${caption}</caption>
+    ${sections.map((s) => html`<tbody>${head(s.label)}${s.rows.map((r) => row(r))}</tbody>`)}
+    ${totals ? html`<tbody>${row(totals, true)}</tbody>` : nothing}</table></div></div>`;
 }
