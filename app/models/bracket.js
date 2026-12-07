@@ -203,7 +203,7 @@ export function projected(board) {
     const seed = (n) => rows[n - 1] || null;
     if (rows.length < 10) return null;
     const side = (r, n, note) => ({ team: r ? r.team : null, name: r ? (r.team && (r.team.short || r.team.abbr)) : note, seedText: String(n), scoreText: null, won: false, lost: false, note: r ? null : note });
-    const mu = (a, na, b, nb, noteB) => ({ id: g.id + na + nb, placeholder: false, a: side(a, na), b: side(b, nb, noteB), statusText: '-', href: null });
+    const mu = (a, na, b, nb, noteB) => ({ id: g.id + na + nb, placeholder: false, a: side(a, na), b: side(b, nb, noteB), statusText: null, upcoming: true, href: null });   // not played yet: no status line (never a lone dash)
     return {
       title: g.title, id: g.id,
       first: [mu(seed(1), 1, null, 8, 'Play-In winner'), mu(seed(4), 4, seed(5), 5), mu(seed(3), 3, seed(6), 6), mu(seed(2), 2, null, 7, 'Play-In winner')],

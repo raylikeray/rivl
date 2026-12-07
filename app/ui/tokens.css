@@ -252,6 +252,7 @@
     --cmp-fld: #2A2D33; --cmp-fld-ink: #FFFFFF; --cmp-fld-edge: rgb(255 255 255 / .16); --shm-floor: #F7D395; --shm-line: #242234;
         /* the shared Season Shotmap */
     --shm-edge: #242234;
+    --bk-line: #B9BEC6;   /* bracket connectors, visible on the light page */
     /* the zone court in light: a light grey ramp from sunk, hairline-grey lines, ink labels */
     --shz-0: #F3F4F7; --shz-1: #ECEEF1; --shz-2: #E1E4E9; --shz-3: #D3D7DD; --shz-4: #C2C7CF; --shz-5: #AEB4BD; --shz-6: #979EA8;
     --shz-line: #BCC1C9; --shz-ink: #1B1C20;
@@ -297,6 +298,7 @@
     --cmp-fld: #2A2D33; --cmp-fld-ink: #FFFFFF; --cmp-fld-edge: rgb(255 255 255 / .16); --shm-floor: #E9C98C; --shm-line: #2A2630;
         /* the shared Season Shotmap */
     --shm-edge: #2A2630;
+    --bk-line: #4A4E56;
     --shz-0: #3A3D44; --shz-1: #16171A; --shz-2: #212328; --shz-3: #2E3138; --shz-4: #3E424A; --shz-5: #52575F; --shz-6: #6B7079;
     --shz-line: #080C10; --shz-ink: #FFFFFF;
     /* Sofascore's league strip in the top band, the smaller day row, the stacked game  */

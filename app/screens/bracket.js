@@ -31,7 +31,7 @@ function side(s, { series }) {
     ${s.scoreText != null ? html`<span class=${'bk-sc' + (series ? ' bk-sc--ser' : '')}>${s.scoreText}</span>` : nothing}</span>`;
 }
 function matchup(m, { series }) {
-  const label = m.placeholder ? 'To be decided' : `${m.a.name}${m.a.scoreText != null ? ' ' + m.a.scoreText : ''}, ${m.b.name}${m.b.scoreText != null ? ' ' + m.b.scoreText : ''}${m.statusText ? ', ' + (m.statusText === '-' ? 'not played yet' : m.statusText) : ''}`;
+  const label = m.placeholder ? 'To be decided' : `${m.a.name}${m.a.scoreText != null ? ' ' + m.a.scoreText : ''}, ${m.b.name}${m.b.scoreText != null ? ' ' + m.b.scoreText : ''}${m.statusText ? ', ' + m.statusText : m.upcoming ? ', not played yet' : ''}`;
   const inner = html`${side(m.a, { series })}${side(m.b, { series })}${m.statusText ? html`<span class=${'bk-st' + (m.live ? ' is-live' : '')}>${m.statusText}</span>` : nothing}`;
   return m.href ? html`<a class=${'bk-m' + (m.live ? ' is-live' : '')} href=${m.href} aria-label=${label}>${inner}</a>`
     : html`<div class=${'bk-m' + (m.placeholder ? ' is-tbd' : '')} role="group" aria-label=${label}>${inner}</div>`;
