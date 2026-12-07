@@ -5898,6 +5898,107 @@ def r10_fixes(browser):
         errors_clear(log, t)
         ctx.close()
 
+R11N_STRIP = """(() => { const S = document.querySelector('main > section:not([hidden]) .rh-strip .ls'); if (!S) return null; const sb = S.getBoundingClientRect();
+  return [...S.querySelectorAll('.ls-i')].map((b) => { const r = b.getBoundingClientRect(); const a = getComputedStyle(b, '::after'); const svg = b.querySelector('svg.ls-g');
+    return { lk: b.dataset.lk, sel: b.getAttribute('aria-selected') === 'true', color: getComputedStyle(b).color, bg: getComputedStyle(b).backgroundColor, img: !!b.querySelector('img'),
+      svg: svg ? svg.innerHTML.replace(/\\s+/g, ' ') : null, gw: svg ? Math.round(svg.getBoundingClientRect().width) : 0, stroke: svg ? getComputedStyle(svg).stroke : null, fill: svg ? getComputedStyle(svg).fill : null,
+      ul: a.content !== 'none' && a.content !== 'normal' ? { h: parseFloat(a.height), w: parseFloat(a.width), bg: a.backgroundColor, bottom: Math.round(r.bottom - parseFloat(a.bottom || 0)) } : null,
+      w: Math.round(r.width), stripBottom: Math.round(sb.bottom), itemBottom: Math.round(r.bottom) }; }); })()"""
+
+
+def r11_n(browser):
+    """Round 11, stream N (Ray's video, Dec 7). 1. The strip: the selected league has a short white bar about 3 px tall at
+    the band's bottom edge under it, no darker tab behind it. 2. Every strip mark is a white line drawing in one colour
+    (unselected white at .72, selected full white), 24 px, no picture logos; men's and women's college have different
+    marks. 3. Bottom tabs Games, Leagues, For you, Watch; no Following tab and no GAMES / LEAGUES switch; Leagues opens on
+    the strip's league, a choice shared with Games; Following's lists (teams, players, games, leagues, with Edit and Add)
+    are For you's views; old addresses redirect in place; the bar's capsule slides and the bar shrinks on the new tab set.
+    384x832, light and dark, ?fx=1 and ?fx=real."""
+    shots = '/home/claude/audit/r11/n/'
+    os.makedirs(shots, exist_ok=True)
+    for fx in ['1', 'real']:
+        base = BASE if fx == '1' else BASE.replace('fx=1', 'fx=real')
+        for theme in ['light', 'dark']:
+            tag = '[r11 n fx=%s %s]' % (fx, theme)
+            ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True, reduced_motion='reduce', color_scheme=theme)
+            ctx.add_init_script("try { localStorage.setItem('hw:v5:theme', JSON.stringify(%r)) } catch (e) {}" % theme)
+            log = []
+            page = new_page(ctx, log)
+            page.goto(base + '#today'); settle(page); page.wait_for_timeout(300)
+            bar = page.evaluate("[...document.querySelectorAll('#tabbar a')].map(a => [a.dataset.tab, a.querySelector('.tab-label').textContent, a.getAttribute('href')])")
+            check(bar == [['today', 'Games', '#today'], ['leagues', 'Leagues', '#leagues'], ['foryou', 'For you', '#foryou'], ['watch', 'Watch', '#watch']], tag + ' bottom tabs Games, Leagues, For you, Watch (%s)' % bar)
+            check(page.locator('main > section[data-tab=following], main .gsw').count() == 0, tag + ' no Following tab root and no GAMES / LEAGUES switch')
+            for h in ['#today', '#leagues']:
+                page.goto(base + h); settle(page); page.wait_for_timeout(200)
+                S = page.evaluate(R11N_STRIP)
+                check(S and [x['lk'] for x in S] == ['all', 'nba', 'wnba', 'ncaam', 'ncaaw'], '%s %s: the strip All, NBA, WNBA, NCAAM, NCAAW (%s)' % (tag, h, S and [x['lk'] for x in S]))
+                if not S:
+                    continue
+                sel = [x for x in S if x['sel']]; off = [x for x in S if not x['sel']]
+                check(len(sel) == 1 and sel[0]['color'] == 'rgb(255, 255, 255)' and all(x['color'] == 'rgba(255, 255, 255, 0.72)' for x in off),
+                      '%s %s: selected full white, the others white at .72 (%s)' % (tag, h, [(x['lk'], x['color']) for x in S]))
+                check(all(x['bg'] in ('rgba(0, 0, 0, 0)', 'transparent') for x in S), '%s %s: no darker tab behind the selected league (%s)' % (tag, h, [x['bg'] for x in S]))
+                u = sel[0]['ul'] if sel else None
+                check(u and abs(u['h'] - 3) < 0.5 and 20 <= u['w'] <= 40 and u['w'] < sel[0]['w'] and u['bg'] == 'rgb(255, 255, 255)' and abs(sel[0]['itemBottom'] - sel[0]['stripBottom']) <= 1,
+                      '%s %s: a short white bar 3 px tall under the selected league at the strip\'s bottom edge (%s)' % (tag, h, sel and sel[0]))
+                check(not any(x['ul'] for x in off), '%s %s: no bar under the others' % (tag, h))
+                check(all(x['svg'] and not x['img'] and x['gw'] == 24 and x['fill'] == 'none' and x['stroke'] == x['color'] for x in S),
+                      '%s %s: every mark a 24 px line drawing in the item\'s white, no picture logo (%s)' % (tag, h, [(x['lk'], x['gw'], x['img'], x['fill'], x['stroke']) for x in S]))
+                check(len(set(x['svg'] for x in S)) == 5, '%s %s: five different marks; men\'s and women\'s college differ' % (tag, h))
+            page.goto(base + '#today'); settle(page)
+            page.screenshot(path=shots + 'r11n-games-%s-fx%s.png' % (theme, fx))
+            # Leagues: its own tab on the strip's league; the choice is shared with Games
+            page.click('#tabbar a[data-tab=leagues]'); settle(page)
+            page.click('main > section[data-tab=leagues] .ls-i[data-lk=wnba]'); settle(page); page.wait_for_timeout(300)
+            L = page.evaluate("[location.hash, document.documentElement.dataset.page, [...document.querySelectorAll('#tabbar [aria-current=page]')].map(a => a.dataset.tab), !!document.querySelector('main > section[data-tab=leagues] .lgs[data-league=wnba]'), !!document.querySelector('main > section[data-tab=leagues] .dr5'), JSON.parse(localStorage.getItem('hw:app:prefs') || '{}').league]")
+            check(L == ['#league/wnba', 'leagues', ['leagues'], True, False, 'wnba'], tag + ' Leagues: the strip picks WNBA, its sections, no day row, Leagues lit, the choice stored (%s)' % L)
+            page.screenshot(path=shots + 'r11n-leagues-%s-fx%s.png' % (theme, fx))
+            page.click('#tabbar a[data-tab=today]'); settle(page); page.wait_for_timeout(200)
+            g = page.evaluate("document.querySelector('main > section[data-tab=today] .ls-i[aria-selected=true]').dataset.lk")
+            check(g == 'wnba', tag + ' Games shows the league picked on Leagues (%s)' % g)
+            page.click('main > section[data-tab=today] .ls-i[data-lk=all]'); settle(page)
+            page.click('#tabbar a[data-tab=leagues]'); settle(page); page.wait_for_timeout(200)
+            l2 = page.evaluate("[location.hash, document.querySelector('main > section[data-tab=leagues] .ls-i[aria-selected=true]').dataset.lk, document.querySelectorAll('main > section[data-tab=leagues] .lgl-r').length]")
+            check(l2[1] == 'all' and l2[2] >= 5, tag + ' back on Leagues, the strip\'s All from Games wins: the league list (%s)' % l2)
+            # For you: the personal tab, with Following's lists
+            page.click('#tabbar a[data-tab=foryou]'); settle(page)
+            page.click('main > section[data-tab=foryou] .fy-pills [data-view=teams]'); page.wait_for_timeout(500)
+            F = page.evaluate("[location.hash, document.querySelectorAll('main > section[data-tab=foryou] .fw-grid .fw-tile:not(.fw-tile--add)').length, !!document.querySelector('main > section[data-tab=foryou] .fw-add'), [...document.querySelectorAll('main > section[data-tab=foryou] .fw-st-a')].map(e => e.textContent.trim()), !!document.querySelector('main > section[data-tab=foryou] .fw-pills .pill')]")
+            check(F[0] == '#foryou/teams' and (F[1] >= 1 or fx == 'real') and F[2] and (fx == 'real' or 'Edit' in F[3]) and F[4], tag + ' For you, My teams: the followed teams, Add, Edit, the league pills (%s)' % F)
+            if fx == '1':
+                page.click('main > section[data-tab=foryou] .fw-st-a'); page.wait_for_timeout(200)
+                check(page.locator('main > section[data-tab=foryou] .fw-er-b').count() >= 2, tag + ' Edit shows the move buttons')
+            page.screenshot(path=shots + 'r11n-foryou-teams-%s-fx%s.png' % (theme, fx))
+            # old addresses redirect in place
+            for old, new, pg_ in [('#following', '#foryou/games', 'foryou'), ('#following/players', '#foryou/players', 'foryou'), ('#following/leagues', '#foryou/leagues', 'foryou'),
+                                  ('#leagues', '#leagues', 'leagues'), ('#league/nba/standings', '#league/nba/standings', 'leagues'), ('#stats', '#leagues', 'leagues')]:
+                page.goto(base + '#watch'); settle(page)
+                n0 = page.evaluate('history.length')
+                page.evaluate('location.hash = %r' % old); settle(page)
+                s2 = state(page); dn = page.evaluate('history.length') - n0
+                check(s2['hash'] == new and s2['page'] == pg_ and s2['current'] == [pg_] and dn == 1, '%s %s opens %s on %s, rewritten in place (one entry: %d) (%s)' % (tag, old, new, pg_, dn, s2))
+            check(state(page)['overflow'] <= 0, tag + ' no sideways overflow')
+            errors_clear([x for x in log if not (fx == 'real' and 'status of 404' in x)], tag)
+            ctx.close()
+    # the bar's capsule slides between the new tabs, and the bar shrinks on Leagues and For you (motion on)
+    ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE + '#today'); settle(page); page.wait_for_timeout(400)
+    for tab in ['leagues', 'foryou', 'today']:
+        cap = page.evaluate("""(t) => new Promise((res) => { const a = document.querySelector('#tabbar a[data-tab=' + t + ']'); a.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); a.click();
+          let n = 0; const look = () => { if (document.querySelector('#tabbar .bar-cap')) res(true); else if (++n > 30) res(false); else requestAnimationFrame(look); }; requestAnimationFrame(look); })""", tab)
+        page.wait_for_timeout(900); settle(page)   # the page's own scrolls for 500 ms after a tab change leave the bar alone (barshrink QUIET)
+        check(cap and state(page)['current'] == [tab], '[r11 n] the selected capsule slides to %s (%s)' % (tab, cap))
+        if tab != 'today':
+            page.evaluate("window.dispatchEvent(new WheelEvent('wheel')); scrollTo(0, 600)"); page.wait_for_timeout(250)
+            sm = page.evaluate("[document.documentElement.dataset.bar, scrollY]")
+            check(sm[1] < 100 or sm[0] == 's', '[r11 n] %s: scrolling down shrinks the bar (%s)' % (tab, sm))
+            page.evaluate("window.dispatchEvent(new WheelEvent('wheel')); scrollTo(0, 0)"); page.wait_for_timeout(250)
+    errors_clear(log, '[r11 n motion]')
+    ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -5976,6 +6077,7 @@ def main():
         r10_headers(b)
         r10_controls(b)
         r10_fixes(b)
+        r11_n(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')
