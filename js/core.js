@@ -108,8 +108,10 @@ const wikiPerson = async (name, words) => {
 
 const ymdFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
 const hourFmt = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', hour12: false });
-/* the basketball "day" runs until 4 AM on the viewer's clock, so a late West Coast tip stays on tonight's slate */
-function todayCT() { const now = new Date(); const h = +hourFmt.format(now) % 24; const d = ymdFmt.format(now); return h < 4 ? addDays(d, -1) : d; }
+/* round 11: the day turns at midnight on the viewer's clock (Ray's pick); a late game from the night before that is still
+   being played is carried onto today's Live list by RV.today (lateHours says when to look for one) */
+function todayCT() { return ymdFmt.format(new Date()); }
+function lateHours() { return (+hourFmt.format(new Date()) % 24) < 6; }
 function addDays(ymd, n) { const [y, m, d] = ymd.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); }
 const compact = ymd => ymd.replace(/-/g, '');
 const expand = c => `${c.slice(0, 4)}-${c.slice(4, 6)}-${c.slice(6, 8)}`;
@@ -315,7 +317,7 @@ async function scoreboard(L, ymd, ttl) {
   const t = todayCT();
   // football is a weekly sport: the "today" slate is the current week's games (ESPN's default scoreboard); other dates still work by day
   const q = L.weekly && ymd === t ? `${API(L)}/scoreboard?${L.sbParams.replace(/^&/, '')}` : `${API(L)}/scoreboard?dates=${compact(ymd)}${L.sbParams}`;
-  const d = await j(q, ttl ?? (ymd === t ? 25000 : (ymd < t ? 3600000 : 300000)));
+  const d = await j(q, ttl ?? (ymd === t || (ymd === addDays(t, -1) && lateHours()) ? 25000 : (ymd < t ? 3600000 : 300000)));   // last night's board stays fresh while a late game may still be on
   /* out of season the feed answers a date that has no games with the last games it has, weeks old; a game more than a day
      off the date asked for is not that date's game */
   const near = new Set([addDays(ymd, -1), ymd, addDays(ymd, 1)]);
@@ -1027,6 +1029,6 @@ ORDER.forEach(k => S.today[k] = []);
 const allToday = () => ORDER.flatMap(k => S.today[k]);
 
 function clockOf(g, L) { const per = +g.period || 0, d = String(g.detail || ''), st = String(g.status || ''); if (!per) return d || 'Live'; if (/HALFTIME/.test(st) || /^half/i.test(d)) return 'Halftime'; const reg = L && L.periods === 2 ? 2 : 4; const ord = n => n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`; const nm = per <= reg ? (reg === 2 ? `${ord(per)} half` : ord(per)) : (per - reg > 1 ? `${per - reg}OT` : 'OT'); if (/END_PERIOD/.test(st) || /^end/i.test(d)) return `End of ${nm}`; const c = String(g.clock || '').trim(); return c && !/^0{1,2}(?::00)?(?:\.0)?$/.test(c) ? `${nm} ${c}` : nm; }
-Object.assign(HW, { clockOf, watchLink, watchFor, SERVICES, SERVICE_GROUPS, myServices, serviceHref, launchTries, IS_ANDROID, sportOf, fracLeft, statCategory, STAT_CATS, esc, j, jSoft, cache, todayCT, addDays, compact, expand, ymdOf, dayLabel, relDay, tip, tipOf, TZLABEL, dateShort, timeCT, ago, pct, sign, ordinal, hx, darkOf, Phi, store, carry, API, API2, WEB, logoUrl, seasonYear, favs,
+Object.assign(HW, { clockOf, watchLink, watchFor, SERVICES, SERVICE_GROUPS, myServices, serviceHref, launchTries, IS_ANDROID, sportOf, fracLeft, statCategory, STAT_CATS, esc, j, jSoft, cache, todayCT, lateHours, addDays, compact, expand, ymdOf, dayLabel, relDay, tip, tipOf, TZLABEL, dateShort, timeCT, ago, pct, sign, ordinal, hx, darkOf, Phi, store, carry, API, API2, WEB, logoUrl, seasonYear, favs,
   EARLY_GP, EARLY_W, parseEvent, prettyDetail, isLive, isDone, finalWord, isFav, isWire, readable, wireTeams, wirePlayers, wikiPage, wikiFacts, wikiPerson, isRanked, order, interest, scoreboard, standings, priorStandings, rankings, polls, pollsFrom, ratings, record, params, teamStats, injuries, forecast, seriesForecast, forecastCtx, leaguePlayers, S, allToday, strength, paramsOf, calibrate, finals, invalidate, flushAll, winChance, forecastExtras, recordChance, MODEL, modelOf, PhiInv, oddsOf, spreadFromText, isNonD1, onFlush: f => { flushers.push(f); } });
 })();

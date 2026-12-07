@@ -149,14 +149,20 @@ function todayModel(t, opts) {
     const rest = rows.filter((r) => !mine.includes(r)).sort(byStage);
     /* M3: a league whose scoreboard did not answer says so; it never reads as a day with no games */
     const note = L.failed && !rows.length ? `Could not load ${LEAGUE_LABEL[L.league] || L.label} games` : L.inSeason === false || !rows.length ? clean(L.note) : null;
-    leagues.push(Object.assign(group(L.league, L.label, L.gender, rest, note, L.failed && !rows.length, { followed: folConf }), { inFollowing: mine.length }));
+    const lg = Object.assign(group(L.league, L.label, L.gender, rest, note, L.failed && !rows.length, { followed: folConf }), { inFollowing: mine.length });
+    /* round 11: last night's games still being played ride along, marked carried: only the Live pill shows them */
+    const carried = (L.carried || []).map((g) => gameRow(g, ref)).filter((r) => r && r.isLive).map((r) => Object.assign(r, { carried: true }));
+    if (carried.length) { lg.games = lg.games.concat(carried); lg.liveCount += carried.length; lg.liveText = lg.liveCount + ' live'; out.counts.live += carried.length; }
+    leagues.push(lg);
   }
   if (following.length) out.groups.push(group('following', 'Following', null, following.sort(byStage), null, false));
   out.liveStrip = out.groups.concat(leagues).flatMap((g) => g.games).filter((r) => r.isLive).sort(byStage);
   /* a failed feed keeps its card (M3); a league whose games all sit in Following keeps its card too, saying so, so the
      pill's count always matches what is on screen (minor 4) */
   leagues.forEach((g) => { if (!g.count && g.inFollowing) g.note = `${plural(g.inFollowing, 'game')} in Following above`; });
-  out.groups.push(...leagues.filter((g) => g.count || g.failed || g.inFollowing || (sel !== 'all' && g.note && g.key === sel)));
+  const shows = (g) => g.count || g.failed || g.inFollowing || (sel !== 'all' && g.note && g.key === sel);
+  leagues.forEach((g) => { if (!shows(g) && g.liveCount) g.onlyCarried = true; });   // round 11: a card that only holds last night's live game shows under Live alone
+  out.groups.push(...leagues.filter((g) => shows(g) || g.onlyCarried));
 
   /* followed players: who plays on this day */
   const pr = []; let elsewhere = 0;
@@ -275,7 +281,8 @@ export function gamesView(m, opts) {
     const mine = (mineBy[g.key] || []).slice().sort(byStage); delete mineBy[g.key];
     let games = mine.concat(g.games.filter((r) => !mine.includes(r)));
     all.push(...games);
-    if (opts.live) games = games.filter((r) => r.isLive);
+    games = opts.live ? games.filter((r) => r.isLive) : games.filter((r) => !r.carried);   // round 11: last night's late game shows under Live only
+    if (!opts.live && g.onlyCarried) continue;
     const live = games.filter((r) => r.isLive).length;
     const sec = (key, label, list) => ({ key, label, count: list.length, countText: plural(list.length, 'game'), liveCount: list.filter((r) => r.isLive).length, games: list });
     let sections = null, more = null, shown = games.length;
@@ -303,7 +310,7 @@ export function gamesView(m, opts) {
   if (folGames.length) { const fl = folGames.filter((r) => r.isLive).length;
     out.groups.unshift({ key: 'following', label: 'Following', gender: null, count: folGames.length, liveCount: fl, failed: false, note: null, games: folGames, sections: null, more: null,
       headText: opts.live ? fl + ' live' : plural(folGames.length, 'game') }); }
-  out.total = all.length; out.liveCount = all.filter((r) => r.isLive).length;
+  out.total = all.filter((r) => !r.carried).length; out.liveCount = all.filter((r) => r.isLive).length;
   const next = all.filter((r) => r.isPre && !r.timeTbd && r.start && r.start.time).sort((a, b) => a.sortMs - b.sortMs)[0] || null;
   if (next) {
     const nm = (t) => (t ? t.short || t.name : 'TBD');

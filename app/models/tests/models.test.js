@@ -654,6 +654,25 @@ test('r4 gamesView: Live pill keeps only live games; with none live it names the
   const first = today(T, O).groups.flatMap((g) => g.games).filter((r) => r.isPre && !r.timeTbd).sort((a, b) => a.sortMs - b.sortMs)[0];
   eq(v2.next.id, first.id, 'it is the earliest tip');
 });
+test('r11 the day turns at midnight; last night\'s game still being played shows under Live only', async () => {
+  const U = await import('../util.js');
+  const at = (h, m) => { const d = new Date(); d.setHours(h, m, 0, 0); return d.getTime(); };
+  eq(U.basketballDay(at(3, 49)), U.ymdOf(at(3, 49)), '3:49 AM is already the new day (no 4 AM roll)');
+  eq(U.basketballDay(at(0, 1)), U.ymdOf(at(0, 1)), 'one minute after midnight is the new day');
+  eq(U.basketballDay(at(23, 59)), U.ymdOf(at(23, 59)), 'a minute before midnight is still that day');
+  const T = copy(A.today); const nba = T.leagues.find((l) => l.league === 'nba');
+  const live = nba.games.find((g) => g.status === 'live'); ok(live, 'the fixture has a live NBA game');
+  const late = copy(live); late.id = 'late1'; late.followed = false; [late.home, late.away].forEach((t) => { t.followed = false; }); nba.carried = [late];
+  const m = today(T, O); const base = today(A.today, O);
+  const all = R4.gamesView(m, {}); const on = R4.gamesView(m, { live: true });
+  ok(!all.groups.some((g) => g.games.some((r) => r.id === 'late1')), 'not on the day\'s list');
+  eq(all.total, R4.gamesView(base, {}).total, 'the day\'s game count is unchanged');
+  ok(on.groups.some((g) => g.games.some((r) => r.id === 'late1' && r.carried)), 'the Live pill gathers it');
+  eq(on.liveCount, R4.gamesView(base, { live: true }).liveCount + 1, 'and counts it as live');
+  const W = copy(A.today); W.leagues = W.leagues.filter((l) => l.league === 'nba'); W.leagues[0].games = []; W.leagues[0].carried = [late];
+  const wm = today(W, O); ok(!R4.gamesView(wm, {}).groups.some((g) => g.key === 'nba'), 'a league whose only game is last night\'s has no card on the day');
+  ok(R4.gamesView(wm, { live: true }).groups.some((g) => g.key === 'nba'), 'but has one under Live');
+});
 test('r4 gamesView: a busy college day opens My teams, Top 25 and the five conferences; the rest is one More row', () => {
   const T = copy(A.today); const L = T.leagues.find((l) => l.league === 'ncaam'); const base = L.games.slice();
   const confs = ['2', '7', '8', '23', '4', '3', '29', '44', '62', '18', '12', '13'];

@@ -265,10 +265,10 @@ function zoneLabel() {
   const v = part('shortGeneric') || part('short') || ''; const out = /^(GMT|UTC)?[+-]/.test(v) ? null : (v || null);
   zoneMemo = { key, value: out }; return out;
 }
-/* the basketball day runs to 4 AM on the device clock, as in the app (HW.todayCT) */
+/* round 11: the day turns at midnight on the device clock, as in the app (HW.todayCT) */
 let dayMemo = { key: '', value: '' };   // asked for on every moment shaped: worked out once per zone and second
 function realToday() { const ms = Date.now(); const key = tzOf() + '|' + Math.floor(ms / 1000); if (dayMemo.key === key) return dayMemo.value;
-  const now = new Date(ms); const h = +F('hour', { hour: 'numeric', hour12: false }).format(now) % 24; const d = ymdIn(now); const value = h < 4 ? addDays(d, -1) : d; dayMemo = { key, value }; return value; }
+  const value = ymdIn(new Date(ms)); dayMemo = { key, value }; return value; }
 const todayYmd = () => (FX.on && root.RVFIX ? root.RVFIX.anchorDay : realToday());
 const nowMs = () => (FX.on && root.RVFIX ? root.RVFIX.nowMs : Date.now());
 /* a day's words, kept per day and reference day (formatters are built once, not per call) */
@@ -1097,8 +1097,10 @@ shape.today = function (raw, ctx) {
   });
   const leagues = raw.lks.map(lk => { const L = LEAGUES[lk], gs = raw.boards[lk]; const rows = (gs || []).map(g => shape.gameRow(L, g, ctx, raw.fctx[lk] || null));
     const inSeason = rows.length > 0 || !L.offseason;
-    return { league: lk, label: LEAGUE_LABEL[lk], gender: genderOf(lk), inSeason: !!inSeason, note: !rows.length ? (gs == null ? 'Scores did not load.' : (!inSeason && L.offseason) || 'No games.') : null, failed: gs == null,
-      counts: { live: rows.filter(x => x.status === 'live').length, final: rows.filter(x => x.status === 'final').length, upcoming: rows.filter(x => x.status === 'pre').length, total: rows.length }, games: rows, featuredIds: rows.filter(x => x.featured).map(x => x.id) }; });
+    /* round 11: last night's games still being played (only in the small hours of today): Live gathers them */
+    const ids = new Set(rows.map(x => String(x.id))); const carried = ((raw.carried && raw.carried[lk]) || []).filter(g => !ids.has(String(g.id))).map(g => Object.assign(shape.gameRow(L, g, ctx, null), { carried: true }));
+    return { league: lk, label: LEAGUE_LABEL[lk], gender: genderOf(lk), inSeason: !!inSeason, note: !rows.length ? (gs == null ? 'Scores did not load.' : (!inSeason && L.offseason) || 'No games.') : null, failed: gs == null, carried,
+      counts: { live: rows.filter(x => x.status === 'live').length + carried.length, final: rows.filter(x => x.status === 'final').length, upcoming: rows.filter(x => x.status === 'pre').length, total: rows.length }, games: rows, featuredIds: rows.filter(x => x.featured).map(x => x.id) }; });
   if (raw.unrivaled && raw.wantUnrivaled) { const u = shape.unrivaled(raw.unrivaled, null, ctx); const gs = u.empty ? [] : u.games.filter(g => g.start && g.start.ymd === ymd);
     if (gs.length) leagues.push({ league: 'unrivaled', label: 'Unrivaled', gender: null, inSeason: true, note: null, failed: false, counts: { live: 0, final: gs.filter(x => x.status === 'final').length, upcoming: gs.filter(x => x.status === 'pre').length, total: gs.length }, games: gs, featuredIds: gs.filter(x => x.featured).map(x => x.id) }); }
   const topScorers = raw.lks.map(lk => { const v = shape.leaders(LEAGUES[lk], raw.hub, { stat: 'pts', limit: 3 }, ctx); return v.empty ? null : { league: lk, label: v.label, season: v.season, seasonFinal: v.seasonFinal, rows: v.rows }; }).filter(Boolean);
@@ -1554,8 +1556,13 @@ async function today(opts) {
       Promise.all(mp.map(f => soft(HW.jSoft(`${HW.WEB(LEAGUES[f.league])}/athletes/${f.id}/gamelog`, 600000), 6000))),
       Promise.all(others.map(lk => soft(HW.scoreboard(LEAGUES[lk], ymd), 5000))),
       dataFile('leaders.json'), dataFile('recruits.json'), dataFile('feed.json'), dataFile('unrivaled.json')]);
+    /* round 11: the day turns at midnight; in the small hours last night's boards are read too, and a game on them that is
+       still being played is carried onto today's Live list (it stays on Yesterday as well) */
+    const late = ymd === now && HW.lateHours && HW.lateHours();
+    const lastNight = late ? await Promise.all(ORDER.map(lk => soft(HW.scoreboard(LEAGUES[lk], addDays(now, -1)), 5000))) : [];
+    const carried = {}; ORDER.forEach((lk, i) => { const gs = (lastNight[i] || []).filter(g => g.state === 'in'); if (gs.length) carried[lk] = gs; });
     ctx.clipGames = clipIndex(feed, null).games;
-    const raw = { date: ymd, league: opts.league && LEAGUES[opts.league] ? opts.league : 'all', lks, boards: {}, todayBoards: {}, standings: {}, scheds: {}, logs: {}, fctx: {}, hub, recruits, unrivaled: unr, wantUnrivaled: !opts.league || opts.league === 'all' || opts.league === 'wnba', fetchedAt: Date.now() };
+    const raw = { date: ymd, league: opts.league && LEAGUES[opts.league] ? opts.league : 'all', lks, carried, boards: {}, todayBoards: {}, standings: {}, scheds: {}, logs: {}, fctx: {}, hub, recruits, unrivaled: unr, wantUnrivaled: !opts.league || opts.league === 'all' || opts.league === 'wnba', fetchedAt: Date.now() };
     lks.forEach((lk, i) => { raw.boards[lk] = boards[i]; }); myLks.forEach((lk, i) => { raw.todayBoards[lk] = todayBoards[i] || []; raw.standings[lk] = standings[i]; }); schedKeys.forEach((k, i) => { raw.scheds[k] = scheds[i]; }); mp.forEach((f, i) => { raw.logs[f.league + ':' + f.id] = logs[i]; });
     /* a followed player who changed teams: the league list knows his team now; read that team's schedule too */
     const moved = mp.map(f => { const hp = (((hub && hub.leagues && hub.leagues[f.league]) || {}).players || []).find(p => String(p.id) === f.id); const t = hp && ctx.idx[f.league] && ctx.idx[f.league].byAbbr[String(hp.team || '').toUpperCase()]; return t ? f.league + ':' + t.id : null; }).filter(k => k && !(k in raw.scheds));
@@ -1564,7 +1571,7 @@ async function today(opts) {
     const vm = shape.today(raw, ctx);
     vm.myPlayers = PX.myPlayers(raw, ctx);
     const counts = {}, failed = {}; vm.leagues.forEach(l => { counts[l.league] = { total: l.counts.total, live: l.counts.live }; failed[l.league] = !!l.failed; });
-    others.forEach((lk, i) => { const gs = otherBoards[i]; counts[lk] = { total: (gs || []).length, live: (gs || []).filter(g => g.state === 'in').length }; failed[lk] = gs == null; });
+    others.forEach((lk, i) => { const gs = otherBoards[i]; counts[lk] = { total: (gs || []).length, live: (gs || []).filter(g => g.state === 'in').length + (carried[lk] || []).length }; failed[lk] = gs == null; });
     if (!counts.unrivaled && unr && raw.wantUnrivaled === false) { const u = shape.unrivaled(unr, null, ctx); const n = u.empty ? 0 : u.games.filter(q => q.start && q.start.ymd === ymd).length; if (n) counts.unrivaled = { total: n, live: 0 }; }
     vm.pills = PX.pills(counts, failed);
     return finish(vm);
