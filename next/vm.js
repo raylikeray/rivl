@@ -649,8 +649,18 @@ function teamStatRows(d, g) {
   });
 }
 const LEAD_KEY = { points: 'pts', rebounds: 'reb', assists: 'ast' };
+/* Round 12: the league injury feed (site/v2/.../injuries) sends each athlete with NO id, only a player link
+   (".../player/_/id/4397020/luguentz-dort") and a headshot (".../players/full/4397020.png"). Every row was dropped for want
+   of an id, so Leagues > Injuries read "No injuries reported". The id comes from the link, else the headshot. */
+const ID_IN = [/\/id\/(\d+)(?:\/|$)/, /\/players\/full\/(\d+)\.png/];
+function athleteId(a) {
+  if (!a) return null; if (a.id != null && a.id !== '') return String(a.id);
+  const urls = (a.links || []).map(l => l && l.href).concat([a.headshot && a.headshot.href, a.$ref, a.uid && String(a.uid).replace(/.*~a:(\d+).*/, '/id/$1/')]).filter(Boolean);
+  for (const u of urls) for (const re of ID_IN) { const m = re.exec(String(u)); if (m) return m[1]; }
+  return null;
+}
 function injuryRow(L, x, ctx, ppg) {
-  const a = x.athlete || {}; const det = x.details || {};
+  const a0 = x.athlete || {}; const aid = athleteId(a0); const a = aid && a0.id == null ? Object.assign({}, a0, { id: aid }) : a0; const det = x.details || {};
   return { player: playerMini(L, a, ctx), status: str(x.status) || str(x.type && x.type.description), detail: [det.side && det.side !== 'Not Specified' ? det.side : '', det.type || ''].filter(Boolean).join(' ') || null, comment: str(x.shortComment),
     date: when(x.date), returnDate: whenDay(det.returnDate), pointsPerGame: a.id != null && ppg && ppg[String(a.id)] != null ? ppg[String(a.id)] : null };
 }

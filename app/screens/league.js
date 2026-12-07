@@ -307,11 +307,14 @@ function fullList(lk, cat, app) {
 const statusCls = (r) => (r.severity >= 3 ? 'is-out' : 'is-dtd');
 /* m3: the row hands its injury to the quick card, as team Details does (shown when the player feed has none) */
 const injSeed = (r) => ({ statusText: r.statusWord || r.status, severity: r.severity, line: [r.detail, r.returnDate && r.returnDate.date ? 'until ' + r.returnDate.date : null].filter(Boolean).join(', ') || null });
+/* round 12: college has no report at all (said plainly, not "No injuries reported"); an empty WNBA report says whose */
+const NO_REPORT = 'College basketball has no official injury report. Schools post injuries in their own team news.';
 function injuriesTab(lk) {
+  if (isCollege(lk)) return emptyCard('Injuries', NO_REPORT);
   const q = query('injuries', { league: lk });
   if (!q.data) return q.status === 'error' ? emptyCard('Injuries', 'The injury report did not load') : loading('Injuries');
   const teams = (q.data.teams || []).filter((t) => t.rows && t.rows.length);
-  if (!teams.length) return emptyCard('Injuries', q.data.note || 'No injuries reported');
+  if (!teams.length) return emptyCard('Injuries', q.data.note || (NAME[lk] ? 'The ' + NAME[lk] + ' injury report lists no players right now' : 'No injuries reported'));
   const c = q.data.counts || {};
   return html`<p class="lz-sum">${c.total} players on the report${c.out ? html`, <b class="lz-st is-out">${c.out} out</b>` : nothing}</p>
     ${teams.map((t) => key((t.team && t.team.id) || 'none', html`<section class="card lz lz-inj" aria-label=${t.team ? t.team.name : 'Injuries'}>
@@ -420,7 +423,7 @@ export function view(route, app) {
    reopens on the last one used. */
 const SIDE_KEY = 'rivl:leagues:section';
 export function sideSections(lk) {
-  return [{ key: 'standings', label: 'Standings' }, { key: 'stats', label: 'Leaders' }, { key: 'injuries', label: 'Injuries', available: !isCollege(lk) },
+  return [{ key: 'standings', label: 'Standings' }, { key: 'stats', label: 'Leaders' }, { key: 'injuries', label: 'Injuries' },
     { key: 'news', label: 'News' }, { key: 'bracket', label: 'Bracket', available: eventsOf(lk).length > 0 }, { key: 'recruits', label: 'Recruits', available: isCollege(lk) }]
     .filter((x) => x.available !== false);
 }
