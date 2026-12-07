@@ -179,11 +179,26 @@ sched('wnba', '17', [], '30-14');
 sched('ncaam', '2385', [event('ncaam', '401820111', '2168', '2385', at(-12, '19:00'), 'post', { score: [81, 58] }), event('ncaam', '401820133', '2385', '2598', at(-7, '14:00'), 'post', { score: [70, 66], neutral: true }), clone(NET[`${SITE('ncaam')}/scoreboard?dates=${ymdc(0)}${L.ncaam.sbParams}`].events[2])]);
 const rosterFrom = (lk, id, extra = []) => { const ps = hubTeam(lk, T[lk][id].abbr); NET[`${SITE(lk)}/teams/${id}/roster`] = { team: espnTeam(lk, id, 'own'), season: { year: 2027 }, athletes: [...ps.map((p, i) => Object.assign({ id: p.id, displayName: p.n, shortName: p.sn, jersey: String((i * 7 + 3) % 56), position: { abbreviation: p.pos }, displayHeight: `6' ${(i * 5) % 12}"`, displayWeight: `${185 + (i * 13) % 70} lbs`, age: p.age || null, experience: college(lk) ? { displayValue: ['Freshman', 'Sophomore', 'Junior', 'Senior'][i % 4] } : { years: i % 12 }, }, p.img ? { headshot: { href: p.img, alt: p.n } } : {})), ...extra] }; };   // real ESPN leaves `headshot` out altogether for a player with no picture
 rosterFrom('nba', '13');
+/* round 11: as ESPN sent them (Lakers roster and depth chart, read Nov and Sep 2026): the head coach, each player's
+   birthplace country, and the depth chart's positions with athletes by rank (athletes are $refs, as in the real feed) */
+{ const R = NET[`${SITE('nba')}/teams/13/roster`]; R.coach = [{ id: '3024', firstName: 'JJ', lastName: 'Redick', experience: 2 }];
+  const C = { '3945274': 'Slovenia', '4278580': 'Georgia' }; const US = '5113969 5105817 4397014 4868423 4683774 4433599 4433136 4592691 3155535 4702972 5114350 4066457 4277811 5060631 3907498 4278077 4433137'.split(' ');
+  R.athletes.forEach(a => { const c = C[a.id] || (US.includes(a.id) ? 'USA' : null); if (c) a.birthPlace = { country: c }; }); }
+{ const ref = id => ({ $ref: `http://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/2027/athletes/${id}?lang=en&region=us` });
+  const pos = (k, ab, name, ids) => [k, { position: { abbreviation: ab, displayName: name }, athletes: ids.map((id, i) => ({ athlete: ref(id), rank: i + 1 })) }];
+  NET[`${HW.ESPN.core}sports/basketball/leagues/nba/seasons/2027/teams/13/depthcharts`] = { count: 1, items: [{ id: '1', name: 'Depth Chart', positions: Object.fromEntries([
+    pos('pg', 'PG', 'Point Guard', ['3945274', '4277811', '4066457', '4397014', '4683774']),
+    pos('sg', 'SG', 'Shooting Guard', ['4066457', '4277811', '5113969', '3907498', '4433137', '4397014', '4592691', '4683774', '4868423', '4897943', '4702972']),
+    pos('sf', 'SF', 'Small Forward', ['4397014', '5113969', '3907498', '4433137', '4897943', '5060631', '4592691', '4868423', '4702972', '4433599', '5114350']),
+    pos('pf', 'PF', 'Power Forward', ['4592691', '4278580', '4278077', '3907498', '4433137', '5060631', '4433599', '5114350']),
+    pos('c', 'C', 'Center', ['4433136', '3155535', '4278580'])]) }] }; }
 /* South Carolina women as the real roster feed read on Dec 5 2026: a flat list, three newcomers with no `headshot` key */
 rosterFrom('ncaaw', '2579', ['Kelsi Andrews', 'Oliviyah Edwards', 'Kaeli Wynn'].map((n, i) => ({ id: String(5455223 + i), displayName: n, jersey: String(23 + i), position: { id: '2', name: 'Forward', displayName: 'Forward', abbreviation: 'F' }, experience: { years: 1, displayValue: 'Freshman', abbreviation: 'FR' } })));
+NET[`${SITE('ncaaw')}/teams/2579/roster`].coach = [{ firstName: 'Dawn', lastName: 'Staley' }];   // round 11: the head coach
 /* South Carolina men: not followed, last game yesterday, next game tomorrow (the case a search tile must get right) */
 sched('ncaam', '2579', [event('ncaam', '401921821', '2579', '228', at(-1, '19:00'), 'post', { score: [77, 61] }), event('ncaam', '401921822', '2579', '2630', at(1, '11:00'), 'pre', { tv: 'SECN+' })], '7-1');
 rosterFrom('ncaam', '150', [{ id: '5290011', displayName: 'Darren Okafor-Whitfield III', jersey: '44', position: { abbreviation: 'F' }, displayHeight: `6' 9"`, displayWeight: '230 lbs', experience: { displayValue: 'Freshman' } }, { id: '5290012', displayName: 'Sam Lee', jersey: '0', position: { abbreviation: 'G' }, displayHeight: `6' 1"`, displayWeight: '175 lbs', experience: { displayValue: 'Senior' } }]);
+NET[`${SITE('ncaam')}/teams/150/roster`].coach = [{ firstName: 'Jon', lastName: 'Scheyer', experience: 4 }];   // round 11: the head coach, as the roster feed sends it
 NET[`${SITE('ncaam')}/teams/2385/roster`] = { team: espnTeam('ncaam', '2385', 'own'), athletes: ['Jake Lemelman', 'Bernie Blunt Jr.', 'Mykolas Ivanauskas', 'Qadir Martin', 'Aidan Reichert', 'Shemani Fuller', 'Jeff Planutis'].map((n, i) => ({ id: String(5300100 + i), displayName: n, jersey: String(i + 1), position: { abbreviation: 'GGFFGCG'[i] }, displayHeight: `6' ${i + 1}"`, displayWeight: `${180 + i * 8} lbs`, experience: { displayValue: ['Junior', 'Senior', 'Sophomore', 'Freshman'][i % 4] } })) };
 NET[`${SITE('nba')}/injuries`] = { injuries: GSUM.injuries.map(t => ({ id: String(t.team.id), displayName: t.team.displayName, injuries: t.injuries })) };
 /* team news as ESPN's news feed sends it: headlines with a picture; nothing links out, the app reads a story inside */

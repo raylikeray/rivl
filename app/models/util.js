@@ -49,11 +49,10 @@ function F(kind, opts) {
 }
 export const ymdOf = (ms) => F('ymd', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
 export const addDays = (ymd, n) => { const [y, m, d] = ymd.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
-/** the basketball day on the phone's clock: until 4 AM it is still the night before (as in the app) */
+/** the basketball day on the phone's clock. Round 11 (Ray's pick): it turns at midnight; a game from last night still
+    being played is gathered by the Live pill (RV.today carries it) and stays on Yesterday. */
 export function basketballDay(nowMs) {
-  const now = nowMs == null ? Date.now() : nowMs;
-  const h = +F('hour', { hour: 'numeric', hourCycle: 'h23' }).format(new Date(now)) % 24;
-  const d = ymdOf(now); return h < 4 ? addDays(d, -1) : d;
+  return ymdOf(nowMs == null ? Date.now() : nowMs);
 }
 const noonUTC = (ymd) => new Date(ymd + 'T12:00:00Z');
 const U = (o) => Object.assign({ timeZone: 'UTC' }, o);

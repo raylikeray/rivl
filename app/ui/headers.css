@@ -55,12 +55,14 @@
 .rh.fy-head .rv-pin { background: var(--page); }
 
 /* ---------- 2. entity header ---------- */
-/* near-black in both themes; the team's colour a faint glow from the top left, its second colour fainter from the top right */
+/* round 11 (Ray's pick): the same treatment as the game header, Option A. Near-black in both themes with only a faint glow
+   of the team's colour from the top right, away from the logo (no "two reds"); the strength, size and fade are the game
+   header's own (--gh-*), so the team, player and game headers match */
 :root .sh.eh { position: sticky; z-index: var(--z-sticky); padding-top: var(--s0); color: var(--eh-ink); --sh-ink: var(--eh-ink); --sh-ink2: var(--eh-tab-off);
   background-color: var(--eh-base); background-image: none; }
-:root .sh.eh.sh--tc { --eh-g1: color-mix(in oklab, var(--team-l) var(--eh-glow-1), transparent); --eh-g2: color-mix(in oklab, var(--team-2nd-l) var(--eh-glow-2), transparent);
+:root .sh.eh.sh--tc { --eh-g1: color-mix(in oklab, var(--team-l) var(--eh-glow-1), transparent);
   background-color: var(--eh-base);
-  background-image: radial-gradient(var(--eh-r1) at 0% 0%, var(--eh-g1), transparent var(--eh-fade-1)), radial-gradient(var(--eh-r2) at 100% 0%, var(--eh-g2), transparent var(--eh-fade-2)); }
+  background-image: radial-gradient(var(--gh-r) at 100% 0%, var(--eh-g1), transparent var(--gh-fade)); }
 :root .sh.eh.sh--tc.is-bright { --eh-glow-1: var(--eh-glow-1-bright); }
 /* a league page and the Unrivaled hub: the league's colour as the glow */
 :root .lgp .sh.eh { background-image: radial-gradient(var(--eh-r1) at 0% 0%, color-mix(in oklab, var(--lg-c) var(--eh-glow-lg), transparent), transparent var(--eh-fade-1)); }

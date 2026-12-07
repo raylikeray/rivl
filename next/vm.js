@@ -265,10 +265,10 @@ function zoneLabel() {
   const v = part('shortGeneric') || part('short') || ''; const out = /^(GMT|UTC)?[+-]/.test(v) ? null : (v || null);
   zoneMemo = { key, value: out }; return out;
 }
-/* the basketball day runs to 4 AM on the device clock, as in the app (HW.todayCT) */
+/* round 11: the day turns at midnight on the device clock, as in the app (HW.todayCT) */
 let dayMemo = { key: '', value: '' };   // asked for on every moment shaped: worked out once per zone and second
 function realToday() { const ms = Date.now(); const key = tzOf() + '|' + Math.floor(ms / 1000); if (dayMemo.key === key) return dayMemo.value;
-  const now = new Date(ms); const h = +F('hour', { hour: 'numeric', hour12: false }).format(now) % 24; const d = ymdIn(now); const value = h < 4 ? addDays(d, -1) : d; dayMemo = { key, value }; return value; }
+  const value = ymdIn(new Date(ms)); dayMemo = { key, value }; return value; }
 const todayYmd = () => (FX.on && root.RVFIX ? root.RVFIX.anchorDay : realToday());
 const nowMs = () => (FX.on && root.RVFIX ? root.RVFIX.nowMs : Date.now());
 /* a day's words, kept per day and reference day (formatters are built once, not per call) */
@@ -1097,8 +1097,10 @@ shape.today = function (raw, ctx) {
   });
   const leagues = raw.lks.map(lk => { const L = LEAGUES[lk], gs = raw.boards[lk]; const rows = (gs || []).map(g => shape.gameRow(L, g, ctx, raw.fctx[lk] || null));
     const inSeason = rows.length > 0 || !L.offseason;
-    return { league: lk, label: LEAGUE_LABEL[lk], gender: genderOf(lk), inSeason: !!inSeason, note: !rows.length ? (gs == null ? 'Scores did not load.' : (!inSeason && L.offseason) || 'No games.') : null, failed: gs == null,
-      counts: { live: rows.filter(x => x.status === 'live').length, final: rows.filter(x => x.status === 'final').length, upcoming: rows.filter(x => x.status === 'pre').length, total: rows.length }, games: rows, featuredIds: rows.filter(x => x.featured).map(x => x.id) }; });
+    /* round 11: last night's games still being played (only in the small hours of today): Live gathers them */
+    const ids = new Set(rows.map(x => String(x.id))); const carried = ((raw.carried && raw.carried[lk]) || []).filter(g => !ids.has(String(g.id))).map(g => Object.assign(shape.gameRow(L, g, ctx, null), { carried: true }));
+    return { league: lk, label: LEAGUE_LABEL[lk], gender: genderOf(lk), inSeason: !!inSeason, note: !rows.length ? (gs == null ? 'Scores did not load.' : (!inSeason && L.offseason) || 'No games.') : null, failed: gs == null, carried,
+      counts: { live: rows.filter(x => x.status === 'live').length + carried.length, final: rows.filter(x => x.status === 'final').length, upcoming: rows.filter(x => x.status === 'pre').length, total: rows.length }, games: rows, featuredIds: rows.filter(x => x.featured).map(x => x.id) }; });
   if (raw.unrivaled && raw.wantUnrivaled) { const u = shape.unrivaled(raw.unrivaled, null, ctx); const gs = u.empty ? [] : u.games.filter(g => g.start && g.start.ymd === ymd);
     if (gs.length) leagues.push({ league: 'unrivaled', label: 'Unrivaled', gender: null, inSeason: true, note: null, failed: false, counts: { live: 0, final: gs.filter(x => x.status === 'final').length, upcoming: gs.filter(x => x.status === 'pre').length, total: gs.length }, games: gs, featuredIds: gs.filter(x => x.featured).map(x => x.id) }); }
   const topScorers = raw.lks.map(lk => { const v = shape.leaders(LEAGUES[lk], raw.hub, { stat: 'pts', limit: 3 }, ctx); return v.empty ? null : { league: lk, label: v.label, season: v.season, seasonFinal: v.seasonFinal, rows: v.rows }; }).filter(Boolean);
@@ -1307,7 +1309,16 @@ PX.team = function (vm, L, raw, ctx) {
   vm.roster.forEach(r => { const a = byA[r.player.id] || {}, h = hubById[r.player.id], s = h && h.s; const bp = a.birthPlace || {};
     if (s) r.stats = Object.assign(r.stats || {}, { min: num(s.min), stl: num(s.stl), blk: num(s.blk), fgPct: num(s.fg), tpPct: num(s.tp), ftPct: num(s.ft) });
     r.positionLabel = str(a.position && (a.position.displayName || a.position.name)); r.birthplace = str([bp.city, bp.state || bp.country].filter(Boolean).join(', ')); r.college = /^ncaa/.test(L.key) ? null : str(a.college && (a.college.name || a.college.shortName));
-    r.experience = /^ncaa/.test(L.key) ? null : (a.experience && a.experience.years != null ? (a.experience.years === 0 ? 'Rookie' : `${a.experience.years} year${a.experience.years === 1 ? '' : 's'}`) : null); r.rookie = !!(h && h.rookie); });
+    r.experience = /^ncaa/.test(L.key) ? null : (a.experience && a.experience.years != null ? (a.experience.years === 0 ? 'Rookie' : `${a.experience.years} year${a.experience.years === 1 ? '' : 's'}`) : null); r.rookie = !!(h && h.rookie);
+    r.country = str((a.citizenship && (a.citizenship.name || a.citizenship)) || bp.country);   /* round 11: the flag on a roster row; only what the feed sends */ });
+  /* round 11: the head coach from the roster feed (id, first and last name, years); no photo is sent */
+  const co = ((raw.roster && raw.roster.coach) || [])[0];
+  vm.coach = co && (co.firstName || co.lastName) ? { id: str(co.id), name: str([co.firstName, co.lastName].filter(Boolean).join(' ')), first: str(co.firstName), last: str(co.lastName), photo: null, country: null, experience: co.experience != null ? +co.experience : null } : null;
+  /* round 11: the depth chart: [{key 'pg', label 'PG', name 'Point Guard', ids: [athlete id by rank]}]; an athlete can sit at two positions */
+  const dc = raw.depth && (raw.depth.items || [])[0]; const idOf = x => { const m = /athletes\/(\d+)/.exec((x && (x.$ref || (x.athlete && x.athlete.$ref))) || ''); return m ? m[1] : x && x.id ? String(x.id) : null; };
+  vm.depth = dc && dc.positions ? ['pg', 'sg', 'sf', 'pf', 'c'].filter(k => dc.positions[k]).map(k => { const P = dc.positions[k]; return { key: k, label: str(P.position && P.position.abbreviation) || k.toUpperCase(), name: str(P.position && P.position.displayName),
+    ids: (P.athletes || []).slice().sort((a, b) => (a.rank || 99) - (b.rank || 99)).map(x => idOf(x.athlete || x)).filter(Boolean) }; }) : null;
+  if (vm.depth && !vm.depth.some(p => p.ids.length)) vm.depth = null;
   /* team leaders in more than three numbers */
   vm.leaders = ['pts', 'reb', 'ast', 'stl', 'blk', 'tpm', 'fgPct'].map(k => { const hk = HUB_KEY[k]; const pool = hubPs.filter(p => p.s && p.s[hk] != null && (k !== 'fgPct' || (p.s.fga || 0) >= 4)); const top = pool.sort((a, b) => b.s[hk] - a.s[hk])[0];
     return top ? { key: k, label: STATS[k][1], player: hubPlayer(L, top, ctx), value: top.s[hk], text: fmtStat(top.s[hk], STATS[k][2]), unit: STATS[k][2] } : null; }).filter(Boolean);
@@ -1554,8 +1565,13 @@ async function today(opts) {
       Promise.all(mp.map(f => soft(HW.jSoft(`${HW.WEB(LEAGUES[f.league])}/athletes/${f.id}/gamelog`, 600000), 6000))),
       Promise.all(others.map(lk => soft(HW.scoreboard(LEAGUES[lk], ymd), 5000))),
       dataFile('leaders.json'), dataFile('recruits.json'), dataFile('feed.json'), dataFile('unrivaled.json')]);
+    /* round 11: the day turns at midnight; in the small hours last night's boards are read too, and a game on them that is
+       still being played is carried onto today's Live list (it stays on Yesterday as well) */
+    const late = ymd === now && HW.lateHours && HW.lateHours();
+    const lastNight = late ? await Promise.all(ORDER.map(lk => soft(HW.scoreboard(LEAGUES[lk], addDays(now, -1)), 5000))) : [];
+    const carried = {}; ORDER.forEach((lk, i) => { const gs = (lastNight[i] || []).filter(g => g.state === 'in'); if (gs.length) carried[lk] = gs; });
     ctx.clipGames = clipIndex(feed, null).games;
-    const raw = { date: ymd, league: opts.league && LEAGUES[opts.league] ? opts.league : 'all', lks, boards: {}, todayBoards: {}, standings: {}, scheds: {}, logs: {}, fctx: {}, hub, recruits, unrivaled: unr, wantUnrivaled: !opts.league || opts.league === 'all' || opts.league === 'wnba', fetchedAt: Date.now() };
+    const raw = { date: ymd, league: opts.league && LEAGUES[opts.league] ? opts.league : 'all', lks, carried, boards: {}, todayBoards: {}, standings: {}, scheds: {}, logs: {}, fctx: {}, hub, recruits, unrivaled: unr, wantUnrivaled: !opts.league || opts.league === 'all' || opts.league === 'wnba', fetchedAt: Date.now() };
     lks.forEach((lk, i) => { raw.boards[lk] = boards[i]; }); myLks.forEach((lk, i) => { raw.todayBoards[lk] = todayBoards[i] || []; raw.standings[lk] = standings[i]; }); schedKeys.forEach((k, i) => { raw.scheds[k] = scheds[i]; }); mp.forEach((f, i) => { raw.logs[f.league + ':' + f.id] = logs[i]; });
     /* a followed player who changed teams: the league list knows his team now; read that team's schedule too */
     const moved = mp.map(f => { const hp = (((hub && hub.leagues && hub.leagues[f.league]) || {}).players || []).find(p => String(p.id) === f.id); const t = hp && ctx.idx[f.league] && ctx.idx[f.league].byAbbr[String(hp.team || '').toUpperCase()]; return t ? f.league + ':' + t.id : null; }).filter(k => k && !(k in raw.scheds));
@@ -1564,7 +1580,7 @@ async function today(opts) {
     const vm = shape.today(raw, ctx);
     vm.myPlayers = PX.myPlayers(raw, ctx);
     const counts = {}, failed = {}; vm.leagues.forEach(l => { counts[l.league] = { total: l.counts.total, live: l.counts.live }; failed[l.league] = !!l.failed; });
-    others.forEach((lk, i) => { const gs = otherBoards[i]; counts[lk] = { total: (gs || []).length, live: (gs || []).filter(g => g.state === 'in').length }; failed[lk] = gs == null; });
+    others.forEach((lk, i) => { const gs = otherBoards[i]; counts[lk] = { total: (gs || []).length, live: (gs || []).filter(g => g.state === 'in').length + (carried[lk] || []).length }; failed[lk] = gs == null; });
     if (!counts.unrivaled && unr && raw.wantUnrivaled === false) { const u = shape.unrivaled(unr, null, ctx); const n = u.empty ? 0 : u.games.filter(q => q.start && q.start.ymd === ymd).length; if (n) counts.unrivaled = { total: n, live: 0 }; }
     vm.pills = PX.pills(counts, failed);
     return finish(vm);
@@ -1598,14 +1614,18 @@ async function team(league, id) {
   try {
     const hub0 = await soft(dataFile('leaders.json'), 4000); const yr = (hub0 && hub0.leagues && hub0.leagues[league] && hub0.leagues[league].year) || HW.seasonYear();
     const statsUrl = `${HW.ESPN.core}sports/basketball/leagues/${L.path.split('/')[1]}/seasons/${yr}/types/2/teams/${id}/statistics`;
+    /* round 11: the NBA depth chart (ESPN core: positions pg to c, athletes by rank; each athlete a $ref; the same host as the
+       team statistics above). WNBA and college have none. Asked for alongside the rest. */
+    const depthP = league === 'nba' ? soft(HW.jSoft(`${HW.ESPN.core}sports/basketball/leagues/nba/seasons/${yr}/teams/${id}/depthcharts`, 3600000), 5000) : Promise.resolve(null);
     let [roster, sched, standings, injuries, rankings, hub, feed, ctx, todayBoard, teamStatsCore, news] = await Promise.all([HW.jSoft(`${HW.API(L)}/teams/${id}/roster`, 900000), HW.jSoft(`${HW.API(L)}/teams/${id}/schedule`, 300000), soft(HW.standings(L)), soft(HW.injuries(L)), soft(HW.rankings(L)), dataFile('leaders.json'), dataFile('feed.json'), baseCtx([league]), soft(HW.scoreboard(L, realToday()), CFG.softMs, []), soft(HW.jSoft(statsUrl, 3600000), 6000), soft(HW.jSoft(`${HW.API(L)}/news?limit=10&team=${id}`, 600000), 6000)]);
+    const depth = await depthP;
     let rosterNote = null;
     if (!(roster && (roster.athletes || []).length)) {   // the roster feed sometimes answers empty; ask by season, as the app does
       const y = (roster && roster.season && roster.season.year) || HW.seasonYear();
       for (const yr of [y, y - 1]) { const r2 = await HW.jSoft(`${HW.API(L)}/teams/${id}/roster?season=${yr}`, 300000); if (r2 && (r2.athletes || []).length) { roster = Object.assign({}, r2, { team: (roster && roster.team) || r2.team }); if (yr !== y) rosterNote = "Last season's roster. This season's is not published yet."; break; } }
     }
     ctx.clipGames = clipIndex(feed, null).games;
-    const raw = { roster, sched, standings, injuries, rankings, hub, todayBoard: todayBoard || [], rosterNote, teamStatsCore, news, fetchedAt: Date.now() };
+    const raw = { roster, depth, sched, standings, injuries, rankings, hub, todayBoard: todayBoard || [], rosterNote, teamStatsCore, news, fetchedAt: Date.now() };
     return finish(PX.team(shape.team(L, id, raw, ctx), L, raw, ctx));
   } catch (e) { return fail('team', { league, id: String(id) }, e); }
 }

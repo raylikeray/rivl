@@ -13,7 +13,9 @@
      schedule: [{game row, isHome, opponent, opponentText, resultText, won, monthText}] (by date, oldest first),
      scheduleNextIndex: index of the first game not final (for scrolling to "now"),
      form: [{letter (W|L), won, resultText, opponentText, href}] the last five results, newest first,
-     roster: [{player, number, position, heightText, weightText, ageText, classText, experienceText, college, hometown,
+     coach: null or {name, initials, photo, country ({name, code, flag}) or null} (round 11, from the roster feed),
+     depth: null or [{key ('pg'), label ('PG'), slots: [roster row or null] x5 (Starters, 2nd to 5th)}] (round 11, NBA only),
+     roster: [{player, number, position, heightText, weightText, ageText, classText, experienceText, college, hometown, country,
                rookie, injury ({statusText, detail} or null), stats:{gp, pts, reb, ast, min, stl, blk, fgPct, tpPct, ftPct texts},
                ptsValue}] (by jersey number; no number last), rosterNote,
      leaders: [{key, label, player, valueText, unit}] (RV order: PTS REB AST STL BLK 3PM FG%), leadersPartial,
@@ -23,6 +25,7 @@
      news, sections, updatedText, empty, error, missing
    } */
 import { memo, gameRow, teamOf, playerOf, whenOf, basketballDay, statText, heightText, weightText, positionWord, injuryWord, injurySeverity, injuryLine, untilText, dateOnly, clean, isNum, href, ordinal, statRank, rankText, recordText, oneDec, signed } from './util.js';
+import { countryOf } from './country.js';
 
 const jerseyNum = (p) => { const n = p && p.number ? parseInt(p.number.replace('#', ''), 10) : NaN; return isFinite(n) ? n : 1000; };
 
@@ -79,9 +82,14 @@ function teamModel(t, opts) {
       ageText: r.age != null ? String(r.age) : null, classText: r.classYear || null, experienceText: r.experience || null, college: r.college || null, hometown: r.birthplace || null, rookie: !!r.rookie,
       injury: r.injury ? { statusText: injuryWord(r.injury.status || r.injury), detail: clean(r.injury.detail) } : null,
       stats: { gp: tx('gp', 'count'), pts: tx('pts'), reb: tx('reb'), ast: tx('ast'), min: tx('min'), stl: tx('stl'), blk: tx('blk'), fgPct: tx('fgPct', 'pct'), tpPct: tx('tpPct', 'pct'), ftPct: tx('ftPct', 'pct') },
-      ptsValue: isNum(s.pts) ? s.pts : null,
+      ptsValue: isNum(s.pts) ? s.pts : null, country: countryOf(r.country),
     };
   }).sort((a, b) => jerseyNum(a) - jerseyNum(b) || String(a.player.last).localeCompare(String(b.player.last)));
+  /* round 11: the depth chart (NBA): five slots per position by ESPN's rank; a player not on the roster leaves his slot empty */
+  const byId = new Map(roster.map((r) => [String(r.player.id), r]));
+  const depth = Array.isArray(t.depth) && t.depth.length ? t.depth.map((p) => ({ key: p.key, label: p.label || String(p.key).toUpperCase(), name: p.name || null,
+    slots: [0, 1, 2, 3, 4].map((i) => byId.get(String((p.ids || [])[i])) || null) })).filter((p) => p.slots.some(Boolean)) : null;
+  const coach = t.coach && t.coach.name ? { name: clean(t.coach.name), initials: [t.coach.first, t.coach.last].filter(Boolean).map((x) => x[0]).join('').toUpperCase() || null, photo: t.coach.photo || null, country: countryOf(t.coach.country) } : null;
   if (roster.some((r) => !r.player.photo)) missing.rosterPhotos = 'Some players have no ESPN picture (college and WNBA newcomers); draw initials.';
 
   const leaders = (t.leaders || []).map((l) => ({ key: l.key, label: l.label, player: playerOf(l.player, lk), valueText: l.text || statText(l.value, l.unit), unit: l.unit || 'num' }));
@@ -106,7 +114,7 @@ function teamModel(t, opts) {
   return {
     id: t.id, league: lk, href: href.team(lk, t.id),
     header, record, standing, live, next, last, schedule, scheduleNextIndex: nextIdx, form,
-    roster, rosterNote: clean(t.rosterNote), leaders, leadersPartial: !!t.leadersPartial, stats,
+    roster, depth: depth && depth.length ? depth : null, coach, rosterNote: clean(t.rosterNote), leaders, leadersPartial: !!t.leadersPartial, stats,
     splits: (t.splits || []).map((s) => ({ key: s.key, label: s.label, text: s.text || recordText(s) })),
     injuries,
     news: (t.news || []).map((n) => ({ id: n.id, headline: clean(n.headline), description: clean(n.description), image: n.image || null, dayText: n.published ? dateOnly(n.published, ref) : null })).filter((n) => n.headline),

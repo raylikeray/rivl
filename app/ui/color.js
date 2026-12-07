@@ -208,3 +208,28 @@ export function headGlow(team) {
 
 /** The header's inline style: style=${headGlowStyle(team)} (the no-colour vars when the team has none). */
 export const headGlowStyle = (team) => { const g = team ? headGlow(team) : null; return g ? g.style : teamStyle(null); };
+
+/* Round 11 (Ray): a standings row highlight in the team's own colour, as a soft tint of the card. The team colour is mixed
+   into the card (oklab) and stepped back until the row's ink keeps 4.5:1. Returns the inline style
+   (--team-tint-l / --team-tint-d) or null for a team with no colour. */
+const ROW = { light: { card: '#FFFFFF', ink: '#1B1C20', mix: 0.16 }, dark: { card: '#1A1C20', ink: '#FFFFFF', mix: 0.34 } }; // lint-allow colour
+export function rowTint(team) {
+  const rgb = team && parseHex(team.color); if (!rgb) return null;
+  const t = rgbToOklab(rgb); const out = {};
+  for (const theme of ['light', 'dark']) {
+    const R = ROW[theme]; const c = rgbToOklab(parseHex(R.card));
+    let m = R.mix, hex = null;
+    for (; m > 0; m -= 0.02) { hex = toHex(oklabToRgb(c.map((v, i) => v + (t[i] - v) * m))); if (contrast(hex, R.ink) >= 4.5) break; }
+    out[theme] = m > 0 ? hex : R.card;
+  }
+  return { light: out.light, dark: out.dark, style: `--team-tint-l:${out.light};--team-tint-d:${out.dark};` };
+}
+/** Two teams' tints on one board (the game page): too close a pair (similar hue and lightness) puts the away team on grey. */
+export const TINT_NEAR = 0.12;
+export function tintsApart(home, away) {
+  const h = rowTint(home), a = rowTint(away);
+  if (h && a && distance(home.color, away.color) < TINT_NEAR) return { home: h, away: null };
+  return { home: h, away: a };
+}
+/** The row's inline style for a tint from rowTint or tintsApart (empty for none): style=${tintStyle(t)} */
+export const tintStyle = (t) => (t ? t.style : '');

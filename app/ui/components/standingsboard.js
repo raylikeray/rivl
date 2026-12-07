@@ -5,6 +5,22 @@
 import { html, key, nothing } from '../../core/html.js';
 import { logo, teamName } from './util.js';
 import { glyph } from './glyphs.js';
+import { rowTint, tintsApart, tintStyle } from '../../ui/color.js';
+
+/* Round 11: each zone's head row (label and the column titles) sticks under the page's pinned header while its zone
+   scrolls past, and the next zone's head pushes it out (CSS sticky inside its own zone). The entity header (team page)
+   writes --eh-pin itself; elsewhere (game page tabs, the Leagues header) this measures the pinned bottom into --sb-pin. */
+let pinQ = false;
+function pinNow() {
+  pinQ = false;
+  const sbs = [...document.querySelectorAll('.sb')].filter((e) => e.offsetParent); if (!sbs.length) return;
+  const page = sbs[0].closest('[data-child], main > section, main') || document.body; if (page.querySelector('[data-eh]')) return;
+  let pin = 0;
+  page.querySelectorAll('.gh-tabs, .rh, .mh-top').forEach((e) => { const cs = getComputedStyle(e); if (cs.position !== 'sticky' && cs.position !== 'fixed') return; const r = e.getBoundingClientRect(); const at = parseFloat(cs.top) || 0; if (r.height && r.top <= at + 1) pin = Math.max(pin, Math.round(r.bottom)); });   // only a piece that is pinned now
+  sbs.forEach((sb) => { if (sb.dataset.sbPin !== String(pin)) { sb.dataset.sbPin = String(pin); sb.style.setProperty('--sb-pin', pin + 'px'); } }); // lint-allow style: measured on screen, not a design value
+}
+const pinSoon = () => { if (pinQ) return; pinQ = true; requestAnimationFrame(pinNow); };
+if (typeof window !== 'undefined') { ['scroll', 'resize', 'hashchange'].forEach((t) => window.addEventListener(t, pinSoon, { passive: true, capture: true })); }
 
 const rowTap = (to) => (e) => { if (e.defaultPrevented || e.target.closest('a')) return; location.hash = to.replace(/^#/, ''); };
 const cellOf = (r, k) => ({ wl: r.wlText, pct: r.pctText, str: r.strText, conf: r.confText })[k];
@@ -29,16 +45,22 @@ export function sbRules({ board }) {
 
 /** sbCard({board, group, hi, followedHi, teamHref}) one group's card. hi: {teamId: 'away'|'home'|'mine'} */
 export function sbCard({ board, group, hi = {}, followedHi = false, teamHref = null }) {
-  const cols = board.columns;
+  const cols = board.columns; if (typeof requestAnimationFrame !== 'undefined') pinSoon();
   const tone = (r) => hi[r.teamId] || (followedHi && r.followed ? 'mine' : null);
+  /* round 11: a highlighted team's row takes a soft tint of its own colour; on the game page the two teams each take their
+     own, and a pair too close in colour puts the away team on grey */
+  const all = group.sections.flatMap((x) => x.rows);
+  const homeRow = all.find((r) => hi[r.teamId] === 'home'), awayRow = all.find((r) => hi[r.teamId] === 'away');
+  const pair = homeRow || awayRow ? tintsApart(homeRow && homeRow.team, awayRow && awayRow.team) : null;
+  const tintOf = (r, t) => (t === 'home' ? pair.home : t === 'away' ? pair.away : rowTint(r.team));
   return html`<section class="sb-card" aria-label=${group.title}>
     <h3 class="sb-t">${group.title}</h3>
     <div class="sb-tbl" role="table" aria-label=${group.title}>
       ${group.sections.map((sec, i) => key(sec.key, html`<div class=${'sb-sec' + (sec.zone ? ' z-' + sec.zone : '')} role="rowgroup">
-        ${i === 0 || sec.label ? html`<div class="sb-h" role="row"><span class="sb-h-l" role="columnheader">${sec.label || ''}</span>${i === 0
-          ? cols.map((c) => html`<span class=${'sb-c sb-' + c.key} role="columnheader">${c.label}</span>`) : nothing}</div>` : nothing}
+        ${i === 0 || sec.label ? html`<div class="sb-h" role="row"><span class="sb-h-l" role="columnheader">${sec.label || ''}</span>${cols.map((c) => html`<span class=${'sb-c sb-' + c.key} role="columnheader">${c.label}</span>`)}</div>` : nothing}
         ${sec.rows.map((r) => { const to = teamHref ? teamHref(r) : r.href; const t = tone(r); const nm = (r.team && (r.team.short || teamName(r.team))) || '';
-          return key(r.teamId || r.rankText, html`<div class=${'sb-r' + (t ? ' is-' + t : '') + (to ? ' is-link' : '')} role="row" data-team=${r.teamId} @click=${to ? rowTap(to) : null}>
+          const tint = t ? tintOf(r, t) : null;
+          return key(r.teamId || r.rankText, html`<div class=${'sb-r' + (t ? ' is-' + t + (tint ? ' is-tint' : ' is-grey') : '') + (to ? ' is-link' : '')} style=${tintStyle(tint)} role="row" data-team=${r.teamId} @click=${to ? rowTap(to) : null}>
             <span class="sb-rk" role="cell">${r.rankText}</span>
             <span class="sb-tm" role="cell"><a href=${to}>${logo(r.team, 'table')}<span class="sb-nm">${nm}</span></a></span>
             ${cols.map((c) => html`<span class=${'sb-c sb-' + c.key} role="cell">${cellOf(r, c.key) || '-'}</span>`)}
