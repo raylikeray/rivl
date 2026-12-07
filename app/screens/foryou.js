@@ -1,6 +1,6 @@
 /* For you tab root (#foryou). Round 6 AB: Sofascore's "Never Miss" grid. Round 11 (Ray, Dec 7), stream F: the personal
    tab and an endless, rich feed.
-     the red band (Search RIVL, Settings), then the pills For you and Popular (Popular: the same feed with no personal
+     the green band (Search RIVL, Settings), then the pills For you and Popular (Popular: the same feed with no personal
      ranking and no follows row);
      For you: the followed teams and players in a sideways row (logo or photo; Add opens Search; Edit opens the Edit sheet
      with My teams and My players, their stars, Edit order and Add, from screens/following.js);

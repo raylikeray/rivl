@@ -1,5 +1,5 @@
 // Round 10: the one header family (audit r9 cohesion finding 2). Three kinds only:
-//   rootHead    the red band of a tab root (Games, Leagues, Following, For you): the search field and Settings pinned, the
+//   rootHead    the green band of a tab root (Games, Leagues, Following, For you): the search field and Settings pinned, the
 //               pieces under it that slide away with the finger (core/reveal.js), and the row that stays.
 //   entityHead  a game's, team's, player's, league's, bracket's or recruit's page: one near-black header with the team's
 //               colour as a faint glow from the top corners, the same Back and star places, the same tab row (48, 16/600,
@@ -30,7 +30,7 @@ export const backButton = (back) => (typeof back === 'function'
   ? html`<button type="button" class="ib nav-back back" aria-label="Back" @click=${back}>${glyph('back')}</button>`
   : html`<a class="ib nav-back back" href=${back || '#today'} aria-label="Back">${glyph('back')}</a>`);
 
-/** starFollow({on, name, onToggle}): the Follow star (44 px to tap); brand red when on */
+/** starFollow({on, name, onToggle}): the Follow star (44 px to tap); the accent (soft green on the near-black header) when on */
 export const starFollow = ({ on = false, name = '', onToggle }) => html`<button type="button" class=${'ib sh-star' + (on ? ' is-on' : '')} aria-pressed=${on ? 'true' : 'false'}
   aria-label=${(on ? 'Following ' : 'Follow ') + name} @click=${onToggle}>${glyph('star')}</button>`;
 

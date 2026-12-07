@@ -1,5 +1,5 @@
 /* Round 7 (Ray, Dec 6): the phone's status bar (where the time is) takes the colour of what sits under it, as on
-   Sofascore: the red band on a tab root, a game's or a team's header on those pages, the page itself elsewhere. The
+   Sofascore: the green band on a tab root, a game's or a team's header on those pages, the page itself elsewhere. The
    installed app reads <meta name="theme-color">; this keeps it in step with the top of the screen after every draw,
    scroll stop and theme change. */
 const meta = () => {

@@ -1,6 +1,6 @@
 /* Leagues tab root (#leagues[/<section>], #league/<lk>[/<section>]), round 11 (Ray, Dec 7).
    Round 6 AA put the league sections on the Games tab behind a GAMES / LEAGUES switch; Ray dropped the switch and gave
-   them their own tab again. The red band's league strip is the one league picker, shared with Games (prefs.league):
+   them their own tab again. The green band's league strip is the one league picker, shared with Games (prefs.league):
    Standings, Leaders, Injuries, News, Bracket, Recruits for the league picked (screens/league.js leagueSide); with All
    picked, the short list of the leagues (leagueList); #leagues/recruits with All, the high school boards (hsRecruits).
    The address's league wins and is remembered. */
