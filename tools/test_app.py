@@ -6028,9 +6028,37 @@ def r11_m(browser):
             moved = [(a, c) for a, c in zip(f, f[1:]) if c['y'] != a['y'] and abs(c['mv'] - a['mv']) > 0.5]
             span = [x['pin'] - x['mv'] for x in f]
             check(len(f) > 60 and not jumps, '%s %s: no frame moves the header more than the page scrolled (%d frames, %d moving, jumps %s)' % (tag, h, len(f), len(moved), jumps[:2]))
-            check(len(moved) >= 10, '%s %s: the header moves with the finger over many frames, not in a step (%d)' % (tag, h, len(moved)))
+            mx = page.evaluate('document.documentElement.scrollHeight - innerHeight')
+            if mx >= cap:
+                check(len(moved) >= 10, '%s %s: the header moves with the finger over many frames, not in a step (%d)' % (tag, h, len(moved)))
+            else:   # audit 2 M1: a page too short to scroll the whole slide (fx=real offline states) keeps the header still
+                check(not moved, '%s %s: a page that scrolls %d of the %d px slide keeps the header open and still (%d moving)' % (tag, h, mx, cap, len(moved)))
             check(min(span) >= -0.6 and max(span) <= cap + 0.6, '%s %s: it stays between whole and slid by its own height (%s..%s, cap %d)' % (tag, h, round(min(span), 1), round(max(span), 1), cap))
             check(f[-1]['off'] in (0, cap), '%s %s: after the finger lifts it rests whole or slid away (%d of %d)' % (tag, h, f[-1]['off'], cap))
+        # audit 2 M1: a short page (Games with Live on, Leagues with All) never leaves the header cut in half: a page that
+        # cannot scroll the whole sliding height keeps it open and still; after the finger lifts it is open or closed
+        for h, live in [('#today', True), ('#leagues', False)]:
+            page.goto(BASE.replace('fx=1', 'fx=' + fx) + h); settle(page); page.wait_for_timeout(900)
+            if live:
+                page.click('main > section:not([hidden]) .livep'); page.wait_for_timeout(400)
+            else:
+                page.click('main > section:not([hidden]) .ls-i[data-lk=all]'); settle(page); page.wait_for_timeout(600)
+            page.evaluate('scrollTo(0, 0)'); page.wait_for_timeout(200)
+            mx = page.evaluate('document.documentElement.scrollHeight - innerHeight')
+            cap = page.evaluate("[...document.querySelectorAll('main > section:not([hidden]) [data-reveal] [data-slide]')].reduce((a, e) => a + e.offsetHeight, 0)")
+            page.evaluate(R11M_REC)
+            y = 700; touch('touchStart', 200, y)
+            for _ in range(30): y -= 4; touch('touchMove', 200, y); page.wait_for_timeout(16)
+            touch('touchEnd', 200, y); page.wait_for_timeout(600)
+            f = page.evaluate('window.__stop = true, window.__f')
+            sy = max(x['y'] for x in f) if f else 0
+            if mx < cap:
+                check(sy > 0 and all(x['off'] == 0 for x in f), '%s M1 %s%s: the page scrolls %d of the %d px slide, so the header stays open and still (offsets %s)' % (tag, h, ' Live on' if live else '', sy, cap, sorted(set(x['off'] for x in f))[:6]))
+            check(bool(f) and f[-1]['off'] in (0, cap) and min(abs(f[-1]['pin'] - f[-1]['mv']), abs(f[-1]['pin'] - f[-1]['mv'] - cap)) < 0.6, '%s M1 %s%s: after the finger lifts the header rests fully open or fully closed (off %s of %d, max scroll %d)' % (tag, h, ' Live on' if live else '', f and f[-1]['off'], cap, mx))
+            if live:
+                page.click('main > section:not([hidden]) .livep'); page.wait_for_timeout(300)
+            else:   # back to NBA, the league the day swipe below expects
+                page.click('main > section:not([hidden]) .ls-i[data-lk=nba]'); settle(page); page.wait_for_timeout(300)
         page.goto(BASE.replace('fx=1', 'fx=' + fx) + '#today'); settle(page); page.wait_for_timeout(300)
         bg = page.evaluate("(() => { const d = document.querySelector('[data-tab=today] .dr5'); return [getComputedStyle(d).backgroundColor, getComputedStyle(document.body).backgroundColor]; })()")
         check(bg[0] == bg[1] and bg[0] != 'rgba(0, 0, 0, 0)', '%s the pinned Live / day row is opaque, the page colour (%s)' % (tag, bg))
@@ -6458,6 +6486,27 @@ def r11_n(browser):
                 page.click('main > section[data-tab=foryou] .fw-st-a'); page.wait_for_timeout(200)
                 check(page.locator('main > section[data-tab=foryou] .fw-er-b').count() >= 2, tag + ' Edit shows the move buttons')
             page.screenshot(path=shots + 'r11n-foryou-teams-%s-fx%s.png' % (theme, fx))
+            # round 11 audit 2 minors
+            page.goto(base + '#today'); settle(page); page.wait_for_timeout(300)
+            A = page.evaluate("""(() => { const R = document.querySelector('main > section[data-tab=today]');
+              const live = [...R.querySelectorAll('.gr-st.is-live')].map((e) => { const d = e.querySelector('.live-dot'); return [e.textContent.trim(), !!d && getComputedStyle(d).display !== 'none' && d.getBoundingClientRect().width > 3]; });
+              const box = (lk) => { const g = R.querySelector('.ls-i[data-lk=' + lk + '] svg'); const b = g.getBBox(); return [Math.round(b.width * 10) / 10, Math.round(b.height * 10) / 10]; };
+              const tx = [...document.querySelectorAll('.lm img[hidden] + .lm-tx')].filter((e) => e.offsetParent).map((e) => { const g = e.querySelector('svg'), a = e.getBoundingClientRect(), b = g && g.getBoundingClientRect();
+                return { text: e.textContent.trim(), g: b ? Math.round(b.width) : 0, inside: !!b && b.left >= a.left && b.right <= a.right + 0.5 && b.top >= a.top && b.bottom <= a.bottom + 0.5 }; });
+              return { live, marks: ['all', 'nba', 'wnba', 'ncaam', 'ncaaw'].map(box), tx }; })()""")
+            if fx == '1':
+                check(A['live'] and all(d and not re.match(r'^0\d:', t) for t, d in A['live']), tag + ' m1: every live clock in a game row has its live dot, minutes with no leading zero (%s)' % A['live'])
+            nb = A['marks'][1]
+            check(nb[0] >= 15.5 and nb[1] >= 18 and nb[0] * nb[1] >= 0.8 * max(w * h for w, h in A['marks']), tag + ' m2: the NBA mark is drawn at the others\' optical size, about 16 x 19 (%s)' % A['marks'])
+            page.goto(base + '#league/ncaam/recruits'); settle(page); page.wait_for_timeout(800)
+            P = page.evaluate("""(() => { const R = document.querySelector('main > section:not([hidden])'); const row = R.querySelector('.lgs > .spl'), on = row && row.querySelector('[aria-selected=true]');
+              const c = R.querySelector('.lgs .strip .strip-i');
+              return { pill: on ? [on.textContent.trim(), Math.round(on.getBoundingClientRect().left), Math.round(on.getBoundingClientRect().right)] : null, card: c ? Math.round(c.getBoundingClientRect().left) : null }; })()""")
+            check(P['pill'] and P['pill'][0] == 'Recruits' and P['pill'][1] >= 0 and P['pill'][2] <= 384, tag + ' m3: the selected section pill opens in view (%s)' % P['pill'])
+            check(P['card'] is None or P['card'] >= 8, tag + ' m5: the Top commitments carousel starts at the page margin (%s)' % P['card'])
+            page.goto(base + '#league/nba/injuries'); settle(page); page.wait_for_timeout(800)
+            sm = page.evaluate("""(() => { const e = document.querySelector('main > section:not([hidden]) .lz-sum'); if (!e) return null; const r = document.createRange(); r.selectNodeContents(e); return Math.round(r.getBoundingClientRect().left); })()""")
+            check(sm is None or sm >= 16, tag + ' m5: the Injuries summary line has the row side padding (%s)' % sm)
             # old addresses redirect in place
             for old, new, pg_ in [('#following', '#foryou/games', 'foryou'), ('#following/players', '#foryou/players', 'foryou'), ('#following/leagues', '#foryou/leagues', 'foryou'),
                                   ('#leagues', '#leagues', 'leagues'), ('#league/nba/standings', '#league/nba/standings', 'leagues'), ('#stats', '#leagues', 'leagues')]:
@@ -6469,6 +6518,26 @@ def r11_n(browser):
             check(state(page)['overflow'] <= 0, tag + ' no sideways overflow')
             errors_clear([x for x in log if not (fx == 'real' and 'status of 404' in x)], tag)
             ctx.close()
+    # audit 2 m6: a league logo that fails to load shows the strip's line mark on its disc (12 px or more, inside it), never
+    # letters under 12 px or cut off ("NCA")
+    for theme in ['light', 'dark']:
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True, reduced_motion='reduce', color_scheme=theme)
+        ctx.add_init_script("try { localStorage.setItem('hw:v5:theme', JSON.stringify(%r)) } catch (e) {}" % theme)
+        log = []
+        page = new_page(ctx, log)
+        page.route(re.compile(r'.*/(leagues/500/(nba|wnba)|misc_logos/500/ncaa)\.png.*'), lambda r: r.abort())   # after new_page's own route, so it wins
+        seen = 0
+        for h in ['#today', '#leagues', '#foryou']:
+            page.goto(BASE + h); settle(page); page.wait_for_timeout(600)
+            if h == '#leagues':
+                page.click('main > section:not([hidden]) .ls-i[data-lk=all]'); settle(page); page.wait_for_timeout(400)
+            tx = page.evaluate("""[...document.querySelectorAll('main > section:not([hidden]) .lm img[hidden] + .lm-tx')].filter((e) => e.offsetParent).map((e) => { const g = e.querySelector('svg'), a = e.getBoundingClientRect(), b = g && g.getBoundingClientRect();
+              return { text: e.textContent.trim(), g: b ? Math.round(b.width) : 0, inside: !!b && b.left >= a.left && b.right <= a.right + 0.5 && b.top >= a.top && b.bottom <= a.bottom + 0.5 }; })""")
+            seen += len(tx)
+            check(all(not x['text'] and x['g'] >= 12 and x['inside'] for x in tx), '[r11 n %s] m6 %s: a failed league logo shows the line mark, 12 px or more, inside its disc, no letters (%s)' % (theme, h, tx[:4]))
+        check(seen >= 4, '[r11 n %s] m6: the failed league logos were drawn (%d)' % (theme, seen))
+        errors_clear([x for x in log if not x.startswith('requestfailed') and 'net::' not in x], '[r11 n m6 %s]' % theme)
+        ctx.close()
     # the bar's capsule slides between the new tabs, and the bar shrinks on Leagues and For you (motion on)
     ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
     log = []
