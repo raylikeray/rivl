@@ -116,14 +116,14 @@ function gsplit(q) {
    Every team in the four leagues (the team lists), every player in data/leaders.json, every ranked recruit in
    data/recruits.json and the Unrivaled clubs. Built once per half hour (per mode); follows are read fresh each search. */
 let IDX = null, IDXK = null, IDXP = null;
-async function index() {
-  const key = (FX() ? 'fx' : 'live') + ':' + Math.floor(U.nowMs() / (30 * 60000));
-  if (IDX && IDXK === key) return IDX; if (IDXP && IDXP.key === key) return IDXP.p;
-  const p = (async () => {
-    const [idxs, hub, rec, unr] = await Promise.all([Promise.all(LKS.map(lk => soft(U.teamsIndex(LEAGUES[lk]), 9000))), dataFile('leaders.json'), dataFile('recruits.json'), dataFile('unrivaled.json')]);
+/* round 12 Q2: the index is built from whatever parts have arrived (build is pure), so the screen can match names from
+   data/leaders.json at the first keystroke while the four team lists are still on their way (lost item 1) */
+function build(idxs, hub, rec, unr, polls) {
     const ents = [], byAbbr = {}, idx = {};
     LKS.forEach((lk, i) => { const li = idxs[i] || U.indexFrom({}); idx[lk] = li; const pro = !/^ncaa/.test(lk);
-      Object.values(li.byId).forEach(t => { if (!t || !t.name) return; byAbbr[lk + ':' + String(t.abbr || '').toUpperCase()] = byAbbr[lk + ':' + String(t.abbr || '').toUpperCase()] || t;
+      /* a ranked team the team list does not carry (a short list) is still a team: the poll row is ESPN's own team */
+      const byId = Object.assign({}, li.byId); ((polls && polls[lk]) || []).forEach(t => { if (t && t.id && t.name && !byId[t.id]) byId[t.id] = t; });
+      Object.values(byId).forEach(t => { if (!t || !t.name) return; byAbbr[lk + ':' + String(t.abbr || '').toUpperCase()] = byAbbr[lk + ':' + String(t.abbr || '').toUpperCase()] || t;
         const al = new Set([norm(t.name), norm(t.short), norm(t.abbr), norm(t.loc), norm((t.loc || '') + ' ' + (t.short || ''))].filter(Boolean));
         Object.entries(TEAMNICK).forEach(([k, v]) => { if (norm(t.short) === v || norm(t.name) === v || norm(t.loc) === v) al.add(k); });
         const nl = norm(t.loc), nn = norm(t.name); const masc = nl && nn.startsWith(nl + ' ') ? nn.slice(nl.length + 1) : '';
@@ -142,10 +142,36 @@ async function index() {
     if (rec) [['boys', 'ncaam'], ['girls', 'ncaaw']].forEach(([g, lk]) => Object.entries(rec[g] || {}).forEach(([cls, list]) => (list || []).forEach(r => { if (!r || !r.n) return;
       ents.push({ type: 'r', lk, id: String(r.slug || r.n), name: r.n, r: Object.assign({}, r, { cls, g }), al: [norm(r.n)] }); })));
     ((unr && unr.clubs) || []).forEach(c => { if (c && c.name) ents.push({ type: 'u', lk: 'unrivaled', id: c.slug || norm(c.name), name: c.name, c, al: [norm(c.name)] }); });
-    const out = { ents, idx, byAbbr, cities, tnames, hub, rec, unr, complete: idxs.every(Boolean) };
-    if (out.complete) { IDX = out; IDXK = key; } return out;
+    return { ents, idx, byAbbr, cities, tnames, hub, rec, unr, complete: idxs.every(Boolean) };
+}
+/* the college polls' teams (raw ESPN rankings rows, shaped like a team list entry); soft: never holds the index up */
+async function pollTeams() {
+  const out = {};
+  await Promise.all(['ncaam', 'ncaaw'].map(async lk => { const v = await soft(RV.standings(lk), 2500); const rows = [].concat(...((v && v.polls && v.polls.length ? v.polls : v && v.rankings ? [v.rankings] : []).map(p => p.rows || [])));
+    out[lk] = rows.map(r => r && r.team && r.team.id ? { id: String(r.team.id), abbr: r.team.abbr, name: r.team.name, short: r.team.short, loc: r.team.location || r.team.short, color: r.team.color, alt: r.team.altColor, logo: r.team.logo } : null).filter(Boolean); }));
+  return out;
+}
+async function index() {
+  const key = (FX() ? 'fx' : 'live') + ':' + Math.floor(U.nowMs() / (30 * 60000));
+  if (IDX && IDXK === key) return IDX; if (IDXP && IDXP.key === key) return IDXP.p;
+  const p = (async () => {
+    const [idxs, hub, rec, unr, polls] = await Promise.all([Promise.all(LKS.map(lk => soft(U.teamsIndex(LEAGUES[lk]), 9000))), dataFile('leaders.json'), dataFile('recruits.json'), dataFile('unrivaled.json'), pollTeams()]);
+    const out = build(idxs, hub, rec, unr, polls);
+    if (out.complete) { IDX = out; IDXK = key; } LOCAL.I = out; LOCAL.seq++; LOCAL.fire(); return out;
   })();
   IDXP = { key, p }; try { return await p; } finally { if (IDXP && IDXP.p === p) IDXP = null; }
+}
+/* the local index for the screen: each part (the player file, each league's team list, the polls) is built in as it lands */
+const LOCAL = { I: null, seq: 0, started: false, subs: new Set(), fire() { LOCAL.subs.forEach(f => { try { f(LOCAL.seq); } catch (e) { /* a listener */ } }); } };
+function warmLocal() {
+  if (LOCAL.started) return; LOCAL.started = true;
+  const parts = { idxs: LKS.map(() => null), hub: null, rec: null, unr: null, polls: null };
+  const again = () => { if (LOCAL.I && LOCAL.I.complete) return; LOCAL.I = build(parts.idxs, parts.hub, parts.rec, parts.unr, parts.polls); LOCAL.seq++; LOCAL.fire(); };
+  dataFile('leaders.json').then(v => { parts.hub = v; again(); }, () => {});
+  Promise.all([dataFile('recruits.json'), dataFile('unrivaled.json')]).then(([r, u]) => { parts.rec = r; parts.unr = u; again(); }, () => {});
+  LKS.forEach((lk, i) => soft(U.teamsIndex(LEAGUES[lk]), 9000).then(v => { if (v) { parts.idxs[i] = v; again(); } }));
+  pollTeams().then(v => { parts.polls = v; again(); }, () => {});
+  index().catch(() => null);
 }
 let FOL = { teams: [], players: [] }, CITIES = new Set(), TNAMES = [];
 const followed = e => { if (!e) return false; if (e.type === 't') return FOL.teams.some(t => t.league === e.lk && t.id === e.id); if (e.type === 'p') return FOL.players.some(p => p.league === e.lk && p.id === e.id); return false; };
@@ -224,6 +250,54 @@ function nearNames(I, q) {
   return near.sort((a, b) => a.d - b.d || b.pop - a.pop).slice(0, 4).map(x => x.e);
 }
 
+/* the legacy typing suggestions (js/ask.js suggest, v516): every name the words spell out first, then what the last
+   word is starting to spell; points, the NBA and follows break ties. Synchronous, for the keystroke itself. */
+function suggest(ents, q, limit) {
+  const G = gsplit(q), nq = G.toks.join(' '); if (!nq) return []; const last = nq.split(' ').pop(), out = []; const lastOk = nq.split(' ').length === 1 || !COMMON.has(last);
+  const gl = G.g === 'w' ? 'ncaam' : G.g === 'm' ? 'ncaaw' : '';
+  for (const e of ents) { if (gl && e.type === 't' && e.lk === gl && e.twin) continue; let sc = 0;
+    for (const a of e.al) { if (a.startsWith(nq)) sc = Math.max(sc, 3); if (lastOk) for (const w of a.split(' ')) {
+      if (w.startsWith(last)) sc = Math.max(sc, 2); else if (last.length >= 4 && lev(last, w) <= (last.length >= 7 ? 2 : 1)) sc = Math.max(sc, 1); } }
+    if (sc < 2 && nq.split(' ').length >= 3) sc = 0;
+    if (sc) out.push({ e, sc: sc + (e.type === 'p' ? Math.min(0.4, ((e.p.s || {}).pts || 0) / 80) + (e.lk === 'nba' ? 0.2 : 0) : e.type === 't' ? (e.lk === 'nba' ? 0.3 : 0.1) : 0) + (followed(e) ? 0.8 : 0) }); }
+  const named = findAll(ents, q).hits.map(h => h.e);
+  return [...named, ...out.sort((a, b) => b.sc - a.sc).map(x => x.e).filter(e => !named.includes(e))].slice(0, limit || 8);
+}
+/** RV.searchLocal: names matched in memory while typing (round 12 Q2).
+    warm() starts loading the parts; find(text, limit) -> {items:[row], near:[row], corrected, ready} synchronously;
+    subscribe(fn) -> unsubscribe (fn runs when a part lands). row: {kind ('player' | 'team' | 'recruit' | 'club'), key,
+    league, id, name, followed, team (a team model or null), photo, sub, line:{gp, pts, reb, ast} or null, injury, go,
+    twin (the school's other team as a row, college teams only), school}. */
+function localRow(e, ctx) {
+  const L = LEAGUES[e.lk];
+  if (e.type === 'p') { const pl = hubPlayer(L, e.p, ctx); const tm = e.team ? teamModel(L, e.team, ctx) : null; const s = (e.p.s && e.p.s.gp ? e.p.s : null);
+    return { kind: 'player', key: 'p:' + e.lk + ':' + e.id, league: e.lk, id: e.id, name: e.name, followed: followed(e), team: tm, photo: pl.photo || null, rookie: !!e.p.rookie, pos: e.p.pos || null,
+      sub: [tm ? tm.displayName || tm.name : e.p.teamName, LABEL(e.lk)].filter(Boolean).join(', '), line: s ? { gp: num(s.gp), pts: num(s.pts), reb: num(s.reb), ast: num(s.ast) } : null, go: goPlayer(e.lk, e.id) }; }
+  if (e.type === 't') { const tm = teamModel(L, e.t, ctx); const row = { kind: 'team', key: 't:' + e.lk + ':' + e.id, league: e.lk, id: e.id, name: tm.displayName || e.name, followed: followed(e), team: tm, photo: null,
+      sub: isCol(e) ? `${gOf(e)}'s college` : LABEL(e.lk), line: null, go: { to: 'team', league: e.lk, id: e.id }, school: isCol(e) ? (e.t.loc || e.t.short || e.name) : null, twin: null };
+    if (e.twin) { const t2 = teamModel(LEAGUES[e.twin.lk], e.twin.t, ctx); row.twin = { kind: 'team', key: 't:' + e.twin.lk + ':' + e.twin.id, league: e.twin.lk, id: e.twin.id, name: t2.displayName || e.twin.name, followed: followed(e.twin), team: t2, sub: `${gOf(e.twin)}'s college`, go: { to: 'team', league: e.twin.lk, id: e.twin.id } }; }
+    return row; }
+  if (e.type === 'r') return { kind: 'recruit', key: 'r:' + e.r.g + ':' + e.id, league: e.lk, id: e.id, name: e.name, followed: false, team: null, photo: e.r.img || null, sub: [e.r.rank ? 'No. ' + e.r.rank : null, 'Class of ' + e.r.cls, e.r.pos, e.r.commitTo ? 'Committed to ' + e.r.commitTo : null].filter(Boolean).join(', '), line: null, go: { to: 'recruit', gender: e.r.g, cls: e.r.cls, slug: e.r.slug || null } };
+  return { kind: 'club', key: 'u:' + e.id, league: 'unrivaled', id: e.id, name: e.name, followed: false, team: null, photo: e.c.logo || null, sub: 'Unrivaled', line: null, go: { to: 'unrivaled', club: e.id } };
+}
+RV.searchLocal = {
+  warm: warmLocal,
+  ready: () => !!LOCAL.I,
+  subscribe: fn => { LOCAL.subs.add(fn); return () => LOCAL.subs.delete(fn); },
+  find(text, limit) {
+    const I = LOCAL.I; const out = { items: [], near: [], corrected: null, ready: !!I }; if (!I || norm(text).length < 1) return out;
+    FOL = U.readFollows(); CITIES = I.cities; TNAMES = I.tnames; const ctx = { follows: FOL, idx: I.idx, clipGames: new Set() };
+    const list = suggest(I.ents, text, limit || 8); const seen = new Set();
+    /* a school's two teams are one result: the second is the first's twin */
+    list.forEach(e => { const k = e.sk || e.type + e.lk + e.id; if (seen.has(k)) return; seen.add(k); out.items.push(localRow(e, ctx)); });
+    const f = findAll(I.ents, text); const h = f.hits.length === 1 ? f.hits[0] : null;
+    if (h && (h.score < 2 || h.fixed) && h.e.type !== 'r') out.corrected = h.e.name;
+    const tok = norm(text); if (NICK[tok]) { const full = I.ents.find(e => e.type === 'p' && norm(e.name) === NICK[tok]); if (full) out.corrected = full.name; }
+    if (!out.items.length) out.near = nearNames(I, text).map(e => localRow(e, ctx));
+    return out;
+  }
+};
+
 /* ============================== reading the question ============================== */
 const leagueIn = nq => /\bwnba\b/.test(nq) ? 'wnba' : /\bnba\b/.test(nq) ? 'nba' : /\b(ncaa ?w|ncaaw|womens college|college women|women s college|wcbb|wbb)\b/.test(nq) ? 'ncaaw' : /\b(ncaa ?m|ncaam|mens college|college men|men s college|mcbb|mbb)\b/.test(nq) ? 'ncaam' : /\b(college|ncaa)\b/.test(nq) ? (/\b(women|womens|girls|ladies)\b/.test(nq) ? 'ncaaw' : /\b(men|mens)\b/.test(nq) ? 'ncaam' : 'college') : null;
 const MONTHS = 'january february march april may june july august september october november december'.split(' ');
@@ -267,33 +341,55 @@ const nextText = (g, id) => { const o = oppOf(g, id); const w = g.start ? (g.sta
 const LEAGUE_PHRASE = { nba: 'the NBA', wnba: 'the WNBA', ncaam: "men's college basketball", ncaaw: "women's college basketball" };
 
 /* ============================== sources: RV view models first, raw feeds only where none exists ============================== */
+/* round 12 Q2 (lost item 2): every feed a search waits on is bounded, and the whole answer has a deadline. Past it, every
+   source still out answers null at once, so the answer finishes from the app's own files (the player file, the team
+   lists) and says that live details did not load. A search never waits minutes on a slow phone network again. */
+const SRC_MS = 6000, DEADLINE_MS = 7000;
 function call() {
-  const M = new Map(); const once = (k, f) => { if (!M.has(k)) M.set(k, Promise.resolve().then(f).catch(() => null)); return M.get(k); };
+  const M = new Map(); let late = null; const lateP = new Promise(r => { late = r; });
+  const timer = FX() ? 0 : setTimeout(() => { src.late = true; late(null); }, DEADLINE_MS);
+  const once = (k, f) => { if (!M.has(k)) M.set(k, Promise.resolve().then(f).catch(() => null)); return src.late ? Promise.resolve(null) : Promise.race([M.get(k), lateP]); };
+  const bound = p => (FX() ? p : soft(p, SRC_MS));
   const ok = v => (v && !v.error && !v.empty ? v : null);
-  return {
-    team: (lk, id) => once('team' + lk + id, async () => ok(await RV.team(lk, id))),
-    standings: lk => once('st' + lk, async () => ok(await RV.standings(lk))),
-    leaders: (lk, o) => once('ld' + lk + JSON.stringify(o), () => RV.leaders(lk, o)),
-    recruits: o => once('rc' + JSON.stringify(o), () => RV.recruits(o)),
-    player: (lk, id) => once('pl' + lk + id, async () => ok(await RV.player(lk, id))),
-    game: (lk, id) => once('gm' + lk + id, async () => ok(await RV.game(lk, id))),
-    today: o => once('td' + JSON.stringify(o), async () => { const v = await RV.today(Object.assign({ winChance: true }, o)); return v && !v.error ? v : null; }),
-    unrivaled: o => once('un' + JSON.stringify(o), () => RV.unrivaled(o)),
+  const src = {
+    late: false, done() { clearTimeout(timer); },
+    team: (lk, id) => once('team' + lk + id, async () => ok(await bound(RV.team(lk, id)))),
+    standings: lk => once('st' + lk, async () => ok(await bound(RV.standings(lk)))),
+    leaders: (lk, o) => once('ld' + lk + JSON.stringify(o), () => bound(RV.leaders(lk, o))),
+    recruits: o => once('rc' + JSON.stringify(o), () => bound(RV.recruits(o))),
+    player: (lk, id) => once('pl' + lk + id, async () => ok(await bound(RV.player(lk, id)))),
+    game: (lk, id) => once('gm' + lk + id, async () => ok(await bound(RV.game(lk, id)))),
+    today: o => once('td' + JSON.stringify(o), async () => { const v = await bound(RV.today(Object.assign({ winChance: true }, o))); return v && !v.error ? v : null; }),
+    unrivaled: o => once('un' + JSON.stringify(o), () => bound(RV.unrivaled(o))),
     file: name => once('f' + name, () => dataFile(name)),
-    injuriesRaw: lk => once('ij' + lk, () => (FX() || !LEAGUES[lk].hasInjuries ? null : soft(HW.injuries(LEAGUES[lk]), 8000))),
-    raw: (url, ttl) => once('u' + url, () => (FX() ? null : soft(HW.jSoft(url, ttl || 600000), 8000))),
-    news: lk => once('nw' + lk, () => (FX() ? null : soft(HW.jSoft(`${HW.API(LEAGUES[lk])}/news?limit=50`, 600000), 6000)))
+    injuries: o => once('iv' + JSON.stringify(o), () => bound(RV.injuries(o))),
+    injuriesRaw: lk => once('ij' + lk, () => (FX() || !LEAGUES[lk].hasInjuries ? null : soft(HW.injuries(LEAGUES[lk]), SRC_MS))),
+    raw: (url, ttl) => once('u' + url, () => (FX() ? null : soft(HW.jSoft(url, ttl || 600000), SRC_MS))),
+    news: lk => once('nw' + lk, () => (FX() ? null : soft(HW.jSoft(`${HW.API(LEAGUES[lk])}/news?limit=50`, 600000), SRC_MS)))
   };
+  return src;
 }
 function rowFor(stv, id) { if (!stv) return null; for (const g of stv.groups || []) { const i = g.rows.findIndex(r => r.team && r.team.id === String(id)); if (i >= 0) return { row: g.rows[i], group: g, i }; } return null; }
 /* a team tile: record, rank, live, next and last game, from the team's own view model; the record alone from standings */
 async function tile(C, e, full) {
   const L = LEAGUES[e.lk]; const tm = teamModel(L, e.t, C.ctx);
-  const t = { team: tm, record: null, rank: null, state: null, live: null, next: null, last: null, go: goTeam(tm) };
+  const t = { team: tm, record: null, rank: null, standingText: null, state: null, live: null, next: null, last: null, go: goTeam(tm) };
   const tv = full ? await C.src.team(e.lk, e.id) : null;
-  if (tv) { if (tv.record && tv.record.text) t.record = { text: tv.record.text, wins: tv.record.wins, losses: tv.record.losses }; t.rank = tv.header.rank || null; t.live = tv.live; t.next = tv.next; t.last = tv.last; t.state = tv.live ? 'live' : tv.next ? 'upcoming' : 'idle';
+  if (tv) { if (tv.record && tv.record.text) t.record = { text: tv.record.text, wins: tv.record.wins, losses: tv.record.losses }; t.rank = tv.header.rank || null; t.standingText = tv.header.standingText || null; t.live = tv.live; t.next = tv.next; t.last = tv.last; t.state = tv.live ? 'live' : tv.next ? 'upcoming' : 'idle';
     if (!t.rank) { const side = [tv.live, tv.next, tv.last && tv.last.game].filter(Boolean).map(g => usOf(g, e.id))[0]; if (side && side.rank) t.rank = side.rank; } }
-  if (!t.record) { const r = rowFor(await C.src.standings(e.lk), e.id); if (r) t.record = { text: `${r.row.wins}-${r.row.losses}`, wins: r.row.wins, losses: r.row.losses }; }
+  /* round 12 Q2: what the team page did not give comes from the league's own answers already asked for: the record and
+     the conference place from the standings, the AP rank from the poll, the game now or next from today's slate */
+  const st = !t.record || !t.standingText || (!t.rank && /^ncaa/.test(e.lk)) ? await C.src.standings(e.lk) : null; const r = rowFor(st, e.id);
+  if (r && !t.record) t.record = { text: `${r.row.wins}-${r.row.losses}`, wins: r.row.wins, losses: r.row.losses };
+  if (r && !t.standingText && r.group && r.group.name) t.standingText = `${ord(r.i + 1)} in the ${r.group.name}`;
+  /* the AP rank (Ray's pick); a team the AP list we hold does not reach shows another poll's rank, named */
+  if (!t.rank && st) { const polls = st.polls && st.polls.length ? st.polls : st.rankings ? [st.rankings] : []; const ap = polls.find(p => p.key === 'ap') || polls[0];
+    const at = p => (p && Array.isArray(p.rows) ? p.rows.find(x => x.team && String(x.team.id) === String(e.id)) : null);
+    let pr = at(ap), poll = null; if (!pr) { const o = polls.find(p => p !== ap && at(p)); if (o) { pr = at(o); poll = o.poll || (o.key === 'coaches' ? 'Coaches Poll' : o.key); } }
+    if (pr && pr.rank) { t.rank = pr.rank; t.rankPoll = poll; } if (pr && !t.record && pr.record) t.record = { text: String(pr.record), wins: null, losses: null }; }
+  if (full && !tv) { const td = await C.src.today({ league: e.lk }); const gs = []; ((td && td.leagues) || []).forEach(l => (l.games || []).forEach(g => { if (g.home && g.away && (g.home.id === String(e.id) || g.away.id === String(e.id))) gs.push(g); }));
+    t.live = gs.find(g => g.status === 'live') || null; t.next = t.live ? null : gs.find(g => g.status === 'pre') || null; const fin = gs.find(g => g.status === 'final'); if (fin) t.last = { game: fin };
+    t.state = t.live ? 'live' : t.next ? 'upcoming' : 'idle'; }
   return t;
 }
 async function unitOf(C, e, g, full, f, hit) {
@@ -351,7 +447,7 @@ async function leagueInjuries(C, lk, teamFilter) {
   /* RV.injuries (vm.js): rows[] with player, team, status, detail, comment, longComment, returnDate, firstSeen, date and
      pointsPerGame. Mapped here onto this file's own row (statusKey, severity on this file's scale, resting, returnText). */
   let viaRv = null;
-  if (typeof RV.injuries === 'function') { try { const v = await RV.injuries({ league: lk }); if (v && !v.error && Array.isArray(v.rows)) {
+  if (typeof RV.injuries === 'function') { try { const v = await C.src.injuries({ league: lk }); if (v && !v.error && Array.isArray(v.rows)) {
     viaRv = { rows: v.rows.filter(r => !teamFilter || teamFilter(r.team || {})).map(r => { const st = String(r.status || ''), key = statusKey(st), what = String(r.detail || '');
       const resting = /\b(rest|personal|coach|suspen|illness|not injury|conditioning|paternity|bereave)/i.test([what, r.comment].join(' ')) && !/\b(back|knee|ankle|hamstring|foot|hip|shoulder|wrist|hand|calf|quad|groin|concussion|fracture|surgery)\b/i.test(what);
       const ret = r.returnDate ? r.returnDate.ymd : null;
@@ -750,7 +846,7 @@ async function championsAns(C, nq, f) {
 /* ============================== recruits and Unrivaled ============================== */
 async function recruitAns(C, e) {
   const g = e.r.g, v = await C.src.recruits({ gender: g, cls: e.r.cls }); const row = v && !v.empty ? v.rows.find(r => r.slug && String(e.r.slug || '').toLowerCase().endsWith(r.slug)) || v.rows.find(r => norm(r.name.full) === norm(e.r.n)) : null;
-  let profile = null; if (typeof RV.recruit === 'function') { try { const p = await RV.recruit(row ? row.slug : e.id); profile = p && !p.error && !p.empty ? p : null; } catch (er) { profile = null; } }
+  let profile = null; if (typeof RV.recruit === 'function') { try { const p = await (FX() ? RV.recruit(row ? row.slug : e.id) : soft(RV.recruit(row ? row.slug : e.id), SRC_MS)); profile = p && !p.error && !p.empty ? p : null; } catch (er) { profile = null; } }
   const r = row || { rank: e.r.rank || null, name: RV.fmt.name(e.r.n), slug: null, position: str(e.r.pos), height: str(e.r.ht), hometown: str(e.r.home), school: str(e.r.hs), status: str(e.r.status), committed: !!e.r.commitTo, committedTo: e.r.commitTo ? { name: e.r.commitTo, team: null } : null, committedOn: null, topSchools: e.r.top || [], services: [], photo: null };
   const n = r.name.full, glabel = g === 'girls' ? 'Girls' : 'Boys';
   const line = r.committed ? `${n} is committed to ${r.committedTo.name}${r.committedOn ? ` (since ${r.committedOn.date})` : ''}.` : `${n} is ${r.status ? r.status.toLowerCase() : 'uncommitted'}.${r.topSchools && r.topSchools.length ? ` Schools in the running: ${listWords(r.topSchools)}.` : ' No schools are listed as finalists yet.'}`;
@@ -944,7 +1040,7 @@ async function search(query) {
   try {
     const I = await index(); const fol = U.readFollows(); FOL = fol; CITIES = I.cities; TNAMES = I.tnames;
     const C = { I, ctx: { follows: fol, idx: I.idx, clipGames: new Set() }, src: call() };
-    const r = await route(C, query); const f = r.f; let a = r.answer;
+    const r = await route(C, query); C.src.done(); const f = r.f; let a = r.answer;
     const base = { query: qstr, text: str(text), gender: f.g === 'w' ? 'Women' : f.g === 'm' ? 'Men' : null, kind: 'none', answer: null, corrected: null, alternatives: r.alternatives || [], best: null, pair: null, whichOne: [], teams: [], moreTeams: 0, players: [] };
     /* the name matches: other players that fit the words, other teams ("Also") */
     const T1h = f.hits.length === 1 ? f.hits[0] : null;
@@ -968,6 +1064,7 @@ async function search(query) {
     if (a.alt) { base.alternatives.push(a.alt); delete a.alt; }
     if (a.alts) { base.alternatives.push(...a.alts); delete a.alts; }
     if (a.kind === 'injuries' && a.sorts && a.reports.some(rp => rp.counts.listed > 2)) base.alternatives.push(...a.sorts.filter(s => !s.on).map(s => ({ label: s.label, query: s.query })));
+    if (C.src.late && a.kind !== 'none') { a.note = [a.note, 'Some live details did not load in time.'].filter(Boolean).join(' '); base.partial = true; }
     base.kind = a.kind; base.answer = a;
     return finish(Object.assign(base, { empty: a.kind === 'none', error: null, updatedAt: stamp(U.nowMs(), a.source && typeof a.source === 'string' ? a.source : 'RIVL search') }));
   } catch (e) { return fail('search', { query: qstr, text: str(text) }, e); }
