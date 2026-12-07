@@ -58,7 +58,7 @@
     --wv-pill-on: #FFFFFF; --wv-pill-on-ink: #111111; --wv-play: 64px; --sv-bar-h: 2px; --spin: 28px; --tr-w: 200px;
     --tr-h: 136px; --tr-photo: 72px; --sheet-max: 85dvh; --z-layer: 40; --d-sheet: 220ms;
     /* the two-colour game header, the lineup court and its marks, game flow */
-    --gh-base: #121212; --gh-shade-0: rgb(0 0 0 / 0); --gh-pill: rgb(255 255 255 / .16); --gh-ink2: rgb(255 255 255 / .82);
+    --gh-base: #121212; --gh-shade-0: rgb(0 0 0 / 0); --gh-ink2: rgb(255 255 255 / .82);
     --gh-ink3: rgb(255 255 255 / .66); --gh-mix: 88%; --gh-mix-bright: 42%; --gh-logo: 48px; --gh-pill-h: 24px;
     --gh-dot: 7px;
     --rat-w: 30px; --rat-h: 20px; --rat-r: 6px; --rat-w-l: 36px; --rat-h-l: 24px; --mk: 18px;
@@ -169,7 +169,7 @@
     --bk-line-w: 1.5px; --bk-head-h: 32px; --bk-st-h: 18px; --lgp-mk: 40px; --lgp-mk-s: 24px;
     --lgp-rank: 24px;
     /* the game page's Details cards */
-    --tf-team: 28px; --tf-opp: 24px; --tf-chip-h: 18px; --tf-gap: 6px; --hh-logo: 24px; --mp-x: 16px; --mp-x-off: -3px;
+    --tf-team: 28px; --tf-opp: 24px; --tf-gap: 4px; --hh-logo: 24px; --mp-x: 16px; --mp-x-off: -3px;
     --pg-badge: 18px; --pg-badge-off: -2px; --mp-x-ink: #FFFFFF;
     /* the game row's centre column */
     /* the quiet ink */

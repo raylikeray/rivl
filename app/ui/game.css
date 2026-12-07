@@ -49,10 +49,10 @@
 .mh-mini-st { font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); color: var(--gh-ink2); white-space: nowrap; }
 .mh-mini-st.is-live { color: var(--live-on-dark); }
 
-/* the date pill */
+/* the date: plain text on the header, no capsule */
 .mh-date { display: flex; justify-content: center; padding-top: var(--s1); }
-.mh-date span { display: inline-flex; align-items: center; height: var(--gh-pill-h); padding: var(--s0) var(--s3); border-radius: var(--r-round); background: var(--gh-pill);
-  font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-semi); color: var(--white); white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+.mh-date span { display: inline-flex; align-items: center; min-height: var(--gh-pill-h); padding: var(--s0);
+  font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-semi); color: var(--gh-ink2); white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
 .gh-p .mh-note { padding-top: var(--s2); }
 .gh-p .mh-note span { background: none; padding: var(--s0); color: var(--gh-ink2); }
 /* round 6 AD: the competition line is a link to the league; 44 px to tap without growing the header */
@@ -264,7 +264,7 @@
 
 /* ---------- round 5, stream T: Sofascore's Details cards ---------- */
 /* Team form: one row a team, its logo then five results, the opponent's logo over a green or red score chip */
-.gxf { display: flex; flex-direction: column; padding: var(--s0) var(--pad) var(--s3); }
+.gxf { display: flex; flex-direction: column; padding: var(--s0) var(--s3) var(--s3); }   /* a little more room for the five score chips */
 .gxf-r { display: flex; align-items: center; gap: var(--s3); min-height: var(--row-list); }
 .gxf-r + .gxf-r { box-shadow: inset 0 var(--hair) var(--hairline); }
 .gxf-t { flex: none; display: flex; }
@@ -273,8 +273,8 @@
 .gxf-c { display: flex; flex-direction: column; align-items: center; gap: var(--s1); min-height: var(--tap); justify-content: center; }
 .gxf-c:active { opacity: var(--press); }
 .gxf-c .logo { width: var(--tf-opp); height: var(--tf-opp); }
-.gxf-s { display: inline-grid; place-items: center; width: var(--full); height: var(--tf-chip-h); border-radius: var(--r-chip); color: var(--on-chip);
-  font-size: var(--fs-label); line-height: 1; font-weight: var(--w-bold); font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+.gxf-s { display: inline-grid; place-items: center; width: var(--full); height: var(--badge-h); padding: var(--s0) var(--s1); border-radius: var(--r-badge); color: var(--on-chip);
+  font-size: var(--fs-label); line-height: 1; font-weight: var(--w-semi); letter-spacing: var(--track-0); font-variant-numeric: proportional-nums lining-nums; white-space: nowrap; }
 .gxf-s.is-w { background: var(--win); } .gxf-s.is-l { background: var(--loss); color: var(--on-loss); }
 
 /* Head to head: wins each side over the compact rows */
@@ -405,6 +405,9 @@
 .evi-q { color: var(--ink2); }
 .evi-ch { color: var(--ink2); }
 .evi-dot { width: var(--s1); height: var(--s1); border-radius: var(--r-round); background: var(--ink2); }
+/* Attendance and Officials: the bullet sits on the first line, so a list that wraps keeps it level with its first words */
+.evi-r:has(> .evi-q) { align-items: flex-start; padding-block: calc((var(--tap) - var(--lh-sm)) / 2); }
+.evi-r:has(> .evi-q) > .evi-ic { height: var(--lh-sm); }
 .evi-cal { flex: none; min-height: var(--tap); padding: var(--s0) var(--s3); border-radius: var(--r-round); box-shadow: inset 0 0 0 var(--hair) var(--hairline); color: var(--ink); font: inherit; font-size: var(--fs-label); font-weight: var(--w-semi); }
 
 /* Box score */

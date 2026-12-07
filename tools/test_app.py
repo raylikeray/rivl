@@ -4720,8 +4720,8 @@ def r5_game_extras(browser):
         check(E['tf'] and len(E['tf']) == 1 and E['tf'][0]['n'] == 4 and E['tf'][0]['logos'] == 4 and [c['t'] for c in E['tf'][0]['chips']] == ['117-104', '115-112', '105-110', '129-123'],
               t + ' team form: the Lakers\' results before this game, oldest first, opponent logos over score chips; the Hawks (no schedule) left out (%s)' % E['tf'])
         ch = E['tf'][0]['chips'] if E['tf'] else []
-        check(ch and [c['w'] for c in ch] == [True, True, False, True] and len(set(c['bg'] for c in ch if c['w'])) == 1 and ch[2]['bg'] != ch[0]['bg'] and all(c['h'] <= 20 for c in ch) and E['tf'][0]['tap'],
-              t + ' team form: wins green, the loss red, chips 18 px, each result a 44 px link (%s)' % [(c['bg'], c['h']) for c in ch])
+        check(ch and [c['w'] for c in ch] == [True, True, False, True] and len(set(c['bg'] for c in ch if c['w'])) == 1 and ch[2]['bg'] != ch[0]['bg'] and all(c['h'] <= 24 for c in ch) and E['tf'][0]['tap'],
+              t + ' team form: wins green, the loss grey, chips at the badge height (24 px, round 10), each result a 44 px link (%s)' % [(c['bg'], c['h']) for c in ch])
         check(E['hh'] and len(E['hh']['rows']) == 2 and E['hh']['wins'] == ['1', '0'] and '124' in E['hh']['rows'][0] and '114' in E['hh']['rows'][0] and E['hh']['hrefs'][0].endswith('401909952'),
               t + ' head to head: this season\'s other meetings as compact rows (the Nov 9 final, the March game), LAL 1 win (%s)' % E['hh'])
         mp = E['mp'] or [[], []]
