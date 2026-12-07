@@ -39,6 +39,8 @@ const TTL = {
   unrivaled: () => 10 * MIN,
   watch: () => 5 * MIN,
   search: () => 5 * MIN,
+  coach: () => 60 * MIN,
+  transactions: () => 30 * MIN,
 };
 
 /* loaders that are not RV functions (News reads ESPN's news lists and articles itself): define(fn, loader, ttl) */
@@ -85,19 +87,23 @@ export function whenReady() {
   return ready;
 }
 
-let searchReady = null;
-function needSearch() {
-  if (window.RV && typeof window.RV.search === 'function') return Promise.resolve();
-  if (!searchReady) {
-    searchReady = new Promise((res, rej) => {
+/* RV functions that live in their own script under next/, loaded on first use: search.js (RV.search) and, round 12,
+   people.js (RV.coach, RV.transactions) */
+const EXTRA = { search: 'search.js', coach: 'people.js', transactions: 'people.js' };
+const extraReady = {};
+function needExtra(fn) {
+  const file = EXTRA[fn];
+  if (!file || (window.RV && typeof window.RV[fn] === 'function')) return Promise.resolve();
+  if (!extraReady[file]) {
+    extraReady[file] = new Promise((res, rej) => {
       const s = document.createElement('script');
-      s.src = new URL('../../next/search.js', import.meta.url).href;
+      s.src = new URL('../../next/' + file, import.meta.url).href;
       s.onload = () => res();
-      s.onerror = () => { searchReady = null; rej(new Error('could not load search')); };
+      s.onerror = () => { extraReady[file] = null; rej(new Error('could not load ' + file)); };
       document.head.append(s);
     });
   }
-  return searchReady;
+  return extraReady[file];
 }
 
 /* ---------- kept answers (round 5): stale while revalidate across visits ----------
@@ -222,7 +228,7 @@ function start(e) {
     try {
       if (wait) await afterPaint();
       const RV = await whenReady();
-      if (e.fn === 'search') await needSearch();
+      await needExtra(e.fn);
       if (LOCAL[e.fn]) out = await LOCAL[e.fn](...e.args);
       else if (typeof RV[e.fn] !== 'function') throw new Error('RV.' + e.fn + ' does not exist');
       else out = await RV[e.fn](...e.args);
