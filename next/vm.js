@@ -67,7 +67,10 @@
         teamStats:[{key, label, unit, home:{value, text}, away:{value, text}}],
         injuries:{home:[{player, status, detail, comment, date, returnDate, pointsPerGame}], away:[...]},
         highlights:[clip], winChance (as on the row, plus series[] for a chart when ESPN sends one),
-        venue:{name, city, attendance}, tv, officials:[]}   (no betting line anywhere: the model uses it, no model carries it)
+        venue:{name, city, attendance}, tv, officials:[],
+        recap: null or {id, league, headline, description, image, published, source} (round 11 F2: ESPN's recap story)}
+        header.home/away.recordThen: the record the summary stamped on that side (at the time of the game); .record is
+        today's   (no betting line anywhere: the model uses it, no model carries it)
      RV.team(league, id)
        {league, id, header:{team, rank, conference, standingText, streakText},
         record:{text, wins, losses, home, road, neutral, conference, last10, streak, splitSource},
@@ -668,6 +671,10 @@ shape.game = function (L, id, d, x) {
     if (pp && pc && pp >= (g.period || 0) && !/^0{1,2}(?::00)?(?:\.0)?$/.test(pc)) { const ord = n => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`), reg = L.periods === 2 ? 2 : 4; g.detail = HW.prettyDetail(pp > reg ? `${pc} - ${pp - reg > 1 ? pp - reg : ''}OT` : `${pc} - ${ord(pp)}`, L, g.status); g.period = pp; g.clock = pc; }
   }
   const header = shape.gameRow(L, g, ctx, null);
+  /* round 11 F2: each side's record as this summary stamps it, the record at the time of the game (the header's own record
+     is moved to today's below, currentRecords); For you's past recaps print this one, or none */
+  ['home', 'away'].forEach(s => { if (header[s]) header[s].recordThen = header[s].record || null; });
+  const recap = recapOf(L, d.article, id);
   /* round 6, stream AC: timeouts left per team (ESPN's summary header, live games), for the game page header */
   if (hc.timeoutsAvailable !== false && header.status === 'live') { const tq = s => { const c = (hc.competitors || []).find(x => x.homeAway === s); return c && c.timeoutsRemaining != null && isFinite(+c.timeoutsRemaining) ? { left: +c.timeoutsRemaining, used: +c.timeoutsUsed || 0 } : null; };
     const ta = tq('away'), th = tq('home'); if (ta && th) { const total = L.key === 'nba' ? Math.max(7, ta.left, th.left) : Math.max(ta.left + ta.used, th.left + th.used, ta.left, th.left); header.timeouts = { away: { left: ta.left, total }, home: { left: th.left, total } }; }   /* round 10: NBA always 7 slots (left + used shrank as the game went on); other leagues give fewer timeouts, so their slots come from the game */
@@ -701,9 +708,19 @@ shape.game = function (L, id, d, x) {
     shots: g.state === 'pre' ? null : shotsFrom(d.plays, g, L), teamStats: teamStatRows(d, g), injuries: { home: injOf(g.home), away: injOf(g.away) },
     highlights: [...(reel.reel ? [reel.reel] : []), ...reel.clips], winChance,
     venue: header.venue ? { name: header.venue.name, city: header.venue.city, attendance: num(gi.attendance), capacity: num(gi.venue && gi.venue.capacity) } : null, tv: header.tv,
-    officials: (gi.officials || []).map(o => str(o.displayName || o.fullName)).filter(Boolean),
+    officials: (gi.officials || []).map(o => str(o.displayName || o.fullName)).filter(Boolean), recap,
     empty: false, error: null, updatedAt: stamp(x.fetchedAt, 'ESPN game summary') };
 };
+/* round 11 F2: the game's recap story, the summary's own `article` when ESPN types it a recap of this game (the summary's
+   `news` list is the league's latest, not this game's, so it is never read for this). {id, headline, description, image,
+   published, source}; a story with no id or headline is left out. ESPN starts some recap texts with a dash (an em dash);
+   it is taken off. */
+function recapOf(L, a, gameId) {
+  if (!a || a.id == null || !a.headline || !/recap/i.test(String(a.type || '')) || (a.gameId != null && String(a.gameId) !== String(gameId))) return null;
+  const dash = t => (t == null ? null : String(t).replace(/^[\s\u2014\u2013-]+/, '').replace(/\s*[\u2014\u2013]\s*/g, ', ').trim() || null);
+  const img = (a.images || []).find(i => i && i.url && !/\.gif(\?|$)/i.test(i.url));
+  return { id: String(a.id), league: L.key, headline: dash(a.headline), description: dash(a.description), image: img ? String(img.url) : null, published: when(a.published || a.lastModified), source: str(a.source) };
+}
 
 /* ---------- team ---------- */
 /* Margin per game. ESPN's college standings send "differential" as the season total; the NBA's is already per game.
@@ -1185,7 +1202,7 @@ const recGames = t => { const m = /^(\d+)-(\d+)/.exec(String(t || '')); return m
 function newerRecord(a, b) { return recGames(b) > recGames(a) ? b : (a || b || null); }
 function currentRecords(vm, byId) {
   if (!vm || !vm.header || !byId) return vm;
-  ['home', 'away'].forEach(s => { const t = vm.header[s]; if (t && t.id && byId[t.id]) t.record = newerRecord(t.record, byId[t.id]); });
+  ['home', 'away'].forEach(s => { const t = vm.header[s]; if (t && t.recordThen === undefined) t.recordThen = t.record || null; if (t && t.id && byId[t.id]) t.record = newerRecord(t.record, byId[t.id]); });
   return vm;
 }
 function fxRecords(league) {
@@ -1488,7 +1505,7 @@ PX.watch = function (feedName, x) {
 /* ---------- empty states: the same keys as a full answer, with nothing in them ---------- */
 const EMPTY = {
   today: () => ({ date: todayYmd(), day: whenDay(todayYmd()), league: 'all', isToday: true, follows: { teams: 0, players: 0 }, myTeams: [], myPlayers: [], pills: PX.pills({}, {}), leagues: [], topScorers: [], topRecruits: [] }),
-  game: () => ({ league: null, id: null, header: null, lineScore: null, leaders: { basis: null, home: [], away: [] }, box: { available: false, columns: [], home: { team: null, players: [], totals: null }, away: { team: null, players: [], totals: null } }, plays: [], shots: null, teamStats: [], injuries: { home: [], away: [] }, highlights: [], winChance: null, venue: null, tv: { label: null, national: [], local: [] }, officials: [], seriesChance: null, playFilters: { periods: [], kinds: [], teams: [], players: [] }, lineups: { home: null, away: null }, onFloor: null, injuryImpact: null, seasonSeries: null, matchup: null, winChanceReasons: [], officialsDetail: [], sections: [] }),
+  game: () => ({ league: null, id: null, header: null, lineScore: null, leaders: { basis: null, home: [], away: [] }, box: { available: false, columns: [], home: { team: null, players: [], totals: null }, away: { team: null, players: [], totals: null } }, plays: [], shots: null, teamStats: [], injuries: { home: [], away: [] }, highlights: [], winChance: null, venue: null, tv: { label: null, national: [], local: [] }, officials: [], seriesChance: null, playFilters: { periods: [], kinds: [], teams: [], players: [] }, lineups: { home: null, away: null }, onFloor: null, injuryImpact: null, seasonSeries: null, matchup: null, winChanceReasons: [], officialsDetail: [], sections: [], recap: null }),
   team: () => ({ league: null, id: null, header: { team: null, rank: null, conference: null, standingText: null, streakText: null }, record: { text: null, wins: null, losses: null, home: null, road: null, neutral: null, conference: null, last10: null, streak: null, splitSource: null }, next: null, last: null, live: null, schedule: [], roster: [], rosterNote: null, leaders: [], leadersPartial: false, teamStats: [], marginSource: null, injuries: [], standing: null, stats: null, splits: [], news: [], sections: [] }),
   player: () => ({ league: null, id: null, header: { player: null, team: null, positionLabel: null, injury: null, status: null }, bio: [], seasonAverages: null, lastGames: [], gameLog: { columns: [], rows: [] }, splits: { columns: [], rows: [], byOpponent: [] }, career: { perGameColumns: [], totalsColumns: [], seasons: [], overall: null }, rating: null, seasonRanks: [], seasonRanksLabel: null, videos: [], news: [], next: null, live: null, sections: [], shotChart: { available: false, games: [], call: null } }),
   leaders: () => ({ league: null, label: null, season: null, seasonFinal: false, stat: statDef('pts'), stats: LEADER_STATS.map(statDef), rookies: false, rookiesAvailable: false, qualifier: null, rows: [] }),

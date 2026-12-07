@@ -238,7 +238,7 @@ function sideOf(t, g, which) {
   const winner = final && (t.winner === true || (isNum(t.score) && other && isNum(other.score) && t.score > other.score));
   return Object.assign(team, {
     score: hasScore ? String(t.score) : null, scoreValue: hasScore ? t.score : null,
-    record: recordText(t.record), rank: isNum(t.rank) && t.rank > 0 ? t.rank : null, rankText: rankText(t.rank), conferenceId: t.conferenceId || null,
+    record: recordText(t.record), recordThen: t.recordThen ? recordText(t.recordThen) : null, rank: isNum(t.rank) && t.rank > 0 ? t.rank : null, rankText: rankText(t.rank), conferenceId: t.conferenceId || null,
     winner: !!winner, loser: final && !winner, side: which,
   });
 }

@@ -43,7 +43,7 @@ const SITE = lk => HW.API(L[lk]), V2 = lk => HW.API2(L[lk]), WEB = lk => HW.WEB(
 /* ---------- real files ---------- */
 const LEAD = read('data/leaders.json'), REC = read('data/recruits.json'), UNR = read('data/unrivaled.json'), FEED = read('data/feed.json'), STO = read('data/stories.json'), NIGHT = read('data/night.json');
 const GSUM = read('tests/ui/gsum.json'), BRUNSON = read('tests/ui/pw/brunson-stats.json');
-['news', 'article', 'standings', 'againstTheSpread', 'format', 'meta'].forEach(k => { delete GSUM[k]; });   // seasonseries is kept: RV.game reads it
+['news', 'standings', 'againstTheSpread', 'format', 'meta'].forEach(k => { delete GSUM[k]; });   // seasonseries is kept: RV.game reads it; round 11 F2: so is article (the recap story)
 (GSUM.seasonseries || []).forEach(q => (q.events || []).forEach(e => (e.competitors || []).forEach(c => { if (c.team) { delete c.team.links; c.team.logos = (c.team.logos || []).slice(0, 2); } })));   // parts of the capture no view model reads
 GSUM.videos.forEach(v => { delete v.geoRestrictions; delete v.deviceRestrictions; delete v.timeRestrictions; });
 

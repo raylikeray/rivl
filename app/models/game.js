@@ -807,6 +807,15 @@ function foulsOf(g, h) {
   const a = one(f.away), b = one(f.home); return a && b ? { away: a, home: b } : null;
 }
 
+/* round 11 F2: the recap story as a news card reads it (models/news.js latest items): {id, league, headline, description,
+   image, href (#article/<league>/<id>), sourceName, publishedText, sortMs, leagueLabel} */
+function recapOf(r, lk) {
+  if (!r || !r.id || !r.headline) return null;
+  const ms = r.published && r.published.iso ? Date.parse(r.published.iso) : NaN;
+  return { id: String(r.id), league: r.league || lk, headline: clean(r.headline), description: clean(r.description), image: r.image || null, href: '#article/' + (r.league || lk) + '/' + r.id,
+    sourceName: r.source ? clean(r.source) : 'ESPN', publishedText: r.published ? r.published.day || null : null, sortMs: isFinite(ms) ? ms : null, recap: true };
+}
+
 function gameModel(g, opts) {
   opts = opts || {};
   const ref = basketballDay(opts.now);
@@ -847,6 +856,8 @@ function gameModel(g, opts) {
     officialsText: (g.officialsDetail && g.officialsDetail.length ? g.officialsDetail.map((o) => o.name) : g.officials || []).join(', ') || null,
     highlights: (g.highlights || []).map((c) => ({ id: c.id, title: clean(c.title), poster: c.poster || null, durationText: isNum(c.duration) ? Math.floor(c.duration / 60) + ':' + String(c.duration % 60).padStart(2, '0') : null, captionText: c.caption ? clean(c.caption.text) : null, clip: c })),
     sections: (g.sections || []).map((s) => ({ key: s.key, label: s.label, available: !!s.available })),
+    /* round 11 F2: ESPN's recap story of this game (For you draws it as a story card); null when the summary has none */
+    recap: recapOf(g.recap, g.league),
     updatedText: g.updatedAt ? g.updatedAt.text : null, empty: !!g.empty, error: g.error || null, missing,
   };
   out.potg = potgOf(out.lineup, h);
