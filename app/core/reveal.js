@@ -45,6 +45,11 @@ function put(el, v, snap) {
   off = v;
   mv.classList.toggle('is-snap', !!snap && !reduced());
   mv.style.transform = v ? `translateY(${-v}px)` : ''; // lint-allow style: the scroll distance under the finger, not a design value
+  /* round 12: the same offset for the page's own sticky rows (the standings heads), in the same frame; a finishing move
+     eases it with the same duration and easing as the header (ui/headers.css) */
+  const sec = el.closest('main > section') || el;
+  sec.classList.toggle('rv-snap', !!snap && !reduced());
+  sec.style.setProperty('--rv-off', v + 'px'); // lint-allow style: the scroll distance under the finger, not a design value
   el.classList.toggle('is-slid', v > 0);
   el.dataset.rvOff = String(Math.round(v));
 }

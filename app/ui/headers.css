@@ -14,7 +14,10 @@
 .rh .rv-move { position: relative; z-index: 1; pointer-events: none; }
 .rh .rv-move.is-snap { transition: transform var(--d-state) var(--ease-out); }
 .rh .rh-slide { pointer-events: auto; }
-@media (prefers-reduced-motion: reduce) { .rh .rv-move.is-snap { transition: none; } }
+/* the header's offset for the page's own sticky rows (core/reveal.js): a length, so it eases with the header */
+@property --rv-off { syntax: "<length>"; inherits: true; initial-value: 0px; }
+main > section.rv-snap { transition: --rv-off var(--d-state) var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .rh .rv-move.is-snap, main > section.rv-snap { transition: none; } }
 
 /* the league strip sits in the red band: bigger logos, no white discs, the live mark a white dot */
 .rh .rh-strip { background: var(--brand); }
@@ -69,26 +72,33 @@
    of the team's colour from the top right, away from the logo (no "two reds"); the strength, size and fade are the game
    header's own (--gh-*), so the team, player and game headers match */
 :root .sh.eh { position: sticky; z-index: var(--z-sticky); padding-top: var(--s0); color: var(--eh-ink); --sh-ink: var(--eh-ink); --sh-ink2: var(--eh-tab-off);
-  background-color: var(--eh-base); background-image: none; }
+  background-color: var(--eh-base); background-image: none; overflow: clip; --eh-paint: none; }
 :root .sh.eh.sh--tc { --eh-g1: color-mix(in oklab, var(--team-l) var(--eh-glow-1), transparent);
-  background-color: var(--eh-base);
-  background-image: radial-gradient(var(--gh-r) at 100% 0%, var(--eh-g1), transparent var(--gh-fade)); }
+  --eh-paint: radial-gradient(var(--gh-r) at 100% 0%, var(--eh-g1), transparent var(--gh-fade)); }
 :root .sh.eh.sh--tc.is-bright { --eh-glow-1: var(--eh-glow-1-bright); }
 /* a league page and the Unrivaled hub: the league's colour as the glow */
-:root .lgp .sh.eh { background-image: radial-gradient(var(--eh-r1) at 0% 0%, color-mix(in oklab, var(--lg-c) var(--eh-glow-lg), transparent), transparent var(--eh-fade-1)); }
+:root .lgp .sh.eh { --eh-paint: radial-gradient(var(--eh-r1) at 0% 0%, color-mix(in oklab, var(--lg-c) var(--eh-glow-lg), transparent), transparent var(--eh-fade-1)); }
+/* round 12: the glow is a layer pinned to the top of the screen, the header's rest size (--eh-h, core/entityhead.js),
+   taking no room (its negative margin) and cut at the header's bottom (the header clips); the bar carries the very same
+   paint at the very same place, so the bar looks the same at every scroll position */
+:root .sh.eh::before { content: ""; position: sticky; top: var(--s0); z-index: -1; display: block; height: var(--eh-h, var(--s0)); margin-bottom: calc(-1 * var(--eh-h, var(--s0)));
+  background-image: var(--eh-paint); background-repeat: no-repeat; pointer-events: none; }
 
 /* the bar: Back left, the star right; sticky inside the header so it stays when the header has pinned */
 :root .eh .eh-bar { position: sticky; top: var(--s0); z-index: 2; height: auto; min-height: var(--nav-h); padding: env(safe-area-inset-top) var(--s1) var(--s0);
-  background-color: transparent; transition: background-color var(--d-state) var(--ease-out); }
-:root .eh.is-stuck .eh-bar { background-color: var(--eh-base); }
+  background-color: var(--eh-base); background-image: var(--eh-paint, none); background-size: var(--full) var(--eh-h, var(--full)); background-repeat: no-repeat; }
 .eh .eh-bar .ib { color: var(--eh-ink); }
-.eh-mini { flex: 1; min-width: var(--s0); display: flex; align-items: center; gap: var(--s2); padding-left: var(--s1); opacity: 0; transition: opacity var(--d-state) var(--ease-out); }
-.eh.is-mini .eh-mini { opacity: 1; }
+/* round 12: the picture and the name themselves move into the bar (core/entityhead.js); the bar's own small name is only
+   for reduced motion, shown at once when the big one is under the bar */
+.eh-mini { flex: 1; min-width: var(--s0); display: flex; align-items: center; gap: var(--s2); padding-left: var(--s1); opacity: 0; }
+.eh.is-calm.is-mini .eh-mini { opacity: 1; }
+.sh.eh:not(.is-calm) .eh-mini { visibility: hidden; }
+:root .eh .sh-id > :first-child:not(.sh-tx), :root .eh .eh-nl { position: relative; z-index: 3; transform-origin: 50% 50%; will-change: transform; }
+:root .eh .eh-nl { align-self: flex-start; max-width: var(--full); }
 .eh-mini > .logo, .eh-mini > .lm, .eh-mini > .lgp-mk { flex: none; width: var(--logo-list); height: var(--logo-list); }
 .eh-mini-n { min-width: var(--s0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-row); line-height: var(--line-row); font-weight: var(--w-bold); }
 :root .eh .sh-star.is-on { color: var(--brand); }
 :root .eh .sh-star:not(.is-on) svg path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
-@media (prefers-reduced-motion: reduce) { :root .eh .eh-bar, .eh-mini { transition: none; } }
 
 /* who: the picture, the name 20/700 with the badge beside it, then one or two lines */
 :root .eh .sh-id { display: flex; align-items: center; gap: var(--s3); padding: var(--s1) var(--pad) var(--s1); }

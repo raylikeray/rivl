@@ -7053,6 +7053,124 @@ def r12_s(browser):
         ctx.close()
 
 
+R12H_REC = r"""(() => { window.__rec = []; const tok = window.__recTok = (window.__recTok || 0) + 1;
+  const h = document.querySelector('[data-child]:not([hidden]) [data-eh]'); const q = (x) => h.querySelector(x);
+  const lead = q(':scope > .sh-id > :first-child:not(.sh-tx)'), nl = q('.eh-nl'), bar = q(':scope > .eh-bar'), tabs = q(':scope > .sh-tabs');
+  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; };
+  const vis = (e) => { if (!e) return 0; const r = e.getBoundingClientRect(); const c = getComputedStyle(e); return r.width > 1 && r.height > 1 && c.visibility !== 'hidden' && +c.opacity > 0.05 ? 1 : 0; };
+  const loop = () => { if (window.__recTok !== tok) return; const b = getComputedStyle(bar);
+    window.__rec.push({ y: scrollY, lead: R(lead), nl: R(nl), bar: R(bar), tabs: R(tabs), lv: vis(lead), nv: vis(nl), paint: b.backgroundColor + b.backgroundImage + b.backgroundSize });
+    if (window.__rec.length < 3000) requestAnimationFrame(loop); };
+  requestAnimationFrame(loop); return !!(h && nl && bar); })()"""
+
+
+R12H_SB = r"""(() => { const root = document.querySelector('[data-child]:not([hidden])') || document.querySelector('main > section:not([hidden])');
+  const tb = document.getElementById('tabbar'); const tr = tb && getComputedStyle(tb).visibility !== 'hidden' ? tb.getBoundingClientRect() : null;
+  const vh = tr && tr.height ? Math.floor(tr.top) : innerHeight; let pin = 0;
+  root.querySelectorAll('[data-eh], .rh .rv-pin, .rh .rv-move, .gh-tabs, .mh-top').forEach((e) => { const host = e.closest('[data-eh], .rh, .gh-tabs, .mh-top'); const cs = getComputedStyle(host);
+    if (cs.position !== 'sticky' && cs.position !== 'fixed') return; const r = e.getBoundingClientRect(); if (!r.height) return;
+    if (host.getBoundingClientRect().top <= 1 + (parseFloat(cs.top) || 0)) pin = Math.max(pin, r.bottom); });
+  const zones = [...root.querySelectorAll('.sb-sec')].filter((z) => z.offsetParent).map((z) => { const r = z.getBoundingClientRect(), h = z.querySelector(':scope > .sb-h'), hr = h && h.getBoundingClientRect();
+    const b = getComputedStyle(z, '::before'); return { top: r.top, bottom: r.bottom, head: hr ? [hr.top, hr.bottom] : null, x: z.closest('.sb-card').getBoundingClientRect().left,
+      col: b.content !== 'none' ? b.borderLeftColor : null, bw: parseFloat(b.borderLeftWidth) || 0 }; });
+  return { y: scrollY, pin, vh, zones }; })()"""
+
+
+def r12_h(browser):
+    """Round 12, stream H (Ray's videos, Dec 7). 1) Team and player headers collapse like Sofascore's: the picture and the
+    name move up and shrink with the finger into the bar beside Back, recorded frame by frame while scrolling slowly, fast
+    and back up: every frame continuous (no move larger than the scroll's own distance), the picture and the name never
+    vanish, the bar never moves and never changes paint (no black bar dropping in), the tab row ends pinned under the bar;
+    a scroll stopped part way rests fully open or fully compact. Reduced motion: nothing moves, the small name shows in
+    the bar. 2) Standings zone heads hand over exactly: at each scroll position (down and back up, slow and fast) each
+    zone's head sits at the pinned line (or the zone's top) and leaves with its zone, never below its place; the zone's
+    green line on screen is exactly as tall as the zone on screen (pixels counted) and never shows above the pinned
+    header; team page, Leagues (its header slides with the finger) and the game page, light and dark."""
+    import io
+    from PIL import Image
+    V = '[data-child]:not([hidden]) '
+    for theme in ['light', 'dark']:
+        for motion in ['no-preference', 'reduce']:
+            t = '[r12 H %s %s]' % (theme, motion)
+            ctx = browser.new_context(viewport={'width': 384, 'height': 832}, reduced_motion=motion)
+            ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+            log = []
+            page = new_page(ctx, log)
+            for rt in ['#player/nba/3945274', '#team/nba/13']:
+                page.goto(BASE + rt); settle(page); page.wait_for_timeout(500)
+                page.mouse.move(190, 500)
+                check(page.evaluate(R12H_REC), '%s %s: the header has its picture/name, bar and tabs' % (t, rt))
+                for d in [3] * 40 + [-3] * 40 + [40] * 8 + [-40] * 8 + [200, -200]:
+                    page.mouse.wheel(0, d); page.wait_for_timeout(18)
+                page.wait_for_timeout(300)
+                fr = page.evaluate('window.__rec'); bad = []
+                for a, b in zip(fr, fr[1:]):
+                    dy = abs(b['y'] - a['y'])
+                    for k in ('lead', 'nl'):
+                        if a[k] and b[k]:
+                            for i in (0, 1):
+                                if abs(b[k][i] - a[k][i]) > dy + 1.01: bad.append('%s jumps %.1f on a %.1f scroll at y=%s' % (k, abs(b[k][i] - a[k][i]), dy, b['y']))
+                            if abs(b[k][2] - a[k][2]) > 2 * dy + 1.01: bad.append('%s size jumps at y=%s' % (k, b['y']))
+                    for k in ('lv', 'nv'):
+                        if a[k] and not b[k]: bad.append('%s vanished at y=%s' % (k, b['y']))
+                    if abs(b['bar'][1]) > 0.5: bad.append('bar moved to %s at y=%s' % (b['bar'][1], b['y']))
+                    if a['paint'] != b['paint']: bad.append('bar paint changed at y=%s' % b['y'])
+                check(len(fr) > 100 and not bad, '%s %s: %d frames continuous, nothing vanishes, the bar keeps its place and paint %s' % (t, rt, len(fr), bad[:3]))
+                D = -float(page.evaluate("document.querySelector(%r).dataset.ehTop" % (V + '[data-eh]')))
+                g = page.evaluate("""(() => { const h = document.querySelector(%r); const bar = h.querySelector(':scope > .eh-bar').getBoundingClientRect(), tabs = h.querySelector(':scope > .sh-tabs').getBoundingClientRect();
+                  scrollTo(0, %d); return new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => { const nl = h.querySelector('.eh-nl').getBoundingClientRect(), b = h.querySelector(':scope > .eh-bar').getBoundingClientRect(), tb = h.querySelector(':scope > .sh-tabs').getBoundingClientRect(), bk = h.querySelector('.nav-back').getBoundingClientRect();
+                    ok({ mid: nl.top + nl.height / 2, bmid: b.top + b.height / 2, nlLeft: nl.left, back: bk.right, tabsTop: tb.top, barBottom: b.bottom, mini: h.classList.contains('is-mini'), miniOp: +getComputedStyle(h.querySelector('.eh-mini')).opacity }); }))); })()""" % (V + '[data-eh]', int(D) + 300))
+                if motion == 'reduce':
+                    check(g['mini'] and g['miniOp'] == 1, '%s %s compact: the small name shows in the bar (%s)' % (t, rt, g))
+                else:
+                    check(abs(g['mid'] - g['bmid']) <= 2 and g['nlLeft'] > g['back'] and abs(g['tabsTop'] - g['barBottom']) <= 1,
+                          '%s %s compact: the name sits in the bar beside Back, the tab row pinned under the bar (%s)' % (t, rt, g))
+                for stop, want in [(60, 0), (110, D if D > 110 else None)]:
+                    page.evaluate('scrollTo(0, 0)'); page.wait_for_timeout(200)
+                    for _ in range(stop // 10): page.mouse.wheel(0, 10); page.wait_for_timeout(18)
+                    page.wait_for_timeout(1000)
+                    y = page.evaluate('scrollY')
+                    exp = (0 if stop * 2 < D else D) if want is None or stop < D else want
+                    check(abs(y - exp) <= 1, '%s %s: a scroll stopped at %d rests at %s (got %s, D %s)' % (t, rt, stop, exp, y, D))
+            errors_clear(log, t)
+            ctx.close()
+    # standings sticky heads and the zone line
+    for theme in ['light', 'dark']:
+        t = '[r12 H standings %s]' % theme
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, reduced_motion='reduce')
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        for rt in ['#team/nba/13/standings', '#league/nba', '#game/nba/401909453/standings']:
+            page.goto(BASE + rt); settle(page); page.wait_for_timeout(500); page.mouse.move(190, 500)
+            maxy = page.evaluate('document.documentElement.scrollHeight - innerHeight')
+            for step in [37, 150]:
+                page.evaluate('scrollTo(0, 0)'); page.wait_for_timeout(200)
+                n = int(min(maxy, 2000) / step) + 1; bad = []; frames = 0
+                for k in range(2 * n):
+                    page.mouse.wheel(0, step if k < n else -step); page.wait_for_timeout(60)
+                    st = page.evaluate(R12H_SB); img = Image.open(io.BytesIO(page.screenshot())).convert('RGB'); frames += 1
+                    pin, vh = st['pin'], st['vh']
+                    for i, z in enumerate(st['zones']):
+                        if z['head']:
+                            ht, hb = z['head']
+                            if z['bottom'] <= pin + 0.5:
+                                if hb > pin + 0.6: bad.append('y=%s zone %d gone, its head still shows' % (st['y'], i))
+                            elif abs(ht - max(z['top'], min(pin, z['bottom'] - (hb - ht)))) > 1: bad.append('y=%s zone %d head at %.0f, pinned line %.0f' % (st['y'], i, ht, pin))
+                        if z['col']:
+                            c = tuple(int(float(v)) for v in re.findall(r'[\d.]+', z['col'])[:3]); x = int(z['x'] + max(0, z['bw'] / 2))
+                            near = lambda yy: sum(abs(a - b) for a, b in zip(img.getpixel((x, yy))[:3], c)) < 40
+                            y0, y1 = max(0, int(round(max(z['top'], pin)))), min(vh, int(round(z['bottom'])))
+                            got = sum(1 for yy in range(y0, max(y0, y1)) if near(yy))
+                            top = z['top'] + ((z['head'][1] - z['head'][0]) / 2 if z['head'] else 0)
+                            want = max(0, min(vh, z['bottom']) - max(top, pin))
+                            if abs(got - want) > 3: bad.append('y=%s zone %d line %dpx on screen, zone %.0fpx' % (st['y'], i, got, want))
+                            if any(near(yy) for yy in range(0, max(0, int(pin) - 1))): bad.append('y=%s zone %d line shows above the pinned header' % (st['y'], i))
+                check(frames >= 2 and not bad, '%s %s step %d: %d positions, one head per zone at the pinned line, the line as tall as the zone %s' % (t, rt, step, frames, bad[:3]))
+        errors_clear(log, t)
+        ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -7141,6 +7259,7 @@ def main():
         r11_f(b)
         r12_r(b)
         r12_s(b)
+        r12_h(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')
