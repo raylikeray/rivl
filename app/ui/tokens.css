@@ -283,7 +283,7 @@
 
     --check-off: #555555; --team-none: #222A31; --team-none-deep: #161C21; --mark-neutral: #6E7076; --toggle-off: #39393D;
     --tb-fade: rgb(255 255 255 / .14); --logo-plate: #CCCCCC;
-    --logo-lift: drop-shadow(0 0 1px rgb(255 255 255 / .35)) drop-shadow(0 1px 2px rgb(0 0 0 / .55));   /* round 12: a dark mark lifts off a dark card */
+    --logo-lift: drop-shadow(0 1px 2px rgb(0 0 0 / .55));   /* round 12: a dark mark lifts off a dark card; a soft shadow only, no outline (audit m5) */
     /* player header Option A, player traits, player quick card */
     --q-shadow: 0 8px 22px rgb(0 0 0 / .35);
     /* shell */
