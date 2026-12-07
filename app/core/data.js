@@ -163,6 +163,32 @@ export function later(fn, ...args) {
   return e;
 }
 
+/* ---------- round 11: what the next screen will need, ready before it is asked for ----------
+   prefetch(fn, ...args): loads an answer when the browser is idle (as later()) without making it "in use" (it is not
+   polled), and once it is here fetches every logo in it as an image (new Image()), so a screen drawn from it later
+   (the Games day a swipe brings in) has its data and its logos from its first frame. Safe to call on every render. */
+const warmed = new Set();
+function logosIn(d, out = [], depth = 0) {
+  if (!d || typeof d !== 'object' || depth > 8) return out;
+  if (Array.isArray(d)) { d.forEach((x) => logosIn(x, out, depth + 1)); return out; }
+  for (const k in d) { const v = d[k]; if (k === 'logo' && typeof v === 'string' && /^https?:/.test(v)) out.push(v); else if (v && typeof v === 'object') logosIn(v, out, depth + 1); }
+  return out;
+}
+/** warmLogos(data): fetch the logos in an answer as images (each once). */
+export function warmLogos(d) {
+  if (typeof Image === 'undefined') return;
+  for (const src of logosIn(d)) { if (warmed.has(src)) continue; warmed.add(src); const im = new Image(); im.decoding = 'async'; im.src = src; }
+}
+export function prefetch(fn, ...args) {
+  const was = rendering; rendering = null;   // not in use: a neighbour day is not polled
+  try {
+    const e = entryFor(fn, args);
+    if (e.data) { warmLogos(e.data); if (Date.now() < e.expires || e.promise || e.lazy) return e; }
+    if (!e.lazy) { e.lazy = true; lazyQueue.push(e); lazyNext(); }
+    return e;
+  } finally { rendering = was; }
+}
+
 function entryFor(fn, args) {
   const key = keyOf(fn, args);
   let e = entries.get(key);

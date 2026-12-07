@@ -5673,7 +5673,9 @@ def r10_headers(browser):
             mv: cs(h.querySelector('.rv-move')).transform, bg: [h, h.querySelector('.rv-move'), h.querySelector('.dr5')].filter(Boolean).map((e) => cs(e).backgroundColor),
             y: Math.round(scrollY), bar: document.documentElement.dataset.bar || '' }; })()"""
         top = page.evaluate(G)
-        check(top['off'] == 0 and top['pinTop'] == 0 and top['bg'] == ['rgba(0, 0, 0, 0)'] * 3, t + ' Games at the top: the whole header, no paint behind Live and the day %s' % top)
+        # round 11 (Ray): the pinned Live / day row has the page colour behind it, so no card text shows through it
+        check(top['off'] == 0 and top['pinTop'] == 0 and top['bg'][:2] == ['rgba(0, 0, 0, 0)'] * 2 and top['bg'][2] == ('rgb(238, 240, 244)' if theme == 'light' else 'rgb(14, 15, 18)'),
+              t + ' Games at the top: the whole header, the page colour behind Live and the day %s' % top)
         page.mouse.move(192, 600)
         for _ in range(5):
             page.mouse.wheel(0, 140); page.wait_for_timeout(90)
@@ -5683,7 +5685,7 @@ def r10_headers(browser):
               t + ' Games scrolled down: the strip and the switch slide away by their height, the search row and Live / day stay pinned %s' % dn)
         page.mouse.wheel(0, -18); page.wait_for_timeout(450)
         small = page.evaluate(G)
-        check(small['off'] == dn['off'] and small['bar'] == 's', t + ' a reversal under 24 px moves neither the header nor the bottom bar %s' % small)
+        check(small['off'] == dn['off'] and small['bar'] == 's', t + ' a short reversal: the header follows it, then finishes closed (the nearer end); the bottom bar stays small %s' % small)
         page.mouse.wheel(0, -70); page.wait_for_timeout(500)
         up = page.evaluate(G)
         check(up['off'] == 0 and up['y'] > 300 and up['bar'] == '', t + ' a clear scroll up brings the strip, the switch and the full bottom bar back %s' % up)
@@ -5947,6 +5949,126 @@ def r11_q(browser):
         ctx.close()
 
 
+R11M_REC = """() => { window.__f = []; window.__stop = false; const tick = () => { const h = document.querySelector('main > section:not([hidden]) [data-reveal]'); if (h) {
+  const mv = h.querySelector('.rv-move'), pin = h.querySelector('.rv-pin');
+  window.__f.push({ y: scrollY, mv: mv.getBoundingClientRect().top, pin: pin.getBoundingClientRect().bottom, off: +(h.dataset.rvOff || 0) }); }
+  if (!window.__stop) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }"""
+R11M_SWIPE = """() => { const SIG = ((r) => [...r.querySelectorAll('[data-game]')].map((e) => e.dataset.game).join() + '|' + r.textContent.replace(/\\s+/g, ' ').trim().slice(0, 80)); window.__s = []; window.__stop = false; const R = () => document.querySelector('main > section:not([hidden])');
+  const tick = () => { const r = R(), st = r.querySelector('.stack'), g = document.querySelector('.swg'), l = r.querySelector('.dsw-l'), t = l.firstElementChild, gl = l.querySelector('.swl');
+    const imgs = [...st.querySelectorAll('img')].filter((i) => { const b = i.getBoundingClientRect(); return !i.hidden && b.width && b.top < innerHeight && b.bottom > 0 && b.right > 0 && b.left < innerWidth; });
+    window.__s.push({ lab: t.textContent.trim(), labX: Math.round(t.getBoundingClientRect().left - l.getBoundingClientRect().left), ghostLab: gl ? gl.textContent.trim() : null,
+      ids: SIG(st), skel: !!st.querySelector('.sks'), tx: Math.round(st.getBoundingClientRect().left),
+      gx: g ? Math.round(g.firstChild.getBoundingClientRect().left) : null, gids: g ? SIG(g) : null,
+      imgs: imgs.length, loaded: imgs.filter((i) => i.complete && i.naturalWidth > 0).length });
+    if (!window.__stop) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick); }"""
+
+
+def r11_m(browser):
+    """Round 11, stream M (Ray's video, Dec 7). 1. Games and Leagues: across a slow finger scroll, down and back up, the
+    collapsing part of the root header moves as one piece with the page: no frame moves it more than the page moved, it
+    never goes above the search row's bottom by more than its sliding height, and after the finger lifts it rests fully
+    open or fully closed. The pinned Live / day row is opaque (the page colour). 2. The day swipe: the day before and
+    after load (with their logos) while the day shows; on a swipe the incoming page holds the new day's own games from its
+    first frame (never the old day), its logos are already loaded, the label rolls with the panes (the old label going
+    out, the new coming in, no jump ahead of the page) and the release takes 240 ms; a day not loaded yet comes in as its
+    skeleton. A short drag springs back to the old day and label."""
+    t = '[r11 m]'
+    for fx, theme in [('1', 'light'), ('real', 'dark')]:
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        tag = '%s fx=%s %s' % (t, fx, theme)
+        cdp = ctx.new_cdp_session(page)
+        def touch(kind, x, y):
+            cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [] if kind == 'touchEnd' else [{'x': x, 'y': y}]})
+        for h in ['#today', '#league/nba']:
+            page.goto(BASE.replace('fx=1', 'fx=' + fx) + h); settle(page); page.wait_for_timeout(900)
+            page.evaluate('scrollTo(0, 0)'); page.wait_for_timeout(200)
+            page.evaluate(R11M_REC)
+            y = 700; touch('touchStart', 200, y)
+            for _ in range(60): y -= 4; touch('touchMove', 200, y); page.wait_for_timeout(16)
+            touch('touchEnd', 200, y); page.wait_for_timeout(500)
+            y = 300; touch('touchStart', 200, y)
+            for _ in range(22): y += 3; touch('touchMove', 200, y); page.wait_for_timeout(16)
+            touch('touchEnd', 200, y); page.wait_for_timeout(600)
+            f = page.evaluate('window.__stop = true, window.__f')
+            cap = page.evaluate("[...document.querySelectorAll('main > section:not([hidden]) [data-reveal] [data-slide]')].reduce((a, e) => a + e.offsetHeight, 0)")
+            jumps = [(a, c) for a, c in zip(f, f[1:]) if c['y'] != a['y'] and abs(c['mv'] - a['mv']) > abs(c['y'] - a['y']) + 0.6]
+            moved = [(a, c) for a, c in zip(f, f[1:]) if c['y'] != a['y'] and abs(c['mv'] - a['mv']) > 0.5]
+            span = [x['pin'] - x['mv'] for x in f]
+            check(len(f) > 60 and not jumps, '%s %s: no frame moves the header more than the page scrolled (%d frames, %d moving, jumps %s)' % (tag, h, len(f), len(moved), jumps[:2]))
+            check(len(moved) >= 10, '%s %s: the header moves with the finger over many frames, not in a step (%d)' % (tag, h, len(moved)))
+            check(min(span) >= -0.6 and max(span) <= cap + 0.6, '%s %s: it stays between whole and slid by its own height (%s..%s, cap %d)' % (tag, h, round(min(span), 1), round(max(span), 1), cap))
+            check(f[-1]['off'] in (0, cap), '%s %s: after the finger lifts it rests whole or slid away (%d of %d)' % (tag, h, f[-1]['off'], cap))
+        page.goto(BASE.replace('fx=1', 'fx=' + fx) + '#today'); settle(page); page.wait_for_timeout(300)
+        bg = page.evaluate("(() => { const d = document.querySelector('[data-tab=today] .dr5'); return [getComputedStyle(d).backgroundColor, getComputedStyle(document.body).backgroundColor]; })()")
+        check(bg[0] == bg[1] and bg[0] != 'rgba(0, 0, 0, 0)', '%s the pinned Live / day row is opaque, the page colour (%s)' % (tag, bg))
+        # 2. the day swipe, after the neighbours have loaded
+        page.wait_for_timeout(2500)
+        pre = page.evaluate("""async () => { const D = await import('./core/data.js'); return D._entries().filter((e) => e.fn === 'today' && e.args[0] && e.args[0].date && e.data).map((e) => e.args[0].date); }""")
+        check(len(pre) >= 2, '%s the day before and after are loaded while Today shows (%s)' % (tag, pre))
+        old = page.evaluate("((r) => [...r.querySelectorAll('[data-game]')].map((e) => e.dataset.game).join() + '|' + r.textContent.replace(/\\s+/g, ' ').trim().slice(0, 80))(document.querySelector('[data-tab=today] .stack'))")
+        page.evaluate(R11M_SWIPE)
+        x = 300; touch('touchStart', x, 600)
+        for _ in range(12): x -= 15; touch('touchMove', x, 600); page.wait_for_timeout(16)
+        page.wait_for_timeout(40)
+        t0 = page.evaluate('performance.now()'); touch('touchEnd', x, 600)
+        page.wait_for_function("!document.querySelector('.swg')", timeout=3000)
+        took = page.evaluate('performance.now()') - t0
+        page.wait_for_timeout(200)
+        s = page.evaluate('window.__stop = true, window.__s')
+        inc = [z for z in s if z['gx'] is not None]
+        check(inc and all(z['ids'] != old and not z['skel'] and len(z['ids']) > 8 for z in inc), '%s every frame of the swipe: the incoming page holds the new day, never the old (%s)' % (tag, [z['ids'][:30] for z in inc[:3]]))
+        check(inc and all(z['gids'] == old for z in inc), '%s the page going out is the old day' % tag)
+        shown = [z for z in inc if z['tx'] < 384 and z['imgs']]
+        check(shown and all(z['loaded'] == z['imgs'] for z in shown), '%s the incoming day\'s logos are loaded in every frame it shows (%s)' % (tag, [(z['loaded'], z['imgs']) for z in shown[:4]]))
+        check(inc and all(z['ghostLab'] == 'Today' and z['lab'] == 'Tomorrow' for z in inc), '%s the label rolls: the old one goes out as the new comes in (%s)' % (tag, [(z['ghostLab'], z['lab'], z['labX']) for z in inc[:2]]))
+        lx = [z['labX'] for z in inc]
+        check(lx and lx[0] > 20 and all(b <= a for a, b in zip(lx, lx[1:])) and s[-1]['labX'] == 0, '%s the new label slides in with the panes, never ahead of them (%s)' % (tag, lx[:6]))
+        check(200 <= took <= 420, '%s the release takes the page time, 240 ms (%d ms to the end)' % (tag, took))
+        check(s[-1]['lab'] == 'Tomorrow' and s[-1]['tx'] == 0, '%s it lands on Tomorrow' % tag)
+        # a short drag springs back to Today, label and games
+        page.evaluate(R11M_SWIPE)
+        x = 300; touch('touchStart', x, 600)
+        for _ in range(10): x += 3; touch('touchMove', x, 600); page.wait_for_timeout(30)
+        touch('touchEnd', x, 600); page.wait_for_timeout(700)
+        s = page.evaluate('window.__stop = true, window.__s')
+        check(s[-1]['lab'] == 'Tomorrow' and not page.evaluate("!!document.querySelector('.swg, .swl')"), '%s a short drag springs back to the same day, label and all (%s)' % (tag, s[-1]['lab']))
+        errors_clear(log, tag)
+        ctx.close()
+    # a day that has not loaded yet comes in as its skeleton, never as the old day
+    ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
+    log = []
+    page = new_page(ctx, log)
+    cdp = ctx.new_cdp_session(page)
+    page.goto(BASE.replace('fx=1', 'fx=real') + '#today'); settle(page); page.wait_for_selector('[data-tab=today] .stack [data-game]')
+    old = page.evaluate("((r) => [...r.querySelectorAll('[data-game]')].map((e) => e.dataset.game).join() + '|' + r.textContent.replace(/\\s+/g, ' ').trim().slice(0, 80))(document.querySelector('[data-tab=today] .stack'))")
+    page.evaluate("""async () => { const D = await import('./core/data.js'); D._reset(); }""")
+    page.evaluate(R11M_SWIPE)
+    x = 300; cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': 600}]})
+    for _ in range(12): x -= 15; cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x, 'y': 600}]}); page.wait_for_timeout(16)
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); page.wait_for_timeout(800)
+    s = page.evaluate('window.__stop = true, window.__s')
+    inc = [z for z in s if z['gx'] is not None]
+    check(inc and inc[0]['skel'] and all(z['ids'] != old for z in inc), '[r11 m] a day not loaded yet comes in as its skeleton, never the old day (%s)' % [(z['skel'], z['ids'][:20]) for z in inc[:3]])
+    errors_clear(log, '[r11 m skeleton]')
+    ctx.close()
+    # reduced motion: nothing follows the finger, the header has no finishing move
+    ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE + '#today'); settle(page); page.wait_for_timeout(300)
+    page.mouse.move(192, 600)
+    for _ in range(3): page.mouse.wheel(0, 40); page.wait_for_timeout(60)
+    page.wait_for_timeout(400)
+    r = page.evaluate("(() => { const m = document.querySelector('[data-tab=today] .rv-move'); return [getComputedStyle(m).transitionDuration, m.classList.contains('is-snap')]; })()")
+    check(r[0] in ('0s', '') , '[r11 m reduce] the header has no finishing move (%s)' % r)
+    errors_clear(log, '[r11 m reduce]')
+    ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -6026,6 +6148,7 @@ def main():
         r10_controls(b)
         r10_fixes(b)
         r11_q(b)
+        r11_m(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

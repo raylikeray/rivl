@@ -5,7 +5,7 @@
    teams, Top 25 and the big conferences open with everything else behind one "More games" row. My teams and My players
    live on the Following tab. Every string comes from app/models (today). */
 import { html, key, nothing } from '../core/html.js';
-import { query, refresh } from '../core/data.js';
+import { query, refresh, prefetch } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
 import { today as todayModel, dateItem, gamesView, nextGameDay } from '../models/today.js';
 import { openCalendar } from './calendar.js';
@@ -42,7 +42,9 @@ const LEAGUE_NAMES = { following: 'Following', nba: 'NBA', wnba: 'WNBA', ncaam: 
 /* another day is never "live only": picking a day turns the Live pill off */
 function pick(app, ymd) { S.ymd = ymd === basketballDay() ? null : ymd; if (S.ymd) S.live = false; app.update(); }
 
-function onTouchStart(e) { const t = e.touches[0]; S.touch = { x: t.clientX, y: t.clientY, scroller: !!e.target.closest('.tabs, .strip, .tts') }; }
+/* round 11: while the day pill shows, its pager (core/swipe.js) owns a day swipe; this one only moves the day when the
+   pill is gone (Live on). Both answering one swipe moved two days, the label first and the list late */
+function onTouchStart(e) { const t = e.touches[0]; S.touch = { x: t.clientX, y: t.clientY, scroller: !!e.target.closest('.tabs, .strip, .tts') || !!e.currentTarget.querySelector('[data-pager]') }; }
 function swipe(app, sel) {
   return (e) => {
     const s = S.touch; S.touch = null; if (!s || s.scroller) return;
@@ -83,7 +85,11 @@ export function view(route, app) {
       ${ui.rootHead({ title: 'Leagues', cls: 'games-top', slide: [{ cls: 'rh-strip', body: strip(lv) }, { cls: 'rh-sw', body: switcher }] })}
       <div class="stack">${body}</div></div>`;
   }
-  const q = query('today', sel === ref ? (league === 'all' ? {} : { league }) : Object.assign({ date: sel }, league === 'all' ? {} : { league }));
+  const dayArgs = (ymd) => (ymd === ref ? (league === 'all' ? {} : { league }) : Object.assign({ date: ymd }, league === 'all' ? {} : { league }));
+  const q = query('today', dayArgs(sel));
+  /* round 11: once this day is here, the day before and after load (and their logos) while the browser is idle, so a
+     swipe brings in a whole day from its first frame */
+  if (q.data) [-1, 1].forEach((n) => prefetch('today', dayArgs(addDays(sel, n))));
   const m = q.data ? todayModel(q.data, { league }) : null;
   const v = gamesView(m, { live: S.live, more: S.more });
   const d = dateItem(sel);

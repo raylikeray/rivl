@@ -159,6 +159,17 @@ function inkOf(row, a, b) {
   return ink;
 }
 
+/* round 11 (Ray): a row whose selected tab keeps its place and changes its text (the Games day pill, marked data-roll)
+   rolls that text with the panes: a copy of the old label slides out as the new one slides in, inside the pill, tied to
+   the same progress, so the label never changes ahead of the page */
+function rollOf(tab) {
+  const real = tab && tab.hasAttribute('data-roll') ? tab.firstElementChild : null;
+  if (!real) return null;
+  const ghost = real.cloneNode(true); ghost.classList.add('swl'); ghost.setAttribute('aria-hidden', 'true');
+  tab.classList.add('is-rolling'); tab.append(ghost);
+  return { tab, real, ghost, w: tab.clientWidth };
+}
+
 let drag = null;
 /* Motion is done with the Web Animations API only (no style writes): while the finger is down each moving piece has one
    paused animation across its whole travel and the finger sets its time; on release a new one eases to the end. */
@@ -182,6 +193,7 @@ function place(d, p) {
   if (d.ghost) scrub(d, d.ghost.firstChild, X(0), X(-d.dir * d.w), p);
   if (d.ready) contentOf(d.row).forEach((el) => scrub(d, el, X(d.dir * d.w), X(0), p));
   if (d.ink) scrub(d, d.ink, inkAt(d, 0), inkAt(d, 1), p);
+  if (d.roll) { scrub(d, d.roll.ghost, X(0), X(-d.dir * d.roll.w), p); scrub(d, d.roll.real, X(d.dir * d.roll.w), X(0), p); }
 }
 const progress = (d, dx) => Math.max(0, Math.min(1, (dx * -d.dir) / d.w));
 
@@ -196,6 +208,8 @@ function begin(s, dir, row) {
   d.a = { left: ra.left, width: ra.width }; d.b = { left: rb.left, width: rb.width };
   d.ghost = ghostOf(row, contentOf(row));
   d.ink = inkOf(row, tabs[from], tabs[to]);
+  d.roll = rollOf(tabs[from]);
+  if (d.roll) place(d, 0);
   if (d.ink) { d.inkTop = ra.bottom - d.ink.offsetHeight; row.dataset.drag = '1'; scrub(d, d.ink, inkAt(d, 0), inkAt(d, 1), 0); }
   tabs[to].click();
   /* the pick draws within this task or its microtasks; the next frame is the first that can show it, already moved */
@@ -211,6 +225,7 @@ function cleanup(d) {
   if (row) delete row.dataset.drag;
   if (d.ghost) d.ghost.remove();
   if (d.ink) d.ink.remove();
+  if (d.roll) { d.roll.ghost.remove(); d.roll.tab.classList.remove('is-rolling'); }
   if (drag === d) { drag = null; delete document.documentElement.dataset.pager; }
   if (row) { const on = row.querySelector('[role="tab"][aria-selected="true"]');
     if (on && row.scrollWidth > row.clientWidth + 1) row.scrollTo({ left: on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' }); }
@@ -233,13 +248,15 @@ function settle(d, commit) {
   const end = d.to < 0 || !commit ? 0 : 1; const p = d.p;
   const finish = () => { if (d.done) return; if (d.to >= 0 && !commit) restore(d); else cleanup(d); };
   if (Math.abs(end - p) < 0.004) { finish(); return; }
-  const ms = Math.max(120, cssMs('--d-snap', 240) * Math.min(1, Math.abs(end - p) + 0.35)), easing = cssVal('--ease-snap', 'ease-out');
+  /* round 11: the days row's old and new day always travel together in the full page time (240 ms, the one easing) */
+  const ms = d.roll ? cssMs('--d-snap', 240) : Math.max(120, cssMs('--d-snap', 240) * Math.min(1, Math.abs(end - p) + 0.35)), easing = cssVal('--ease-snap', 'ease-out');
   const at = (a, b, t) => a + (b - a) * t;
   if (d.to < 0) contentOf(d.row).forEach((el) => ease(d, el, X(-d.dir * d.w * 0.25 * p), X(0), ms, easing));
   else {
     if (d.ghost) ease(d, d.ghost.firstChild, X(at(0, -d.dir * d.w, p)), X(at(0, -d.dir * d.w, end)), ms, easing);
     contentOf(d.row).forEach((el) => ease(d, el, X(at(d.dir * d.w, 0, p)), X(at(d.dir * d.w, 0, end)), ms, easing));
     if (d.ink) ease(d, d.ink, inkAt(d, p), inkAt(d, end), ms, easing);
+    if (d.roll) { const w = d.dir * d.roll.w; ease(d, d.roll.ghost, X(-w * p), X(-w * end), ms, easing); ease(d, d.roll.real, X(w * (1 - p)), X(w * (1 - end)), ms, easing); }
   }
   d.p = end;
   d.timer = setTimeout(finish, ms + 30);

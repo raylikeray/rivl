@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = int(os.environ.get('RV_PORT', '8891'))
-SUITES = sys.argv[1:] or ['html', 'router', 'data', 'follows', 'swipe']
+SUITES = sys.argv[1:] or ['html', 'router', 'data', 'follows', 'swipe', 'reveal']
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
