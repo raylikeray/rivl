@@ -49,7 +49,6 @@ function formItems(m) {
   return m.schedule.filter((g) => g.isFinal && g.won != null).slice(-5)
     .map((g) => ({ id: g.id, letter: g.won ? 'W' : 'L', scoreText: scoreOf(g, m.header.team.id), opponent: g.opponent, opponentText: g.opponentText, href: g.href }));
 }
-const resultOf = (g) => (g.isFinal && g.won != null ? (g.won ? 'W' : 'L') : null);
 
 /* r3 (c): Top players read the same season line as the player page and Search (RV.player's seasonAverages, the freshest);
    the roster's numbers stand in only until that answer is in, or when it has none */
@@ -67,11 +66,6 @@ function groupOf(st, teamId) {
 
 /* Round 5, stream M: Sofascore's standings board, this team's row green. The Overview shows its conference card cut to
    five rows around the team; the Standings tab shows the whole board with its pills (college: the team's conference). */
-function boardOf(m, ctx) {
-  if (m.league === 'unrivaled' || !ctx.standings || Array.isArray(ctx.standings)) return null;
-  const b = boardModel(ctx.standings, { mode: ctx.getState('sbMode') || undefined });
-  return b.empty ? null : b;
-}
 function boardExcerpt(m, ctx) {
   const b = ctx.board || boardModel(ctx.standings, {}); const id = String(m.header.team.id);
   const g = groupsWith(b, [id])[0]; if (!g) return nothing;
@@ -79,11 +73,6 @@ function boardExcerpt(m, ctx) {
   const from = Math.max(0, Math.min(i - 2, rows.length - 5)); const keep = new Set(rows.slice(from, from + 5));
   const cut = Object.assign({}, g, { sections: g.sections.map((x) => Object.assign({}, x, { rows: x.rows.filter((r) => keep.has(r)) })).filter((x) => x.rows.length) });
   return html`<div class="sb sb-ex"><div class="sb-grp">${ui.sbCard({ board: b, group: cut, hi: { [id]: 'mine' } })}${ui.seeAll({ href: ctx.sectionHref('standings') })}</div></div>`;
-}
-function boardTab(m, b, ctx) {
-  const id = String(m.header.team.id);
-  return ui.standingsBoard({ board: b, hi: { [id]: 'mine' }, groups: b.college ? groupsWith(b, [id]) : null, pills: !b.college,
-    onMode: (k) => { ctx.setState({ sbMode: k }); ctx.update(); } });
 }
 
 function standingsCard(m, group, { excerpt, ctx }) {

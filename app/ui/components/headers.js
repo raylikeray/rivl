@@ -11,8 +11,8 @@
 // All three are in the markup; html.hdr-a / hdr-b / hdr-c picks one in CSS, so switching needs no repaint.
 import { html, nothing } from '../../core/html.js';
 import { teamStyle } from '../../ui/color.js';
-import { photoStyle, cutoutOk } from '../../ui/photo.js';
-import { logo, teamName, rowName, shortName, timeParts } from './util.js';
+import { cutoutOk } from '../../ui/photo.js';
+import { logo, shortName, timeParts } from './util.js';
 import { navBar, tabRow, followButton } from './chrome.js';
 import { avatar } from './avatar.js';
 import { glyph } from './glyphs.js';
@@ -28,28 +28,6 @@ export function bandShell({ team, title, ident, side = nothing, small, cline = n
       <div class="band-id">${ident}</div>${side}</div>
     ${tabRow(tabs, selected, { onPick, onBand: true })}
   </header>`;
-}
-
-/** teamHeader({team, line, sections, selected, onPick, following, onFollow, back}) */
-export function teamHeader({ team, line = null, sections = [], selected = null, onPick = null, following = false, onFollow = null, back = '#today' }) {
-  const name = teamName(team);
-  return bandShell({ team, title: name, back, following, onFollow, tabs: sections, selected, onPick,
-    small: logo(team, 'xs', { onTeam: true, darkBand: true }),
-    cline: line ? html`<span class="band-cl">${line}</span>` : nothing,
-    ident: html`${logo(team, 'band', { onTeam: true, darkBand: true })}<div class="band-t"><h1 class="band-name">${name}</h1>${line ? html`<p class="band-sub">${line}</p>` : nothing}</div>`,
-    side: html`<span class="band-big" aria-hidden="true">${logo(team, 'big', { onTeam: true, darkBand: true })}</span>` });
-}
-
-/** playerHeader({player, team, sections, selected, following, onFollow, back}) */
-export function playerHeader({ player, team, sections = [], selected = null, onPick = null, following = false, onFollow = null, back = '#today' }) {
-  const n = player.name;
-  return bandShell({ team, title: n.full, back, following, onFollow, tabs: sections, selected, onPick,
-    small: avatar(player, team, 'xs'),
-    cline: team ? html`<span class="band-cl">${logo(team, 'xs', { onTeam: true, darkBand: true })}<span>${teamName(team)}</span></span>` : nothing,
-    ident: html`<span class="band-av">${avatar(player, team, 'l', { ring: true })}</span><div class="band-t"><h1 class="band-name">${n.full}</h1>
-      <p class="band-chip">${logo(team, 'xs', { onTeam: true, darkBand: true })}<span>${teamName(team)}</span></p></div>`,
-    side: cutoutOk(player.photo) ? html`<span class="band-photo photo" aria-hidden="true"><img class="shot" src=${player.photo} alt="" width="600" height="436"
-      decoding="async" style=${photoStyle('band-b')} @error=${(e) => { e.currentTarget.closest('.band').classList.add('is-nophoto'); }}></span>` : nothing });
 }
 
 function mhSide(t, role, g, teamHref, hid = false) {

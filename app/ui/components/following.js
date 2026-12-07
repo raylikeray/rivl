@@ -29,8 +29,6 @@ export const lineIcon = (name, cls = 'gly') => html`<svg class=${cls + ' gly--li
 const hide = (e) => { e.currentTarget.hidden = true; };
 
 /* ---------- Following ---------- */
-/** followingTitle({title}): the large title. */
-export const followingTitle = ({ title = 'Following' } = {}) => html`<div class="fw-lt"><h1 class="fw-h1">${title}</h1></div>`;
 
 /** followingSection(title, {aside, action}): a section title on the ground; aside is a quiet count, action
     {label, onClick | href} an accent control ("Edit", "Done"). */

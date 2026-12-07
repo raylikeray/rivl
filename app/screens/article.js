@@ -3,7 +3,7 @@
    The story text comes from ESPN's content API per article (query('newsArticle')). If the browser cannot fetch it, the
    page shows the description and a "Read on ESPN" link. An article that is not in the news lists (a shared link to an
    older story) is drawn from the content answer alone. */
-import { html, nothing } from '../core/html.js';
+import { html } from '../core/html.js';
 import { query } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
 import * as follows from '../core/follows.js';

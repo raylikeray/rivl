@@ -15,9 +15,6 @@ const cell = (r, k) => ({ w: r.wins, l: r.losses, pct: r.pct && r.pct.text, gb: 
   conference: r.conference, overall: r.wins != null && r.losses != null ? `${r.wins}-${r.losses}` : null, streak: r.streak && r.streak.text,
   diff: r.margin && r.margin.text != null ? r.margin.text : r.margin })[k];
 
-/** Kept for old callers; form is never worked out from a streak any more (B5): always empty. */
-export const formFromStreak = () => [];
-
 /* a standings model row (app/models/stats.js) carries printed text; an RV row carries raw values. Both draw. */
 const MODEL = { w: 'wText', l: 'lText', pct: 'pctText', gb: 'gbText', home: 'homeText', away: 'awayText', road: 'awayText', conference: 'conferenceText',
   last10: 'last10Text', l10: 'last10Text', streak: 'streakText', diff: 'diffText', overall: 'overallText', pf: 'pfText', pa: 'paText' };

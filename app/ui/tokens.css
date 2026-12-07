@@ -30,11 +30,11 @@
     --chip-gap: 6px; --chip-ul-w: 14px; --rank-col: 28px; --num-col: 26px; --num-col-w: 38px; --name-min: 7rem;
     --name-full: 9.5rem; --form-col: 9.5rem; --toggle-w: 51px; --toggle-h: 31px; --toggle-knob: 27px; --set-ico: 26px;
     --set-col: 68px; --row-top: 44px; --sp-h: 128px; --rc-w: 72px; --top-w-max: 340px; --rec-col: 56px;
-    --top-peek: 56px; --top-block: 129px; --band-b-h: 211px; --band-b-logo: 88px; --hero-h: 216px; --list-img-w: 130px;
+    --top-peek: 56px; --top-block: 129px; --band-b-h: 211px; --hero-h: 216px; --list-img-w: 130px;
     --list-img-h: 83px; --art-img: 300px; --news-ico: 19px; --src-logo: 12px; --src-logo-l: 20px; --check: 24px;
     --grabber-w: 36px; --grabber-h: 5px; --wc-bar: 6px; --wc-gap: 2px;
-    --tile-w: 148px; --tile-h: 104px; --h2-n: 44px; --h2-n-h: 32px; --srow-v: 44px; --zone-pct: 52px; --chart-h: 120px;
-    --hl-w: 264px; --flow-h: 132px; --court-w: 1px; --hoop-w: 1.5px; --shot-dot: 10px; --bar-h: 76px; --live-dot: 6px;
+    --h2-n: 44px; --h2-n-h: 32px; --srow-v: 44px; --zone-pct: 52px; --chart-h: 120px;
+    --hl-w: 264px; --court-w: 1px; --hoop-w: 1.5px; --shot-dot: 10px; --bar-h: 76px; --live-dot: 6px;
     --skel-w1: 40%; --skel-w2: 64%; --full: 100%; --kit-w: 390px; --face-num: 0.42; --dim: 0.45; --press: 0.6;
     --d-state: 200ms; --d-pulse: 1.6s; --d-skel: 1.2s; --ease-out: cubic-bezier(.22, 1, .36, 1); --z-sticky: 10;
     --z-bar: 20; --z-sheet: 30; --accent-l: var(--red-deep); --accent-d: var(--red-lift); --win: #12874F; --loss: #C7371F;
@@ -58,8 +58,8 @@
     --ct-line: rgb(255 255 255 / .55); --ct-lane: rgb(0 0 0 / .18); --ct-jump: rgb(0 0 0 / .28); --ct-line-w: 1.6px;
     --ct-board-w: 2.4px; --ct-mix: 78%; --ct-shadow: 0 2px 8px rgb(0 0 0 / .35); --ct-text: 0 1px 3px rgb(0 0 0 / .6);
     --pn-w: 108px; --tb-h: 46px; --ot-x: 16px; --pn-off-rat-x: -13px; --pn-off-rat-y: -5px; --pn-off-pf-x: -10px;
-    --pn-off-pf-y: -2px; --pn-off-out-x: -16px; --pn-off-star-y: -3px; --pn-off-on: 1px; --gf-line-w: 2.4px;
-    --gf-dash: 3 4; --gf-dash-g: 2 5; --gf-fill-1: .6; --gf-fill-2: .12; --gf-dot: 8px; --t-gfbig: 1.1875rem;
+    --pn-off-pf-y: -2px; --pn-off-out-x: -16px; --pn-off-star-y: -3px; --pn-off-on: 1px;
+    --gf-dash: 3 4;
     /* player header Option A, player traits, player quick card */
 
     --pha-qs: 1.25rem;
@@ -69,7 +69,7 @@
     --qc-lift: -40px; --qc-ln: 2rem; --qc-lh: 2.125rem; --qc-ln-s: 1.375rem; --qc-lh-s: 1.5625rem; --qc-tx-w: 58%;
     --qc-btn-h: 46px; --qc-shadow: 0 -8px 40px rgb(0 0 0 / .55); --qc-grab: rgb(255 255 255 / .55); --qc-col: 2.375rem;
     /* the Following tab and the Settings rows */
-    --fw-h1: 1.875rem; --fw-h1-lh: 2.25rem; --fw-st: 1.125rem; --fw-st-lh: 1.375rem; --fw-sto-w: 104px; --fw-sto-h: 70px;
+    --fw-st: 1.125rem; --fw-st-lh: 1.375rem; --fw-sto-w: 104px; --fw-sto-h: 70px;
     --fw-btn-h: 44px; --set-ic: 30px; --set-ic-g: 18px; --set-row: 52px; --set-cap: 0.78125rem; --set-cap-track: 0.05em;
     --set-indigo: #5B5BD6; --set-grey: #8E8E93; --set-orange: #C96A12; --set-green: #17964A; --set-blue: #1F7FD1;
     --set-red: #D8413A; --set-yellow: #B98200; --set-pink: #C2318A; --set-purple: #7B4BE0; --set-teal: #0A8F6A;
@@ -77,7 +77,7 @@
     --nav-under: -24%; --nav-dim: .55; --nav-in: 100%; --tab-from: .4; --d-snap: 240ms;
     --ease-snap: cubic-bezier(.22, 1, .36, 1); --ink-w: 100px; --z-pager: 5;
     /* shell */
-    --bar-bold: 3.4; --wm-w: 61px; --wm-h: 30px; --livep-h: 32px; --livep-dot: 9px; --livep-pad: 14px; --livep-gap: 6px;
+    --livep-h: 32px; --livep-pad: 14px; --livep-gap: 6px;
     --day-ul-in: 28%; --lp-h: 30px; --lp-gap: 3px; --lp-pad: 5px; --lp-fs: 0.71875rem; --lp-pad-1: 4px;
     --lp-fs-1: 0.6875rem; --lp-gap-2: 2px; --lp-pad-2: 3px; --lp-fs-2: 0.65625rem; --lp-pad-3: 2px; --lp-fs-3: 0.59375rem;
     --lp-dot: 9px; --lp-dot-up: -3px; --lp-dot-in: 6px; --lg-nba: #1D428A; --lg-wnba: #FA4616; --lg-ncaam: #005EB8;
@@ -116,7 +116,7 @@
     --fw-add-ring: 2px;
     /* the team schedule */
     --sr-h: 59px; --sr-when: 64px; --sr-line: 26px; --sr-gap: 10px; --sr-wl: 24px; --sr-logo: 16px; --sr-sc-w: 32px;
-    --t-sr: 1.03125rem; --lh-sr: 1.46875rem; --t-sr-d: 0.875rem; --lh-sr-d: 1.125rem; --pg-v: 30px; --pg-pill-pad: 6px;
+    --t-sr: 1.03125rem; --lh-sr: 1.46875rem; --t-sr-d: 0.875rem; --lh-sr-d: 1.125rem; --pg-pill-pad: 6px;
     --pg-pill-y: 2px; --sw-h: 44px; --sw-pad: 3px; --sw-track: .04em; --cl-gap: 3px; --cl-edge: 8px; --cl-h: 68px;
     --cl-logo: 26px; --cl-mark: 12px; --cl-pad: 3px; --cl-pill-x: 4px; --cl-pill-y: 1px; --t-cl-n: 0.8125rem;
     --t-cl-r: 0.6875rem; --cl-r-track: -.02em; --cl-arr: 44px; --today-h: 44px; --today-gap: 14px; --today-pad: 18px;
@@ -171,7 +171,7 @@
     --lgp-rank: 24px;
     /* the game page's Details cards */
     --tf-team: 28px; --tf-opp: 24px; --tf-chip-h: 18px; --tf-gap: 6px; --hh-logo: 24px; --mp-x: 16px; --mp-x-off: -3px;
-    --pg-badge: 18px; --pg-badge-off: -2px; --ev-label: 96px; --mp-x-ink: #FFFFFF;
+    --pg-badge: 18px; --pg-badge-off: -2px; --mp-x-ink: #FFFFFF;
     /* the game row's centre column */
     --sr-mid-w: 112px;
     /* the quiet ink */
@@ -347,7 +347,7 @@
       /* Ray's "everything is too tiny" */
       --mr-pad: 10px;
       /* the team schedule */
-      --sr-when: 58px; --sr-gap: 8px; --pg-v: 28px; --cl-gap: 2px; --cl-edge: 4px; --cl-h: 64px; --cl-logo: 24px;
+      --sr-when: 58px; --sr-gap: 8px; --cl-gap: 2px; --cl-edge: 4px; --cl-h: 64px; --cl-logo: 24px;
       --cl-pill-x: 3px;
       /* Sofascore's standings board */
       --sb-col: 50px;
@@ -356,6 +356,6 @@
       /* Sofascore's league strip in the top band, the smaller day row, the stacked game  */
       --x-mid: 76px;
     }
-    .crt, .gf-side, .gf-cell { --t-sm: 0.8125rem; --lh-sm: 1.0625rem; --t-xs: 0.75rem; --lh-xs: 1rem; --t-xxs: 0.6875rem; --lh-xxs: 0.875rem; }
+    .crt { --t-sm: 0.8125rem; --lh-sm: 1.0625rem; --t-xs: 0.75rem; --lh-xs: 1rem; --t-xxs: 0.6875rem; --lh-xxs: 0.875rem; }
   }
 }

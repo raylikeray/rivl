@@ -1,6 +1,6 @@
 // News, FotMob's: Trending title, hero article, list article, the article page (full-bleed photo, headline,
 // source line, story, embedded game card and highlight, Categories follow rows, Related news) and the filter sheet.
-import { html, nothing, key } from '../../core/html.js';
+import { html, nothing } from '../../core/html.js';
 import { logo, logoOnTeam } from './util.js';
 import { glyph } from './glyphs.js';
 import { followButton } from './chrome.js';
@@ -68,18 +68,6 @@ export function articlePage(a) {
       ${a.categories && a.categories.length ? html`<h2 class="art-h2">Categories</h2><div class="cats">${a.categories.map(categoryRow)}</div>` : nothing}
       ${a.related && a.related.length ? html`<h2 class="art-h2">Related news</h2><div class="rel na-list">${a.related.map(listArticle)}</div>` : nothing}
     </div></article>`;
-}
-
-/** filterSheet({items:[{team, label, on}], onToggle, onDone, note}): FotMob's For you filter. */
-export function filterSheet({ items, onToggle = null, onDone = null }) {
-  return html`<div class="sheet" role="dialog" aria-modal="true" aria-label="Filter">
-    <span class="sheet-grab" aria-hidden="true"></span>
-    <div class="sheet-h"><button type="button" class="sheet-done" @click=${onDone}>Done</button><h2 class="sheet-t">Filter</h2><span></span></div>
-    <p class="sheet-note">Filter the news in <b>For you</b>. Sorting follows the order of <a href="#settings/follows">your follows</a>.</p>
-    <ul class="sheet-l">${items.map((i, n) => html`<li><button type="button" class="chk" role="checkbox" aria-checked=${i.on ? 'true' : 'false'} @click=${onToggle ? () => onToggle(n) : null}>
-      ${i.on ? glyph('check', { cls: 'gly chk-on' }) : html`<span class="chk-off" aria-hidden="true"></span>`}${i.player ? avatar(i.player, i.team, 's') : logo(i.team, 'row')}<span class="chk-t">${i.label}</span></button></li>`)}</ul>
-    ${items.length ? nothing : html`<p class="empty">Follow teams and players to filter For you</p>`}
-  </div>`;
 }
 
 /** injuryRow({player, team, name, status, severe, note, when, href}): FotMob's compact report row inside a card. */

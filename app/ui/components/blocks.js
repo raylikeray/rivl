@@ -47,10 +47,6 @@ export const followRow = ({ lead: l, title, following = false, onToggle = null, 
 export const factsGrid = (items) => html`<dl class="facts">${items.filter((i) => i.value != null).map((i) => html`
   <div class="fact"><dd class="fact-v">${i.value}</dd><dt class=${i.sub ? 'vh' : 'fact-l'}>${i.label}</dt>${i.sub ? html`<dd class="fact-l">${i.sub}</dd>` : nothing}</div>`)}</dl>`;
 
-/** statCard({title, mark, items:[{label, value, pill}]}): the league season card, three numbers, one in a pill. */
-export const statCard = ({ title, mark = null, items, href = null, aside = null }) => card({ title, mark, href, aside, body: html`<dl class="sc">${items.map((i) => html`
-  <div class="sc-i"><dd class=${'sc-v' + (i.pill ? ' sc-pill' : '')}>${i.value == null ? '-' : i.value}</dd><dt class="sc-l">${i.label}</dt>${i.sub ? html`<dd class="sc-s">${i.sub}</dd>` : nothing}</div>`)}</dl>` });
-
 /** topPlayers({title, href, cards:[{label, first:{player, team, value}, rest:[{player, team, value, href}], href, photo}]})
     FotMob's Top players: cards scroll sideways, each a team-colour block with the No. 1 photo standing on its edge. */
 export function topPlayers({ title = 'Top players', href = null, cards, mark = null, aside = null }) {

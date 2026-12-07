@@ -20,7 +20,7 @@ main > section:focus { outline: none; }
    These rules sit outside the layers on purpose: they restyle pieces the component layer already draws. */
 
 /* ---- bottom bar ---- */
-.tabbar .gly-bold { stroke-width: var(--bar-bold); }
+
 .tabbar .gly-solid { fill: currentColor; stroke: none; }
 .tabbar a[aria-current="page"] .gly { color: var(--accent); }
 .tabbar a { font-weight: var(--w-semi); min-width: var(--s0); }
@@ -29,14 +29,14 @@ main > section:focus { outline: none; }
 /* ---- Games top bar ---- */
 .games-top { background: var(--ground); }
 .games .gb { background: none; padding-right: var(--s1); }
-.gb-wm { width: var(--wm-w); height: var(--wm-h); flex: none; margin-right: auto; fill: currentColor; }
+
 .gb .nav-act { display: flex; align-items: center; margin-left: auto; }
 .livep { display: inline-flex; align-items: center; gap: var(--livep-gap); height: var(--livep-h); margin-right: var(--s-6); padding: var(--s0) var(--livep-pad) var(--s0) var(--s-10);
   border-radius: var(--r-round); background: var(--pill); box-shadow: inset 0 0 0 var(--hair) var(--pill-line); color: var(--ink2); font-size: var(--t-sm); font-weight: var(--w-bold); position: relative; }
 .livep::after { content: ""; position: absolute; left: var(--s0); right: var(--s0); top: calc((var(--livep-h) - var(--tap)) / 2); bottom: calc((var(--livep-h) - var(--tap)) / 2); }
-.livep-d { width: var(--livep-dot); height: var(--livep-dot); border-radius: var(--r-round); background: var(--ink3); }
+
 .livep.is-on { background: var(--go); color: var(--go-ink); box-shadow: none; }
-.livep.is-on .livep-d { background: currentColor; }
+
 .livep-n { opacity: .85; font-variant-numeric: tabular-nums; }
 [data-theme="dark"] .livep:not(.is-on) { background: var(--badge-bg); box-shadow: none; }
 
@@ -271,8 +271,6 @@ html[data-pager] main > section:not([hidden]) { overflow-x: clip; }
 [data-page="watch"] .tabbar a[aria-current="page"], [data-page="watch"] .tabbar a[aria-current="page"] .gly { color: var(--white); }
 
 /* a player's Last games table still fits the card at 360 with the bigger type */
-.gl--fit :is(th, td):not(.tb-name) { padding-left: var(--s-3q); }
-.gl--fit :is(th, td):not(:last-child) { padding-right: var(--s-3q); }
 
 /* ---- item 9: top bars at FotMob's size, on Games, the other tab roots and child pages ---- */
 .nav .ib .gly, .gb .ib .gly, .ph-top .ib .gly { width: var(--ico-top); height: var(--ico-top); }

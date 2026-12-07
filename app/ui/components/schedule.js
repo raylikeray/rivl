@@ -7,7 +7,7 @@ import { html, nothing, key } from '../../core/html.js';
 import { hides } from '../../core/spoiler.js';
 import { glyph } from './glyphs.js';
 import { logo } from './util.js';
-import { leagueMark, showScore, rowView, rowWhen } from './games.js';
+import { leagueMark, rowView } from './games.js';
 
 /** schedSwitch({view, onPick}): Sofascore's two-part switch, List first. */
 export function schedSwitch({ view = 'list', onPick }) {
@@ -89,24 +89,6 @@ export function seasonCalendar({ cal, month, onMonth, league }) {
 }
 
 /* ---------- player game log, the same compact row ---------- */
-/** playerGames({rows, stats:[{key,label}], columns}): date and status left, opponent with @ or vs over the W or L pill
-    with the score, then the player's PTS REB AST, under one small header row. rows: models/player.js game log rows. */
-export function playerGames({ rows, columns, stats = [['pts', 'PTS'], ['reb', 'REB'], ['ast', 'AST']], dateOf }) {
-  const idx = stats.map(([k]) => columns.findIndex((c) => c.key === k));
-  return html`<div class="pg">
-    <div class="pg-h" aria-hidden="true"><span class="pg-h-g">Game</span>${stats.map(([, l]) => html`<span class="pg-h-v">${l}</span>`)}</div>
-    ${rows.map((r) => {
-      const hid = r.resultText && hides({ id: r.gameId, isFinal: true });
-      const res = r.resultText ? (hid ? showScore(r.gameId, { short: true }) : html`<span class=${'sr-pill sr-pill--' + (r.won ? 'W' : 'L')}>${r.resultText}</span>`) : html`<span class="sr-pill sr-pill--none">-</span>`;
-      const vals = idx.map((i) => (i >= 0 && r.cells[i] != null ? r.cells[i] : '-'));
-      const label = [r.opponentText, r.dayText, hid ? 'score hidden' : r.resultText, stats.map(([, l], j) => vals[j] + ' ' + l).join(', ')].filter(Boolean).join(', ');
-      return key(r.gameId || r.dayText, html`<a class="sr sr--c pg-r" href=${r.href || null} data-game=${r.gameId} aria-label=${label}>
-        ${rowWhen(dateOf(r) || '', 'FT', false)}
-        <span class="pg-m"><span class="pg-o">${logo(r.opponent, 'xs')}<span class="sr-n">${r.opponentLong || r.opponentText || ''}</span></span>
-        <span class="pg-res">${res}</span></span>
-        ${vals.map((v, j) => html`<span class=${'pg-v' + (j === 0 ? ' is-pts' : '')}>${v}</span>`)}</a>`);
-    })}</div>`;
-}
 
 /* ---------- today: scroll and the floating pill ---------- */
 const anchored = new Set();

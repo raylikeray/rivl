@@ -4,8 +4,6 @@
 
 /* ---------- Following ---------- */
 
-.fw-lt { display: flex; align-items: center; gap: var(--s3); padding: var(--s-6) var(--pad) var(--s1); }
-.fw-h1 { flex: 1; min-width: 0; font-size: var(--fw-h1); line-height: var(--fw-h1-lh); font-weight: var(--w-heavy); letter-spacing: var(--track-large); }
 .fw-st { display: flex; align-items: baseline; gap: var(--s3); padding: var(--s-20) var(--pad) var(--s0); }
 .fw-st-t { flex: 1; min-width: 0; font-size: var(--fw-st); line-height: var(--fw-st-lh); font-weight: var(--w-heavy); }
 .fw-st-n { font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-semi); color: var(--ink2); }

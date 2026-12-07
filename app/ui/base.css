@@ -35,7 +35,7 @@
   input[type="search"]::-webkit-search-cancel-button { display: none; }
 
   /* Every number that is data lines up. */
-  table, .mr-score, .mr-time, .fact-v, .sc-v, .tp-v, .tp-row-v, .wc-pct, .lp-n, .mh-score { font-variant-numeric: tabular-nums lining-nums; }
+  table, .mr-score, .mr-time, .fact-v, .tp-v, .tp-row-v, .lp-n, .mh-score { font-variant-numeric: tabular-nums lining-nums; }
 
   /* Team colour: color.js sets both themes inline; the .tc element picks its theme here. */
   .tc { --team: var(--team-l); --team-ink: var(--team-ink-l); --team-deep: var(--team-deep-l); --team-chart: var(--team-chart-l); }

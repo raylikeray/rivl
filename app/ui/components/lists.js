@@ -90,22 +90,6 @@ export const seeAll = ({ href = null, onClick = null, label = 'See all' }) => (h
 export const footNote = (text) => (text ? html`<p class="fnote">${text}</p>` : nothing);
 
 /* ---------- Settings: FotMob's More page ---------- */
-/** setCard({icon, title, sub, body, id, href}): icon left, title 17, subtitle 15 grey; body rows under it. */
-export function setCard({ icon, title, sub = null, body = nothing, id = null, href = null, trail = nothing }) {
-  const head = html`<span class="set-ico">${g(icon)}</span><span class="set-tx"><span class="set-t">${title}</span>${sub ? html`<span class="set-s">${sub}</span>` : nothing}</span>${trail}`;
-  return html`<section class="card set" id=${id} aria-label=${title}>${href ? html`<a class="set-h" href=${href}>${head}</a>` : html`<div class="set-h">${head}</div>`}${body}</section>`;
-}
-/** checkRow({label, sub, on, onPick}): a choice in a card; the chosen one has the accent check circle. */
-export function checkRow({ label, sub = null, on = false, onPick = null, lead = nothing, name = 'choice' }) {
-  return html`<button type="button" class="ck" role="radio" aria-checked=${on ? 'true' : 'false'} data-group=${name} @click=${onPick}>
-    ${lead}<span class="ck-tx"><span class="ck-t">${label}</span>${sub ? html`<span class="ck-s">${sub}</span>` : nothing}</span>
-    <span class=${'ck-c' + (on ? ' is-on' : '')} aria-hidden="true">${on ? glyph('check', { cls: 'gly' }) : nothing}</span></button>`;
-}
-/** linkRow({label, sub, onClick}): a row in a card that leaves the card (a caret at the end), such as the design switch. */
-export function linkRow({ label, sub = null, onClick = null }) {
-  return html`<button type="button" class="ck lk" @click=${onClick}><span class="ck-tx"><span class="ck-t">${label}</span>${sub ? html`<span class="ck-s">${sub}</span>` : nothing}</span>
-    <span class="lk-c" aria-hidden="true">${glyph('chevronRight', { cls: 'gly' })}</span></button>`;
-}
 /** toggle({label, sub, on, onToggle}): a row with the iOS switch (accent when on). */
 export function toggle({ label, sub = null, on = false, onToggle = null }) {
   return html`<label class="tg"><span class="ck-tx"><span class="ck-t">${label}</span>${sub ? html`<span class="ck-s">${sub}</span>` : nothing}</span>

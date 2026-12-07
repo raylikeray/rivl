@@ -10,7 +10,7 @@
    the next clip loaded and waiting; the source is RV.fmt.clipSource(clip) (the sharp upright file on Wi-Fi, the upright
    stream on cellular), the upright stream only where the browser plays HLS itself, and the next source on an error;
    sound on from the opening tap, muted if the browser refuses, back on with the sound button. */
-import { html, key, nothing } from '../core/html.js';
+import { html, key } from '../core/html.js';
 import { query } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
 import { watch as watchModel } from '../models/watch.js';

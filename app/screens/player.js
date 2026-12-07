@@ -29,7 +29,6 @@ export function title(route) {
 export const face = (p) => (p ? { name: { full: p.name, first: p.first, last: p.last, short: p.short || p.name, initials: p.initials }, photo: p.photo, jersey: p.number ? p.number.replace('#', '') : null } : null);
 
 const LEAGUE_SHORT = { nba: 'NBA', wnba: 'WNBA', ncaam: "Men's college", ncaaw: "Women's college", unrivaled: 'Unrivaled' };
-const MAIN_LABEL = { pts: 'Points', reb: 'Rebounds', ast: 'Assists' };
 
 /** "2018: Rd 1, Pk 3 (ATL)" reads "2018, No. 3"; anything else is kept as sent. */
 export const draftShort = (t) => { const m = /^(\d{4}): Rd (\d+), Pk (\d+)/.exec(t || ''); return m ? `${m[1]}, No. ${m[3]}` : t; };
