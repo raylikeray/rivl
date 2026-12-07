@@ -5944,9 +5944,17 @@ def r11_q(browser):
             check((inj is not None and hurt in inj[1] and 'until' not in inj[1].lower().split(hurt.lower())[0]) if hurt else inj is None, t + ' quick card %s: injury line only for a player on the report (%s)' % (pid, inj))
             page.keyboard.press('Escape'); page.wait_for_timeout(500)
         go(page, '#league/nba/injuries'); page.wait_for_timeout(500)
-        page.locator('a.lz-ir:visible').first.click(); page.wait_for_selector('.ov--qc .qc'); page.wait_for_timeout(300)
+        page.locator('a.lz-ir:visible').first.click(); page.wait_for_selector('.ov--qc .qc'); page.wait_for_timeout(500)
         check(state(page)['hash'] == '#league/nba/injuries', t + ' league Injuries: a tap opens the quick card in place (%s)' % state(page)['hash'])
+        inj = page.evaluate(R11Q_INJ)
+        check(inj and 'badge' in inj[0], t + ' m3: league Injuries hands its injury to the card, the badge shows (%s)' % inj)
         page.keyboard.press('Escape'); page.wait_for_timeout(500)
+        # m3: every injury row (news Injuries, following) seeds its injury like team Details does
+        ns = page.evaluate("""(async () => { const { render, html } = await import('./core/html.js'); const n = await import('./ui/components/news.js'); const f = await import('./ui/components/following.js');
+          const d = document.createElement('div'); const team = { name: 'Lakers', short: 'LAL', color: '5C2F83' };
+          render(html`${n.injuryRow({ player: { name: { full: 'A B' } }, team, name: 'A B', status: 'Out', severe: true, href: '#player/nba/1', injury: { statusText: 'Out', severity: 3, line: 'Knee' } })}${f.followInjury({ player: { name: 'C D' }, team, detail: 'Ankle', status: 'Day to day', severe: false, ret: 'Back tomorrow', href: '#player/nba/2' })}`, d);
+          return [...d.querySelectorAll('a[data-qc]')].map((a) => a.rvSeed && a.rvSeed.injury ? [a.rvSeed.injury.statusText, a.rvSeed.injury.severity, a.rvSeed.injury.line] : null); })()""")
+        check(ns == [['Out', 3, 'Knee'], ['Day to day', 1, 'Ankle, Back tomorrow']], t + ' m3: news and following injury rows hand their injury to the card (%s)' % ns)
         go(page, '#player/nba/4278104'); page.wait_for_timeout(500)
         h = page.evaluate("(() => { const e = document.querySelector('[data-child]:not([hidden]) .eh .eh-inj'); return e ? [e.querySelector('.badge').className, e.textContent.trim()] : null; })()")
         check(h and 'badge--dtd' in h[0] and 'Ankle' in h[1], t + ' player header: the injury badge and line (%s)' % h)

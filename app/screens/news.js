@@ -75,6 +75,8 @@ function injuries(m) {
       player: p ? { photo: p.photo || null, name: { full: p.label } } : null, team, lead: p && p.photo ? null : team || { league: i.league },
       name: p ? p.label : t ? t.label : i.headline, status: i.status || i.kindText, severe: (i.severity || 0) >= 4 || /^out/i.test(i.status || ''),
       note: i.source === 'wire' ? i.headline : i.description, when: i.publishedText, href: i.href,
+      injury: p && (i.status || i.kindText) ? { statusText: i.status || i.kindText, severity: (i.severity || 0) >= 4 || /^out/i.test(i.status || '') ? 3 : 1,
+        line: i.source === 'report' ? [i.description, i.returnText ? 'until ' + i.returnText : null].filter(Boolean).join(', ') || null : null } : null,
     }));
   });
   return html`<div class="nw-cards">${ui.card({ title: 'Injuries', flush: true, body: html`<div class="ir-l">${rows}</div>` })}</div>`;
