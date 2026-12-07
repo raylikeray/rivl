@@ -100,10 +100,9 @@ html.ss-on, html.ss-on body { overflow: hidden; }
 .ss-rec .lr { width: var(--full); text-align: left; }
 .ss-ri { flex: none; display: grid; place-items: center; width: var(--ss-ri); height: var(--ss-ri); border-radius: var(--r-round); background: var(--sunk); color: var(--ink2); }
 .ss-tags { display: flex; flex-wrap: wrap; gap: var(--s-10) var(--s2); padding: var(--s1) var(--pad) var(--s3); }
-.ss-tag { display: inline-flex; align-items: center; gap: var(--s-6); position: relative; min-height: var(--ss-tag-h); max-width: var(--full); padding: var(--s1) var(--s3) var(--s1) var(--s2); border-radius: var(--r-img); background: var(--sunk); font-size: var(--t-tab); font-weight: var(--w-semi); text-align: left; }
-.ss-tag::after { content: ""; position: absolute; left: var(--s0); right: var(--s0); top: calc((var(--ss-tag-h) - var(--tap)) / 2); bottom: calc((var(--ss-tag-h) - var(--tap)) / 2); }
+.ss-tag { max-width: var(--full); }   /* the look is the system pill (ui/system.css) */
 .ss-tag .gly { flex: none; color: var(--ink); }
-[data-theme="dark"] .ss-tag, [data-theme="dark"] .ss-ri { background: var(--sunk); }
+[data-theme="dark"] .ss-ri { background: var(--sunk); }
 .ss-body .card { margin: var(--s0); border-radius: var(--r-0); box-shadow: none; background: none; }
 .ss-body .ss-ans .card, .ss-body .ss-ans > * { margin-inline: var(--s3); border-radius: var(--r-pill-s); }
 .ss-ans { padding: var(--s1) var(--s0) var(--s2); }

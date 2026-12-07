@@ -79,8 +79,6 @@
     /* the Following tab and the Settings rows */
     --fw-sto-w: 104px; --fw-sto-h: 70px;
     --fw-btn-h: 44px; --set-ic: 30px; --set-ic-g: 18px; --set-row: 52px; --set-cap-track: 0.05em;
-    --set-indigo: #3F4148; --set-grey: #8E8E93; --set-orange: #C96A12; --set-green: #17964A; --set-blue: #0E7C86;
-    --set-red: #D8413A; --set-yellow: #B98200; --set-pink: #C2318A; --set-purple: #7B4BE0; --set-teal: #0A8F6A;
     --swipe-shift: 6%; --d-swipe: 180ms; --d-nav: 280ms; --d-tab: 120ms; --ease-nav: cubic-bezier(.2, .8, .2, 1);
     --nav-under: -24%; --nav-dim: .55; --nav-in: 100%; --tab-from: .4; --d-snap: 240ms;
     --ease-snap: cubic-bezier(.22, 1, .36, 1); --ink-w: 100px; --z-pager: 5;
@@ -91,7 +89,7 @@
     --lp-dot: 9px; --lp-dot-up: -3px; --lp-dot-in: 6px; --lg-nba: #1D428A; --lg-wnba: #FA4616; --lg-ncaam: #005EB8;
     --lg-ncaaw: #005EB8; --lg-unrivaled: #7B4BE0; --lc-edge: 4px; --more-h: 48px;
     --track-sub: .02em; --nolive-i: 56px; --ss-edge: 8px; --ss-r: 14px; --ss-f-h: 56px; --ss-chip-h: 32px;
-    --ss-tag-h: 34px; --ss-ri: 36px; --ss-shadow: 0 12px 40px rgb(0 0 0 / .5); --ss-rise: 8px; --cal-r: 18px;
+    --ss-ri: 36px; --ss-shadow: 0 12px 40px rgb(0 0 0 / .5); --ss-rise: 8px; --cal-r: 18px;
     --cal-cell: 50px; --cal-n: 36px; --cal-nav: 44px; --cal-nav-d: 36px; --cal-dot: 4px; --cal-key-dot: 6px;
     --cal-gap: 3px; --cal-grab-w: 36px; --cal-grab-h: 5px; --off: .5;
     /* one seamless header band with a soft pool of each team's colour, bigger logos, s */
@@ -150,7 +148,7 @@
     --rtc-leg-w: 6px; --rtc-leg-h: 96px; --sbx-h: 54px; --rf-chip-h: 26px;
     --ex-h: 72px; --ex-more-w: 56px; --ex-play: 30px; --mdc-h: 190px; --nwc-img: 80px; --spl-h: 32px;
     --rkb: 26px; --fl-r: #B22234; --fl-w: #FFFFFF; --fl-b: #3C3B6E; --fl-w-w: 19px; --fl-w-h: 12px;
-    --clp-ic: 36px; --clp-ic-bg: #E9A21F; --clp-ic-ink: #3A2A00;
+    --clp-ic: 36px;
     /* Sofascore's colours */
 
     --slate-a: #2F363C; --slate-b: #29333C; --slate-c: #1E2C36;

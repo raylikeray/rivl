@@ -5,7 +5,8 @@
    3. Badges      .badge: 24 tall, radius 6, 12 / 700, a letter, word, number or icon on every one
    4. Buttons     .btn--brand (the one primary action), .btn--tonal, .btn--text (ink 600 with a chevron)
    5. Card        .card radius 16, 1px edge in light, flat in dark; .card-t 18 / 700 left; list rows 40, 56, 64
-   6. Child pages without the bottom bar keep no room for it */
+   6. Child pages without the bottom bar keep no room for it
+   7. Select      .fch (and the schedule's bare selects): the pill's shape with a chevron */
 
 /* ---------- 1. Pill ---------- */
 .pill { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-6); position: relative;
@@ -97,6 +98,19 @@
 /* the list rows already built keep their own class and take these heights (league.css, profile.css, following.css):
    leaders and injuries .lz-r, team injuries .ij and roster .rr at 64 (two lines); Settings .sr2 at 56; label and value
    .rwc-r at 40 */
+
+/* ---------- 7. Select ----------
+   A chip that opens a list (Leaders' season and Quick find, the player's league, season and games, the team schedule's
+   competition and month): the pill's shape and size, 32 tall in a 44 touch, radius full, card fill with the 1px edge,
+   12 / 600 ink, a plain ink2 chevron. The native select inside takes the whole 44 px touch. */
+.fch { height: var(--pill-h); min-height: var(--pill-h); padding: var(--s0) var(--s2) var(--s0) var(--pill-x); gap: var(--s1); border: 0; border-radius: var(--r-round);
+  background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 var(--hair) var(--pill-line); font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); }
+.fch-c { width: auto; height: auto; border-radius: var(--r-0); background: none; color: var(--ink2); }
+.fch-sel { inset: auto var(--s0); top: 50%; height: max(var(--full), var(--tap)); transform: translateY(-50%); }
+/* a bare select: transparent borders keep the 44 px touch, the fill and edge stop at 32 */
+.sch-f-s, .cl-m-s { height: var(--tap); min-height: var(--tap); padding: var(--s0) calc(var(--s5) + var(--s2)) var(--s0) var(--pill-x); border: calc((var(--tap) - var(--pill-h)) / 2) solid transparent;
+  border-radius: var(--r-round); background: var(--card) padding-box; color: var(--ink); box-shadow: inset 0 0 0 var(--hair) var(--pill-line);
+  font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); }
 
 /* ---------- 6. Child pages: no room kept for the bottom bar, and one ground from page to body ---------- */
 html[data-page]:not([data-page="today"]):not([data-page="foryou"]):not([data-page="following"]):not([data-page="watch"]) body { padding-bottom: env(safe-area-inset-bottom); }

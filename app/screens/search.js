@@ -196,7 +196,7 @@ function recent() {
     <div class="ss-rec">${r.items.map((it) => key(it.query, html`<button type="button" class="lr rs" @click=${() => setQuery(it.query, { now: true })}>
       <span class="ss-ri">${ui.glyph('history', { cls: 'gly' })}</span><span class="lr-text"><span class="lr-title">${it.label}</span></span></button>`))}</div>` : nothing}
     <h3 class="ss-h">Suggestions</h3>
-    <div class="ss-tags">${ask.map((c) => key(c.query, html`<button type="button" class="ss-tag" @click=${() => setQuery(c.query, { now: true })}>${ui.glyph('trend', { cls: 'gly gly--s' })}<span>${c.label}</span></button>`))}</div>`;
+    <div class="ss-tags">${ask.map((c) => key(c.query, html`<button type="button" class="pill ss-tag" @click=${() => setQuery(c.query, { now: true })}>${ui.glyph('trend', { cls: 'gly gly--s' })}<span>${c.label}</span></button>`))}</div>`;
 }
 
 /** The panel both homes draw. onBack: the back arrow (closes the sheet, or leaves the page). */

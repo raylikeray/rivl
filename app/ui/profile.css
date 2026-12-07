@@ -232,7 +232,7 @@ a.sq:active, a.lr:active, a.ij:active { background: var(--sunk); }
 
 /* collapsible card */
 .clp-h { display: flex; align-items: center; gap: var(--s4); width: var(--full); min-height: var(--tap); padding: var(--s3) var(--pad); text-align: left; }
-.clp-ic { display: grid; place-items: center; width: var(--clp-ic); height: var(--clp-ic); background: var(--clp-ic-bg); color: var(--clp-ic-ink); }
+.clp-ic { display: grid; place-items: center; width: var(--clp-ic); height: var(--clp-ic); border-radius: var(--r-img); background: var(--sunk); color: var(--ink); }   /* the neutral sunk tile, ink icon */
 .clp-ic svg { width: var(--s6); height: var(--s6); }
 .clp-t { flex: 1; font-size: var(--t-lead); font-weight: var(--w-bold); }
 .clp-b { padding: var(--s0) var(--s3) var(--s3); }
