@@ -350,7 +350,7 @@
     --eh-tab-h: 48px; --eh-tab-gap: 20px; --eh-badge-h: 24px; --eh-badge-w: 34px; --eh-badge-bg: #1B1C20;
     --gh-glow-a: 32%; --gh-glow-h: 28%; --gh-r: 120% 90%; --gh-fade: 60%; --to-w: 12px; --to-h: 4px; --to-on: #2FBF7F;
     --to-off: rgb(255 255 255 / .22); --gh-ink2: rgb(255 255 255 / .72); --gh-dash: rgb(255 255 255 / .5);
-    --bonus-bg: rgb(255 255 255 / .14); --plh-h: 56px;
+    --bonus-bg: rgb(255 255 255 / .14); --plh-h: 48px;
   }
   :root, [data-theme="light"] {
     --sw-track: var(--sw-track-l); --sw-on: #1B1C20; --sw-on-ink: #FFFFFF; --float: 0 4px 14px rgb(20 24 32 / .12);

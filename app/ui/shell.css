@@ -83,7 +83,7 @@ main > section:focus { outline: none; }
 .ss-page { min-height: 100dvh; background: var(--card); }
 .ss-band { position: sticky; top: var(--s0); z-index: var(--z-sticky); }
 .ss-row { padding-left: var(--s0); }
-.ss-band .ss-back { flex: none; color: var(--tb-ink); }
+.ss-band .ss-back { flex: none; margin-left: calc(var(--s1) - var(--s3)); color: var(--tb-ink); }   /* Back at the same 4 px as every page (the row is inset 12) */
 .ss-band .ss-f { margin: var(--s0); box-shadow: none; padding-right: var(--s0); }
 .ss-band .ss-f:active { opacity: 1; }
 .ss-band .ss-f .ib { color: var(--tb-field-ink); }

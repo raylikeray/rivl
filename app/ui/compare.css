@@ -7,7 +7,7 @@
 /* ---------- the slate header ---------- */
 .pcx-h { padding: env(safe-area-inset-top) var(--s3) var(--s3); background: var(--slate-grad); color: var(--cmp-head-ink); }
 .pcx-top { display: flex; align-items: center; justify-content: space-between; min-height: var(--tap); }
-.pcx-back { margin-left: calc(-1 * var(--s1)); }
+.pcx-back { margin-left: calc(-1 * var(--s2)); }   /* round 12 audit 2 m3: Back at 4 px, as on every page */
 .pcx-add { display: inline-flex; align-items: center; gap: var(--s1); min-height: var(--cmp-add-h); position: relative; padding: var(--s0) var(--s3); margin-right: var(--s0); border-radius: var(--r-sys);
   background: var(--cmp-add); color: var(--cmp-add-ink); font-size: var(--t-tab); line-height: var(--lh-tab); font-weight: var(--w-semi); }
 .pcx-cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
