@@ -166,7 +166,9 @@ const LOCAL = { I: null, seq: 0, started: false, subs: new Set(), fire() { LOCAL
 function warmLocal() {
   if (LOCAL.started) return; LOCAL.started = true;
   const parts = { idxs: LKS.map(() => null), hub: null, rec: null, unr: null, polls: null };
-  const again = () => { if (LOCAL.I && LOCAL.I.complete) return; LOCAL.I = build(parts.idxs, parts.hub, parts.rec, parts.unr, parts.polls); LOCAL.seq++; LOCAL.fire(); };
+  const again = () => { if (LOCAL.I && LOCAL.I.complete) return; LOCAL.I = build(parts.idxs, parts.hub, parts.rec, parts.unr, parts.polls); LOCAL.seq++; LOCAL.fire();
+    /* a first pass over the index while idle, so the first keystroke does not pay for the cold start */
+    const idle = root.requestIdleCallback || (fn => setTimeout(fn, 50)); idle(() => { try { RV.searchLocal.find('ste', 8); RV.searchLocal.find('uconn w', 8); } catch (e) { /* only a warm-up */ } }); };
   dataFile('leaders.json').then(v => { parts.hub = v; again(); }, () => {});
   Promise.all([dataFile('recruits.json'), dataFile('unrivaled.json')]).then(([r, u]) => { parts.rec = r; parts.unr = u; again(); }, () => {});
   LKS.forEach((lk, i) => soft(U.teamsIndex(LEAGUES[lk]), 9000).then(v => { if (v) { parts.idxs[i] = v; again(); } }));
@@ -252,7 +254,7 @@ function nearNames(I, q) {
 
 /* the legacy typing suggestions (js/ask.js suggest, v516): every name the words spell out first, then what the last
    word is starting to spell; points, the NBA and follows break ties. Synchronous, for the keystroke itself. */
-function suggest(ents, q, limit) {
+function suggest(ents, q, limit, hits) {
   const G = gsplit(q), nq = G.toks.join(' '); if (!nq) return []; const last = nq.split(' ').pop(), out = []; const lastOk = nq.split(' ').length === 1 || !COMMON.has(last);
   const gl = G.g === 'w' ? 'ncaam' : G.g === 'm' ? 'ncaaw' : '';
   for (const e of ents) { if (gl && e.type === 't' && e.lk === gl && e.twin) continue; let sc = 0;
@@ -260,7 +262,7 @@ function suggest(ents, q, limit) {
       if (w.startsWith(last)) sc = Math.max(sc, 2); else if (last.length >= 4 && lev(last, w) <= (last.length >= 7 ? 2 : 1)) sc = Math.max(sc, 1); } }
     if (sc < 2 && nq.split(' ').length >= 3) sc = 0;
     if (sc) out.push({ e, sc: sc + (e.type === 'p' ? Math.min(0.4, ((e.p.s || {}).pts || 0) / 80) + (e.lk === 'nba' ? 0.2 : 0) : e.type === 't' ? (e.lk === 'nba' ? 0.3 : 0.1) : 0) + (followed(e) ? 0.8 : 0) }); }
-  const named = findAll(ents, q).hits.map(h => h.e);
+  const named = (hits || findAll(ents, q).hits).map(h => h.e);
   return [...named, ...out.sort((a, b) => b.sc - a.sc).map(x => x.e).filter(e => !named.includes(e))].slice(0, limit || 8);
 }
 /** RV.searchLocal: names matched in memory while typing (round 12 Q2).
@@ -287,10 +289,10 @@ RV.searchLocal = {
   find(text, limit) {
     const I = LOCAL.I; const out = { items: [], near: [], corrected: null, ready: !!I }; if (!I || norm(text).length < 1) return out;
     FOL = U.readFollows(); CITIES = I.cities; TNAMES = I.tnames; const ctx = { follows: FOL, idx: I.idx, clipGames: new Set() };
-    const list = suggest(I.ents, text, limit || 8); const seen = new Set();
+    const f = findAll(I.ents, text); const list = suggest(I.ents, text, limit || 8, f.hits); const seen = new Set();
     /* a school's two teams are one result: the second is the first's twin */
     list.forEach(e => { const k = e.sk || e.type + e.lk + e.id; if (seen.has(k)) return; seen.add(k); out.items.push(localRow(e, ctx)); });
-    const f = findAll(I.ents, text); const h = f.hits.length === 1 ? f.hits[0] : null;
+    const h = f.hits.length === 1 ? f.hits[0] : null;
     if (h && (h.score < 2 || h.fixed) && h.e.type !== 'r') out.corrected = h.e.name;
     const tok = norm(text); if (NICK[tok]) { const full = I.ents.find(e => e.type === 'p' && norm(e.name) === NICK[tok]); if (full) out.corrected = full.name; }
     if (!out.items.length) out.near = nearNames(I, text).map(e => localRow(e, ctx));
