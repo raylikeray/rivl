@@ -1,37 +1,32 @@
-/* For you tab (round 6, stream AB): Sofascore's "Never Miss" grid.
+/* For you tab (round 6, stream AB: Sofascore's "Never Miss" grid; round 11, stream F: the endless feed). Pure functions:
+   same input, same output, no clock, no storage.
 
-   forYouFeed({today, yesterday, news, clips, follows, view, league, now}) -> {
-     view ('foryou' | 'popular' | 'leagues'), league (the league shown on My leagues), cells: [cell], games (count),
-     followed (count of followed games), empty (true when there is nothing at all), emptyText
-   }
-   cell: {kind: 'game', key, game (util.gameRow), mine, score}
-       | {kind: 'clip', key, clip (models/watch item)}
-       | {kind: 'story', key, story: {id, headline, image, tagText, whenText, href, league}}
-   today, yesterday: models/today today() answers (yesterday: the day before, for followed teams' recent finals; may be null).
-   news: models/news news() answer (or null). clips: models/watch watch() items (or []).
-   follows: RV.follows.all() ({teams, players, clubs}).
-
-   Ranking.
-     For you: followed teams' and players' games first (live, then today's upcoming by tip, then today's finals, then
-              yesterday's finals), then the biggest other games (bigness below), then stories and clips about followed
-              teams mixed in at fixed places in the grid (a clip after every fourth game tile, a story after every
-              eighth; at most a story per eight games and a clip per four, plus one or two); with nothing followed, the biggest games and the top stories and big clips.
-     Popular: the biggest games across leagues, then top stories and big clips mixed in the same way.
-     My leagues: every game of the league picked in the Games tab's league strip (localStorage 'rivl:leagues:last'),
-              live, then upcoming, then finals; that league's stories and clips mixed in. 'all': every league.
-   Bigness (a number, higher is bigger): a live game that is close late (within 8 in the second half or the fourth
-   quarter) 70, any other live game 40 (a live game outranks a televised one still to come); both teams ranked 45 plus the better the ranks the more, one ranked 20;
-   national TV 25; NBA 12, WNBA 8; a final -25 (a finished game is less to catch); postponed and cancelled are left out.
-   No betting data is read. */
-import { byStage, underPill } from './util.js';
+   Round 11 (Ray, Dec 7). For you is the personal tab and an endless, rich feed, Sofascore's Never Miss and more:
+     1. the followed teams and players in a sideways row (the screen draws it, from RV.follows.all()),
+     2. today's games as the two-column grid of tiles (forYouFeed below, games only),
+     3. then cards, a day at a time, today first and back through the season (dayCards, mix, feedDays):
+        recap      a final's big score card (league line, both logos, score, Final, date); a tap opens the game
+        line       "how he did": photo, team, the game, MIN PTS REB AST and our game rating; View all stats opens the box
+        lineup     an upcoming game (today, tomorrow) with the announced starters on the court; only when the feed has them
+        story      a top news card
+        clips      a sideways row of Watch clips (a tap opens #watch/<id>)
+        injury     injury updates for followed teams (Popular: for the leagues' big scorers), from the report's own log
+        move       standings moves: a team entered or left the playoff or play-in places (two real standings read apart)
+        milestone  big lines from box scores: 40 points, a triple-double, 20 and 20
+        recruit    a recruit's commitment (dated by the source, else the day RIVL first saw it)
+      For you ranks the follows' games, stats and news first; Popular is the same feed with no personal ranking.
+   Every number shown comes from an answer passed in; a card whose data is missing is left out, never made up. No
+   betting, odds or votes are read. */
+import { byStage, underPill, addDays, dayOf, isNum, injuryWord, injurySeverity, clean, href } from './util.js';
 
 const NATIONAL = /\b(ESPN2?|ABC|TNT|truTV|NBC|Peacock|Prime Video|Amazon|NBA TV|CBS|FOX|FS1|ION)\b/i;
-const MAX_BIG = { foryou: 16, popular: 30, leagues: 80 };
 
 const mineOf = (r) => !!(r.followed || (r.home && r.home.followed) || (r.away && r.away.followed));
 const n = (v) => (typeof v === 'number' && isFinite(v) ? v : null);
 
-/** how big a game is (see the head comment) */
+/** how big a game is (higher is bigger): a live game close late 70, any other live game 40; both teams ranked 45 plus the
+    better the ranks the more, one ranked 20; national TV 25; NBA 12, WNBA 8; featured 10; a final -25; postponed and
+    cancelled are left out (-Infinity). */
 export function bigness(r) {
   if (!r || r.isOff) return -Infinity;
   let s = 0;
@@ -50,69 +45,286 @@ export function bigness(r) {
   return s;
 }
 
+/** how good a final was to watch: bigness without the final's discount, plus a close finish and overtime */
+export function finalScore(r) {
+  if (!r || !r.isFinal) return -Infinity;
+  const a = n(r.away && r.away.scoreValue), h = n(r.home && r.home.scoreValue);
+  const margin = a != null && h != null ? Math.abs(a - h) : 20;
+  return bigness(r) + 25 + Math.max(0, 15 - margin) + (/OT/.test(r.statusText || '') ? 10 : 0);
+}
+
 const rowsOf = (m) => (m && m.groups ? m.groups.flatMap((g) => g.games || []) : []);
 const STAGE = (r) => (r.isLive ? 0 : r.isPre ? 1 : r.isFinal ? 2 : 3);
+const gKey = (r) => r.league + ':' + r.id;
+export const MAX_TILES = { foryou: 8, popular: 8 };
 
-function mixIn(games, media) {
-  /* a clip after every fourth game tile, a story after every eighth; what is left of the media follows the games */
-  const clips = media.filter((x) => x.kind === 'clip'); const stories = media.filter((x) => x.kind === 'story');
-  const out = [];
-  games.forEach((g, i) => {
-    out.push(g);
-    const k = i + 1;
-    if (k % 8 === 0 && stories.length) out.push(stories.shift());
-    else if (k % 4 === 0 && clips.length) out.push(clips.shift());
-  });
-  /* after the games: stories and clips in turn */
-  while (stories.length || clips.length) { if (stories.length) out.push(stories.shift()); if (clips.length) out.push(clips.shift()); }
-  return out;
-}
-
-function storyOf(a) {
-  return { id: a.id, headline: a.headline, image: a.image ? (typeof a.image === 'string' ? a.image : a.image.url) : null,
-    tagText: a.tagText || a.leagueLabel || null, whenText: a.whenText || a.publishedText || null, href: a.href, league: a.league || null };
-}
-
-export function forYouFeed({ today = null, yesterday = null, news = null, clips = [], follows = null, view = 'foryou', league = 'all', followedGames = [] } = {}) {
+/** forYouFeed({today, follows, view, followedGames}) -> {view, cells:[{kind:'game', key, game, mine, score}], games,
+    followed, anyFollow, empty, emptyText}: today's tiles, the first block of the feed. For you: followed teams' and
+    players' games first (live, upcoming by tip, finals), then the biggest others; Popular: the biggest games. At most
+    MAX_TILES[view]; Games has the rest. */
+export function forYouFeed({ today = null, follows = null, view = 'foryou', followedGames = [] } = {}) {
   const f = follows || {};
   const anyFollow = !!((f.teams || []).length || (f.players || []).length || (f.clubs || []).length);
   const seen = new Set();
-  const uniq = (rows) => rows.filter((r) => r && r.id && !seen.has(r.league + ':' + r.id) && seen.add(r.league + ':' + r.id));
-  const todayRows = uniq(rowsOf(today)).filter((r) => !r.isOff);
-  const yRows = rowsOf(yesterday).filter((r) => r.isFinal);
+  const rows = rowsOf(today).filter((r) => r && r.id && !r.isOff && !seen.has(gKey(r)) && seen.add(gKey(r)));
   const fg = new Set(followedGames);
-  const isMine = (r) => mineOf(r) || fg.has(r.league + ':' + r.id);
-  let games = [];
-  let mediaPick;
-  if (view === 'leagues') {
-    games = todayRows.filter((r) => underPill(r.league, league)).sort((a, b) => STAGE(a) - STAGE(b) || byStage(a, b)).slice(0, MAX_BIG.leagues)
-      .map((r) => ({ kind: 'game', key: 'g:' + r.league + ':' + r.id, game: r, mine: isMine(r), score: bigness(r) }));
-    mediaPick = { clip: (c) => underPill(c.league, league), story: (s) => !s.league || underPill(s.league, league) };
-  } else {
-    let mine = [];
-    if (view === 'foryou') {
-      const yMine = yRows.filter((r) => isMine(r) && !seen.has(r.league + ':' + r.id));
-      mine = todayRows.filter(isMine).sort((a, b) => STAGE(a) - STAGE(b) || byStage(a, b)).concat(yMine.sort((a, b) => b.sortMs - a.sortMs));
-    }
-    const big = todayRows.filter((r) => !mine.includes(r)).map((r) => [r, bigness(r)]).filter((x) => x[1] > -Infinity)
-      .sort((a, b) => b[1] - a[1] || byStage(a[0], b[0])).slice(0, MAX_BIG[view] || 20);
-    games = mine.map((r) => ({ kind: 'game', key: 'g:' + r.league + ':' + r.id, game: r, mine: true, score: bigness(r) }))
-      .concat(big.map(([r, s]) => ({ kind: 'game', key: 'g:' + r.league + ':' + r.id, game: r, mine: false, score: s })));
-    mediaPick = view === 'foryou' && anyFollow ? { clip: (c) => c.followed, story: () => true, mineStories: true } : { clip: (c) => c.big, story: () => true };
-  }
-  /* media */
-  let stories = [];
-  if (news && news.latest) {
-    if (mediaPick.mineStories && news.forYouStories) stories = news.forYouStories.map(storyOf);
-    else stories = news.latest.filter((a) => a.image).map(storyOf);
-  }
-  /* enough to mix in, never a long tail of media under a short list of games */
-  const gN = games.length;
-  stories = stories.filter(mediaPick.story).slice(0, Math.min(6, Math.max(2, Math.ceil(gN / 8) + 1)));
-  const cl = (clips || []).filter(mediaPick.clip).slice(0, Math.min(8, Math.max(2, Math.ceil(gN / 4) + 1)));
-  const media = stories.map((s) => ({ kind: 'story', key: 's:' + s.id, story: s })).concat(cl.map((c) => ({ kind: 'clip', key: 'c:' + c.id, clip: c })));
-  const cells = mixIn(games, media);
-  const followed = games.filter((g) => g.mine).length;
-  const emptyText = view === 'leagues' ? 'No games in this league today' : view === 'popular' ? 'No games today' : 'Nothing to show yet';
-  return { view, league, cells, games: games.length, followed, anyFollow, empty: !cells.length, emptyText };
+  const isMine = (r) => view === 'foryou' && (mineOf(r) || fg.has(gKey(r)));
+  const mine = rows.filter(isMine).sort((a, b) => STAGE(a) - STAGE(b) || byStage(a, b));
+  const big = rows.filter((r) => !mine.includes(r)).map((r) => [r, bigness(r)]).sort((a, b) => b[1] - a[1] || byStage(a[0], b[0]));
+  const cells = mine.map((r) => ({ kind: 'game', key: 'g:' + gKey(r), game: r, mine: true, score: bigness(r) }))
+    .concat(big.map(([r, s]) => ({ kind: 'game', key: 'g:' + gKey(r), game: r, mine: false, score: s })))
+    .slice(0, MAX_TILES[view] || 8);
+  return { view, cells, games: rows.length, followed: cells.filter((c) => c.mine).length, anyFollow, empty: !cells.length, emptyText: 'No games today' };
 }
+
+/* ---------------------------------------------------------------- the season */
+
+/** seasonStart(leagues {lk: {seasonStart}}, inSeason(lk) -> bool) -> the earliest season start of the leagues in season
+    (ymd), or null when none is */
+export function seasonStart(leagues, inSeason = () => true) {
+  const starts = Object.keys(leagues || {}).filter((lk) => inSeason(lk) && /^\d{4}-\d{2}-\d{2}$/.test((leagues[lk] || {}).seasonStart || ''))
+    .map((lk) => leagues[lk].seasonStart).sort();
+  return starts[0] || null;
+}
+
+/** feedDays(ref, depth, start) -> {days:[ymd] (today first, then back a day at a time), end (true when the season's
+    first day is in the list)}. depth: how many days before today were asked for. Never a day before start. */
+export function feedDays(ref, depth, start) {
+  const days = [ref];
+  for (let i = 1; i <= depth; i++) { const d = addDays(ref, -i); if (start && d < start) break; days.push(d); }
+  const last = days[days.length - 1];
+  return { days, end: !!start && (last <= start || addDays(last, -1) < start) };
+}
+
+/* ---------------------------------------------------------------- box scores */
+
+const statOf = (row, cols, key) => { const i = cols.indexOf(key); if (i < 0) return null; const v = parseFloat(row.cells && row.cells[i]); return isFinite(v) ? v : null; };
+const followsSet = (follows) => {
+  const f = follows || {};
+  return { teams: new Set((f.teams || []).map((t) => t.league + ':' + t.id)), players: new Set((f.players || []).map((p) => (p.league || p.lk) + ':' + p.id)) };
+};
+
+/** boxLines(gm, {follows}) -> every player who played in a final, best first: {key, player, team, side, min, pts, reb,
+    ast, stl, blk, rating, mine}. gm: the game model (models/game.js) of a final with a box. */
+export function boxLines(gm, { follows = null } = {}) {
+  if (!gm || !gm.isFinal || !gm.box || !gm.box.available) return [];
+  const cols = (gm.box.columns || []).map((c) => c.key);
+  const F = followsSet(follows);
+  const out = [];
+  (gm.box.teams || []).forEach((T) => {
+    [].concat(T.starters || [], T.bench || []).forEach((r) => {
+      const p = r.player; if (!p || !p.id) return;
+      const min = statOf(r, cols, 'min');
+      if (!min) return;   // did not play
+      const line = { min, pts: statOf(r, cols, 'pts'), reb: statOf(r, cols, 'reb'), ast: statOf(r, cols, 'ast'), stl: statOf(r, cols, 'stl'), blk: statOf(r, cols, 'blk') };
+      if (line.pts == null || line.reb == null || line.ast == null) return;
+      const team = T.team || null;
+      const mine = !!(p.followed || F.players.has(gm.league + ':' + p.id) || (team && (team.followed || F.teams.has(gm.league + ':' + team.id))));
+      out.push(Object.assign({ key: gm.league + ':' + gm.id + ':' + p.id, player: p, team, side: T.side, rating: r.rating || null, mine, playerMine: !!(p.followed || F.players.has(gm.league + ':' + p.id)) }, line));
+    });
+  });
+  const val = (x) => (x.rating ? x.rating.value : 0) * 10 + (x.pts || 0) / 10;
+  return out.sort((a, b) => val(b) - val(a));
+}
+
+/** milestone(line) -> the big-line words ("40 points", "Triple-double", "20 and 20") or null. Thresholds: 40 or more
+    points; 10 or more in three of points, rebounds, assists, steals, blocks; 20 or more points and 20 or more rebounds. */
+export function milestone(l) {
+  if (!l) return null;
+  const ten = ['pts', 'reb', 'ast', 'stl', 'blk'].filter((k) => isNum(l[k]) && l[k] >= 10).length;
+  if (ten >= 3 && l.pts >= 40) return l.pts + ' points and a triple-double';
+  if (l.pts >= 50) return l.pts + ' points';
+  if (ten >= 3) return ten >= 4 ? 'Quadruple-double' : 'Triple-double';
+  if (l.pts >= 40) return l.pts + ' points';
+  if (l.pts >= 20 && l.reb >= 20) return '20 and 20';
+  return null;
+}
+
+/** lineText(line) -> "32 PTS · 8 REB · 10 AST" */
+export const lineText = (l) => [['pts', 'PTS'], ['reb', 'REB'], ['ast', 'AST']].map(([k, lab]) => l[k] + ' ' + lab).join(' · ');
+
+/* ---------------------------------------------------------------- injuries, standings, recruits */
+
+/** injuryUpdates(rows, ymd, {pick(row) -> bool, ref}) -> the report's changes on that day: a player first listed, or
+    his status changed from the entry before (the report's own log, RV.injuries rows[].history). Worst first.
+    -> [{key, player, team, league, statusText, severe, cleared, detail, returnText, fromText}] */
+export function injuryUpdates(rows, ymd, { pick = () => true, ref = null } = {}) {
+  const out = [];
+  (rows || []).forEach((r) => {
+    if (!r || !r.player || !pick(r)) return;
+    const hist = (r.history || []).filter((h) => h && h.day && h.day.ymd && h.status);
+    let status = null, from = null;
+    hist.forEach((h, i) => { if (h.day.ymd !== ymd) return; const prev = i ? hist[i - 1].status : null; if (prev !== h.status) { status = h.status; from = prev; } });
+    if (!status && !hist.length && r.firstSeen && r.firstSeen.ymd === ymd) status = r.statusWord || r.status;
+    if (!status) return;
+    const word = injuryWord(status); const sev = injurySeverity(status);
+    const cleared = /^(cleared|active|available)$/i.test(String(status));
+    const ret = !cleared && r.returnDate && r.returnDate.ymd && (!ref || r.returnDate.ymd >= ref) ? dayOf(r.returnDate.ymd, ref) : null;
+    out.push({ key: 'i:' + r.league + ':' + r.player.id + ':' + ymd, player: r.player, team: r.team || null, league: r.league, statusText: cleared ? 'Cleared' : word,
+      severe: !cleared && (sev >= 4 || /^out/i.test(String(status))), cleared, severity: cleared ? 0 : sev, detail: clean(r.detail),
+      returnText: ret ? 'Back ' + (ret.relative ? ret.relative.toLowerCase() : ret.short) : null, fromText: from ? injuryWord(from) : null });
+  });
+  return out.sort((a, b) => b.severity - a.severity || String(a.player.name && a.player.name.full || a.player.name).localeCompare(String(b.player.name && b.player.name.full || b.player.name)));
+}
+
+const ZONE_WORD = { playoff: 'the playoff places', 'play-in': 'the play-in places' };
+const ZONE_RANK = { playoff: 2, 'play-in': 1 };
+/** zonesOf(standings answer) -> {teamId: zone or null}: where each team sits now (RV.standings rows[].zone) */
+export function zonesOf(st) {
+  const out = {};
+  ((st && st.groups) || []).forEach((g) => (g.rows || []).forEach((r) => { if (r.team && r.team.id) out[r.team.id] = r.zone || null; }));
+  return out;
+}
+/** standingsMoves(before {teamId: zone}, st (RV.standings answer), league) -> [{key, league, team, from, to, up, text, seed,
+    recordText}]: teams whose zone changed between an earlier reading and this one. Nothing without an earlier reading. */
+export function standingsMoves(before, st, league) {
+  if (!before || !st) return [];
+  const out = [];
+  ((st.groups) || []).forEach((g) => (g.rows || []).forEach((r) => {
+    if (!r.team || !r.team.id || !(r.team.id in before)) return;
+    const from = before[r.team.id] || null, to = r.zone || null;
+    if (from === to || (!ZONE_WORD[from] && !ZONE_WORD[to])) return;
+    const up = (ZONE_RANK[to] || 0) > (ZONE_RANK[from] || 0);
+    const text = up ? 'Moved into ' + ZONE_WORD[to] : to && ZONE_WORD[to] ? 'Dropped to ' + ZONE_WORD[to] : 'Fell out of ' + ZONE_WORD[from];
+    out.push({ key: 'm:' + league + ':' + r.team.id + ':' + (from || 'none') + '>' + (to || 'none'), league, team: r.team, from, to, up, text, seed: isNum(r.seed) ? r.seed : r.position || null,
+      group: g.name || null, recordText: isNum(r.wins) && isNum(r.losses) ? r.wins + '-' + r.losses : null });
+  }));
+  return out;
+}
+
+/** commitsOf(rows (RV.recruits rows), before {id: school name} or null, ymd) -> {commits:[commit], after {id: school}}.
+    A commitment the source dates goes on its own day; one the source leaves undated goes on the day it was first seen
+    against an earlier reading (ymd). The first reading sees nothing new. commit (plain data, kept between visits):
+    {key, ymd, id, name, photo, initials, school, logo, flip, rankText, href} */
+export function commitsOf(rows, before, ymd) {
+  const after = {}; const commits = [];
+  (rows || []).forEach((r) => {
+    if (!r || !r.id || !r.committed || !r.committedTo) return;
+    const school = r.committedTo.name || (r.committedTo.team && r.committedTo.team.name) || null;
+    if (!school) return;
+    after[r.id] = school;
+    const dated = r.committedOn && r.committedOn.ymd;
+    const isNew = !!before && before[r.id] !== school;
+    if (!dated && !isNew) return;
+    const nm = r.name && typeof r.name === 'object' ? r.name : { full: r.name };
+    commits.push({ key: 'r:' + r.id + ':' + school, ymd: dated || ymd, id: r.id, name: nm.full || null, initials: nm.initials || null, photo: r.photo || null,
+      school: (r.committedTo.team && r.committedTo.team.short) || school, logo: r.committedTo.logo || (r.committedTo.team && r.committedTo.team.logo) || null,
+      flip: !!(r.flip || (before && before[r.id] && before[r.id] !== school)), rankText: isNum(r.rank) ? 'No. ' + r.rank + ' in the class of ' + r.cls : null,
+      href: r.slug && r.gender && r.cls ? href.recruit(r.gender, r.cls, r.slug) : null });
+  });
+  return { commits, after };
+}
+
+/* ---------------------------------------------------------------- a day of cards */
+
+/* base weights: higher shows earlier inside a day (before the mix rule) */
+const W = { milestone: 420, recap: 380, lineup: 360, line: 330, move: 320, injury: 310, clips: 300, story: 290, recruit: 260 };
+const MINE = 1000;
+const CAP = { recap: 6, line: 6, story: 4, milestone: 3, lineup: 3 };
+
+/** dayCards({ymd, ref, view, rows, boxes, lineups, stories, clips, injuries, moves, commits, follows, followedGames})
+    -> [card] for one day, best first (mix() orders them for show).
+      rows: that day's game rows (util.gameRow); boxes: {league:id -> game model} of finals read; lineups: [game model]
+      of upcoming games with starters (today's block only); stories: news articles of that day (models/news.js
+      latest); clips: Watch items of that day; injuries: injuryUpdates() of that day; moves: standingsMoves() of that day;
+      commits: commitsOf().commits of that day.
+    card: {kind, key, score, mine, ...}: recap {game, dayText}; line {player, team, game, min, pts, reb, ast, rating, href};
+      lineup {game, gm}; story {story}; clips {clips}; injury {items}; move {move}; milestone {player, team, game, text,
+      lineText, rating}; recruit {commit}. */
+export function dayCards({ ymd, ref = null, view = 'foryou', rows = [], boxes = {}, lineups = [], stories = [], clips = [], injuries = [], moves = [], commits = [], follows = null, followedGames = [] } = {}) {
+  const personal = view === 'foryou';
+  const fg = new Set(followedGames);
+  const isMine = (r) => personal && (mineOf(r) || fg.has(gKey(r)));
+  const cards = [];
+  const day = dayOf(ymd, ref);
+  /* recaps: every final of a follow, then the best of the rest */
+  const finals = (rows || []).filter((r) => r && r.isFinal && r.away && r.home && r.away.score != null && r.home.score != null);
+  const mineF = finals.filter(isMine);
+  const others = finals.filter((r) => !mineF.includes(r)).sort((a, b) => finalScore(b) - finalScore(a));
+  mineF.concat(others.slice(0, Math.max(0, CAP.recap - mineF.length))).forEach((r, i) => {
+    const mine = isMine(r);
+    cards.push({ kind: 'recap', key: 'rc:' + gKey(r), mine, score: W.recap + (mine ? MINE : 0) - i * 6, game: r, dayText: day ? day.day : null });
+  });
+  /* stat lines and big lines from the box scores read */
+  const lines = [];
+  finals.forEach((r) => { const gm = boxes[gKey(r)]; if (gm) boxLines(gm, { follows: personal ? follows : null }).forEach((l) => lines.push(Object.assign({ game: r }, l))); });
+  const big = lines.map((l) => [l, milestone(l)]).filter((x) => x[1]).sort((a, b) => b[0].pts - a[0].pts).slice(0, CAP.milestone);
+  const bigKeys = new Set(big.map((x) => x[0].key));
+  big.forEach(([l, text], i) => cards.push({ kind: 'milestone', key: 'ms:' + l.key, mine: personal && l.mine, score: W.milestone + (personal && l.mine ? MINE : 0) - i * 6,
+    player: l.player, team: l.team, game: l.game, text, lineText: lineText(l), rating: l.rating }));
+  const byGame = new Map();
+  lines.filter((l) => !bigKeys.has(l.key)).forEach((l) => { const k = gKey(l.game); if (!byGame.has(k)) byGame.set(k, []); byGame.get(k).push(l); });
+  /* per game: a followed player's line, else the game's best; then the day's best lines across games */
+  const picked = [];
+  byGame.forEach((ls) => {
+    const fav = personal ? ls.filter((l) => l.playerMine) : [];
+    const team = personal ? ls.find((l) => l.mine) : null;   // a followed team's best, before the other side's
+    if (fav.length) picked.push(...fav); else if (team && team.rating) picked.push(team); else if (ls[0] && ls[0].rating) picked.push(ls[0]);
+  });
+  picked.sort((a, b) => (personal ? (b.mine - a.mine) : 0) || ((b.rating ? b.rating.value : 0) - (a.rating ? a.rating.value : 0)));
+  picked.slice(0, CAP.line).forEach((l, i) => {
+    const mine = personal && l.mine;
+    cards.push({ kind: 'line', key: 'ln:' + l.key, mine, score: W.line + (mine ? MINE : 0) - i * 6, player: l.player, team: l.team, game: l.game,
+      min: l.min, pts: l.pts, reb: l.reb, ast: l.ast, rating: l.rating, href: l.game.href + '/box' });
+  });
+  /* lineups on the court (upcoming games with starters) */
+  (lineups || []).filter((gm) => gm && gm.lineup && gm.lineup.hasCourt && gm.isPre).slice(0, CAP.lineup).forEach((gm, i) => {
+    const r = gm.row || null; const mine = personal && !!(r ? isMine(r) : gm.header && ((gm.header.away && gm.header.away.followed) || (gm.header.home && gm.header.home.followed)));
+    cards.push({ kind: 'lineup', key: 'lu:' + gm.league + ':' + gm.id, mine, score: W.lineup + (mine ? MINE : 0) - i * 6, gm, game: r });
+  });
+  /* news */
+  const st = (stories || []).filter((a) => a && a.id && a.headline);
+  const mineS = personal ? st.filter((a) => a.followRank != null) : [];
+  const restS = st.filter((a) => !mineS.includes(a) && a.image);
+  mineS.concat(restS).slice(0, CAP.story).forEach((a, i) => {
+    const mine = mineS.includes(a);
+    cards.push({ kind: 'story', key: 'st:' + a.id, mine, score: W.story + (mine ? MINE : 0) - i * 6, story: a });
+  });
+  /* clips: one sideways row; followed first on For you */
+  const cl = (clips || []).filter((c) => c && c.id);
+  if (cl.length) {
+    const ordered = personal ? cl.filter((c) => c.followed).concat(cl.filter((c) => !c.followed)) : cl.filter((c) => c.big).concat(cl.filter((c) => !c.big));
+    const mine = personal && ordered[0] && !!ordered[0].followed;
+    cards.push({ kind: 'clips', key: 'cl:' + ymd, mine, score: W.clips + (mine ? MINE : 0), clips: ordered.slice(0, 10) });
+  }
+  /* injury updates: one card for the day */
+  if ((injuries || []).length) cards.push({ kind: 'injury', key: 'in:' + ymd, mine: personal, score: W.injury + (personal ? MINE : 0), items: injuries.slice(0, 6) });
+  /* standings moves and commitments */
+  (moves || []).forEach((m, i) => { const mine = personal && !!(m.team && m.team.followed); cards.push({ kind: 'move', key: m.key + ':' + ymd, mine, score: W.move + (mine ? MINE : 0) - i * 6, move: m }); });
+  (commits || []).slice(0, 2).forEach((c, i) => cards.push({ kind: 'recruit', key: c.key, mine: false, score: W.recruit - i * 6, commit: c }));
+  return cards.sort((a, b) => b.score - a.score);
+}
+
+/** mix(cards) -> the same cards for show: best first, but never two of the same kind back to back while another kind is
+    left. The next best of another kind steps up; and a kind that holds more than half of what is left goes now (when it
+    may), so the cards of a common kind spread out instead of piling up at the end. */
+export function mix(cards) {
+  const left = (cards || []).slice();
+  const out = [];
+  while (left.length) {
+    const prev = out.length ? out[out.length - 1].kind : null;
+    const count = {}; left.forEach((c) => { count[c.kind] = (count[c.kind] || 0) + 1; });
+    const most = Object.keys(count).sort((a, b) => count[b] - count[a])[0];
+    let i = most !== prev && count[most] > left.length - count[most] ? left.findIndex((c) => c.kind === most) : left.findIndex((c) => c.kind !== prev);
+    if (i < 0) i = 0;
+    out.push(left.splice(i, 1)[0]);
+  }
+  return out;
+}
+
+/** feed(days [{ymd, cards}], seen?) -> [{ymd, cards}] with every card shown once across the days (the first day that has
+    it keeps it), each day mixed. */
+export function feed(days) {
+  const seen = new Set();
+  return (days || []).map((d) => ({ ymd: d.ymd, cards: mix((d.cards || []).filter((c) => !seen.has(c.key) && seen.add(c.key))) }));
+}
+
+/** byDay(items, ymdOf(item)) -> {ymd: [item]}: news, clips and the like split by their own day */
+export function byDay(items, ymdOf) {
+  const out = {};
+  (items || []).forEach((x) => { const d = ymdOf(x); if (!d) return; (out[d] = out[d] || []).push(x); });
+  return out;
+}
+
+/** leagueOk(lk, pill): a row of a league under the pill (Unrivaled sits under WNBA) */
+export const leagueOk = (lk, pill) => underPill(lk, pill || 'all');

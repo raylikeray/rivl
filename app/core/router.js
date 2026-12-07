@@ -8,7 +8,7 @@
                                                                   stats, injuries, news, bracket, recruits
      #stats  #stats/<lk>  #stats/<news|injuries|standings|recruits|leaders>  #standings  #record[/<lk>]
                                                                   moved to the Leagues tab (#leagues, #league/<lk>/<section>)
-     #foryou[/<view>]                                             For you tab root; view: popular, teams, players, games, leagues
+     #foryou[/<view>]                                             For you tab root; view: popular (teams, players, games, leagues: moved)
      #following[/<tab>]                                           round 11: the Following tab is gone; moved to For you's views
      #watch                                                       Watch tab root
      #search                                                      Search as a page (in the app it opens as a sheet)
@@ -57,8 +57,11 @@ const sectionOf = (x) => { const k = SECTION_ALIAS[x] || x; return LEAGUE_SECTIO
 const leaguesSide = (league, section) => R('leagues', { league, section: sectionOf(section) });
 const moved = (r) => Object.assign(r, { moved: true });
 const FOLLOW_TABS = ['games', 'teams', 'players', 'leagues', 'news'];
-/* round 11: For you's views (models/foryou.js and screens/foryou.js); the old Following tabs are four of them */
-export const FORYOU_VIEWS = ['popular', 'teams', 'players', 'games', 'leagues'];
+/* round 11: For you's views (screens/foryou.js): the feed (no word) and Popular. Round 11 F: the Following lists left
+   the pills (the follows row and the Edit sheet hold them); their old view words still open For you */
+export const FORYOU_VIEWS = ['popular'];
+const OLD_VIEWS = ['teams', 'players', 'games', 'leagues'];
+const EDITS = ['teams', 'players'];
 
 /* ---------- grammar ---------- */
 
@@ -82,8 +85,11 @@ export function parse(hash) {
   if ((m = h.match(/^stats\/([a-z]+)$/)) && STATS_VIEWS.includes(m[1])) return moved(leaguesSide(undefined, m[1]));
   /* round 11: no Following tab; #following and #following/<tab> open the same list on For you (rewritten in place) */
   if (h === 'following/news') return moved(R('foryou'));   // round 6: stories about follows live on For you
-  if (h === 'following') return moved(R('foryou', { view: 'games' }));
-  if ((m = h.match(/^following\/([a-z]+)$/)) && FOLLOW_TABS.includes(m[1])) return moved(R('foryou', { view: m[1] }));
+  /* round 11 F (Ray): no Following pill either; For you opens on the feed with the follows row at the top. The old
+     lists' addresses open #foryou; My teams and My players open the Edit sheet on that list (params.edit) */
+  if (h === 'following') return moved(R('foryou'));
+  if ((m = h.match(/^following\/([a-z]+)$/)) && FOLLOW_TABS.includes(m[1])) return moved(R('foryou', EDITS.includes(m[1]) ? { edit: m[1] } : {}));
+  if ((m = h.match(/^foryou\/([a-z]+)$/)) && OLD_VIEWS.includes(m[1])) return moved(R('foryou', EDITS.includes(m[1]) ? { edit: m[1] } : {}));
   if ((m = h.match(/^foryou\/([a-z]+)$/)) && FORYOU_VIEWS.includes(m[1])) return R('foryou', { view: m[1] });
   if ((m = h.match(/^article\/([a-z]+)\/([A-Za-z0-9-]+)$/))) return R('article', { league: m[1], id: m[2] });
   if (h === 'watch') return R('watch');
@@ -138,7 +144,7 @@ export function href(route, params) {
     case 'article': return '#' + clean(['article', p.league, p.id]);
     case 'watch': return '#' + clean(['watch', p.clip]);
     case 'foryou': return '#' + clean(['foryou', FORYOU_VIEWS.includes(p.view) ? p.view : null]);
-    case 'following': return '#' + clean(['foryou', p.tab === 'news' ? null : p.tab || 'games']);   // round 11: Following's lists are For you's views
+    case 'following': return '#foryou';   // round 11: Following's lists live on For you (the follows row and the Edit sheet)
     case 'search': return '#search';
     case 'game': return '#' + clean(['game', p.league, p.id, p.player ? 'p/' + p.player : p.section]);
     case 'team': case 'player': return '#' + clean([route.name, p.league, p.id, p.section]);

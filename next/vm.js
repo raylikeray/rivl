@@ -1527,6 +1527,16 @@ function finish(vm) {
 }
 function fxGet(fn, key) { const set = (root.RVFIX.vm && root.RVFIX.vm[fn]) || {}; const hit = set[key]; return finish(hit ? clone(hit) : emptyOf(fn, null, key === 'empty' ? null : 'not-found', key === 'empty' ? null : `No fixture for ${fn} ${key}.`)); }
 const isEmptyAsk = (...a) => a.some(v => v === 'empty' || (isObj(v) && v.fixture === 'empty'));
+/* round 11 F: the games the saved fixtures carry for one (real calendar) day, each once: the team schedules and the game
+   answers' headers, moved to the real calendar as every fixture is */
+function fxPastGames(ymd) {
+  const F = root.RVFIX; if (!F || !F.vm) return [];
+  const want = addDays(ymd, -dayDiff(realToday(), F.anchorDay)); const seen = new Set(); const out = [];
+  const add = g => { if (!g || !g.id || !g.start || g.start.ymd !== want || seen.has(g.league + ':' + g.id)) return; seen.add(g.league + ':' + g.id); out.push(g); };
+  Object.values(F.vm.team || {}).forEach(t => (t.schedule || []).forEach(s => add(s.game)));
+  Object.values(F.vm.game || {}).forEach(a => add(a.header));
+  return finish(clone(out).map(g => Object.assign({ hasHighlights: false, featured: false }, g)));
+}
 
 /* ============================== the public functions ============================== */
 const validYmd = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(v + 'T12:00:00Z').toISOString().slice(0, 10) === v;
@@ -1543,7 +1553,10 @@ async function today(opts) {
     if (blank || opts.fixture) return v;
     /* the league strip and the day switch must do something offline: another day has no games (the "quiet" slate), and
        one league keeps only its own rows, as the live path does */
-    if (validYmd(opts.date) && opts.date !== v.date) { const q = fxGet('today', 'quiet'); if (!q.error) { v.leagues = q.leagues; v.pills = q.pills; } v.date = opts.date; v.day = whenDay(opts.date, { ref: realToday() }); v.isToday = false; }
+    if (validYmd(opts.date) && opts.date !== v.date) { const q = fxGet('today', 'quiet'); if (!q.error) { v.leagues = q.leagues; v.pills = q.pills; } v.date = opts.date; v.day = whenDay(opts.date, { ref: realToday() }); v.isToday = false;
+      /* round 11 F (For you's endless feed asks with feed: true): another day holds the games the saved fixtures carry
+         for it, the captured team schedules and game answers, as they were saved (only their dates move with the calendar) */
+      if (opts.feed) { const past = fxPastGames(opts.date); if (past.length) v.leagues = ORDER.map(lk => ({ league: lk, label: LEAGUE_LABEL[lk] || lk, gender: null, inSeason: true, note: null, failed: false, counts: null, games: past.filter(g => g.league === lk), featuredIds: [] })).filter(l => l.games.length); } }
     if (opts.league && LEAGUES[opts.league]) { const lk = opts.league; v.league = lk; v.leagues = v.leagues.filter(l => l.league === lk || (lk === 'wnba' && l.league === 'unrivaled')); v.myTeams = v.myTeams.filter(m => m.team && m.team.league === lk); v.myPlayers = (v.myPlayers || []).filter(m => m.league === lk); v.topScorers = v.topScorers.filter(s => s.league === lk); }
     return v;
   }
