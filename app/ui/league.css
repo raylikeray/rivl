@@ -82,7 +82,8 @@
 .lz-st { flex: none; font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-bold); }
 .lz-st.is-out { color: var(--danger-ink); }
 .lz-st.is-dtd { color: var(--dtd-ink); }
-.lz-sum { padding: var(--s0) var(--s1); color: var(--ink2); font-size: var(--t-sm); line-height: var(--lh-sm); }
+.lz-sum { padding: var(--s0) var(--pad);   /* round 11 audit 2 m5: the row side padding */
+  color: var(--ink2); font-size: var(--t-sm); line-height: var(--lh-sm); }
 .lz-ic { display: flex; align-items: center; gap: var(--s3); min-height: var(--lz-row); padding: var(--s2) var(--pad); color: var(--ink); text-decoration: none; }
 .lz-ic-t { flex: 1; font-size: var(--t-lead); line-height: var(--lh-lead); font-weight: var(--w-bold); }
 .lz-ic-v { color: var(--ink2); font-size: var(--t-sm); line-height: var(--lh-sm); }

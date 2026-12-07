@@ -26,7 +26,9 @@
   .ir-note { font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--ink2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
   /* commitment cards (FotMob's Top transfers) */
-  .nw .strip { display: flex; gap: var(--gap); overflow-x: auto; scrollbar-width: none; padding: var(--s1) var(--margin-news) var(--s3); scroll-snap-type: x mandatory; }
+  .nw .strip { display: flex; gap: var(--gap); overflow-x: auto; scrollbar-width: none; padding: var(--s1) var(--margin-news) var(--s3); scroll-snap-type: x mandatory; scroll-padding-inline: var(--margin-news); }
+  /* round 11 audit 2 m5: the snap keeps the first card off the screen edge; on Leagues the page margin */
+  .lgs .nw .strip { padding-inline: var(--margin); scroll-padding-inline: var(--margin); }
   .nw .strip::-webkit-scrollbar { display: none; }
   .nw .strip-i { flex: none; scroll-snap-align: start; }
   .tr { position: relative; display: flex; flex-direction: column; width: var(--tr-w); height: var(--tr-h); padding: var(--s3) var(--pad); border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-card); overflow: hidden; }
