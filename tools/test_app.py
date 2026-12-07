@@ -30,38 +30,39 @@ ROUTES = [
     ('#scores', 'today', 'today', True),
     ('#nba', 'today', 'today', True),
     ('#ncaaw', 'today', 'today', True),
-    # round 6 AA: no Leagues tab; its addresses open the Games tab's LEAGUES side (a tab root, Games lit); a full leader
-    # list is a child page under Games; For you is a tab
-    ('#stats', 'today', 'today', True),
-    ('#leagues', 'today', 'today', True),
-    ('#stats/wnba', 'today', 'today', True),
-    ('#standings', 'today', 'today', True),
-    ('#record', 'today', 'today', True),
-    ('#record/nba', 'today', 'today', True),
+    # round 11: the Leagues tab (the old LEAGUES side of Games); the old Stats addresses open it (a tab root, Leagues lit); a
+    # full leader list and a recruit are child pages under Leagues; For you is a tab
+    ('#stats', 'leagues', 'leagues', True),
+    ('#leagues', 'leagues', 'leagues', True),
+    ('#stats/wnba', 'leagues', 'leagues', True),
+    ('#standings', 'leagues', 'leagues', True),
+    ('#record', 'leagues', 'leagues', True),
+    ('#record/nba', 'leagues', 'leagues', True),
     ('#today/unrivaled', 'today', 'today', True),
     ('#stats/unrivaled', 'unrivaled', 'today', False),
-    ('#stats/nba/reb', 'league', 'today', False),
+    ('#stats/nba/reb', 'league', 'leagues', False),
     ('#stats/unrivaled/ast', 'unrivaled', 'today', False),
-    ('#stats/recruits', 'today', 'today', True),
-    ('#league/nba', 'today', 'today', True),
-    ('#league/ncaaw/recruits', 'today', 'today', True),
-    ('#league/nba/stats/pts', 'league', 'today', False),
+    ('#stats/recruits', 'leagues', 'leagues', True),
+    ('#league/nba', 'leagues', 'leagues', True),
+    ('#league/ncaaw/recruits', 'leagues', 'leagues', True),
+    ('#league/nba/stats/pts', 'league', 'leagues', False),
     ('#foryou', 'foryou', 'foryou', True),
     # round 5 K: News left the bar. Its old addresses open the new homes (Following's News tab, the LEAGUES side, For you)
     ('#news', 'foryou', 'foryou', True),
     ('#news/foryou', 'foryou', 'foryou', True),
-    ('#news/injuries', 'today', 'today', True),
-    ('#news/latest', 'today', 'today', True),
-    ('#news/recruiting', 'today', 'today', True),
+    ('#news/injuries', 'leagues', 'leagues', True),
+    ('#news/latest', 'leagues', 'leagues', True),
+    ('#news/recruiting', 'leagues', 'leagues', True),
     ('#following/news', 'foryou', 'foryou', True),
-    ('#stats/news', 'today', 'today', True),
-    ('#stats/injuries', 'today', 'today', True),
+    ('#stats/news', 'leagues', 'leagues', True),
+    ('#stats/injuries', 'leagues', 'leagues', True),
     ('#article/nba/12345', 'article', 'today', False),
     ('#article/nba/990101', 'article', 'today', False),
     ('#article/nba/50446131', 'article', 'today', False),
     ('#watch', 'watch', 'watch', True),
     ('#search', 'search', 'today', False),   # round 4: Search is a sheet in the app; its address is a page under Games
-    ('#following', 'following', 'following', True),
+    ('#following', 'foryou', 'foryou', True),   # round 11: Following's lists are For you's views
+    ('#following/teams', 'foryou', 'foryou', True),
     ('#game/nba/401910201', 'game', 'today', False),
     ('#game/nba/401909952/p/3945274', 'game', 'today', False),
     ('#game/nba/401910203/box', 'game', 'today', False),
@@ -83,8 +84,8 @@ ROUTES = [
     ('#player/nba/3934672/career', 'player', 'today', False),
     ('#player/nba/3945274/stats', 'player', 'today', False),
     ('#player/nba/3945274/videos', 'player', 'today', False),
-    ('#recruit/girls/2028/sydney-douglas', 'recruit', 'today', False),
-    ('#recruit/girls/2027/jezelle-gg-banks', 'recruit', 'today', False),
+    ('#recruit/girls/2028/sydney-douglas', 'recruit', 'leagues', False),
+    ('#recruit/girls/2027/jezelle-gg-banks', 'recruit', 'leagues', False),
     ('#unr/player/osz1lblmgodi', 'unrivaled', 'today', False),
     ('#unr', 'unrivaled', 'today', False),
     ('#unr/club/breeze', 'unrivaled', 'today', False),
@@ -213,7 +214,7 @@ def flows(browser, motion):
     page.evaluate("document.querySelector('[data-tab=today]').__mark = 1; document.querySelector('[data-tab=today] h1').__mark = 2")
 
     # rapid taps between tabs, no waiting
-    seq = ['foryou', 'watch', 'following', 'today', 'following', 'foryou', 'today', 'watch', 'foryou', 'following', 'today', 'watch', 'following', 'foryou']   # round 5 K: no News tab   # round 6 AA: For you, no Leagues
+    seq = ['foryou', 'watch', 'leagues', 'today', 'leagues', 'foryou', 'today', 'watch', 'foryou', 'leagues', 'today', 'watch', 'leagues', 'foryou']   # round 5 K: no News tab   # round 11: Leagues, no Following
     for t in seq:
         page.click('#tabbar [data-tab=%s]' % t, no_wait_after=True)
     settle(page)
@@ -321,16 +322,16 @@ def stats_search_settings(browser, motion):
     ctx = browser.new_context(viewport={'width': 360, 'height': 700}, reduced_motion=motion)
     log = []
     page = new_page(ctx, log)
-    # round 6 AA: no Leagues tab. #stats opens the Games tab's LEAGUES side: with All a list of the leagues; a row picks
+    # round 11: #stats opens the Leagues tab: with All a list of the leagues; a row picks
     # the league, whose Leaders section holds a card per category (See all opens the full list with category tabs)
     page.goto(BASE + '#stats')
     settle(page)
-    T = 'main > section[data-tab=today]'
+    T = 'main > section[data-tab=leagues]'
     names = page.evaluate("[...document.querySelectorAll('%s .lgl-nm')].map(e => e.textContent.trim())" % T)
-    check(names == ['NBA', 'WNBA', 'Unrivaled', 'NCAAM', 'NCAAW', 'High school recruits'], tag + ' LEAGUES lists every league (%s)' % names)
+    check(names == ['NBA', 'WNBA', 'Unrivaled', 'NCAAM', 'NCAAW', 'High school recruits'], tag + ' Leagues lists every league (%s)' % names)
     page.click(T + ' .lgl-r[data-league=nba]')
     settle(page)
-    check(state(page)['hash'] == '#league/nba' and state(page)['current'] == ['today'], '%s the NBA row opens #league/nba under Games (%s)' % (tag, state(page)))
+    check(state(page)['hash'] == '#league/nba' and state(page)['current'] == ['leagues'], '%s the NBA row opens #league/nba under Leagues (%s)' % (tag, state(page)))
     page.click(T + ' .lgs > .spl .spl-i:has-text("Leaders")')
     settle(page)
     page.wait_for_selector(T + ' .lz-r')
@@ -344,7 +345,7 @@ def stats_search_settings(browser, motion):
     check(page.evaluate("document.querySelectorAll('[data-child] .sr--list').length") >= 10, tag + ' the full list shows every qualified player')
     go(page, '#league/nba/standings')
     page.wait_for_selector(T + ' .sb-r')
-    bad = page.evaluate("""[...document.querySelectorAll('main > section[data-tab=today] .sb-r')].filter(tr => {
+    bad = page.evaluate("""[...document.querySelectorAll('main > section[data-tab=leagues] .sb-r')].filter(tr => {
         const n = tr.querySelector('.sb-nm'), c = tr.querySelector('.sb-c'); if (!n || !c) return false;
         return n.getBoundingClientRect().right > c.getBoundingClientRect().left - 4; }).length""")
     check(bad == 0, '%s standings: no team name runs into the numbers at 360 (%d rows)' % (tag, bad))
@@ -635,9 +636,9 @@ def news_watch(browser, motion):
     settle(page)
     page.goto(BASE + '#following')
     settle(page)
-    F = '[data-tab=following] '
-    check(page.locator(F + '.topb-tabs .tab').all_inner_texts() == ['Games', 'Teams', 'Leagues', 'Players'], tag + ' Following tabs Games, Teams, Leagues, Players (round 6 AD: News moved to For you)')
-    check(page.locator(F + '.topb-tabs .tab[aria-selected=true]').count() == 1, tag + ' Following opens on one tab')
+    F = '[data-tab=foryou] '   # round 11: Following's lists are For you's views
+    check(page.locator(F + '.fy-pills .pill').all_inner_texts() == ['For you', 'My teams', 'My players', 'My games', 'My leagues', 'Popular'], tag + ' For you views (round 11: Following moved in; no News view)')
+    check(page.locator(F + '.fy-pills .pill[aria-selected=true]').count() == 1, tag + ' #following opens on one view')
     errors_clear(log, tag + ' news')
 
     # the reader from Stats News: full story from the content answer, game card, Categories, Related news
@@ -1495,23 +1496,21 @@ def overlays_back(browser):
     page.go_back()
     settle(page)
     check(page.evaluate(OVL)['hash'] == '#today', tag + ' after Done, Back leaves Settings')
-    # Following's Add cell opens Search as a sheet over Following; Back closes it and stays
-    go(page, '#following')
-    page.click('main > section:not([hidden]) .fw-bar [role=tab] >> nth=1')
+    # Following's Add cell (round 11: For you, My teams) opens Search as a sheet over it; Back closes it and stays
+    go(page, '#foryou/teams')
     page.wait_for_selector('main > section:not([hidden]) .fw-add')
     page.click('main > section:not([hidden]) .fw-add')
     page.wait_for_selector('.ss .ss-sheet')
     page.wait_for_timeout(300)
     s = page.evaluate(OVL)
     chip = page.evaluate("(document.querySelector('.ss [aria-pressed=true], .ss [aria-selected=true], .ss .is-on') || {}).textContent")
-    check(s['hash'] == '#following' and s['ov'] is not None and (chip or '').strip() == 'Teams', tag + ' Add on Teams: the Search sheet opens over Following on the Teams chip: %r %r' % (s, chip))
+    check(s['hash'] == '#foryou/teams' and s['ov'] is not None and (chip or '').strip() == 'Teams', tag + ' Add on Teams: the Search sheet opens over Following on the Teams chip: %r %r' % (s, chip))
     page.go_back()
     settle(page)
     page.wait_for_timeout(300)
     s = page.evaluate(OVL)
     ss = page.evaluate("document.querySelectorAll('.ss').length")
-    check(s['open'] == 0 and ss == 0 and s['hash'] == '#following' and s['ov'] is None, tag + ' Back closes Search and leaves Following with no sheet: %r' % s)
-    page.click('main > section:not([hidden]) .fw-bar [role=tab] >> nth=0')
+    check(s['open'] == 0 and ss == 0 and s['hash'] == '#foryou/teams' and s['ov'] is None, tag + ' Back closes Search and leaves For you, My teams with no sheet: %r' % s)
     # round 10: no story circles; the clip viewer is reached from an article's highlight
     # the story viewer from an article's highlight
     page.goto(BASE + '#article/nba/12345')
@@ -1918,8 +1917,8 @@ def r2_feeds(browser):
         check(nm['wrap'], t + ' a name stays on one line (round 10: the one game row; a long one steps down a size, never "South C...")')
         check(len(nm['mids']) == 1, t + ' every row lines its team column up on one line (round 10) (%s)' % nm['mids'])
         go(page, '#following')
-        page.wait_for_selector('[data-tab=following] .topb')
-        check(page.locator('[data-tab=following] .sty').count() == 0, t + ' no story circles on Following (round 10)')
+        page.wait_for_selector('[data-tab=foryou] .topb')
+        check(page.locator('[data-tab=foryou] .sty').count() == 0, t + ' no story circles on For you, where Following went (round 10, 11)')
         go(page, '#today')
         page.wait_for_selector('[data-tab=today] .lc .gr')
         hit = page.evaluate("""(() => { const p = document.querySelector('[data-tab=today] .pills .pill').getBoundingClientRect(); const a = document.elementFromPoint(p.left + 8, p.top - 5), b = document.elementFromPoint(p.left + 8, p.bottom + 5);
@@ -2747,7 +2746,7 @@ def r4_swipe(browser):
         page = new_page(ctx, log)
         page.goto(BASE + '#today')
         settle(page)
-        for h, first in [('#player/nba/3945274', None), ('#team/nba/13', None), ('#game/nba/401909952', None), ('#following', 'Games'), ('#stats', None)]:   # round 5 K: no News tab
+        for h, first in [('#player/nba/3945274', None), ('#team/nba/13', None), ('#game/nba/401909952', None), ('#foryou', 'For you'), ('#stats', None)]:   # round 5 K: no News tab; round 11: For you's views are its tab row
             go(page, h)
             page.wait_for_selector('main > section:not([hidden]) [data-swipe] [aria-selected=true]')
             page.wait_for_timeout(300)
@@ -2828,7 +2827,7 @@ def r4_shell_games(browser):
         page.goto(BASE + '#today'); settle(page); page.wait_for_timeout(400)
         # 1. bottom tabs (round 5 K: News left the bar)
         tabs = page.evaluate("[...document.querySelectorAll('#tabbar a')].map(a => [a.dataset.tab, a.textContent.trim(), Math.round(a.getBoundingClientRect().height)])")
-        check([t[1] for t in tabs] == ['Games', 'Following', 'For you', 'Watch'], tag + ' tabs are Games, Following, For you, Watch (round 6) (%s)' % [t[1] for t in tabs])
+        check([t[1] for t in tabs] == ['Games', 'Leagues', 'For you', 'Watch'], tag + ' tabs are Games, Leagues, For you, Watch (round 11) (%s)' % [t[1] for t in tabs])
         check(all(t[2] >= 44 for t in tabs), tag + ' tabs are 44 px tall or more')
         # 3. top band (round 5 K, Sofascore): the band colour, a rounded "Search RIVL" field, Settings to its right; no
         #    wordmark, no calendar icon (the day pill's label opens the calendar)
@@ -3248,7 +3247,7 @@ def r5_d(browser):
             page.wait_for_selector('.fw .fw-day')
             page.evaluate("window.scrollTo(0, 0)"); page.wait_for_timeout(300)   # Games opens at today: back to the top to see the pills under the tab row
             FW = """(() => { const q = (s) => [...document.querySelectorAll('main > section:not([hidden]) .fw ' + s)]; const rc = (e) => e.getBoundingClientRect();
-              const pills = q('.fw-pills .pill'); const circ = q('.fw-circles')[0]; const bar = q('.fw-bar')[0];
+              const pills = q('.fw-pills .pill'); const circ = q('.fw-circles')[0]; const bar = q('.fy-pills')[0];   /* round 11: For you's view pills are the tab row */
               return { pills: pills.map(e => e.textContent.trim()), sel: pills.filter(e => e.getAttribute('aria-selected') === 'true').map(e => e.textContent.trim()), pillH: pills.length ? rc(pills[0]).height : 0,
                 above: pills.length && circ ? rc(pills[0]).bottom <= rc(circ).top + 1 : true, under: pills.length && bar ? rc(pills[0]).top >= rc(bar).bottom - 1 : false,
                 days: q('.fw-day-h').map(e => e.textContent.trim()), leagues: q('.fw-day').map(d => [...d.querySelectorAll('.fw-lg .lc-t')].map(e => e.textContent.trim())),
@@ -3263,7 +3262,7 @@ def r5_d(browser):
             page.wait_for_timeout(300)
             G = page.evaluate(FW)
             check(G['sel'] == ['NBA'] and all(ls == ['NBA'] for ls in G['leagues']) and G['days'], '%s NBA pill: Games holds NBA games only (%s)' % (t, G['leagues'][:3]))
-            page.click('main > section:not([hidden]) .fw-bar [role=tab] >> nth=1')
+            page.click('main > section:not([hidden]) .fy-pills [data-view=teams]')
             page.wait_for_timeout(200)
             page.click('.fw .fw-pills .pill >> text=WNBA')
             page.wait_for_timeout(300)
@@ -3273,7 +3272,7 @@ def r5_d(browser):
             go(page, '#following')
             check(page.evaluate(FW)['sel'] == ['WNBA'], t + ' the league choice holds while the app is open')
             page.click('.fw .fw-pills .pill >> text=All')
-            page.click('main > section:not([hidden]) .fw-bar [role=tab] >> nth=0')
+            page.click('main > section:not([hidden]) .fy-pills [data-view=games]')
             errors_clear(log, t + ' following')
             ctx.close()
 
@@ -3380,7 +3379,7 @@ def r5_c(browser):
         check(all(m in ('Last meeting', 'Next meeting') for m in ct['meet']), where + ' search: meetings come from the schedule only (%r)' % ct['meet'])
         # Following: no watermark (round 10: no story circles)
         go(page, '#following'); page.wait_for_timeout(500)
-        fw = page.evaluate("(() => { const r = document.querySelector('[data-tab=following]'); const av = r.querySelector('.sty .av, .sty-logo'); return { wm: r.querySelectorAll('.fw-tt-wm, .fw-pp-no').length, circle: av ? av.getBoundingClientRect().width : null, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()")
+        fw = page.evaluate("(() => { const r = document.querySelector('[data-tab=foryou]'); const av = r.querySelector('.sty .av, .sty-logo'); return { wm: r.querySelectorAll('.fw-tt-wm, .fw-pp-no').length, circle: av ? av.getBoundingClientRect().width : null, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()")
         check(fw['wm'] == 0 and (fw['circle'] is None or fw['circle'] >= 72) and fw['over'] <= 0, where + ' Following: no watermark logo or ghost number; circles are 72 px: %r' % fw)
         log[:] = [x for x in log if '/player' not in x and 'could not be loaded' not in x]
         errors_clear(log, where)
@@ -3502,17 +3501,17 @@ def r5_speed(browser):
         fp.add_init_script("if (!sessionStorage.getItem('s')) { sessionStorage.setItem('s', '1'); localStorage.setItem('hw:favs', JSON.stringify({ nba: ['13', '2', '25'], wnba: [], ncaam: [], ncaaw: [] })); }")
         fp.goto(BASE.replace('fx=1', 'fx=real') + '#following')
         settle(fp)
-        fp.click('[data-tab=following] [role=tab]:has-text("Teams")')
-        fp.wait_for_selector('[data-tab=following] .fw-tile .fw-tile-n', state='attached')
+        fp.click('[data-tab=foryou] [role=tab][data-view=teams]')   # round 11: For you, My teams
+        fp.wait_for_selector('[data-tab=foryou] .fw-tile .fw-tile-n', state='attached')
         fp.wait_for_timeout(400)
-        ed = fp.evaluate("""(() => { const b = [...document.querySelectorAll('[data-tab=following] .fw-st-a')].find(b => b.textContent.trim() === 'Edit'); if (!b) return null;
+        ed = fp.evaluate("""(() => { const b = [...document.querySelectorAll('[data-tab=foryou] .fw-st-a')].find(b => b.textContent.trim() === 'Edit'); if (!b) return null;
           const r = b.getBoundingClientRect(), x = r.left + r.width / 2; let top = r.top, bot = r.bottom;
           for (let y = r.top + r.height / 2; y > r.top - 30; y--) { const h = document.elementFromPoint(x, y); if (h === b || b.contains(h)) top = y; else break; }
           for (let y = r.top + r.height / 2; y < r.bottom + 30; y++) { const h = document.elementFromPoint(x, y); if (h === b || b.contains(h)) bot = y; else break; }
           return { hit: Math.round(bot - top + 1), tag: b.tagName }; })()""")
         if check(ed, tag + ' Following has an Edit control on the Teams tab'):
             check(ed['hit'] >= 44 and ed['tag'] == 'BUTTON', '%s the Teams Edit control is a button 44 px to tap (%r)' % (tag, ed))
-            f = fp.evaluate("""() => { const V = '[data-tab=following] '; const names = () => [...document.querySelectorAll(V + '.fw-tile:not(.fw-tile--add) .fw-tile-a')].map(e => e.getAttribute('href'));
+            f = fp.evaluate("""() => { const V = '[data-tab=foryou] '; const names = () => [...document.querySelectorAll(V + '.fw-tile:not(.fw-tile--add) .fw-tile-a')].map(e => e.getAttribute('href'));
               const btn = (t) => [...document.querySelectorAll(V + '.fw-st-a')].find(b => b.textContent.trim() === t);
               const out = { tiles0: names() }; btn('Edit').click();
               out.done = !!btn('Done'); out.moves = document.querySelectorAll(V + '.fw-tile-e').length;
@@ -4569,7 +4568,8 @@ def r5_league(browser):
     Games tab's LEAGUES side (#league/<lk>[/<section>]): Standings (the whole board), Leaders (Players / Teams, a card per
     category, See all), Injuries, News (the old Media address), Bracket, Recruits; #league/<lk>/games is GAMES for that
     league; links in from the Games league card header and the old addresses. ?fx=1 and ?fx=real. 390 light and dark."""
-    T = "main > section[data-tab=today]"
+    T = "main > section[data-tab=leagues]"   # round 11: the Leagues tab
+    TG = "main > section[data-tab=today]"
     for theme in ['light', 'dark']:
         tag = '[r5 league 390 %s]' % theme
         ctx = browser.new_context(viewport={'width': 390, 'height': 844}, color_scheme=theme)
@@ -4581,7 +4581,7 @@ def r5_league(browser):
         r = page.evaluate("""(() => { const root = document.querySelector('%s'); return { pills: [...root.querySelectorAll('.lgs > .spl .spl-i')].map(t => t.textContent.trim()),
             cards: root.querySelectorAll('.lgs .lz').length, season: ((root.querySelector('.lgs .fch-row .fch-t') || {}).textContent || '').trim(), visible: !root.hidden,
             over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""" % T)
-        check(r['visible'] and r['pills'] == ['Standings', 'Leaders', 'Injuries', 'News', 'Bracket'], tag + ' NBA sections on the Games tab (%s)' % r)
+        check(r['visible'] and r['pills'] == ['Standings', 'Leaders', 'Injuries', 'News', 'Bracket'], tag + ' NBA sections on the Leagues tab (%s)' % r)
         check(r['cards'] >= 3 and r['season'] == '2026-27' and r['over'] <= 0, tag + ' Leaders: a card per category, the season chip, no overflow (%s)' % r)
         page.screenshot(path='/home/claude/audit/r6-shots/aa/r5league-stats-390-%s.png' % theme)
         page.click(T + ' .lgs-b .spl-i:has-text("Teams")'); page.wait_for_timeout(300)
@@ -4591,7 +4591,7 @@ def r5_league(browser):
         k = page.evaluate("document.querySelectorAll('%s .lgs section.lz:first-of-type .lr').length" % T)
         check(k > 3, tag + ' Leaders Teams: See all opens the whole list (%d)' % k)
         page.goto(BASE + '#league/nba/games'); settle(page)
-        g = page.evaluate("[location.hash, !!document.querySelector('%s .dr5'), (document.querySelector('%s .ls-i[aria-selected=true]') || {}).dataset.lk]" % (T, T))
+        g = page.evaluate("[location.hash, !!document.querySelector('%s .dr5'), (document.querySelector('%s .ls-i[aria-selected=true]') || {}).dataset.lk]" % (TG, TG))
         check(g == ['#nba', True, 'nba'], tag + ' #league/nba/games: GAMES for NBA (%s)' % g)
         page.goto(BASE + '#league/nba/standings'); settle(page)
         page.wait_for_selector(T + ' .lgs .sb-pill')
@@ -4605,8 +4605,8 @@ def r5_league(browser):
         check(page.evaluate("[...document.querySelectorAll('%s .lgs > .spl .spl-i')].map(t => t.textContent.trim())" % T).count('Bracket') == 0, tag + ' wnba: no Bracket without a bracket event')
         # links in: the Games league card header, the old Leagues list address, Unrivaled
         page.goto(BASE + '#today'); settle(page)
-        page.click(T + ' .ls-i[data-lk=all]'); page.wait_for_timeout(200)
-        hrefs = page.evaluate("[...document.querySelectorAll('%s .lc-hl')].map(a => a.getAttribute('href'))" % T)
+        page.click(TG + ' .ls-i[data-lk=all]'); page.wait_for_timeout(200)
+        hrefs = page.evaluate("[...document.querySelectorAll('%s .lc-hl')].map(a => a.getAttribute('href'))" % TG)
         check('#league/nba' in hrefs, tag + ' Games: the league card header links to its LEAGUES side (%s)' % hrefs)
         page.goto(BASE + '#stats'); settle(page)
         sl = page.evaluate("[...document.querySelectorAll('%s .lgl-r')].map(a => a.getAttribute('href'))" % T)
@@ -5061,11 +5061,11 @@ def r5_x(browser):
         st = page.evaluate("""(() => { const row = document.querySelector('[data-tab=today] .rh .rh-strip .ls'); const it = [...row.querySelectorAll('.ls-i')];
           return { n: it.length, labels: it.map(i => i.querySelector('.ls-l').textContent), digits: it.filter(i => /[0-9]/.test(i.textContent)).length,
             inView: it.every(i => { const r = i.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.width > 0; }), scroll: row.scrollWidth - row.clientWidth,
-            logos: it.filter(i => i.querySelector('.ls-m .lm, .ls-ball')).length, sel: it.filter(i => i.getAttribute('aria-selected') === 'true').map(i => i.textContent.trim()),
+            logos: it.filter(i => i.querySelector('.ls-m svg.ls-g')).length, sel: it.filter(i => i.getAttribute('aria-selected') === 'true').map(i => i.textContent.trim()),
             pillRow: document.querySelectorAll('[data-tab=today] .pills--lg').length,
             flush: Math.abs(it[0].getBoundingClientRect().bottom - document.querySelector('[data-tab=today] .rh-strip').getBoundingClientRect().bottom) }; })()""")   # round 10: the strip is the band's sliding piece
         check(st['n'] == 5 and st['labels'] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'] and st['digits'] == 0 and st['inView'] and st['scroll'] <= 0 and st['logos'] == 5,
-              tag + ' the strip: five leagues, each a logo and its name, no counts, all in view without scrolling %s' % st)
+              tag + ' the strip: five leagues, each a mark (round 11: a white line drawing) and its name, no counts, all in view without scrolling %s' % st)
         check(st['sel'] == ['All'] and st['pillRow'] == 0 and st['flush'] <= 1, tag + ' All selected on a tab flush with the band bottom; no grey pill row %s' % st)
         page.click('[data-tab=today] .ls-i[data-lk=ncaam]'); page.wait_for_timeout(300)
         check(state(page)['hash'] == '#today/ncaam' and page.evaluate("document.querySelector('[data-tab=today] .ls-i[aria-selected=true]').dataset.lk") == 'ncaam', tag + ' a tap on NCAAM picks it')
@@ -5102,28 +5102,28 @@ def r5_x(browser):
             go(page, h); page.wait_for_timeout(450)
             b = page.evaluate("(() => { const n = document.getElementById('tabbar'); const r = n.getBoundingClientRect(); const hit = document.elementFromPoint(innerWidth / 2, innerHeight - 30); return { vis: getComputedStyle(n).visibility, top: Math.round(r.top), vh: innerHeight, hit: !!(hit && hit.closest('#tabbar')) }; })()")
             check(b['vis'] == 'hidden' and b['top'] >= b['vh'] and not b['hit'], '%s %s: no bottom bar on a child page %s' % (tag, h, b))
-        for h in ['#today', '#league/nba', '#following', '#foryou', '#watch']:   # round 6 AA: LEAGUES is the Games tab; For you is a tab
+        for h in ['#today', '#league/nba', '#following', '#foryou', '#watch']:   # round 11: Leagues and For you are tabs (#following is For you's My games)
             go(page, h); page.wait_for_timeout(450)
             b = page.evaluate("(() => { const n = document.getElementById('tabbar'); const r = n.getBoundingClientRect(); return { vis: getComputedStyle(n).visibility, bottom: Math.round(r.bottom), vh: innerHeight }; })()")
             check(b['vis'] == 'visible' and b['bottom'] <= b['vh'], '%s %s: the bar is back on a tab root %s' % (tag, h, b))
         # Watch: no search band
         go(page, '#watch'); page.wait_for_timeout(300)
         check(page.evaluate("!document.querySelector('[data-tab=watch] .topb, [data-tab=watch] .topb-sf, [data-tab=watch] [href=\"#search\"]')"), tag + ' Watch has no search band')
-        # Following (round 10): the search row and the tab row stay; the league pills slide away on the way down and come
-        # back on a clear scroll up
+        # Following (round 10; round 11: For you's My games): the search row and the view pills stay; the league pills slide
+        # away on the way down and come back on a clear scroll up
         go(page, '#following'); page.wait_for_timeout(900)
-        hd = """(() => { const h = document.querySelector('[data-tab=following] .fw-head'), pin = h.querySelector('.rv-pin').getBoundingClientRect(), p = h.querySelector('.fw-pills').getBoundingClientRect();
+        hd = """(() => { const h = document.querySelector('[data-tab=foryou] .fy-head'), pin = h.querySelector('.rv-pin').getBoundingClientRect(), p = h.querySelector('.fw-pills').getBoundingClientRect();
           return { off: +(h.dataset.rvOff || 0), pinTop: Math.round(pin.top), pinBottom: Math.round(pin.bottom), pillsTop: Math.round(p.top), pillsBottom: Math.round(p.bottom), tabs: h.querySelectorAll('.rv-pin [role=tab]').length, y: Math.round(scrollY) }; })()"""
         page.mouse.move(w / 2, 500)
         for _ in range(4):
             page.mouse.wheel(0, 160); page.wait_for_timeout(120)
         page.wait_for_timeout(400)
         down = page.evaluate(hd)
-        check(down['pinTop'] == 0 and down['tabs'] == 4 and down['pillsBottom'] <= down['pinBottom'] + 1 and down['off'] > 0, tag + ' Following: scrolling down slides the pills away, the search row and tabs stay %s' % down)
+        check(down['pinTop'] == 0 and down['tabs'] == 6 and down['pillsBottom'] <= down['pinBottom'] + 1 and down['off'] > 0, tag + ' Following: scrolling down slides the pills away, the search row and tabs stay %s' % down)
         page.mouse.wheel(0, -60); page.wait_for_timeout(500)
         up = page.evaluate(hd)
         check(up['off'] == 0 and up['pillsTop'] >= up['pinBottom'] - 1 and up['y'] > 300, tag + ' Following: a clear scroll up anywhere brings the pills back %s' % up)
-        check(page.evaluate("[...document.querySelectorAll('[data-tab=following] .fw-head [role=tab]')].length") >= 9, tag + ' the header holds the tabs and the league pills')
+        check(page.evaluate("[...document.querySelectorAll('[data-tab=foryou] .fy-head [role=tab]')].length") >= 11, tag + ' the header holds the tabs and the league pills')
         errors_clear(log, tag)
         ctx.close()
     # the capsule slides to the new tab (motion allowed)
@@ -5132,7 +5132,7 @@ def r5_x(browser):
     page = new_page(ctx, log)
     page.goto(BASE + '#today'); settle(page); page.wait_for_timeout(400)
     page.evaluate("window.__cap = []; new MutationObserver(() => { const g = document.querySelector('#tabbar .bar-cap'); if (g) window.__cap.push(g.getAnimations().length); }).observe(document.getElementById('tabbar'), { childList: true })")
-    page.tap('#tabbar a[data-tab=following]'); page.wait_for_timeout(600)
+    page.tap('#tabbar a[data-tab=leagues]'); page.wait_for_timeout(600)
     cap = page.evaluate("[window.__cap, document.querySelectorAll('#tabbar .bar-cap, #tabbar .is-capin').length]")
     check(cap[0] and cap[0][0] >= 1 and cap[1] == 0, '[r5 x] a tab tap slides the capsule to the new tab, then the copy goes %s' % cap)
     errors_clear(log, '[r5 x motion]')
@@ -5472,8 +5472,8 @@ def r7_rows(browser):
             meta: (document.querySelector('meta[name=theme-color]') || {}).content }; })()""")
         check(g['rows'] > 0 and g['stacked'], '%s Games: stacked rows (%s)' % (tag, g))
         check(g['liveSc'] is None or (g['liveSc'] == g['ink'] and g['liveSt'] != g['liveSc']), '%s a live score is the text colour, the clock red (%s)' % (tag, g))
-        check(g['band'] == 'rgb(200, 16, 46)' and g['meta'] == g['band'] and g['stripBg'] == g['band'] and g['swIn'] and g['swBg'] == g['page'], '%s red band with the league strip in it, status bar the same red, GAMES / LEAGUES off the red on the page under it (round 10) (%s)' % (tag, g))
-        check(g['track'] == 36 and g['capH'] == 30 and g['capBg'] == ('rgb(27, 28, 32)' if theme == 'light' else 'rgb(255, 255, 255)'), '%s the switch: 36 track, 30 capsule, ink capsule in light, white in dark (%s)' % (tag, g))
+        check(g['band'] == 'rgb(200, 16, 46)' and g['meta'] == g['band'] and g['stripBg'] == g['band'], '%s red band with the league strip in it, status bar the same red (round 10) (%s)' % (tag, g))
+        check(g['track'] == 0 and g['capH'] == 0 and not g['swIn'], '%s round 11: no GAMES / LEAGUES switch under the band (Leagues is a tab) (%s)' % (tag, g))
         check(g['pill'] == 12 and g['pillH'] == 32, '%s pills 32 tall with 12 px text (%s)' % (tag, g))
         page.click('[data-tab=today] .livep'); page.wait_for_timeout(300)
         check(page.locator('[data-tab=today] .dsw').count() == 0, tag + ' Live on: no day pill')
@@ -5487,7 +5487,7 @@ def r7_rows(browser):
           const mk = R.querySelector('.fy-mk'); return { gap: Math.round(p.top - b.bottom), disc: mk ? getComputedStyle(mk).backgroundColor : 'none' }; })()""")
         check(y['gap'] >= 8 and y['disc'] in ('none', 'rgba(0, 0, 0, 0)'), '%s For you: the pills clear the band, no disc behind the league logo (%s)' % (tag, y))
         page.goto(BASE + '#following'); settle(page); page.wait_for_timeout(400)
-        check(page.locator('[data-tab=following] .fw-circles').count() == 0, tag + ' Following: no story circles')
+        check(page.locator('[data-tab=foryou] .fw-circles').count() == 0, tag + ' For you (Following\'s lists): no story circles')
         errors_clear(log, tag)
         ctx.close()
     ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
@@ -5713,14 +5713,14 @@ def r10_headers(browser):
         # Back from a tab root goes to Games, then leaves
         go(page, '#today'); page.wait_for_timeout(300)
         n0 = page.evaluate('history.length')
-        for tab in ['following', 'foryou', 'watch', 'following']:
+        for tab in ['leagues', 'foryou', 'watch', 'leagues']:   # round 11: Leagues, not Following
             page.tap('#tabbar a[data-tab=%s]' % tab); page.wait_for_timeout(350)
         grew = page.evaluate('history.length') - n0
         page.go_back(); page.wait_for_timeout(600)
         check(grew <= 1 and state(page)['hash'] in ('#today', '') , t + ' four tab taps add at most one Back entry, and Back goes to Games (%d, %s)' % (grew, state(page)['hash']))
         page.tap('#tabbar a[data-tab=foryou]'); page.wait_for_timeout(350)
         page.evaluate("(() => { const a = document.createElement('a'); a.href = '#team/nba/13'; document.body.append(a); a.click(); a.remove(); })()"); settle(page); page.wait_for_timeout(400)   # an in-app link: a new entry
-        page.tap('#tabbar a[data-tab=following]') if page.evaluate("getComputedStyle(document.getElementById('tabbar')).visibility") == 'visible' else page.evaluate("document.querySelector('#tabbar a[data-tab=following]').click()")
+        page.tap('#tabbar a[data-tab=leagues]') if page.evaluate("getComputedStyle(document.getElementById('tabbar')).visibility") == 'visible' else page.evaluate("document.querySelector('#tabbar a[data-tab=leagues]').click()")
         page.wait_for_timeout(600)
         page.go_back(); page.wait_for_timeout(600)
         check(state(page)['hash'] in ('#today', ''), t + ' a tab switch from a child page still leaves Games right under it (%s)' % state(page)['hash'])
