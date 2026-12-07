@@ -162,18 +162,31 @@ function seasonRows(line) {
   ].filter(([, rows]) => rows.length);
 }
 
+/* Shooting (round 11): FG, 3PT and FT percentage with made-attempted per game, from the season line */
+function shootingRows(line) {
+  const one = (label, k, pk) => { const p = num(String(line[pk] == null ? '' : line[pk]).replace('%', '')); return p == null ? null : { label, pct: p, pctText: r1(p) + '%', madeText: line[k] || null }; };
+  return [one('Field goals', 'fg', 'fgPct'), one('3 pointers', 'tp', 'tpPct'), one('Free throws', 'ft', 'ftPct')].filter(Boolean);
+}
+const traitsPart = (m, ctx) => traitsCard({ traits: ctx.traits || null, rating: m.rating || null, team: m.identity.team, open: !!(ctx.getState && ctx.getState('traitsTip')),
+  onToggle: () => { ctx.setState({ traitsTip: !ctx.getState('traitsTip') }); ctx.update(); } });
+
 function season(m, ctx, lk, id) {
   const where = ctx.getState('pfWhere') || 'all';
   const rows = logRows(m, where);
   const line = lineOf(m, rows, where);
   const sp = m.splits;
   const empty = !rows.length && !Object.keys(line).length;
+  /* round 11, the information order: injury, live or next game, last game in full, the last five (rating chart), the
+     season averages, shooting, what the RIVL rating is made of (traits), then the shotmap and the rest */
   return html`${filters(m, ctx)}<div class="stack">
     ${m.injury ? injuryCard(m.injury) : nothing}
-    ${m.live ? gameCard(m) : nothing}
+    ${gameCard(m)}
     ${empty ? ui.card({ title: 'Season', body: ui.empty(where === 'all' ? 'No games yet this season' : 'No ' + where + ' games yet this season') }) : nothing}
+    ${rows.length ? ui.lastGameCard({ game: rows[0] }) : nothing}
     ${ratingPart(rows, ctx)}
     ${boxes(m, line, where)}
+    ${ui.shootingCard({ rows: shootingRows(line) })}
+    ${where === 'all' ? traitsPart(m, ctx) : nothing}
     ${shotmap(m, rows, ctx, lk, id)}
     ${seasonRows(line).map(([t, r]) => so.rowsCard(t, r))}
     ${where === 'all' && sp.rows.length ? ui.card({ title: 'Splits', flush: true, body: ui.statTable({ caption: 'Splits', columns: sp.columns,
@@ -234,7 +247,7 @@ function media(m, ctx) {
       : m.videos.map((v) => so.mediaCard({ poster: v.poster, title: v.title, sub: v.dayText, href: clipHref(v) }))}</div>`;
 }
 
-/* ---------- Info: the facts, the traits, recruiting, draft history and news ---------- */
+/* ---------- Info: the facts, recruiting, draft history (the traits and the next game moved to Season, round 11) ---------- */
 function info(m, ctx) {
   const id = m.identity;
   const draft = id.draftText ? /^(\d{4}): Rd (\d+), Pk (\d+)(?: \((\w+)\))?/.exec(id.draftText) : null;
@@ -242,12 +255,10 @@ function info(m, ctx) {
     ${id.team ? html`<section class="card inf" aria-label="Team"><a class="inf-t" href=${id.team.href || null}>${ui.logo(id.team, 'table')}<span><b>${id.team.name}</b></span></a>
       ${id.number ? html`<span class="inf-n">${id.number}</span>` : nothing}</section>` : nothing}
     ${ui.card({ body: ui.factsGrid(facts(id)) })}
-    ${traitsCard({ traits: ctx.traits || null, rating: m.rating || null, team: id.team, open: !!(ctx.getState && ctx.getState('traitsTip')), onToggle: () => { ctx.setState({ traitsTip: !ctx.getState('traitsTip') }); ctx.update(); } })}
     ${m.videos.length && ctx.sectionHref ? so.explore({ text: 'Explore videos, news, facts, and more about this player.', href: ctx.sectionHref('media'),
       clips: m.videos.slice(0, 2).map((v) => ({ poster: v.poster, title: v.title, href: clipHref(v) })), more: Math.max(0, m.videos.length - 2) }) : nothing}
     ${draft ? html`<section class="card rwc" aria-label="Draft history"><h2 class="rwc-t rwc-t--c">Draft history</h2><div class="dh-r">${id.team ? ui.logo(id.team, 'table') : nothing}
       <span class="dh-tx"><b>${draft[4] || 'Drafted'}</b><span>${draft[1]}</span></span><span class="dh-p">Draft round ${draft[2]}, pick ${draft[3]}</span></div></section>` : nothing}
-    ${gameCard(m)}
     ${m.recruit ? ui.card({ title: 'Recruiting', body: ui.listRow({ title: m.recruit.name, sub: [m.recruit.rankText, m.recruit.label].filter(Boolean).join(', '), href: m.recruit.href }) }) : nothing}
     ${m.wnbaHref ? ui.card({ body: ui.listRow({ lead: { team: null }, title: 'WNBA profile', sub: 'Career, game log and news', href: m.wnbaHref }) }) : nothing}
   </div>`;
@@ -303,8 +314,8 @@ export function view(route, app) {
   if (!m.identity) return errorPage(back, 'No player found');
   const raw = q.data.header;
   const section = sectionOf(route.params.section);
-  /* the comparison group for Player traits: every qualified player in the league (one cached answer per league) */
-  const pool = section === 'info' && TRAIT_LEAGUES.includes(lk) ? query('leaders', lk, { stat: 'min', limit: 2000 }) : null;
+  /* the comparison group for Player traits (on Season since round 11): every qualified player in the league (one cached answer per league) */
+  const pool = section === 'season' && TRAIT_LEAGUES.includes(lk) ? query('leaders', lk, { stat: 'min', limit: 2000 }) : null;
   return page(m, {
     traits: pool && pool.data ? traitsModel(pool.data, { league: lk, id: String(id) }) : null,
     section, back, shotsLeague: lk, shotsId: id, compareHref: '#compare/' + id,   // stream Q's Compare screen

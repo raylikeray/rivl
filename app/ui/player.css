@@ -118,3 +118,20 @@
 /* a player's name in a box score opens the quick card: the whole name cell is the target */
 .tb-pl { font: inherit; color: inherit; text-align: left; min-height: var(--tap); margin-block: calc((var(--lh-tab) - var(--tap)) / 2); }
 }
+
+/* round 11: Last game and Shooting on Season (ui/components/profile.js) */
+.lgc, .shc { padding: var(--s3) var(--pad) var(--s4); display: grid; gap: var(--s-10); }
+.lgc-h { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap); color: var(--ink); text-decoration: none; }
+.lgc-h .card-t { flex: none; }
+.lgc-r { flex: 1; min-width: 0; text-align: right; font-size: var(--fs-body); color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.lgc-wl.is-w { color: var(--win-ink); } .lgc-wl.is-l { color: var(--ink2); }
+.lgc-g { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); margin: var(--s0); text-align: center; }
+.lgc-b { display: flex; flex-direction: column; padding: var(--s2) var(--s0); border-radius: var(--r-card); background: var(--sunk); }
+.lgc-b dd { margin: var(--s0); order: 0; font-size: var(--fs-title); line-height: var(--line-title); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
+.lgc-b dt { order: 1; font-size: var(--fs-label); font-weight: var(--w-semi); color: var(--ink2); }
+.lgc-m { margin: var(--s0); font-size: var(--fs-body); line-height: var(--line-body); color: var(--ink2); font-variant-numeric: tabular-nums; }
+.shc-r { display: grid; gap: var(--s1); }
+.shc-t { display: flex; justify-content: space-between; font-size: var(--fs-body); line-height: var(--line-body); font-variant-numeric: tabular-nums; }
+.shc-m { color: var(--ink2); }
+.shc-b { display: block; width: var(--full); height: var(--s-6); }
+.shc-bg { fill: var(--sunk); } .shc-f { fill: var(--ink); }
