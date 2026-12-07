@@ -113,6 +113,7 @@
 .mh-tabs { position: sticky; top: calc(var(--nav-h) + env(safe-area-inset-top)); z-index: var(--z-sticky); }
 /* a short tab still lets the page scroll the header's whole height, so the collapse always ends fully (never half way over a band) */
 .gp > .stack { min-height: calc(100dvh - env(safe-area-inset-bottom)); }
+.gp > .stack > * { flex-grow: 0; }   /* the extra height stays empty below the cards: nothing in the column grows into it */
 .mh-note { display: flex; justify-content: center; padding-top: var(--s1); }
 .mh-note span { padding: var(--s0) var(--s2); border-radius: var(--r-chip); background: var(--sunk); font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--ink2); }
 .mh-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; padding: var(--s2) var(--s2) var(--s4); }
