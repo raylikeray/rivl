@@ -9,6 +9,7 @@ import { logo, bandLogo } from './util.js';
 import { headGlow, headGlowStyle } from '../../ui/color.js';
 import { openLayer, dragToClose } from '../overlay.js';
 import { ratingBand } from '../../models/game.js';
+import { hidden, reveal } from '../../core/spoiler.js';
 
 /* the small stroked marks Sofascore uses (info, close, trophy): drawn here, on the 24 grid */
 export const mark = (k, cls = 'gly') => {
@@ -142,10 +143,21 @@ export function bigGame({ game: g, teamId, head, href }) {
 }
 
 /** recentForm(items): five results, each a W or L badge (win green, loss grey) over the score and the opponent's logo;
-    a grey dot under the latest. Round 10: the letter carries the result, never the colour alone. */
-export const recentForm = (items) => html`<section class="card rf" aria-label="Recent form"><h2 class="rf-t">Recent form</h2>
-  <div class="rf-g">${items.map((f, i) => html`<a class="rf-i" href=${f.href || null} aria-label=${`${f.letter === 'W' ? 'Win' : 'Loss'} ${f.scoreText || ''} ${f.opponentText || ''}`}>
-    <span class=${'badge badge--letter rf-c rf-c--' + f.letter + (f.letter === 'W' ? ' badge--w' : ' badge--l')}>${f.letter}</span>${f.scoreText ? html`<span class="rf-s">${f.scoreText}</span>` : nothing}${logo(f.opponent, 'head')}${i === items.length - 1 ? html`<span class="rf-dot"></span>` : nothing}</a>`)}</div></section>`;
+    a grey dot under the latest. Round 10: the letter carries the result, never the colour alone. With Hide scores on
+    (core/spoiler.js) a hidden game shows a blank grey chip and no score, and one "Tap to show score" shows them. */
+export function recentForm(items) {
+  const hid = items.filter((f) => hidden(f.id));
+  const one = (f, i) => {
+    const h = hidden(f.id);
+    const label = h ? `Result hidden ${f.opponentText || ''}` : `${f.letter === 'W' ? 'Win' : 'Loss'} ${f.scoreText || ''} ${f.opponentText || ''}`;
+    const chip = h ? html`<span class="badge badge--none badge--letter rf-c rf-c--hid">-</span>`
+      : html`<span class=${'badge badge--letter rf-c rf-c--' + f.letter + (f.letter === 'W' ? ' badge--w' : ' badge--l')}>${f.letter}</span>${f.scoreText ? html`<span class="rf-s">${f.scoreText}</span>` : nothing}`;
+    return html`<a class="rf-i" href=${f.href || null} aria-label=${label}>${chip}${logo(f.opponent, 'head')}${i === items.length - 1 ? html`<span class="rf-dot"></span>` : nothing}</a>`;
+  };
+  return html`<section class="card rf" aria-label="Recent form"><h2 class="rf-t">Recent form</h2>
+  <div class="rf-g">${items.map(one)}</div>
+  ${hid.length ? html`<p class="tf-show"><button type="button" class="sc-show" @click=${() => { for (const f of hid) reveal(f.id); }}>Tap to show score</button></p>` : nothing}</section>`;
+}
 
 /** explore({text, href, clips:[{poster, title}], more}): the "Explore videos..." card with a strip of real clips */
 export const explore = ({ text, href, clips, more = 0 }) => html`<section class="card ex" aria-label="Videos"><a class="ex-h" href=${href}><span>${text}</span>${glyph('chevronRight', { cls: 'gly ex-c' })}</a>

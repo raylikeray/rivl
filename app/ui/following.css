@@ -53,7 +53,7 @@
 .sg2:first-of-type .sg2-h { padding-top: var(--s2); }
 .sg2-c { margin-top: var(--s2); }
 .sg2-c > :not(.set-h) { margin-left: var(--s0); }
-.sr2 { display: flex; align-items: center; gap: var(--s3); width: var(--full); min-height: var(--set-row); padding: var(--s2) var(--s4) var(--s2) var(--s4); text-align: left; box-shadow: none; }
+.sr2 { display: flex; align-items: center; gap: var(--s3); width: var(--full); min-height: var(--row-list); padding: var(--s2) var(--s4) var(--s2) var(--s4); text-align: left; box-shadow: none; }
 .sg2-c > * + * { box-shadow: inset 0 var(--hair) var(--hairline); }
 .sg2-c > .sr2-seg { box-shadow: none; }
 .sr2.tg { padding: var(--s2) var(--s4); box-shadow: none; }
@@ -96,7 +96,7 @@ button.sr2:active, a.sr2:active { background: var(--sunk); }
   .fw-tile-s { max-width: var(--full); font-size: var(--fs-label); line-height: var(--line-label); color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .fw-tile .fw-star { position: absolute; top: var(--s0); right: var(--s0); }
   .fw-tile-e { display: flex; justify-content: space-between; padding: var(--s0) var(--s1) var(--s1); }
-  .fw-tile--add { box-shadow: none; background: var(--sunk); }
+  .fw-tile--add { box-shadow: none; background: var(--track); }   /* a tonal control: never the page colour (round 10) */
   .fw-add { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s2); border-radius: var(--r-card); color: var(--ink); font-size: var(--fs-body); font-weight: var(--w-bold); }
   .fw-add-i { display: grid; place-items: center; width: var(--fw-add-i); height: var(--fw-add-i); border-radius: var(--r-round); box-shadow: inset 0 0 0 var(--fw-add-ring) currentColor; }
   .fw-add-i .gly { width: var(--fw-add-g); height: var(--fw-add-g); }

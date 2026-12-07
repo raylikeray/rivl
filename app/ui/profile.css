@@ -63,7 +63,7 @@
 a.sq:active, a.lr:active, a.ij:active { background: var(--sunk); }
 
 /* injuries */
-.ij { display: flex; align-items: center; gap: var(--s3); min-height: var(--row-list); padding: var(--s2) var(--pad); }
+.ij { display: flex; align-items: center; gap: var(--s3); min-height: var(--row-two); padding: var(--s2) var(--pad); }
 .ij + .ij { box-shadow: inset 0 var(--hair) var(--hairline); }
 .ij-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s-half); }
 .ij-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s0) var(--s2); font-size: var(--fs-body); line-height: var(--line-body); }
@@ -239,7 +239,7 @@ a.sq:active, a.lr:active, a.ij:active { background: var(--sunk); }
 .rwc { padding: var(--s4) var(--pad) var(--s2); }
 .rwc-t { margin-bottom: var(--s2); font-size: var(--t-lead); line-height: var(--lh-lead); font-weight: var(--w-bold); }
 .rwc-t--c { text-align: center; }
-.rwc-r { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: var(--s6); font-size: var(--fs-body); }
+.rwc-r { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: var(--row-table); font-size: var(--fs-body); }
 .rwc-r dd { display: inline-flex; align-items: center; gap: var(--s2); text-align: right; }
 
 /* collapsible card */
@@ -319,7 +319,7 @@ a.sq:active, a.lr:active, a.ij:active { background: var(--sunk); }
 .dh-p { font-size: var(--t-sm); color: var(--win-ink); }
 
 /* team roster and top players */
-.rr { display: flex; align-items: center; gap: var(--s3); min-height: var(--s7); padding: var(--s2) var(--s1) var(--s2) var(--pad); border-top: var(--hair) solid var(--hairline); }
+.rr { display: flex; align-items: center; gap: var(--s3); min-height: var(--row-two); padding: var(--s2) var(--s1) var(--s2) var(--pad); border-top: var(--hair) solid var(--hairline); }
 .rr-tx { display: grid; flex: 1; min-width: var(--s0); }
 .rr-n { font-size: var(--fs-body); line-height: var(--lh-lead); }
 .rr-s { font-size: var(--t-sm); color: var(--ink2); }

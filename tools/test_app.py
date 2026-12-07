@@ -5566,7 +5566,7 @@ R10_CONTROLS = r"""(() => {
     const edges = (cs.boxShadow.match(/rgba?\([^)]*\)/g) || []).map(rgb).filter((c) => c && c[3] > 0.1 && dist(over(c, bh), bh) >= 18);
     if (edges.length) return true;
     const bw = parseFloat(cs.borderTopWidth), bc = rgb(cs.borderTopColor); return bw > 0 && bc && bc[3] > 0.1 && dist(over(bc, bh), bh) >= 18; };
-  root.querySelectorAll('.pill, .seg, .btn--tonal, .pcx-fld, .fch').forEach((e) => {
+  root.querySelectorAll('.pill, .seg, .btn--tonal, .pcx-fld, .fch, .fw-tile--add').forEach((e) => {
     if (!vis(e) || sel(e)) return; out.n++;
     if (!differs(e)) out.flat.push(name(e)); });
   const ink = (() => { const i = document.createElement('i'); i.style.color = 'var(--ink)'; document.body.append(i); const v = getComputedStyle(i).color; i.remove(); return v; })();
