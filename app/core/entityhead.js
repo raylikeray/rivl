@@ -26,7 +26,7 @@ function check() {
   queued = false;
   heads().forEach((h) => {
     measure(h);
-    const bar = h.querySelector(':scope > .eh-bar'), name = h.querySelector('.sh-name');
+    const bar = h.querySelector(':scope > .eh-bar'), name = h.querySelector('.sh-name, [data-eh-title]');
     const r = h.getBoundingClientRect();
     h.classList.toggle('is-stuck', r.top < -1);
     const b = bar.getBoundingClientRect().bottom;

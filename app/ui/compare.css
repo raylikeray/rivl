@@ -8,7 +8,7 @@
 .pcx-h { padding: env(safe-area-inset-top) var(--s3) var(--s3); background: var(--slate-grad); color: var(--cmp-head-ink); }
 .pcx-top { display: flex; align-items: center; justify-content: space-between; min-height: var(--tap); }
 .pcx-back { margin-left: calc(-1 * var(--s1)); }
-.pcx-add { display: inline-flex; align-items: center; gap: var(--s1); min-height: var(--cmp-add-h); position: relative; padding: var(--s0) var(--s3); margin-right: var(--s0); border-radius: var(--r-chip);
+.pcx-add { display: inline-flex; align-items: center; gap: var(--s1); min-height: var(--cmp-add-h); position: relative; padding: var(--s0) var(--s3); margin-right: var(--s0); border-radius: var(--r-sys);
   background: var(--cmp-add); color: var(--cmp-add-ink); font-size: var(--t-tab); line-height: var(--lh-tab); font-weight: var(--w-semi); }
 .pcx-cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
 .pcx-col { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-6); min-width: 0; }
@@ -17,18 +17,16 @@
 .pcx-add::before, .pcx-sel::before { content: ""; position: absolute; inset: calc((var(--cmp-fld-h) - var(--tap)) / 2) var(--s0); }
 .pcx-add::before { inset: calc((var(--cmp-add-h) - var(--tap)) / 2) var(--s0); }
 .pcx-noface { display: grid; place-items: center; width: var(--cmp-face); height: var(--cmp-face); border-radius: var(--r-round); background: var(--cmp-noface); color: var(--cmp-head-ink); }
-.pcx-fld { display: flex; align-items: center; gap: var(--s1); min-height: var(--cmp-fld-h); padding: var(--s0) var(--s2); border-radius: var(--r-chip);
+/* the fields sit on the near-black header in both themes: one select look (32 tall, radius 12, a hairline edge) */
+.pcx-fld { display: flex; align-items: center; gap: var(--s1); min-height: var(--cmp-fld-h); padding: var(--s0) var(--s3); border-radius: var(--r-sys);
   background: var(--cmp-fld); color: var(--cmp-fld-ink); box-shadow: inset 0 0 0 var(--hair) var(--cmp-fld-edge); font-size: var(--t-tab); line-height: var(--lh-tab); font-weight: var(--w-med); text-align: left; position: relative; }
 .pcx-fld-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pcx-fld.is-empty, .pcx-fld.is-off { background: var(--cmp-fld-off); color: var(--cmp-fld-off-ink); }
 .pcx-fld.is-empty .pcx-fld-t { font-weight: var(--w-reg); }
 .pcx-name::before { content: ""; position: absolute; inset: calc((var(--cmp-fld-h) - var(--tap)) / 2) var(--s0); }
 .pcx-ico { width: var(--cmp-ico); height: var(--cmp-ico); flex: none; }
-.pcx-sel { padding-right: var(--s2); }
 .pcx-sel > .gly { pointer-events: none; }
-.pcx-season { flex: 1; min-width: 0; min-height: var(--cmp-fld-h); appearance: none; border: 0; background: transparent; color: inherit; font: inherit; }
-.pcx-rs { color: var(--ink2); }
-.pcx-fld.pcx-rs.is-off { color: var(--cmp-fld-off-ink); }
+.pcx-season { flex: 1; min-width: 0; min-height: var(--cmp-fld-h); padding: var(--s0); appearance: none; border: 0; background: transparent; color: inherit; font: inherit; }
 
 /* ---------- the cards ---------- */
 .pcx-body { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2) var(--cmp-card-x) var(--s6); }

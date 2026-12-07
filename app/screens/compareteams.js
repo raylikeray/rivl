@@ -61,8 +61,9 @@ export function view(route, app) {
   const loading = (!a && qa.status === 'loading') || (!b && qb.status === 'loading');
   const groups = a || b ? compareTeamRows(a, b) : [];
   return html`<div class="pcx ctx" data-compare-teams>
-    <header class="pcx-h eh" data-eh><div class="pcx-top eh-bar"><button type="button" class="ib pcx-back" aria-label="Back" @click=${() => app.back()}>${ui.glyph('back')}</button></div>
-      <div class="pcx-cols">${slot(qa, a, 0, lk)}${slot(qb, b, 1, lk)}</div></header>
+    <header class="pcx-h eh" data-eh><div class="pcx-top eh-bar"><button type="button" class="ib pcx-back" aria-label="Back" @click=${() => app.back()}>${ui.glyph('back')}</button>
+      <span class="eh-mini"><span class="eh-mini-n">${a && b ? a.header.name + ' and ' + b.header.name : 'Compare teams'}</span></span></div>
+      <div class="pcx-cols" data-eh-title>${slot(qa, a, 0, lk)}${slot(qb, b, 1, lk)}</div></header>
     <h1 class="vh">${a && b ? a.header.name + ' and ' + b.header.name + ' compared' : 'Compare teams'}</h1>
     <div class="pcx-body">
       ${loading && !groups.length ? ui.card({ body: ui.skeleton('list', 4) }) : groups.length

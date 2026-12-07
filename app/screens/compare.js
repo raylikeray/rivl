@@ -65,7 +65,7 @@ function slot(s, i, ctx) {
     ${empty ? html`<span class="pcx-fld is-off" aria-hidden="true"><span class="pcx-fld-t">-</span>${ui.glyph('chevronDown', { cls: 'gly gly--s' })}</span>`
       : html`<label class="pcx-fld pcx-sel">${s.team ? ui.logo(s.team, 'xs') : nothing}<select class="pcx-season" aria-label=${'Season for ' + s.name} data-season=${i}
           @change=${(e) => ctx.season(i, +e.target.value)}>${s.seasons.map((x) => html`<option value=${x.year} ?selected=${x.year === s.season}>${x.label}</option>`)}</select>${ui.glyph('chevronDown', { cls: 'gly gly--s' })}</label>`}
-    <span class=${'pcx-fld pcx-rs' + (empty ? ' is-off' : '')}><span class="pcx-fld-t">Regular season</span></span>
+    <span class="pcx-fld pcx-rs"><span class="pcx-fld-t">Regular season</span></span>
   </div>`;
 }
 
@@ -73,9 +73,10 @@ function header(a, b, ctx) {
   return html`<header class="pcx-h eh" data-eh>
     <div class="pcx-top eh-bar">
       <button type="button" class="ib pcx-back" aria-label="Back" @click=${ctx.back}>${ui.glyph('back')}</button>
+      <span class="eh-mini"><span class="eh-mini-n">${a && b && !a.loading && !b.loading ? a.name + ' and ' + b.name : 'Compare players'}</span></span>
       ${b && !b.loading ? html`<button type="button" class="pcx-add" data-add @click=${() => ctx.pick(1)}>${ui.icon('plus', { size: 's' })}<span>Add player</span></button>` : nothing}
     </div>
-    <div class="pcx-cols">${slot(a, 0, ctx)}${slot(b, 1, ctx)}</div>
+    <div class="pcx-cols" data-eh-title>${slot(a, 0, ctx)}${slot(b, 1, ctx)}</div>
   </header>`;
 }
 
