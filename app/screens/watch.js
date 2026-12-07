@@ -39,12 +39,51 @@ export function sourcesOf(clip) {
   if (clip.mp4) list.push(clip.mp4);
   return [...new Set(list)];
 }
+/* Round 11 W: the still on a clip is always the clip's own first frame, never ESPN's thumbnail (a different shot). Each
+   player, once it holds frame 0 (loaded, or sought back to 0), draws it to a small canvas kept here by clip id; a slide
+   shows its canvas over the thumbnail, so a clip whose player has moved on still shows its real first frame. A canvas may
+   take a frame from another host without CORS (it only cannot be read back, and it never is). */
+const STILL = new Map();
+const STILL_MAX = 12;
+function capture(v) {
+  const id = v.dataset.id;
+  if (!id || STILL.has(id) || !v.videoWidth || v.currentTime > 0.05 || v.readyState < 2) return;
+  const k = Math.min(1, 540 / v.videoWidth);
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(v.videoWidth * k)); c.height = Math.max(1, Math.round(v.videoHeight * k));
+  c.className = 'wv-still'; c.setAttribute('aria-hidden', 'true');
+  try { c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); } catch (e) { return; }
+  STILL.set(id, c);
+  if (STILL.size > STILL_MAX) STILL.delete(STILL.keys().next().value);
+  const slot = v.parentNode;
+  if (slot && slot.dataset && slot.dataset.id === id) showStill(slot, id, slot.classList.contains('sv-slot'));
+}
+/** showStill(slot, id, copy): put the clip's first-frame canvas at the back of its slot (a copy for the story viewer, so
+    the Watch slide keeps its own). */
+function showStill(slot, id, copy = false) {
+  slot.dataset.id = id;
+  const c = STILL.get(id);
+  const had = slot.querySelector('.wv-still');
+  if (!c) { if (had) had.remove(); slot.classList.remove('has-still'); return; }
+  let el = c;
+  if (copy) { el = document.createElement('canvas'); el.width = c.width; el.height = c.height; el.className = c.className; el.setAttribute('aria-hidden', 'true'); try { el.getContext('2d').drawImage(c, 0, 0); } catch (e) { return; } }
+  if (had && had !== el) had.remove();
+  if (el.parentNode !== slot) slot.prepend(el);
+  slot.classList.add('has-still');
+}
 function makeVideo(loop) {
   const v = document.createElement('video');
   v.className = 'vid';
   v.playsInline = true; v.preload = 'auto'; v.loop = loop;
   v.setAttribute('playsinline', '');
   v.addEventListener('error', () => { const l = JSON.parse(v.dataset.list || '[]'); const k = Number(v.dataset.k || 0) + 1; if (k < l.length) { v.dataset.k = String(k); v.src = l[k]; if (v.dataset.want === '1') start(v); } });
+  ['loadeddata', 'seeked', 'playing'].forEach((n) => v.addEventListener(n, () => capture(v)));
+  /* a small spinner only while the clip on screen is really waiting for data (a short grace first, so a quick stall
+     never flashes it) */
+  let waitT = 0;
+  const wait = (on) => { clearTimeout(waitT); const slot = v.parentNode; if (!slot || !slot.classList) return; if (!on) { slot.classList.remove('is-wait'); return; } waitT = setTimeout(() => { if (v.dataset.want === '1' && v.readyState < 3 && v.parentNode === slot) slot.classList.add('is-wait'); }, 300); };
+  v.addEventListener('waiting', () => wait(true));
+  ['playing', 'pause', 'canplay', 'emptied'].forEach((n) => v.addEventListener(n, () => wait(false)));
   /* round 5: no class is changed when the file's size is known: how a clip sits (fill, or whole for talk) is set from
      the clip's data before it shows, so nothing moves once it plays */
   return v;
@@ -52,8 +91,8 @@ function makeVideo(loop) {
 function load(v, it) {
   const l = sourcesOf(it.clip);
   if (v.dataset.id === it.id) return;
-  v.dataset.id = it.id; v.dataset.list = JSON.stringify(l); v.dataset.k = '0';
-  v.removeAttribute('poster');   // the slide's own <img> shows the poster letterboxed; a video poster would take the video's cover crop (M5)
+  v.dataset.id = it.id; v.dataset.list = JSON.stringify(l); v.dataset.k = '0'; v.dataset.prime = '';
+  v.removeAttribute('poster');   // the slide shows the clip's own first frame (or the thumbnail until it has one); a video poster would take the video's cover crop (M5)
   v.classList.toggle('is-wide', !it.upright);
   v.classList.toggle('is-whole', it.fit === 'contain');
   if (l[0]) { v.src = l[0]; try { v.load(); } catch (e) { /* the browser loads on play */ } } else v.removeAttribute('src');
@@ -66,33 +105,84 @@ function start(v) {
   if (p && p.catch) p.catch((e) => { if (e && e.name === 'NotAllowedError' && !v.muted) { st.muted = true; v.muted = true; const q = v.play(); if (q && q.catch) q.catch(() => {}); if (onMuted) onMuted(); } });
 }
 function stop(v) { if (!v) return; v.dataset.want = '0'; try { v.pause(); } catch (e) { /* not started */ } }
+/** cue(v): a waiting player (the next or last clip) sits paused on frame 0, muted, its data loading. A browser that
+    skips preload (iOS on low data) gets a silent play and pause, so frame 0 is decoded before the swipe reaches it. */
+function cue(v) {
+  stop(v); v.muted = true;
+  if (v.currentTime > 0.05) { try { v.currentTime = 0; } catch (e) { /* not seekable yet */ } }
+  if (v.readyState >= 2 || v.dataset.prime === v.dataset.id || !v.getAttribute('src')) return;
+  const id = v.dataset.id;
+  setTimeout(() => {
+    if (v.dataset.id !== id || v.dataset.want === '1' || v.readyState >= 2 || v.dataset.prime === id) return;
+    v.dataset.prime = id;
+    const p = v.play();
+    const back = () => { if (v.dataset.want !== '1') { v.pause(); try { v.currentTime = 0; } catch (e) { /* not seekable yet */ } } };
+    if (p && p.then) p.then(back, () => {}); else back();
+  }, 400);
+}
 
-/* ---------- the Watch pager ---------- */
-const W = { vd: null, sb: null, items: [], app: null, t: 0, route: null, focus: null, placed: false };
+/* ---------- the Watch pager ----------
+   Round 11 W: a pool of three players: the clip on screen, the next and the last. The next and the last sit in their
+   own slides paused on frame 0, so a swipe drags the real first frame in (never a thumbnail, never another clip's
+   player); the clip starts the moment the page snaps there (the scroll lands on a clip edge with no finger down), not
+   after a timer. Captions are drawn in each slide and move with it; one leaving upward fades before it reaches the tabs. */
+const W = { pool: [], vd: null, items: [], app: null, t: 0, route: null, focus: null, placed: false, touching: false };
 function pager() { return document.querySelector('section[data-tab="watch"] .wp'); }
 function onWatch() { const s = document.querySelector('section[data-tab="watch"]'); return !!(s && !s.hidden && document.visibilityState === 'visible' && !document.documentElement.classList.contains('ly-on')); }
+function pool() { if (!W.pool.length) W.pool = [makeVideo(true), makeVideo(true), makeVideo(true)]; return W.pool; }
+/** place(i, slides): the pool's players into slides i, i + 1 and i - 1; returns the player of slide i. */
+function place(i, slides) {
+  const want = [i, i + 1, i - 1].filter((j) => j >= 0 && j < W.items.length && slides[j]);
+  const ids = want.map((j) => W.items[j].id);
+  const free = pool().filter((v) => !ids.includes(v.dataset.id));
+  let cur = null;
+  want.forEach((j) => {
+    const it = W.items[j];
+    let v = W.pool.find((x) => x.dataset.id === it.id);
+    if (!v) { v = free.shift(); load(v, it); }
+    const slot = slides[j].querySelector('.wv-slot');
+    if (j === i) cur = v; else cue(v);
+    showStill(slot, it.id);
+    if (v.parentNode !== slot) slot.append(v);
+  });
+  free.forEach(stop);
+  return cur;
+}
 function sync() {
   const el = pager();
-  if (!W.vd) { W.vd = makeVideo(true); W.sb = makeVideo(true); }
-  if (!el || !onWatch() || !W.items.length) { stop(W.vd); return; }
+  pool();
+  if (!el || !onWatch() || !W.items.length) { W.pool.forEach(stop); return; }
+  if (W.touching) return;   // a finger on the clips: nothing changes until it lifts and the page snaps
   const h = el.clientHeight || 1;
   const i = Math.max(0, Math.min(W.items.length - 1, Math.round(el.scrollTop / h)));
   const slides = el.querySelectorAll('.wv');
-  const it = W.items[i]; const slot = slides[i] && slides[i].querySelector('.wv-slot');
-  if (!it || !slot) return;
+  if (!W.items[i] || !slides[i]) return;
   if (i !== st.active) { st.active = i; st.paused = false; }
   slides.forEach((s, k) => { s.classList.toggle('is-on', k === i); s.classList.toggle('is-paused', k === i && st.paused); });
-  if (W.vd.dataset.id !== it.id) {
-    if (W.sb.dataset.id === it.id) { const o = W.vd; W.vd = W.sb; W.sb = o; } else load(W.vd, it);
-    stop(W.sb);
-    if (W.vd.currentTime > 0.05) W.vd.currentTime = 0;
-  }
-  if (W.vd.parentNode !== slot) slot.append(W.vd);
-  if (st.paused) stop(W.vd); else if (W.vd.paused) start(W.vd);
-  const nx = W.items[i + 1];
-  if (nx && W.sb.dataset.id !== nx.id) { load(W.sb, nx); W.sb.muted = true; }
+  const v = place(i, slides);
+  if (!v) return;
+  if (W.vd !== v) { if (v.currentTime > 0.05) v.currentTime = 0; W.vd = v; }
+  if (st.paused) stop(v); else if (v.paused) start(v);
+  caps(el);
 }
-const syncSoon = () => { clearTimeout(W.t); W.t = setTimeout(sync, 90); };
+/** caps(el): a caption whose slide has moved up past a quarter screen is hidden (it would run under the tabs). */
+function caps(el) {
+  const h = el.clientHeight || 1; const top = el.scrollTop;
+  el.querySelectorAll('.wv').forEach((s, k) => { const c = s.querySelector('.wv-cap'); if (c) c.classList.toggle('is-gone', k * h - top < -h / 4); });
+}
+const snapped = (el) => { const h = el.clientHeight || 1; return Math.abs(el.scrollTop - Math.round(el.scrollTop / h) * h) < 1; };
+function onScroll() {
+  const el = pager(); if (!el) return;
+  caps(el);
+  clearTimeout(W.t);
+  if (!W.touching && snapped(el)) sync();   // the page has landed on a clip: play it now
+  else W.t = setTimeout(sync, 150);         // a browser that lands off an edge: the nearest clip, once the scroll rests
+}
+function onTouch(e) {
+  W.touching = e.touches.length > 0;
+  if (!W.touching) { const el = pager(); if (el && snapped(el)) sync(); }
+}
+const TOUCH = { handleEvent: onTouch, passive: true };
 document.addEventListener('rivl:route', () => setTimeout(sync, 0));
 document.addEventListener('visibilitychange', () => setTimeout(sync, 0));
 onMuted = () => { if (W.app) W.app.update(); };
@@ -141,7 +231,7 @@ export function view(route, app) {
   const pills = leaguePills(st.league, 'watch').map((p) => ({ key: p.key, label: p.label }));
   const reset = () => { W.focus = null; st.active = 0; st.paused = false; const el = pager(); if (el) el.scrollTop = 0; };
   return html`<div class="wp-wrap">
-    <div class="wp" @scroll=${syncSoon} @scrollend=${sync} tabindex="0" aria-label="Clips"
+    <div class="wp" @scroll=${onScroll} @scrollend=${() => { if (!W.touching) sync(); }} @touchstart=${TOUCH} @touchend=${TOUCH} @touchcancel=${TOUCH} tabindex="0" aria-label="Clips"
       @keydown=${(e) => { if (e.key === ' ') { e.preventDefault(); tap(); } }}>
       ${items.length ? items.map((it, i) => key(it.id, ui.watchSlide(it, { index: i, active: i === st.active, onTap: tap })))
         : html`<div class="wv wv--empty">${q.status === 'loading' ? html`<span class="wv-spin" role="status" aria-label="Loading clips"></span>` : html`<p class="wv-none">No clips right now</p>`}</div>`}
@@ -172,7 +262,7 @@ export function openStory(circles, index = 0, { app = null, onClose = null } = {
   let ii = Math.min(list[ci].firstUnseen || 0, list[ci].items.length - 1);
   const vd = makeVideo(false); const sb = makeVideo(false);
   let cur = vd, nxt = sb, anim = null, raf = 0, held = false, holdT = 0, drag = null, slide = null, done = false;
-  if (W.vd) stop(W.vd);
+  W.pool.forEach(stop);
 
   const item = () => list[ci].items[ii];
   const finish = () => {
@@ -228,6 +318,7 @@ export function openStory(circles, index = 0, { app = null, onClose = null } = {
     if (nxt.dataset.id === it.id) { const o = cur; cur = nxt; nxt = o; } else load(cur, it);
     stop(nxt);
     if (cur.currentTime > 0.05) cur.currentTime = 0;
+    showStill(slot, it.id, true);   // round 11 W: the clip's own first frame, when Watch already holds it
     if (cur.parentNode !== slot) slot.append(cur);
     start(cur);
     const n = upNext(); if (n) { load(nxt, n); nxt.muted = true; }

@@ -92,6 +92,14 @@
   .wv--empty { display: grid; place-items: center; }
   .wv--empty::after { display: none; }
   .wv-none { color: var(--white-3); font-size: var(--fs-body); }
+  /* round 11 W: a slide's still is its clip's own first frame (a canvas the player drew), over the thumbnail; a small
+     spinner only while the clip on screen waits for data; a caption leaving upward fades before it meets the tabs */
+  .wv-slot .wv-still, .sv-slot .wv-still { position: absolute; inset: var(--s0); width: var(--full); height: var(--full); display: block; object-fit: cover; }
+  .wv--talk .wv-still, .sv-slot.is-wide .wv-still { object-fit: contain; }
+  .wv-slot.has-still, .sv-slot.has-still { background: var(--video-bg); }
+  .wv-slot.is-wait::after { content: ""; position: absolute; z-index: 1; left: 50%; top: 50%; width: var(--spin); height: var(--spin); margin: calc(var(--spin) / -2) var(--s0) var(--s0) calc(var(--spin) / -2); box-sizing: border-box; border-radius: var(--r-round); border: var(--ring) solid var(--white-line); border-top-color: var(--white); animation: wv-turn var(--d-spin) linear infinite; }
+  .wv-cap { transition: opacity var(--d-state) var(--ease-out); }
+  .wv-cap.is-gone { opacity: 0; }
   .wv-spin { width: var(--spin); height: var(--spin); border-radius: var(--r-round); box-shadow: inset 0 0 0 var(--ring) var(--white-line); }
   .wt { position: absolute; z-index: 3; inset: var(--s0) var(--s0) auto; padding-top: env(safe-area-inset-top); background: var(--wv-scrim-t); pointer-events: none; }
   .wt > * { pointer-events: auto; }
@@ -130,8 +138,11 @@
   .sv-cap a { pointer-events: auto; }
   .sv-t { font-size: var(--t-lead); line-height: var(--lh-lead); font-weight: var(--w-semi); }
 }
+@keyframes wv-turn { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) {
   .ov-dim, .ov-sheet { transition: none; }
+  .wv-cap { transition: none; }
+  .wv-slot.is-wait::after { animation: none; }
 }
 /* Outside the layers on purpose: shell.css (unlayered) makes the bar sticky; on Watch it stays put over the clips, on black. */
 [data-page="watch"] .tabbar { position: fixed; inset: auto var(--s0) var(--s0); z-index: var(--z-bar); background: var(--video-bg); box-shadow: inset 0 var(--hair) var(--white-line); }

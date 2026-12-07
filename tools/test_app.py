@@ -6226,6 +6226,87 @@ def r11_p(browser):
         ctx.close()
 
 
+R11W_MP4 = {}
+
+
+def r11_w(browser):
+    """Round 11, stream W (Ray's Watch video, Dec 7): a pool of three players. The next and last clips wait in their own
+    slides paused on frame 0, so a swipe drags in the clip's real first frame (a canvas still over ESPN's thumbnail);
+    nothing switches while the finger is down; the clip plays the moment the page snaps (under 100 ms here, from frame
+    0); a caption leaving upward is hidden before it reaches the tabs; no spinner on a ready clip. Clips are the local
+    test files (tests/ui/*.mp4), cycled by address."""
+    files = ['vert', 'fake_up', 'test']
+    for f in files:
+        if f not in R11W_MP4:
+            R11W_MP4[f] = open(os.path.join(ROOT, 'tests', 'ui', f + '.mp4'), 'rb').read()
+    for motion in ['no-preference', 'reduce']:
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True, reduced_motion=motion)
+        log = []
+        page = new_page(ctx, log)
+        seen = {}
+        def clips(route):
+            u = route.request.url
+            if u not in seen:
+                seen[u] = files[len(seen) % 3]
+            route.fulfill(status=200, content_type='video/mp4', body=R11W_MP4[seen[u]], headers={'access-control-allow-origin': '*'})
+        page.route(lambda u: u.split('?')[0].endswith(('.mp4', '.m3u8')), clips)
+        t = '[r11 w %s]' % motion
+        page.goto(BASE.replace('fx=1', 'fx=real') + '#watch'); settle(page)
+        page.wait_for_selector('[data-tab=watch] .wv-slot video')
+        page.wait_for_function("[...document.querySelectorAll('[data-tab=watch] .wv')].slice(0, 2).every((s) => s.querySelector('.wv-slot.has-still'))", timeout=8000)
+        POOL = """(() => { const sl = [...document.querySelectorAll('[data-tab=watch] .wv')];
+          return sl.slice(0, 4).map((s) => { const v = s.querySelector('video'); const c = s.querySelector('.wv-still');
+            return v ? { on: s.classList.contains('is-on'), paused: v.paused, t: Math.round(v.currentTime * 100) / 100, muted: v.muted, still: !!c } : { on: s.classList.contains('is-on'), still: !!c, none: 1 }; }); })()"""
+        p0 = page.evaluate(POOL)
+        check(p0[0].get('on') and not p0[0].get('paused') and p0[1].get('paused') and p0[1].get('t') == 0 and p0[1].get('muted') and p0[2].get('none'),
+              t + ' first clip plays; the next waits in its own slide, paused on frame 0 and muted (%s)' % p0)
+        check(p0[1].get('still'), t + ' the next clip shows its own first frame (a canvas still), not the thumbnail')
+        cdp = ctx.new_cdp_session(page)
+        h = page.evaluate("document.querySelector('[data-tab=watch] .wp').clientHeight")
+        y0 = h - 60
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': 190, 'y': y0}]})
+        for i in range(1, 13):
+            cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': 190, 'y': y0 - h * 0.5 * i / 12}]}); page.wait_for_timeout(16)
+        page.wait_for_timeout(350)
+        mid = page.evaluate(POOL)
+        gone = page.evaluate("document.querySelector('[data-tab=watch] .wv .wv-cap').classList.contains('is-gone')")
+        check(mid[0].get('on') and mid[1].get('paused') and mid[1].get('t') == 0, t + ' a finger held mid-swipe switches nothing; the incoming clip still sits on frame 0 (%s)' % mid[:2])
+        check(gone, t + ' the leaving caption is hidden past a quarter screen (no overlap with the tabs)')
+        page.evaluate("""() => { window.__w = {}; const p = document.querySelector('[data-tab=watch] .wp');
+          p.addEventListener('scroll', () => { if (!window.__w.at && Math.abs(p.scrollTop - p.clientHeight) < 1) window.__w.at = performance.now(); });
+          const s = document.querySelectorAll('[data-tab=watch] .wv')[1]; const v = s.querySelector('video');
+          const cb = (now, md) => { if (!v.paused && !window.__w.play) { window.__w.play = now; window.__w.mt = md.mediaTime; } else if (!window.__w.play) v.requestVideoFrameCallback(cb); };
+          v.requestVideoFrameCallback(cb); }""")
+        for i in range(13, 19):
+            cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': 190, 'y': y0 - h * 0.5 * i / 12}]}); page.wait_for_timeout(16)
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+        page.wait_for_function("window.__w.play", timeout=5000)
+        m = page.evaluate("window.__w")
+        ms = m['play'] - m['at'] if m.get('at') else None
+        check(ms is not None and ms < 100, t + ' the clip plays within 100 ms of the page snapping (%s ms)' % (round(ms, 1) if ms is not None else None))
+        check(m.get('mt') is not None and m['mt'] < 0.1, t + ' it starts from its first frame (first playing frame at %s s)' % m.get('mt'))
+        p1 = page.evaluate(POOL)
+        check(p1[1].get('on') and not p1[1].get('paused') and p1[0].get('paused') and p1[0].get('t') == 0 and p1[2].get('paused') and p1[2].get('t') == 0,
+              t + ' after the swipe: last and next clips wait on frame 0 in their slides (%s)' % p1[:3])
+        check(page.evaluate("document.querySelectorAll('[data-tab=watch] video').length") == 3, t + ' three players in all (the pool)')
+        check(not page.evaluate("document.querySelector('[data-tab=watch] .wv-slot.is-wait')"), t + ' no spinner on a clip that is ready')
+        tr = page.evaluate("getComputedStyle(document.querySelector('[data-tab=watch] .wv-cap')).transitionDuration")
+        check((tr == '0s') == (motion == 'reduce'), t + ' the caption fade is off under reduced motion (%s)' % tr)
+        # the clip viewer an article opens shares the players' first-frame stills (a copy; the Watch slide keeps its own)
+        page.evaluate("""(async () => { const w = await import('./screens/watch.js'); const m = await import('./models/watch.js');
+          const a = await RV.watch({ feed: 'forYou', limit: 200 }); const items = m.watch(a, {}).items.slice(0, 3);
+          window.__sv = w.openStory([{ key: 'r11w', kind: 'game', label: 'Clips', items }], 0, {}); })()""")
+        page.wait_for_selector('.ly .sv')
+        sv = page.evaluate("[!!document.querySelector('.ly .sv-slot.has-still .wv-still'), !!document.querySelector('[data-tab=watch] .wv .wv-slot.has-still .wv-still'), [...document.querySelectorAll('[data-tab=watch] video')].every((v) => v.paused)]")
+        check(sv == [True, True, True], t + ' story viewer: the first clip shows its own first frame, Watch keeps its still and pauses (%s)' % sv)
+        page.keyboard.press('Escape')
+        page.wait_for_selector('.ly', state='detached')
+        page.click('#tabbar [data-tab=today]'); settle(page)
+        check(page.evaluate("[...document.querySelectorAll('video')].every((v) => v.paused)"), t + ' leaving Watch pauses every player')
+        errors_clear(log, t)
+        ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -6308,6 +6389,7 @@ def main():
         r11_m(b)
         r11_i(b)
         r11_p(b)
+        r11_w(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')
