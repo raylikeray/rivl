@@ -202,6 +202,11 @@
     /* round 11 F: For you's endless feed (ui/feed.css): the follows row, the cards, the clip row, the skeletons */
     --fd-ft-w: 72px; --fd-ft-m: 56px; --fd-rc-logo: 48px; --fd-cl-w: 128px; --fd-cl-h: 200px; --fd-sk-a: 208px; --fd-sk-b: 148px;
     --fd-ln-cell: 56px; --fd-st-ratio: 16 / 9; --fd-mv-ar: 32px;
+    /* round 11 F2: the team treatment on recap and stat cards (the game header's Option A), the compact rows, the compact
+       court (each half 148 px, 32 px photos), the icon headers */
+    --fd-tc-edge: rgb(255 255 255 / .08); --fd-wm: 152px; --fd-wm-c: 104px; --fd-wm-op: .12; --fd-cell-on: rgb(255 255 255 / .08);
+    --fd-rr-logo: 24px; --fd-st-th-w: 104px; --fd-ic: 16px; --fd-ln-cell-c: 40px; --fd-lc-h: 136px; --fd-lc-av: 32px;
+    --fd-lc-n-w: 76px; --fd-lc-line: rgb(127 127 127 / .35); --fd-lc-x: 14px;
     /* deep red for the top band and the accent */
     --gsw-on: #F2F2F4;
     --gsw-on-ink: #1B1D21; --gsw-off-ink: #FFFFFF;

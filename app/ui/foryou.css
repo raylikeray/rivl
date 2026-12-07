@@ -59,3 +59,5 @@
 
 /* loading */
 .fy-g--skel { background: var(--hairline); box-shadow: none; }
+/* round 11 F2 m1: live red always with its dot (the game rows' round 11 m1) */
+.fy-st .live-dot { display: inline-block; vertical-align: middle; margin: var(--s0) var(--s1) var(--s0) var(--s0); }

@@ -18,7 +18,7 @@
    report's own log), RV.standings() and RV.recruits() (read against an earlier reading this phone kept, so a move or a
    commitment is dated the day it was first seen). Never ads, never betting. */
 import { html, key, nothing } from '../core/html.js';
-import { query, subscribe } from '../core/data.js';
+import { query, subscribe, load as loadData, prefetch } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
 import * as F from '../ui/components/feed.js';
 import { openSheet } from '../ui/overlay.js';
@@ -27,7 +27,7 @@ import { game as gameModel } from '../models/game.js';
 import { news as newsModel } from '../models/news.js';
 import { watch as watchModel } from '../models/watch.js';
 import { inSeason } from '../models/stats.js';
-import { forYouFeed, bigness, finalScore, seasonStart, feedDays, dayCards, feed as feedOf, injuryUpdates, zonesOf, standingsMoves, commitsOf } from '../models/foryou.js';
+import { forYouFeed, MAX_TILES, bigness, finalScore, seasonStart, feedDays, dayCards, feed as feedOf, injuryUpdates, zonesOf, standingsMoves, commitsOf } from '../models/foryou.js';
 import { addDays, basketballDay, dayOf, ymdOf } from '../models/util.js';
 import { clipHref } from '../core/cliplink.js';   // round 10: a clip opens the clip that was tapped (#watch/<id>)
 import { hides } from '../core/spoiler.js';   // round 10: Hide scores, as on Games
@@ -41,10 +41,10 @@ export const title = 'For you';
 const VIEWS = [{ key: 'foryou', label: 'For you' }, { key: 'popular', label: 'Popular' }];
 /* kept while the app is open: the view, the route last read, how many days back the feed reaches, the days already
    drawn (kept as drawn), the Edit sheet */
-const S = { view: 'foryou', route: null, depth: 0, kept: {}, sheet: null, sheetTab: 'teams', busy: false };
+const S = { view: 'foryou', route: null, depth: 0, kept: {}, sheet: null, sheetTab: 'teams', busy: false, resumeAt: 0 };
 /* a follow or an unfollow ranks the days again (the kept days were ranked for the old follows) */
 if (typeof document !== 'undefined') document.addEventListener('rivl:follow', () => { S.kept = {}; });
-const BOX_OTHERS = 3;     // finals read for a stat line besides the follows' (per day)
+const BOX_FINALS = 6;     // round 11 F2: finals whose game summary is read per day (the follows' always, then the best)
 const LINEUP_GAMES = 3;   // upcoming games read for a lineup (today and tomorrow)
 const STATS_LEAGUES = ['nba', 'wnba'];   // the leagues with playoff and play-in places
 
@@ -96,7 +96,8 @@ function followItems() {
     const uq = query('unrivaled'); const idx = {};
     ((uq.data && uq.data.clubs) || []).forEach((c) => { if (c && c.team) idx[c.team.name] = c.team; });
     f.clubs.forEach((name) => { const t = idx[name] || null;
-      items.push({ key: 'c:' + name, kind: 'team', team: t ? Object.assign({ league: 'unrivaled' }, t) : null, name: (t && t.short) || name, href: '#unr' }); });
+      /* m7: a followed club opens its own club page */
+      items.push({ key: 'c:' + name, kind: 'team', team: t ? Object.assign({ league: 'unrivaled' }, t) : null, name: (t && t.short) || name, href: t && t.id ? '#unr/club/' + t.id : '#unr' }); });
   }
   (f.players || []).forEach((p) => {
     const lk = p.league || p.lk; const nm = p.short || p.name || '';
@@ -150,7 +151,7 @@ function gameTile(c) {
   const mid = hid ? html`<span class="fy-st">${g.isLive ? 'Live' : g.statusText}</span>${ui.showScore(g.id, { short: true })}`
     : scored
     ? html`<span class="fy-v"><span class=${cls(g.away)}>${g.away.score}</span><span class="fy-dash" aria-hidden="true">-</span><span class=${cls(g.home)}>${g.home.score}</span></span>
-      <span class="fy-st">${g.statusText}</span>`
+      <span class="fy-st">${g.isLive ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing}${g.statusText}</span>`
     : g.isOff ? html`<span class="fy-st fy-st--off">${g.statusText}</span>`
     : html`<span class="fy-v fy-v--t">${g.timeTbd ? 'TBD' : g.timeText || g.statusText}</span><span class="fy-st">${g.dayText || ''}</span>`;
   return html`<a class=${'fy-g' + (g.isLive ? ' is-live' : '') + (c.mine ? ' is-mine' : '')} href=${g.href} data-game=${g.id} data-league=${g.league} aria-label=${gameLabel(g, hid)}>
@@ -177,8 +178,60 @@ function shared(ref) {
   return { ready: settled(nq) && settled(wq) && settled(iq), stories: nm ? nm.latest : [], clips: wm ? wm.items : [], injuries: iq.data && Array.isArray(iq.data.rows) ? iq.data.rows : [] };
 }
 
-/** the game models a day's cards need: its finals worth a stat line (the follows' and the best few) and, today, the
-    upcoming games worth a lineup (today's and tomorrow's) */
+/* ---------- round 11 F2: each final's game summary, on demand ----------
+   The same summary the game page reads (RV.game, through core/data.js load(), so a tap into the game finds it there).
+   A day asks for its finals' summaries as it comes into the feed; the day after it (the next one the scroll will reach)
+   is read while the browser is idle. At most MAX_SUM requests run at once (idle ones only when nothing asked for now is
+   waiting, and one at a time); each answer is kept here, cut to what the cards read, for the visit. */
+const MAX_SUM = 3;
+const SUM = new Map();   // 'league:id' -> {state: 'wait' | 'run' | 'done', idle, gm (cut game model or null)}
+const sumQ = [];
+let sumRun = 0; let sumIdle = false; let sumPaint = 0;
+const cut = (gm) => (gm && gm.header ? { id: gm.id, league: gm.league, href: gm.href, isFinal: gm.isFinal, box: gm.box, recap: gm.recap || null, highlights: (gm.highlights || []).slice(0, 8),
+  header: { away: { recordThen: gm.header.away ? gm.header.away.recordThen || null : null }, home: { recordThen: gm.header.home ? gm.header.home.recordThen || null : null } } } : null);
+function repaint() { if (sumPaint) return; sumPaint = requestAnimationFrame(() => { sumPaint = 0; if (APP && document.documentElement.dataset.page === 'foryou') APP.update(); }); }
+function pump() {
+  while (sumRun < MAX_SUM) {
+    const i = sumQ.findIndex((e) => !e.idle);
+    if (i < 0) break;
+    go(sumQ.splice(i, 1)[0]);
+  }
+  if (!sumRun && !sumIdle && sumQ.length) {   // only idle asks left: one, when the browser is idle
+    sumIdle = true;
+    (window.requestIdleCallback || ((fn) => setTimeout(fn, 120)))(() => { sumIdle = false; if (!sumRun && sumQ.length) go(sumQ.shift()); else pump(); }, { timeout: 2000 });
+  }
+}
+function go(e) {
+  e.state = 'run'; sumRun += 1;
+  const done = (d) => { sumRun -= 1; e.state = 'done'; e.gm = d && !d.error && d.header ? cut(gameModel(d)) : null; if (!e.idle) repaint(); pump(); };
+  loadData('game', e.league, e.id).then(done, () => done(null));
+}
+/** summary(league, id, idle) -> the kept entry; asks for it when it is not there (idle: only while nothing else waits) */
+function summary(league, id, idle = false) {
+  const k = league + ':' + id; let e = SUM.get(k);
+  if (!e) { e = { league, id, state: 'wait', idle, gm: null }; SUM.set(k, e); sumQ.push(e); queueMicrotask(pump); }
+  else if (!idle && e.idle && e.state === 'wait') { e.idle = false; queueMicrotask(pump); }   // now wanted: ahead of the idle asks
+  return e;
+}
+
+/** the finals of a day whose summary is read: the follows' (For you), then the best others, BOX_FINALS in all */
+function finalsOf(tm, personal) {
+  const rows = tm ? rowsOf(tm) : [];
+  const fg = new Set(tm ? tm.followedPlayers.map((p) => /^#game\/([a-z]+)\/([A-Za-z0-9]+)/.exec(p.gameHref || '')).filter(Boolean).map((m) => m[1] + ':' + m[2]) : []);
+  const mine = (r) => personal && (mineRow(r) || fg.has(gk(r)));
+  const finals = rows.filter((r) => r.isFinal && !hides(r));
+  const own = finals.filter(mine);
+  return own.concat(finals.filter((r) => !mine(r)).sort((a, b) => finalScore(b) - finalScore(a)).slice(0, Math.max(3, BOX_FINALS - own.length)));
+}
+/** warm(ymd, personal): the day the scroll reaches next: its games now (idle), then its finals' summaries (idle) */
+function warm(ymd, personal) {
+  const e = prefetch('today', { date: ymd, feed: true });
+  if (!e.data || e.data.error) return;
+  finalsOf(todayModel(e.data, { league: 'all' }), personal).forEach((r) => summary(r.league, r.id, true));
+}
+
+/** the game models a day's cards need: its finals' summaries (the follows' and the best few) and, today, the upcoming
+    games worth a lineup (today's and tomorrow's) */
 function dayInputs(ymd, i, ref, personal) {
   const q = i === 0 ? query('today', {}) : query('today', { date: ymd, feed: true });
   if (!settled(q)) return { ready: false };
@@ -187,10 +240,8 @@ function dayInputs(ymd, i, ref, personal) {
   const followedGames = tm ? tm.followedPlayers.map((p) => /^#game\/([a-z]+)\/([A-Za-z0-9]+)/.exec(p.gameHref || '')).filter(Boolean).map((m) => m[1] + ':' + m[2]) : [];
   const fg = new Set(followedGames);
   const mine = (r) => personal && (mineRow(r) || fg.has(gk(r)));
-  const finals = rows.filter((r) => r.isFinal && !hides(r));
-  const want = finals.filter(mine).concat(finals.filter((r) => !mine(r)).sort((a, b) => finalScore(b) - finalScore(a)).slice(0, BOX_OTHERS));
   let ready = true; const boxes = {};
-  want.forEach((r) => { const g = query('game', r.league, r.id); if (!settled(g)) ready = false; else if (g.data && !g.data.error) boxes[gk(r)] = gameModel(g.data); });
+  finalsOf(tm, personal).forEach((r) => { const e = summary(r.league, r.id); if (e.state !== 'done') ready = false; else if (e.gm) boxes[gk(r)] = e.gm; });
   const lineups = [];
   if (i === 0) {
     const tq = query('today', { date: addDays(ref, 1), feed: true });
@@ -206,7 +257,7 @@ function dayInputs(ymd, i, ref, personal) {
   return { ready, tm, rows, boxes, lineups, followedGames };
 }
 
-function cardsOf(ymd, i, ref, sh, personal) {
+function cardsOf(ymd, i, ref, sh, personal, tiles) {
   const keep = S.view + ':' + ymd;
   if (i > 0 && S.kept[keep]) return { ready: true, cards: S.kept[keep] };
   const d = dayInputs(ymd, i, ref, personal);
@@ -218,8 +269,8 @@ function cardsOf(ymd, i, ref, sh, personal) {
   const commits = (recs.log || []).filter((c) => c.ymd === ymd);
   const stories = sh.stories.filter((a) => a.sortMs && ymdOf(a.sortMs) === ymd);
   const clips = sh.clips.filter((c) => c.clip && c.clip.at && c.clip.at.ymd === ymd);
-  const cards = dayCards({ ymd, ref, view: S.view, rows: d.rows, boxes: d.boxes, lineups: d.lineups, stories, clips, injuries, moves, commits, follows: personal ? f : null, followedGames: d.followedGames })
-    .filter((c) => !((c.kind === 'line' || c.kind === 'milestone') && hides(c.game)));
+  const cards = dayCards({ ymd, ref, view: S.view, rows: d.rows, boxes: d.boxes, lineups: d.lineups, stories, clips, injuries, moves, commits, follows: personal ? f : null, followedGames: d.followedGames, tiles: i === 0 ? tiles : [] })
+    .filter((c) => !((c.kind === 'line' || c.kind === 'milestone') && hides(c.game)) && !(c.kind === 'story' && c.story.gameRow && hides(c.story.gameRow)));
   if (i > 0) S.kept[keep] = cards;
   return { ready: true, cards, tm: d.tm };
 }
@@ -240,10 +291,10 @@ function card(c) {
 }
 
 /* ---------- endless: the sentinel ---------- */
-let io = null; let APP = null; let lastEnd = true; let lastReady = false;
+let io = null; let APP = null; let lastEnd = true; let lastReady = false; let lastPaused = false;
 const NEAR = 3;   // the next day loads while the feed's end is within three screens (the observer's margin: 200% under the screen)
 function more(seen = false) {
-  if (!APP || lastEnd || !lastReady || document.documentElement.dataset.page !== 'foryou') return;
+  if (!APP || lastEnd || lastPaused || !lastReady || document.documentElement.dataset.page !== 'foryou') return;
   const s = document.querySelector('main > section[data-tab="foryou"] .fd-sent');
   if (!s) return;
   const r = s.getBoundingClientRect();
@@ -260,6 +311,13 @@ function watchSentinel() {
   });
 }
 
+/* m8: after this many empty days in a row the feed stops asking by itself (each day costs a scoreboard read; a stretch with
+   no games, an off season, would fire dozens) and offers Show earlier days */
+const EMPTY_RUN = 7;
+/* M2: how many tiles today's grid held last time (kept for the visit and on this phone), so the first frame's skeleton
+   holds the same room the grid will take; nothing below the grid is drawn until the grid is known */
+const TILES_KEY = 'rivl:fy:tiles';
+
 /* ---------- page ---------- */
 const viewPills = (pick) => html`<div class="pills pills--lg fy-pills" role="tablist" aria-label="For you views" data-swipe>${VIEWS.map((v) => key(v.key, html`
     <button type="button" role="tab" class="pill" data-view=${v.key} aria-selected=${v.key === S.view ? 'true' : 'false'} @click=${() => pick(v.key)}>${v.label}</button>`))}</div>`;
@@ -269,13 +327,13 @@ export function view(route, app) {
   if (route !== S.route) {
     S.route = route;
     const want = route.params.view === 'popular' ? 'popular' : 'foryou';
-    if (want !== S.view) { S.view = want; S.depth = 0; }
+    if (want !== S.view) { S.view = want; S.depth = 0; S.resumeAt = 0; }
     /* Settings' My teams and My players (and the old addresses of those lists) open the Edit sheet on that list */
     if (['teams', 'players', 'leagues'].includes(route.params.edit)) { const t = route.params.edit; requestAnimationFrame(() => openEdit(app, t)); }
   }
   const pick = (k) => {
     if (k === S.view) return;
-    S.view = k; S.depth = 0;
+    S.view = k; S.depth = 0; S.resumeAt = 0;
     if (scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' });
     app.navigate(app.href('foryou', { view: k === 'foryou' ? undefined : k }), { replace: true });
   };
@@ -293,25 +351,43 @@ export function view(route, app) {
   const tm = tq.data ? todayModel(tq.data, { league: 'all' }) : null;
   const followedGames = tm ? tm.followedPlayers.map((p) => /^#game\/([a-z]+)\/([A-Za-z0-9]+)/.exec(p.gameHref || '')).filter(Boolean).map((m) => m[1] + ':' + m[2]) : [];
   const grid = tm ? forYouFeed({ today: tm, follows: f, view: S.view, followedGames }) : null;
+  const tileKeys = grid ? grid.cells.map((c) => gk(c.game)) : [];
   let tiles;
-  if (!grid) tiles = tq.status === 'error' ? ui.card({ body: ui.empty('Games could not load') }) : html`<div class="fy-grid fy-grid--skel" aria-busy="true" aria-label="Loading">${[0, 1, 2, 3].map(() => html`<span class="fy-g fy-g--skel"></span>`)}</div>`;
-  else if (grid.empty) tiles = nothing;
-  else tiles = html`<div class="fy-grid">${grid.cells.map((c) => key(c.key, gameTile(c)))}</div>
-    ${grid.games > grid.cells.length ? html`<a class="fd-more-l fy-allg" href="#today"><span>All of today's games</span>${ui.lineIcon('right', 'gly gly--s fd-chev')}</a>` : nothing}`;
+  if (!grid) {
+    /* M2: the skeleton reserves what will come: the last known count of tiles and its link, else the most there can be */
+    const known = S.tiles || load(TILES_KEY, null) || { n: MAX_TILES[S.view] || 8, more: true };
+    tiles = tq.status === 'error' ? ui.card({ body: ui.empty('Games could not load') }) : html`<div class="fy-grid fy-grid--skel" aria-busy="true" aria-label="Loading">${Array.from({ length: known.n }, () => html`<span class="fy-g fy-g--skel"></span>`)}</div>${known.more ? html`<span class="fy-allg fy-allg--skel" aria-hidden="true"></span>` : nothing}`;
+  } else {
+    const now = { n: grid.empty ? 0 : grid.cells.length, more: !grid.empty && grid.games > grid.cells.length };
+    if (!S.tiles || S.tiles.n !== now.n || S.tiles.more !== now.more) { S.tiles = now; save(TILES_KEY, now); }
+    if (grid.empty) tiles = nothing;
+    else tiles = html`<div class="fy-grid">${grid.cells.map((c) => key(c.key, gameTile(c)))}</div>
+      ${now.more ? html`<a class="fd-more-l fy-allg" href="#today"><span>All of today's games</span>${ui.lineIcon('right', 'gly gly--s fd-chev')}</a>` : nothing}`;
+  }
 
-  /* the feed, a day at a time */
-  const blocks = []; let ready = true;
-  for (let i = 0; i < days.length; i++) {
-    const r = cardsOf(days[i], i, ref, sh, personal);
+  /* the feed, a day at a time; nothing under the tiles until they are known (M2: no shift on the first load) */
+  const blocks = []; let ready = !!grid;
+  for (let i = 0; grid && i < days.length; i++) {
+    const r = cardsOf(days[i], i, ref, sh, personal, tileKeys);
     if (!r.ready) { ready = false; blocks.push({ ymd: days[i], cards: null }); break; }
     blocks.push({ ymd: days[i], cards: r.cards });
   }
   const shown = feedOf(blocks.filter((b) => b.cards));
-  lastEnd = end; lastReady = ready;
+  /* m8: empty days in a row at the end (since the last Show earlier days) pause the feed */
+  let run = 0;
+  for (let i = shown.length - 1; i >= Math.max(1, S.resumeAt); i--) { if (shown[i].cards.length) break; run += 1; }
+  const paused = ready && !end && run >= EMPTY_RUN;
+  lastEnd = end; lastReady = ready; lastPaused = paused;
+  /* the day the scroll reaches next is read while the browser is idle */
+  if (ready && !end && !paused) warm(addDays(days[days.length - 1], -1), personal);
   const head = (ymd, i) => { if (!i) return nothing; const d = dayOf(ymd, ref); return F.dayHead(d ? d.day : ymd); };
   const startText = start ? dayOf(start, ref) : null;
-  const tail = !ready ? F.skeletons(2)
+  const loading = blocks.find((b) => !b.cards);
+  const earlier = () => { S.resumeAt = days.length; S.depth += 1; lastPaused = false; app.update(); };
+  const tail = !grid ? nothing
+    : !ready ? key('sk:' + (loading ? loading.ymd : ''), F.skeletons(2))
     : end ? F.endNote(startText ? 'That is everything since the season started, ' + startText.short + '.' : 'That is everything for now.')
+    : paused ? F.earlier(earlier)
     : html`<div class="fd-sk-w" aria-hidden="true"></div>`;
 
   let lead = nothing;
@@ -325,8 +401,8 @@ export function view(route, app) {
     ${ui.rootHead({ title: 'For you', cls: 'fy-head', pin: viewPills(pick) })}
     <div class="fy-body">${lead}${row}
       ${tiles}
-      <div class="fd-feed" aria-label="Feed">${shown.map((b, i) => key(b.ymd, html`<section class="fd-dayb" data-day=${b.ymd}>${b.cards.length ? head(b.ymd, i) : nothing}${b.cards.map((c) => key(c.key, html`<div class="fd-w" data-kind=${c.kind} data-key=${c.key} data-mine=${c.mine ? '1' : '0'}>${card(c)}</div>`))}</section>`))}</div>
-      ${tail}<span class="fd-sent" aria-hidden="true"></span>
+      ${grid ? html`<div class="fd-feed" aria-label="Feed">${shown.map((b, i) => key(b.ymd, html`<section class="fd-dayb" data-day=${b.ymd}>${b.cards.length ? head(b.ymd, i) : nothing}${b.cards.map((c) => key(c.key + (c.lead ? ':lead' : ''), html`<div class="fd-w" data-kind=${c.kind} data-key=${c.key} data-mine=${c.mine ? '1' : '0'} data-lead=${c.lead ? '1' : '0'}>${card(c)}</div>`))}</section>`))}</div>
+      ${tail}<span class="fd-sent" aria-hidden="true"></span>` : nothing}
     </div>
   </div>`;
 }

@@ -43,7 +43,37 @@ a.fd:active { background: var(--sunk); }
 .fd-lg > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .fd .fd-more-l { margin: var(--s0) calc(-1 * var(--pad)) calc(-1 * var(--pad)); box-shadow: inset 0 var(--hair) var(--hairline); }
 
-/* recap: the big final score */
+/* the card head: a small icon and the kind of card (round 11 F2) */
+.fd-k { display: inline-flex; align-items: center; gap: var(--s2); min-width: var(--s0); }
+.fd-ic { display: inline-grid; place-items: center; flex: none; width: var(--fd-ic); height: var(--fd-ic); color: var(--ink); }
+.fd-ic .ico, .fd-ic.gly, svg.fd-ic { width: var(--fd-ic); height: var(--fd-ic); }
+svg.fd-ic { fill: currentColor; }
+
+/* a compact row: the day's second card on (Sofascore's small rows under the one big story) */
+.fd--c { gap: var(--s2); padding: var(--s3) var(--pad); }
+
+/* ---------- the team treatment: the game header's Option A on recap and stat cards ---------- */
+:root .card.fd-tc { position: relative; overflow: hidden; isolation: isolate; background-color: var(--eh-base); color: var(--eh-ink); box-shadow: inset 0 0 0 var(--hair) var(--fd-tc-edge);
+  background-image: radial-gradient(var(--gh-r) at 0% 0%, color-mix(in oklab, var(--team-l, transparent) var(--gh-glow-a), transparent), transparent var(--gh-fade)); }
+:root .card.fd-tc.is-home { background-image: radial-gradient(var(--gh-r) at 100% 0%, color-mix(in oklab, var(--team-l, transparent) var(--gh-glow-a), transparent), transparent var(--gh-fade)); }
+:root .card.fd-tc.is-bright { --gh-glow-a: var(--eh-glow-1-bright); }
+a.fd-tc:active { background-color: var(--eh-base); filter: brightness(1.15); }
+.fd-tc > * { position: relative; z-index: 1; }
+.fd-tc .fd-k, .fd-tc .fd-a, .fd-tc .fd-ln-s, .fd-tc .fd-ln-l, .fd-tc .fd-rc-r, .fd-tc .fd-rr-r, .fd-tc .fd-rr-st { color: var(--gh-ink2); }
+.fd-tc .fd-ic { color: var(--eh-ink); }
+.fd-tc .is-lose, .fd-tc .fd-rc-d, .fd-tc .fd-rc-n.is-lose, .fd-tc .fd-rr.is-lose .fd-rr-n, .fd-tc .fd-rr.is-lose .fd-rr-s { color: var(--gh-ink2); }
+.fd-tc .fd-rc-st, .fd-tc .fd-ln-who, .fd-tc .fd-ln-n, .fd-tc .fd-more-l { color: var(--eh-ink); }
+.fd-tc .fd-rc-day { background: var(--fd-cell-on); color: var(--gh-ink2); }
+.fd-tc .fd-ln-g { background: var(--fd-cell-on); }
+.fd-tc .fd-more-l { box-shadow: inset 0 var(--hair) var(--fd-tc-edge); }
+.fd-tc .logo img[data-art="dark"] { background: var(--logo-plate); border-radius: var(--r-round); padding: var(--logo-plate-pad); }
+/* the crest: the team's mark, large and faint, at its own side */
+.fd-tc > .fd-wm { position: absolute; z-index: 0; right: calc(-1 * var(--s5)); bottom: calc(-1 * var(--s6)); width: var(--fd-wm); height: var(--fd-wm); opacity: var(--fd-wm-op); pointer-events: none; }
+.fd-tc.fd--c > .fd-wm { width: var(--fd-wm-c); height: var(--fd-wm-c); bottom: calc(-1 * var(--s5)); }
+.fd-tc:not(.is-home).fd-rc > .fd-wm { right: auto; left: calc(-1 * var(--s5)); }
+.fd-wm img { width: var(--full); height: var(--full); object-fit: contain; }
+
+/* recap, the lead: the big final score */
 .fd-rc-b { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--s2); }
 .fd-rc-t { display: flex; flex-direction: column; align-items: center; gap: var(--s1); min-width: var(--s0); text-align: center; }
 .fd-rc-lg .logo { width: var(--fd-rc-logo); height: var(--fd-rc-logo); }
@@ -57,6 +87,17 @@ a.fd:active { background: var(--sunk); }
 .fd-rc-st { font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); color: var(--ink); }
 .fd-rc-day { padding: var(--s1) var(--s2); border-radius: var(--r-round); background: var(--sunk); font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); color: var(--ink2); white-space: nowrap; }
 
+/* recap, a compact row: two lines as a game row, the status at the end */
+.fd-rr-b { display: flex; align-items: center; gap: var(--s3); }
+.fd-rr-l { flex: 1; display: flex; flex-direction: column; gap: var(--s1); min-width: var(--s0); }
+.fd-rr { display: flex; align-items: center; gap: var(--s2); min-height: var(--s5); }
+.fd-rr .logo { width: var(--fd-rr-logo); height: var(--fd-rr-logo); flex: none; }
+.fd-rr-n { min-width: var(--s0); font-size: var(--fs-row); line-height: var(--line-row); font-weight: var(--w-semi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fd-rr-r { flex: none; font-size: var(--fs-label); line-height: var(--line-label); color: var(--ink2); font-variant-numeric: tabular-nums; }
+.fd-rr-s { margin-left: auto; padding-left: var(--s2); font-size: var(--fs-row); line-height: var(--line-row); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
+.fd-rr-st { flex: none; display: flex; flex-direction: column; align-items: center; gap: var(--s-half); min-width: var(--s7); padding-left: var(--s3); box-shadow: inset var(--hair) 0 var(--fd-tc-edge);
+  font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); text-align: center; }
+
 /* stat line and big night */
 .fd-ln-who { display: flex; align-items: center; gap: var(--s3); min-height: var(--tap); color: var(--ink); text-decoration: none; }
 .fd-ln-tx { flex: 1; display: flex; flex-direction: column; gap: var(--s-half); min-width: var(--s0); }
@@ -68,10 +109,36 @@ a.fd:active { background: var(--sunk); }
 .fd-ln-v { font-size: var(--fs-title); line-height: var(--line-title); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
 .fd-ln-l { font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); color: var(--ink2); }
 .fd-ms-t { font-size: var(--fs-title); line-height: var(--line-title); font-weight: var(--w-bold); }
+/* the compact stat line: small numbers in a row, the box link at their end */
+.fd-ln-cr { display: flex; align-items: center; gap: var(--s2); }
+.fd-ln-cr .fd-ln-g { flex: 1; }
+.fd--c .fd-ln-c { flex-direction: row; gap: var(--s1); min-height: var(--fd-ln-cell-c); }
+.fd--c .fd-ln-v { font-size: var(--fs-row); line-height: var(--line-row); }
+.fd--c .fd-ln-l { order: -1; }
+.fd .fd-go { flex: none; width: var(--tap); margin: var(--s0); box-shadow: none; border-radius: var(--r-round); }
+.fd-tc .fd-go { box-shadow: none; }
+.fd--c.fd-ms .fd-more-l { margin-top: var(--s0); }
 
-/* lineups on the court */
-.fd-lu-c { margin: var(--s0) calc(-1 * var(--pad)); }
-.fd-lu-c .lu { margin: var(--s0); }
+/* lineups on a compact court: each five on its own half, a neutral court, the team colour on its name chip only */
+.fd-lu { gap: var(--s2); }
+.fd-lc { display: flex; flex-direction: column; gap: var(--hair); margin: var(--s0) calc(-1 * var(--pad)); background: var(--fd-lc-line); }
+.fd-lc-h { position: relative; height: var(--fd-lc-h); background: var(--sunk); overflow: hidden; }
+.fd-lc-fl { position: absolute; inset: var(--s0); width: var(--full); height: var(--full); fill: none; stroke: var(--fd-lc-line); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.fd-lc-h--home .fd-lc-fl { transform: scaleY(-1); }
+.fd-lc-tm { position: absolute; z-index: 1; left: var(--s2); top: var(--s2); display: inline-flex; align-items: center; gap: var(--s1); height: var(--s5); padding: var(--s0) var(--s2) var(--s0) var(--s1);
+  border-radius: var(--r-round); background: var(--team); color: var(--team-ink); font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-bold); }
+.fd-lc-h--home .fd-lc-tm { top: auto; bottom: var(--s2); }
+.fd-lc-tm .logo { width: var(--s4); height: var(--s4); }
+.fd-lc-p { --x: 50%; --y: 50%; position: absolute; z-index: 2; left: var(--x); top: var(--y); translate: -50% -50%; display: flex; flex-direction: column; align-items: center; gap: var(--s-half);
+  min-width: var(--tap); min-height: var(--tap); color: var(--ink); text-decoration: none; }
+.fd-lc-h--home .fd-lc-p { top: calc(100% - var(--y)); }
+.fd-lc-p--ll { --x: 34%; --y: 26%; } .fd-lc-p--lr { --x: 66%; --y: 26%; } .fd-lc-p--wl { --x: 12%; --y: 50%; } .fd-lc-p--wr { --x: 88%; --y: 50%; } .fd-lc-p--pg { --x: 50%; --y: 74%; }
+.fd-lc-av { position: relative; display: block; width: var(--fd-lc-av); height: var(--fd-lc-av); }
+.fd-lc-av .av { display: block; width: var(--fd-lc-av); height: var(--fd-lc-av); background: var(--card); box-shadow: 0 0 0 var(--hair) var(--hairline); }
+.fd-lc-n { max-width: var(--fd-lc-n-w); font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fd-lc-x { position: absolute; right: calc(-1 * var(--s1)); top: calc(-1 * var(--s1)); display: grid; place-items: center; width: var(--fd-lc-x); height: var(--fd-lc-x); border-radius: var(--r-round);
+  background: var(--white); color: var(--danger); font-size: var(--fs-label); line-height: 1; font-weight: var(--w-heavy); box-shadow: 0 0 0 var(--hair) var(--hairline); }
+.fd-lc-x.is-dtd, .fd-lu-x.is-dtd { color: var(--dtd-ink); background: var(--dtd-tint); }
 .fd-lu-out { display: flex; flex-direction: column; }
 .fd-lu-o { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap); color: var(--ink); text-decoration: none; box-shadow: inset 0 var(--hair) var(--hairline); }
 .fd-lu-on { font-size: var(--fs-body); line-height: var(--line-body); font-weight: var(--w-semi); }
@@ -79,12 +146,19 @@ a.fd:active { background: var(--sunk); }
 .fd-lu-x { display: inline-grid; place-items: center; flex: none; width: var(--ot-x); height: var(--ot-x); border-radius: var(--r-round); background: var(--white); color: var(--danger);
   font-size: var(--fs-body); line-height: 1; font-weight: var(--w-heavy); box-shadow: 0 0 0 var(--out) var(--hairline); }
 .fd-key { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-label); line-height: var(--line-label); color: var(--ink2); }
+.fd-key .fd-lu-x { width: var(--fd-lc-x); height: var(--fd-lc-x); font-size: var(--fs-label); }
+.fd-key .fd-lu-x ~ .fd-lu-x { margin-left: var(--s2); }
 
-/* a story */
+/* a story: the lead with its picture on top in a fixed 16:9 box; a compact row with a small picture of fixed size */
 .fd-st-im { display: block; aspect-ratio: var(--fd-st-ratio); margin: var(--s0) calc(-1 * var(--pad)); overflow: hidden; background: var(--sunk); }
 .fd-st-im img { width: var(--full); height: var(--full); object-fit: cover; }
-.fd-st-h { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: var(--fs-row); line-height: var(--line-row); font-weight: var(--w-semi); }
+.fd-st-h { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; max-height: calc(3 * var(--line-row)); font-size: var(--fs-row); line-height: var(--line-row); font-weight: var(--w-semi); }
 .fd-st-m { font-size: var(--fs-label); line-height: var(--line-label); color: var(--ink2); }
+.fd-st-r { display: flex; align-items: flex-start; gap: var(--s3); }
+.fd-st-tx { flex: 1; display: flex; flex-direction: column; gap: var(--s1); min-width: var(--s0); }
+.fd--c .fd-st-h { -webkit-line-clamp: 2; max-height: calc(2 * var(--line-body)); font-size: var(--fs-body); line-height: var(--line-body); }
+.fd-st-th { flex: none; width: var(--fd-st-th-w); aspect-ratio: var(--fd-st-ratio); overflow: hidden; border-radius: var(--r-img); background: var(--sunk); }
+.fd-st-th img { display: block; width: var(--full); height: var(--full); object-fit: cover; }
 
 /* the clip row */
 .fd-cl { padding-left: var(--s0); padding-right: var(--s0); }
@@ -97,7 +171,9 @@ a.fd:active { background: var(--sunk); }
 .fd-cl-i::after { content: ""; position: absolute; inset: var(--s0); background: var(--fy-c-shade); }
 .fd-cl-pl { position: absolute; top: var(--s2); right: var(--s2); z-index: 1; display: grid; place-items: center; width: var(--fy-c-play); height: var(--fy-c-play); border-radius: var(--r-round); background: var(--fy-c-play-bg); }
 .fd-cl-g { width: var(--s4); height: var(--s4); fill: var(--fy-c-ink); }
-.fd-cl-t { position: relative; z-index: 1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; padding: var(--s2); font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); }
+/* M3: the padding sits on the box around the title, the clamp on the title itself, so no part of a fourth line shows */
+.fd-cl-tx { position: relative; z-index: 1; display: block; padding: var(--s2); }
+.fd-cl-t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; max-height: calc(3 * var(--line-label)); padding: var(--s0); font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); }
 
 /* injury updates */
 .fd-in { padding-bottom: var(--s2); }
@@ -119,6 +195,13 @@ a.fd:active { background: var(--sunk); }
 .fd-mv-ar { display: grid; place-items: center; flex: none; width: var(--fd-mv-ar); height: var(--fd-mv-ar); border-radius: var(--r-round); background: var(--sunk); color: var(--ink2); }
 .fd-mv-ar.is-up { color: var(--win-ink); }
 .fd-mv-ar .gly { width: var(--s4); height: var(--s4); }
+
+/* m8: the feed paused after a run of empty days */
+.fd-earlier { display: flex; justify-content: center; padding: var(--s2) var(--margin); }
+.fd-earlier-b { padding: var(--s0) var(--s4); border: 0; border-radius: var(--r-round); background: var(--card); box-shadow: var(--shadow-card); font: inherit; font-size: var(--fs-body); font-weight: var(--w-semi); cursor: pointer; }
+.fd-earlier-b:active { background: var(--sunk); }
+/* M2: the link under today's tiles, held while they load */
+.fy-allg--skel { display: block; min-height: var(--tap); }
 
 /* loading and the end */
 .fd-sk-w { display: flex; flex-direction: column; gap: var(--fy-gap); min-height: var(--s1); }
