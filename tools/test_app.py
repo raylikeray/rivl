@@ -6722,6 +6722,76 @@ def r11_f(browser):
     ctx2.close(); ctx.close()
 
 
+def r12_r(browser):
+    """Round 12, stream R (Ray, Dec 7): (3) every face sits on the same white disc in both themes, the picture clipped
+    inside it (overflow hidden) with the ring drawn outside, never inset under the picture; (4) the coach card on the
+    Roster opens a coach sheet (record this season, career, playoffs, seasons with the team, age) and RV.coach keeps
+    ESPN's coach photo only for the exact name and team; (7) a Transactions pill after the Roster views with Arrivals and
+    Departures (ESPN's transactions feed for the NBA, last season's roster against this one for college, "Roster change"
+    with no dates), rows of face, name, from logo, arrow, to logo, date, move. 384x832, light and dark, ?fx=1."""
+    t = '[r12 r]'
+    for theme in ['light', 'dark']:
+        tag = '%s %s' % (t, theme)
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True, color_scheme=theme)
+        ctx.add_init_script("try { localStorage.setItem('hw:v5:theme', JSON.stringify(%r)) } catch (e) {}" % theme)
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE + '#today'); settle(page)
+        # 3. the white disc everywhere a face sits
+        DISCS = """(() => [...document.querySelectorAll('[data-child]:not([hidden]) .av, main > section:not([hidden]) .av')].filter(e => e.getBoundingClientRect().width > 4)
+          .map(e => { const c = getComputedStyle(e); return { bg: c.backgroundColor, ov: c.overflow, inset: /inset/.test(c.boxShadow), cls: e.className }; }))()"""
+        for h in ['#team/nba/13/roster', '#team/nba/13/top', '#game/nba/401910201/box', '#league/nba/leaders', '#league/nba/injuries']:
+            go(page, h); page.wait_for_timeout(300)
+            d = page.evaluate(DISCS)
+            bad = [x for x in d if x['bg'] != 'rgb(255, 255, 255)' or x['ov'] != 'hidden' or x['inset']]
+            check(len(d) > 0 and not bad, '%s %s: every face on a white disc, clipped, ring outside (%d faces, bad %s)' % (tag, h, len(d), bad[:2]))
+        # 4. the coach card
+        go(page, '#team/nba/13/roster')
+        row = page.evaluate("(() => { const b = document.querySelector('[data-child]:not([hidden]) .rr-coach .co-row'); if (!b) return null; const r = b.getBoundingClientRect(); return { tag: b.tagName, h: r.height, text: b.textContent.replace(/\\s+/g, ' ').trim() }; })()")
+        check(row and row['tag'] == 'BUTTON' and row['h'] >= 44 and 'JJ Redick' in row['text'], '%s the roster coach card is a 44 px button (%s)' % (tag, row))
+        page.click('[data-child]:not([hidden]) .rr-coach .co-row'); page.wait_for_timeout(900)
+        card = page.evaluate("(() => { const c = document.querySelector('.ov .co'); if (!c) return null; return { stats: [...c.querySelectorAll('.qc-qs > div')].map(d => [d.querySelector('dt').textContent.trim(), d.querySelector('dd').textContent.trim()]), about: [...c.querySelectorAll('.qc-bio dt')].map(d => d.textContent.trim()), img: !!c.querySelector('.qc-disc img'), ini: (c.querySelector('.qc-disc .face-num') || {}).textContent || null, name: c.querySelector('.qc-ln').textContent.trim() }; })()")
+        check(card and card['name'] == 'Redick' and card['stats'] == [['This season', '18-5'], ['Career', '121-66'], ['Playoffs', '5-10'], ['Seasons here', '3']], '%s coach sheet: this season, career, playoffs, seasons here from ESPN (%s)' % (tag, card and card['stats']))
+        check(card and card['about'] == ['Age', 'Born in'] and not card['img'] and card['ini'] == 'JR', '%s coach sheet: age and birthplace; no ESPN photo for Redick, so initials (%s)' % (tag, card))
+        page.keyboard.press('Escape'); page.wait_for_timeout(400)
+        rv = page.evaluate("""(async () => { await new Promise(r => { const s = document.createElement('script'); s.src = '../next/people.js'; s.onload = r; document.head.append(s); });
+          const a = await RV.coach('nba', '20', '52085', 'Nick Nurse'), b = await RV.coach('nba', '20', '52085', 'Nick Nurses'), c = await RV.coach('nba', '13', '52085', 'Nick Nurse');
+          const P = RV._people.parse("Re-signed F Andrew Wiggins to a veteran extension. Acquired Fs Giannis Antetokounmpo and Bobby Portis from the Milwaukee Bucks in exchange for Gs Tyler Herro, Jaime Jaquez Jr. and Kasparas Jakucionis, C Kel'el Ware and draft considerations. Signed G Tim Hardaway Jr. to a contract.");
+          return { a: [a.photo, a.yearsWithTeam, a.season && a.season.text, a.career && a.career.text, a.age], b: b.photo, c: c.photo, P: P.map(m => m.dir + ':' + m.name + ':' + (m.fromText || m.toText || '')) }; })()""")
+        check(rv['a'] == ['https://a.espncdn.com/i/headshots/nba/coaches/65/52085.jpg', 4, '18-6', '364-301', 59], '%s RV.coach: Nurse with his ESPN photo, 4 seasons with PHI, records (%s)' % (tag, rv['a']))
+        check(rv['b'] is None and rv['c'] is None, '%s RV.coach: no photo when the name or the team does not match exactly (%s, %s)' % (tag, rv['b'], rv['c']))
+        check(rv['P'] == ['in:Giannis Antetokounmpo:Milwaukee Bucks', 'in:Bobby Portis:Milwaukee Bucks', 'out:Tyler Herro:Milwaukee Bucks', 'out:Jaime Jaquez Jr.:Milwaukee Bucks', 'out:Kasparas Jakucionis:Milwaukee Bucks', "out:Kel'el Ware:Milwaukee Bucks", 'in:Tim Hardaway Jr.:'],
+              '%s transactions parser reads a trade, a re-signing (left out) and a signing (%s)' % (tag, rv['P']))
+        # 7. Transactions
+        go(page, '#team/nba/13/roster')
+        pills = page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .spl [role=tab]')].map(b => b.textContent.trim())")
+        check(pills and pills[-1] == 'Transactions', '%s Transactions is the last Roster pill (%s)' % (tag, pills))
+        page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .spl [role=tab]')].find(b => b.textContent.trim() === 'Transactions').click()"); page.wait_for_timeout(1200)
+        ROWS = """(() => [...document.querySelectorAll('[data-child]:not([hidden]) .tx .tx-r')].map(r => ({ n: r.querySelector('.rr-n').textContent.trim(), ty: r.querySelector('.tx-ty').textContent.trim(),
+          d: (r.querySelector('.tx-d') || {}).textContent || null, img: !!r.querySelector('.av img.shot'), href: r.getAttribute('href'), logos: r.querySelectorAll('.tx-m .logo').length, none: r.querySelectorAll('.tx-t--none').length, h: Math.round(r.getBoundingClientRect().height) })))()"""
+        a = page.evaluate(ROWS)
+        check([x['n'] for x in a] == ['Ziairie Williams', 'Walker Kessler', 'Jaden Hardy', 'Luke Kennard', 'Kobe Bufkin'] and [x['ty'] for x in a] == ['Signed', 'Traded', 'Traded', 'Traded', 'Signed'], '%s Arrivals: newest first, the move named (%s)' % (tag, [(x['n'], x['ty']) for x in a]))
+        k = {x['n']: x for x in a}
+        check(k.get('Walker Kessler', {}).get('img') and k['Walker Kessler']['href'] == '#player/nba/4433136' and k['Walker Kessler']['logos'] == 2 and k['Walker Kessler']['d'] == 'Jul 8, 2026', '%s Kessler: photo (on the roster), from Utah to the Lakers, the date (%s)' % (tag, k.get('Walker Kessler')))
+        check(not k.get('Luke Kennard', {}).get('img') and not k.get('Ziairie Williams', {}).get('img') and k['Ziairie Williams']['none'] == 1, '%s no photo without an exact name on the same team; a signing from nowhere shows the plain shield (%s)' % (tag, [k.get('Luke Kennard'), k.get('Ziairie Williams')]))
+        check(all(x['h'] >= 44 for x in a), '%s transaction rows are at least 44 px' % tag)
+        page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .tx-sw .seg-i')][1].click()"); page.wait_for_timeout(300)
+        o = page.evaluate(ROWS)
+        check([(x['n'], x['ty']) for x in o] == [('Anton Watson', 'Waived'), ('Kobe Bufkin', 'Waived'), ('Gabe Vincent', 'Traded')] and o[2]['logos'] == 2, '%s Departures: waived and traded, Vincent to Atlanta (%s)' % (tag, o))
+        # college: roster against last season's
+        go(page, '#team/ncaam/150/roster')
+        page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .spl [role=tab]')].find(b => b.textContent.trim() === 'Transactions').click()"); page.wait_for_timeout(1500)
+        page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .tx-sw .seg-i')][1].click()"); page.wait_for_timeout(300)
+        c = page.evaluate(ROWS)
+        boo = [x for x in c if x['n'] == 'Cameron Boozer']
+        check(boo and boo[0]['ty'] == 'Roster change' and boo[0]['d'] is None and boo[0]['logos'] == 2 and all(x['d'] is None for x in c), '%s college departures: Roster change, no dates, Boozer to Memphis (%s)' % (tag, c))
+        note = page.evaluate("(document.querySelector('[data-child]:not([hidden]) .tx + .pf-note') || {}).textContent || ''")
+        check('last season' in note, '%s college transactions say where they come from (%r)' % (tag, note))
+        errs = [x for x in log if 'pageerror' in x]
+        check(not errs, '%s no page errors (%s)' % (tag, errs[:2]))
+        ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -6807,6 +6877,7 @@ def main():
         r11_w(b)
         r11_n(b)
         r11_f(b)
+        r12_r(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')
