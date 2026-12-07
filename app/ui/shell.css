@@ -99,7 +99,7 @@ html.ss-on, html.ss-on body { overflow: hidden; }
 .ss-clear { margin-left: auto; min-height: var(--tap); padding: var(--s0) var(--s1); color: var(--ink); font-size: var(--t-sm); font-weight: var(--w-semi); }
 .ss-rec .lr { width: var(--full); text-align: left; }
 .ss-ri { flex: none; display: grid; place-items: center; width: var(--ss-ri); height: var(--ss-ri); border-radius: var(--r-round); background: var(--sunk); color: var(--ink2); }
-.ss-tags { display: flex; flex-wrap: wrap; gap: var(--s-10) var(--s2); padding: var(--s1) var(--pad) var(--s3); }
+.ss-tags { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s2); padding: var(--s1) var(--pad) var(--s3); }
 .ss-tag { max-width: var(--full); }   /* the look is the system pill (ui/system.css) */
 .ss-tag .gly { flex: none; color: var(--ink); }
 [data-theme="dark"] .ss-ri { background: var(--sunk); }
