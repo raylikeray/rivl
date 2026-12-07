@@ -32,6 +32,14 @@ const FILL = {
   cross: 'M9.8 3h4.4v6.8H21v4.4h-6.8V21H9.8v-6.8H3V9.8h6.8Z',
   // round 12: a plain shield, the place of a team the feed does not name (a free agent signing, a waived player)
   shield: 'M12 2.5 20 5.4v6.1c0 4.9-3.3 8.8-8 10-4.7-1.2-8-5.1-8-10V5.4Z',
+  // round 12 (B): a pinned league on Games, the pin filled (its outline drawn as 'pin' below)
+  pinOn: 'M8.4 2.1h7.2l-1.1 6.5 3.9 3.9v3.4h-4.6v6h-1.6v-6H6.6v-3.4l3.9-3.9Z',
+  // round 12 (B): the bottom bar's filled icons (B.dc.html): Leagues a trophy, For you two sparkles; Games is the filled
+  // ball (chrome.js ballMark), Watch the screen above
+  trophy: 'M7 3h10v2h3.5v2.5a4.5 4.5 0 0 1-4 4.5 5 5 0 0 1-3.5 3V17h3v2.5H8V17h3v-2a5 5 0 0 1-3.5-3 4.5 4.5 0 0 1-4-4.5V5H7Zm-1.5 4v.5a2.5 2.5 0 0 0 1.6 2.3A6 6 0 0 1 7 8.5V7Zm13 0H17v1.5a6 6 0 0 1-.1 1.3 2.5 2.5 0 0 0 1.6-2.3ZM6.5 20h11v2h-11Z',
+  // round 12 (B): the band's Settings gear, filled as Sofascore's
+  gearFill: 'M10.3 3.85h3.4l.5 2.6c.6.2 1.2.5 1.7.9l2.5-.9 1.7 2.9-2 1.7a7 7 0 0 1 0 1.9l2 1.7-1.7 2.9-2.5-.9c-.5.4-1.1.7-1.7.9l-.5 2.6h-3.4l-.5-2.6c-.6-.2-1.2-.5-1.7-.9l-2.5.9-1.7-2.9 2-1.7a7 7 0 0 1 0-1.9l-2-1.7 1.7-2.9 2.5.9c.5-.4 1.1-.7 1.7-.9ZM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Z',
+  sparkle: 'M10.5 2.5c.7 4.6 2.8 6.8 7.6 7.7-4.8.9-6.9 3.1-7.6 7.7-.7-4.6-2.8-6.8-7.6-7.7 4.8-.9 6.9-3.1 7.6-7.7ZM18.5 14.5c.3 2 1.2 3 3.2 3.3-2 .4-2.9 1.3-3.2 3.4-.3-2.1-1.2-3-3.2-3.4 2-.3 2.9-1.3 3.2-3.3Z',
 };
 
 const STROKE = {
@@ -40,6 +48,8 @@ const STROKE = {
   sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
   history: 'M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.2h3.2M12 8v4.3l2.8 1.7',
   find: 'M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13ZM15.2 15.2 20 20',
+  /* round 12 (B): a league that can be pinned on Games */
+  pin: 'M9 3h6l-1 6 4 4v2H6v-2l4-4ZM12 15v6',
   /* round 4 (shell): the back arrow and X of the search sheet, the month arrows, the clock of the empty Live state, and
      the gear redrawn: eight even teeth around a clean ring, computed, not traced */
   arrowBack: 'M20 12H5M11 6l-6 6 6 6',

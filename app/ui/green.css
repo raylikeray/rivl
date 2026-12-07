@@ -1,0 +1,109 @@
+/* Round 12, stream G (Ray picked B, Deep green, Dec 7): the green system and the Games look, as
+   /home/claude/rivlgreen/project/B.dc.html draws it. Loaded last and outside the layers, so it wins over the earlier
+   rounds' rules without !important. No raw values here (tools/lint.mjs): every value is a token in tokens.css.
+   1. The root band: the 62 px search row (a white field in light, a dark see-through field in dark) and the strip of
+      real league logos, the selected league on the darker block with the neon bar along its bottom edge
+   2. The bottom bar: Sofascore's floating capsule, raised off the bottom, the selected tab on a light grey pill with the
+      accent icon and label, the others grey; Watch keeps the dark capsule over the clips
+   3. Games: cards with a soft shadow 14 px apart, a 48 px tinted head (logo, name and chevron, the scope, the pin, the
+      hide chevron), 66 px rows with 26 px logos on a soft shadow, the lighter time column, the featured game 84 px with
+      records, live games on the near-black glow; a pinned card lifted by a long press
+   4. The accent on the near-black headers (team, player, game): the Follow star in soft green, the neon tab underline */
+
+/* ---------- 1. the root band ---------- */
+:root .rh .topb-row { height: var(--rh-row); padding: var(--rh-row-t) var(--s1) var(--rh-row-b) var(--s3); gap: var(--s-6); }
+:root .rh .rh-strip { background: var(--band); }
+:root .rh .ls { height: var(--rh-strip-h); padding: var(--s0) var(--ls-x); }
+:root .rh .ls-i { gap: var(--ls-gap5); border-radius: var(--ls-blk-r); background: none; color: var(--on-band); --ball-seam: var(--band); }
+:root .rh .ls-i[aria-selected="true"] { background: var(--band-sel); color: var(--on-band); --ball-seam: var(--band-sel); }
+:root .rh .ls-i[aria-selected="true"]::after { content: ""; position: absolute; left: var(--s0); right: var(--s0); bottom: var(--s0); width: auto; height: var(--ls-bar-h);
+  border-radius: var(--ls-bar-r); background: var(--band-bar); transform: none; }
+:root .rh .ls-l { font-size: var(--fs-label); line-height: var(--ls-lh); font-weight: var(--w-semi); }
+:root .rh .ls-i[aria-selected="true"] .ls-l { font-weight: var(--w-bold); }
+:root .rh .ls-m { width: var(--ls-mk); height: var(--ls-mk); }
+.ls-ball { width: var(--ls-mk); height: var(--ls-mk); color: var(--on-band); filter: var(--ls-ball-lift); }
+.ball-seam { fill: none; stroke: var(--ball-seam, currentColor); stroke-width: 1.6; }
+.ls-lg { position: relative; display: grid; place-items: center; width: var(--full); height: var(--full); }
+.ls-lg img { width: var(--full); height: var(--full); object-fit: contain; filter: var(--lg-lift); }
+.ls-tx { display: none; }
+/* a logo that cannot load: its letters on a faint square, never a disc */
+.ls-lg img[hidden] + .ls-tx { display: grid; place-items: center; position: absolute; inset: var(--s0); border-radius: var(--ls-tx-r); background: var(--rh-mark-tx);
+  font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-heavy); color: var(--on-band); overflow: hidden; }
+:root .rh .ls-i[aria-selected="true"] .ls-live { box-shadow: 0 0 0 var(--rh-dot-ring) var(--band-sel); }
+
+/* ---------- 2. the bottom bar ---------- */
+.tabbar .gly--bb { fill: currentColor; stroke: none; }
+.tabbar .gly--bb .ball-seam { stroke-width: 1.5; }
+.tabbar a { --ball-seam: var(--bar-bg); }
+.tabbar a[aria-current="page"] { --ball-seam: var(--bb-cap); font-weight: var(--w-bold); }
+.tabbar a[aria-current="page"] .tab-label { color: var(--bar-sel); }
+
+/* ---------- 3. Games ---------- */
+:root .games .stack { gap: var(--g12-gap); }
+:root .games .lc--one { border-radius: var(--r-card); overflow: hidden; box-shadow: var(--card-lift); }
+:root .games .lc--one .lc-h.lc-h--band, :root .games .lc--one .lc-h.lc-h--link { min-height: var(--g12-head); height: var(--g12-head); gap: var(--s-10);
+  padding: var(--s0) var(--g12-head-r) var(--s0) var(--g12-head-l); background: var(--lc-head-bg); border-radius: var(--s0); box-shadow: none; }
+:root .games .lc--one .lc-h--band .lc-mark, :root .games .lc--one .lc-h--band .lm, :root .games .lc--one .lc-h--band .logo--league { width: var(--g12-mk); height: var(--g12-mk); }
+:root .games .lc--one .lc-hl { gap: var(--s-10); }
+:root .games .lc--one .lc-h--band .lc-t { font-size: var(--fs-row); line-height: var(--line-row); font-weight: var(--w-bold); color: var(--ink); }
+:root .games .lc--one .lc-hl .lc-go { width: var(--g12-chev); height: var(--g12-chev); color: var(--ink2); }
+:root .games .lc--one .lc-h--band .lc-k { margin-left: auto; font-size: var(--fs-body); line-height: var(--line-body); font-weight: var(--w-reg); color: var(--ink2); white-space: nowrap; }
+:root .games .lc--one .lc-tog { width: var(--g12-btn); height: var(--tap); color: var(--ink2); }
+:root .games .lc--one .lc-h--band .lc-chev { color: var(--ink2); }
+/* the league's own logo on a soft shadow, no disc or plate (round 12) */
+:root .lm--nba, :root .lm--wnba, :root .lm--ncaam, :root .lm--ncaaw { background: none; border-radius: var(--s0); box-shadow: none; }
+:root :is(.lm--nba, .lm--wnba, .lm--ncaam, .lm--ncaaw) img { width: var(--full); height: var(--full); object-fit: contain; filter: var(--lg-lift); }
+:root :is(.lm--nba, .lm--wnba, .lm--ncaam, .lm--ncaaw) img[hidden] + .lm-tx { border-radius: var(--ls-tx-r); font-size: var(--fs-label); font-weight: var(--w-heavy); }
+/* Following's star in the accent */
+:root .games .lm--star { color: var(--accent); background: none; }
+:root .games .lm--star .gly { width: var(--full); height: var(--full); }
+/* the pin: an outline in grey, filled in the accent when pinned; 40 x 44 to tap */
+.lc-pin { flex: none; display: grid; place-items: center; width: var(--g12-btn); height: var(--tap); padding: var(--s0); border: 0; background: none; color: var(--ink2); cursor: pointer; }
+.lc-pin .gly { width: var(--g12-pin); height: var(--g12-pin); }
+.lc-pin.is-on { color: var(--accent); }
+.lc-pin:active { opacity: var(--press); }
+
+/* rows: 66 px, a 70 px time column in the lighter grey, 26 px logos with depth, scores 16/700 */
+:root .games .lc--one .gr { grid-template-columns: var(--g12-when) minmax(0, 1fr); column-gap: var(--g12-col); min-height: var(--g12-row); padding: var(--g12-pad-y) var(--pad);
+  box-shadow: inset 0 var(--hair) var(--hairline); contain-intrinsic-size: auto calc(var(--g12-row) - 2 * var(--g12-pad-y)); }
+:root .games .lc--one .gr-when { gap: var(--g12-when-gap); }
+:root .games .lc--one :is(.gr-t, .gr-st) { color: var(--gt-time); line-height: var(--g12-when-line); }
+:root .games .lc--one .gr-st.is-live { color: var(--live); font-weight: var(--w-bold); }
+:root .games .lc--one .gr-st.is-live .live-dot { width: var(--g12-dot); height: var(--g12-dot); }
+:root .games .lc--one :is(.gr-ts, .gr-scs) { gap: var(--g12-lg); }
+:root .games .lc--one .gr-tm { gap: var(--g12-tm-gap); height: var(--g12-logo); }
+:root .games .lc--one .gr-tm .logo { width: var(--g12-logo); height: var(--g12-logo); background: none; }
+:root .games .lc--one .gr-tm .logo img { filter: var(--lg-lift); }
+:root .games .lc--one .gr-n { line-height: var(--g12-line); }
+:root .games .lc--one .gr-rk { font-weight: var(--w-semi); }
+:root .games .lc--one .gr-v { height: var(--g12-logo); font-weight: var(--w-bold); }
+:root .games .lc--one .gr-v.is-lost { font-weight: var(--w-bold); }
+/* the night's featured game: 84 px, 30 px logos, names 600, each team's record after its name */
+:root .games .lc--one .gr.gr--big { min-height: var(--g12-row-big); contain-intrinsic-size: auto calc(var(--g12-row-big) - 2 * var(--g12-pad-y)); }
+:root .games .lc--one .gr--big :is(.gr-ts, .gr-scs) { gap: var(--g12-lg-big); }
+:root .games .lc--one .gr--big .gr-tm, :root .games .lc--one .gr--big .gr-v { height: var(--g12-logo-big); }
+:root .games .lc--one .gr--big .gr-tm .logo { width: var(--g12-logo-big); height: var(--g12-logo-big); }
+:root .games .lc--one .gr--big .gr-n { flex: 0 1 auto; font-weight: var(--w-semi); }
+.gr-rec { flex: none; font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); color: var(--ink2); font-variant-numeric: tabular-nums lining-nums; }
+/* a live game: the game header's near-black with each team's colour glowing from its own side (ui/color.js glowRowStyle
+   keeps the grey and the clock at 4.5:1 or more), white text, the clock in the dark theme's live red with its dot */
+:root .games .lc--one .gr.gr--glow { background-color: var(--glow-base); color: var(--glow-ink); box-shadow: none;
+  background-image: radial-gradient(var(--glow-r) at 0% 50%, var(--team-glow-a, transparent), transparent var(--glow-fade)),
+    radial-gradient(var(--glow-r) at 100% 50%, var(--team-glow-h, transparent), transparent var(--glow-fade)); }
+:root .games .lc--one .gr--glow + .gr { box-shadow: none; }
+:root .games .lc--one .gr--glow :is(.gr-n, .gr-v) { color: var(--glow-ink); }
+:root .games .lc--one .gr--glow :is(.gr-t, .gr-rk, .gr-rec) { color: var(--glow-ink2); }
+:root .games .lc--one .gr--glow .gr-st.is-live { color: var(--live-on-dark); }
+:root .games .lc--one a.gr--glow:active { background-color: var(--glow-base); opacity: var(--press); }
+/* a pinned card lifted by a long press follows the finger over the others */
+:root .games.is-dragging, .is-dragging { user-select: none; -webkit-user-select: none; }
+:root .games .lc--one.is-pinned { transition: transform var(--d-state) var(--ease-out); }
+:root .games .lc--one.is-lifted { position: relative; z-index: 2; transition: none; box-shadow: var(--card-lift), var(--pin-lift); }
+:root .games .lc--one .lc-h--link { -webkit-touch-callout: none; }
+
+/* ---------- 4. the accent on the near-black headers ---------- */
+:root .eh .sh-tabs .tab[aria-selected="true"]::after, :root .gh-tabs .tab[aria-selected="true"]::after { background: var(--band-bar); }
+
+@media (prefers-reduced-motion: reduce) {
+  :root .games .lc--one.is-pinned { transition: none; }
+}
