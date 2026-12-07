@@ -255,5 +255,5 @@ html[data-pager] main > section:not([hidden]) { overflow-x: clip; }
 /* round 11: the day pill's label rolls with a day swipe (core/swipe.js rollOf): the old text slides out as the new one
    slides in, clipped to the pill */
 :root [data-roll].is-rolling { position: relative; overflow: clip; }
-.swl { position: absolute; inset: var(--s0); display: grid; place-items: center; pointer-events: none; will-change: transform; }
+:root [data-roll] > .swl { position: absolute; inset: var(--s0); display: grid; place-items: center; pointer-events: none; will-change: transform; }
 :root [data-roll].is-rolling > :first-child { will-change: transform; }
