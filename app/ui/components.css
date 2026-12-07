@@ -446,8 +446,8 @@
 .srow-v { justify-self: start; min-width: var(--srow-v); padding: var(--s-half) var(--s2); border-radius: var(--r-pill-s); font-size: var(--t-tab); line-height: var(--lh-tab); font-variant-numeric: tabular-nums; text-align: left; }
 .srow-v--home { text-align: right; }
 .srow-v--home { justify-self: end; }
-.srow-v:not(.is-best) { padding-inline: var(--s0); }
-.srow-v.is-best { background: var(--team-chart); color: var(--on-chip); font-weight: var(--w-semi); }
+.srow-v { padding-inline: var(--s0); }
+.srow-v.is-best { font-weight: var(--w-bold); }   /* the leader: weight 700 only */
 
 /* ---------- leaders ---------- */
 

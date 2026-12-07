@@ -468,7 +468,7 @@
 .cb-r { padding: var(--s2) var(--s0); }
 .cb-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-bottom: var(--s1); font-size: var(--t-sm); line-height: var(--lh-sm); font-variant-numeric: tabular-nums; }
 .cb-v { min-width: var(--s6); padding: var(--s0) var(--s2); border-radius: var(--r-round); text-align: center; }
-.cb-v.is-best { background: var(--team); color: var(--team-ink); font-weight: var(--w-bold); }
+.cb-v.is-best { font-weight: var(--w-bold); }   /* the leader: weight 700 only; the bar carries the team colour */
 .cb-l { text-align: center; }
 .cb-bar { display: block; width: var(--full); height: var(--cb-h); }
 .cb-tr { fill: var(--sunk); }
