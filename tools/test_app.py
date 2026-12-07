@@ -6418,6 +6418,109 @@ def r11_w(browser):
         ctx.close()
 
 
+R12W_SLIDE = """(k) => { const s = document.querySelectorAll('[data-tab=watch] .wv')[k]; if (!s) return null; const v = s.querySelector('video'); const f = s.querySelector('.wv-fill');
+  const R = (e) => { const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)]; };
+  const cap = s.querySelector('.wv-cap'), game = s.querySelector('.wv-game'), bar = document.querySelector('#tabbar');
+  const fs = getComputedStyle(f); const scrim = getComputedStyle(s, '::after');
+  return { cls: s.className, whole: s.classList.contains('wv--whole'), v: v ? R(v) : null, fit: v ? getComputedStyle(v).objectFit : null, size: v ? [v.videoWidth, v.videoHeight] : null,
+    fill: fs.display, fillR: R(f), filter: fs.filter, hasFill: s.classList.contains('has-fill'), slide: R(s), wrap: R(document.querySelector('[data-tab=watch] .wp-wrap')),
+    cap: R(cap), capShadow: getComputedStyle(cap).textShadow, game: game ? R(game) : null, gameBlur: game ? getComputedStyle(game).backdropFilter : null,
+    bar: R(bar), barBg: getComputedStyle(bar).backgroundColor, barShadow: getComputedStyle(bar, '::before').boxShadow, barZ: +getComputedStyle(bar).zIndex,
+    scrimH: parseFloat(scrim.height), scrimBg: scrim.backgroundImage, top: R(document.querySelector('[data-tab=watch] .wt')), topBg: getComputedStyle(document.querySelector('[data-tab=watch] .wt')).backgroundImage,
+    tabShadow: getComputedStyle(document.querySelector('[data-tab=watch] .wt-row')).textShadow, tab: getComputedStyle(document.querySelector('[data-tab=watch] .wt-tab')).color }; }"""
+
+
+def r12_w(browser):
+    """Round 12, stream W2 (Ray, Dec 7, 7:17 AM): Watch fills the whole screen like Reels. The clip runs from the very top
+    (behind the tabs and pills) to the very bottom (behind the floating bottom bar): no black strip. Upright clips cover;
+    a wide clip (by its file's size, or wide or talk by its data) shows whole, centred, over a blurred and darkened copy of
+    the same clip that fills the rest. Tabs, pills, caption and Go to game float on scrims with a text shadow; the caption
+    sits above the bar; the bar floats over the clip with a soft shadow. 384x832 and 412x915, light and dark. Clips are
+    the local test files: vert (406x720), fake_up (1080x1920) and test (640x360, a wide file)."""
+    from PIL import Image
+    shots = '/home/claude/audit/r12/w/'
+    os.makedirs(shots, exist_ok=True)
+    for f in ['vert', 'fake_up', 'test']:
+        if f not in R11W_MP4:
+            R11W_MP4[f] = open(os.path.join(ROOT, 'tests', 'ui', f + '.mp4'), 'rb').read()
+    order = ['vert', 'fake_up', 'test', 'test']
+    def black_rows(path):
+        im = Image.open(path).convert('L'); w, h = im.size; px = im.load()
+        return [y for y in range(h) if max(px[x, y] for x in range(0, w, 3)) < 4]
+    def luma(path, box):
+        im = Image.open(path).convert('L').crop(box); d = list(im.tobytes()); return sum(d) / max(1, len(d))
+    for vw, vh in [(384, 832), (412, 915)]:
+        for theme in ['light', 'dark']:
+            t = '[r12 w %dx%d %s]' % (vw, vh, theme)
+            ctx = browser.new_context(viewport={'width': vw, 'height': vh}, is_mobile=True, has_touch=True, color_scheme=theme, reduced_motion='reduce')
+            ctx.add_init_script("try { localStorage.setItem('hw:v5:theme', JSON.stringify(%r)) } catch (e) {}" % theme)
+            log = []
+            page = new_page(ctx, log)
+            files = {}   # each slide's own file, by its source address (read from the page first)
+            def clips(route):
+                u = route.request.url
+                f = 'test' if 'r12wide' in u else files.get(u, 'vert')
+                route.fulfill(status=200, content_type='video/mp4', body=R11W_MP4[f], headers={'access-control-allow-origin': '*'})
+            page.route(lambda u: u.split('?')[0].endswith(('.mp4', '.m3u8')), clips)
+            page.goto(BASE.replace('fx=1', 'fx=real') + '#watch'); settle(page)
+            urls = page.evaluate("""(async () => { const w = await import('./screens/watch.js'); const m = await import('./models/watch.js');
+              const a = await RV.watch({ feed: 'forYou', limit: 200 }); return m.watch(a, {}).items.slice(0, 4).map((i) => w.sourcesOf(i.clip)); })()""")
+            for i, l in enumerate(urls):
+                for u in l:
+                    files[u] = order[i]
+            page.reload(); settle(page)
+            page.wait_for_selector('[data-tab=watch] .wv-slot video')
+            for k, kind in [(0, 'upright 406x720'), (1, 'upright 1080x1920'), (2, 'wide file 640x360')]:
+                page.evaluate("(k) => { const p = document.querySelector('[data-tab=watch] .wp'); p.scrollTop = k * p.clientHeight; }", k)
+                page.wait_for_function("(k) => { const s = document.querySelectorAll('[data-tab=watch] .wv')[k]; const v = s && s.querySelector('video'); return s.classList.contains('is-on') && v && !v.paused && v.readyState >= 2; }", arg=k, timeout=8000)
+                page.wait_for_timeout(400)
+                S = page.evaluate(R12W_SLIDE, k)
+                full = [0, 0, vw, vh]
+                path = shots + 'r12w-%dx%d-%s-%d.png' % (vw, vh, theme, k)
+                page.screenshot(path=path)
+                check(S['wrap'] == full and S['slide'] == full, '%s %s: the pager and the slide fill the viewport, top to bottom (%s %s)' % (t, kind, S['wrap'], S['slide']))
+                check(S['v'] == full, '%s %s: the video element covers the whole viewport, under the bar (%s)' % (t, kind, S['v']))
+                if k < 2:
+                    check(not S['whole'] and S['fit'] == 'cover' and S['fill'] == 'none', '%s %s: an upright clip covers (fit %s, fill %s)' % (t, kind, S['fit'], S['fill']))
+                else:
+                    check(S['whole'] and S['fit'] == 'contain', '%s %s: a wide file shows whole (fit %s, %s)' % (t, kind, S['fit'], S['cls']))
+                    fr = S['fillR']
+                    check(S['fill'] == 'block' and S['hasFill'] and fr[0] <= 0 and fr[1] <= 0 and fr[2] >= vw and fr[3] >= vh, '%s %s: a blurred copy of the clip fills the viewport (%s %s)' % (t, kind, S['fill'], fr))
+                    check('blur' in S['filter'] and 'brightness' in S['filter'], '%s %s: the fill is blurred and darkened (%s)' % (t, kind, S['filter']))
+                br = black_rows(path)
+                if k == 2:
+                    # the band between the scrims and the whole picture shows the blurred clip, not black (the canvas
+                    # cannot be read back: the clip comes from another host)
+                    y = int((vh - vw * 9 / 16) / 2)
+                    fb = luma(path, (0, y - 80, vw, y - 20))
+                    check(fb > 20, '%s %s: above the whole picture the blurred clip shows (mean luma %.0f)' % (t, kind, fb))
+                check(not br, '%s %s: no black strip anywhere on screen (%d black rows %s)' % (t, kind, len(br), br[:4]))
+                check(S['cap'][3] <= S['bar'][1] - 8 and S['game'] and S['game'][3] <= S['bar'][1] - 8, '%s %s: caption and Go to game sit above the bar (%s %s, bar %s)' % (t, kind, S['cap'], S['game'], S['bar']))
+                check(S['capShadow'] != 'none' and S['tabShadow'] != 'none' and 'blur' in (S['gameBlur'] or ''), '%s %s: caption and tabs carry a text shadow, Go to game a frosted pill (%s)' % (t, kind, S['gameBlur']))
+                check(S['scrimH'] >= vh * 0.45 and S['scrimBg'].count('gradient') == 2 and S['top'][1] == 0 and S['topBg'].count('gradient') == 2, '%s %s: soft scrims top and bottom (bottom %s px)' % (t, kind, S['scrimH']))
+                check(S['tab'] in ('rgb(255, 255, 255)', 'rgba(255, 255, 255, 0.72)') or S['tab'].startswith('rgba(255, 255, 255'), '%s %s: the tabs are white over the clip (%s)' % (t, kind, S['tab']))
+                check(S['bar'][3] < vh and S['barBg'] in ('rgba(0, 0, 0, 0)', 'transparent') and S['barShadow'] != 'none' and S['barZ'] > 0, '%s %s: the bar floats over the clip with a shadow and nothing behind it (%s %s)' % (t, kind, S['barBg'], S['barShadow'][:40]))
+                # legibility: the scrim darkens the band the caption sits in (left margin, no text) and the band under the tabs
+                cb = luma(path, (2, S['cap'][1], 10, S['cap'][3])); tb = luma(path, (2, 48, 10, 60))
+                check(cb < 110, '%s %s: the caption band is darkened by the scrim (mean luma %.0f)' % (t, kind, cb))
+            # a clip that is wide by its data (no upright file) shows whole from its first paint, before the file says so;
+            # opened the way a video card opens it (#watch/<clip id>, the clip kept by core/cliplink.js)
+            page.evaluate("""(async () => { const l = await import('./core/cliplink.js'); const a = await RV.watch({ feed: 'forYou', limit: 200 });
+              const raw = a.clips ? a.clips[5] : null; const c = Object.assign({}, raw || {}, { id: 'r12wide', mp4: 'https://example.invalid/r12wide.mp4', sources: [], vertical: null, mp4Vertical: null, kind: 'play', title: 'Wide test clip' });
+              location.hash = l.clipHref(c); })()""")
+            page.wait_for_timeout(300)
+            page.wait_for_selector('[data-tab=watch] .wv.wv--whole[data-i="0"]', timeout=5000)
+            page.wait_for_function("(() => { const v = document.querySelector('[data-tab=watch] .wv[data-i=\"0\"] video'); return v && !v.paused && v.readyState >= 2; })()", timeout=8000)
+            page.wait_for_timeout(400)
+            S = page.evaluate(R12W_SLIDE, 0)
+            path = shots + 'r12w-%dx%d-%s-datawide.png' % (vw, vh, theme)
+            page.screenshot(path=path)
+            check(S['whole'] and S['fit'] == 'contain' and S['fill'] == 'block' and S['hasFill'], '%s a wide clip by its data: whole over the blurred fill (%s)' % (t, S['cls']))
+            check(not black_rows(path), '%s a wide clip by its data: no black strip' % t)
+            errors_clear(log, t)
+            ctx.close()
+
+
 R11N_STRIP = """(() => { const S = document.querySelector('main > section:not([hidden]) .rh-strip .ls'); if (!S) return null; const sb = S.getBoundingClientRect();
   return [...S.querySelectorAll('.ls-i')].map((b) => { const r = b.getBoundingClientRect(); const a = getComputedStyle(b, '::after'); const svg = b.querySelector('svg.ls-g');
     return { lk: b.dataset.lk, sel: b.getAttribute('aria-selected') === 'true', color: getComputedStyle(b).color, bg: getComputedStyle(b).backgroundColor, img: !!b.querySelector('img'),
@@ -6873,6 +6976,7 @@ def main():
         r11_i(b)
         r11_p(b)
         r11_w(b)
+        r12_w(b)
         r11_n(b)
         r11_f(b)
         b.close()
