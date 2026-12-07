@@ -6,6 +6,7 @@
 import { html } from '../core/html.js';
 import { query } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
+import { LEAGUE_ART } from '../ui/components/chrome.js';
 import * as follows from '../core/follows.js';
 import { news, gameForArticle } from '../models/news.js';
 import { newsModel } from './news.js';
@@ -15,10 +16,7 @@ import { basketballDay, addDays, teamOf } from '../models/util.js';
 
 export const title = (route) => 'Article';
 
-const LEAGUE_LOGO = {
-  nba: 'https://a.espncdn.com/i/teamlogos/leagues/500/nba.png', wnba: 'https://a.espncdn.com/i/teamlogos/leagues/500/wnba.png',
-  ncaam: 'https://a.espncdn.com/i/espn/misc_logos/500/ncaa.png', ncaaw: 'https://a.espncdn.com/i/espn/misc_logos/500/ncaa.png',   // the NCAA mark Games uses (leagueMark)
-};
+const LEAGUE_LOGO = LEAGUE_ART;   // round 12: the strip's and Games' league logos (ui/components/chrome.js)
 const DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const TIME = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
 const stamp = (iso) => { const d = new Date(iso || ''); return isFinite(d) ? DATE.format(d) + ' at ' + TIME.format(d) : null; };

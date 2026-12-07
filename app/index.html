@@ -40,6 +40,7 @@
 <link rel="stylesheet" href="ui/headers.css">
 <link rel="stylesheet" href="ui/system.css">
 <link rel="stylesheet" href="ui/people.css">
+<link rel="stylesheet" href="ui/green.css">
 <script>/* test only: with ?fx=real the saved ESPN answers (next/fixtures/real) load before anything else; nothing happens otherwise */
 (function () { try { if (!/[?&]fx=real\b/.test(location.search)) return; var base = new URL('../next/fixtures/real/', location.href).href;
   window.RVREAL_BASE = base; var x = new XMLHttpRequest(); x.open('GET', base + 'loader.js', false); x.send();
@@ -59,10 +60,11 @@
   <section data-child hidden></section>
 </main>
 <nav id="tabbar" class="tabbar" aria-label="Sections">
-  <a href="#today" data-tab="today"><svg class="gly gly--line" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 3v18M3 12h18M5.6 5.6c3.1 3.2 3.1 9.6 0 12.800M18.4 5.6c-3.1 3.2-3.1 9.6 0 12.8"></path></svg><span class="tab-label">Games</span></a>
-  <a href="#leagues" data-tab="leagues"><svg class="gly gly--line" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10v5a5 5 0 0 1-10 0z"></path><path d="M7 5.5H4.5c0 2.5 1.2 4 3.1 4.3M17 5.5h2.5c0 2.5-1.2 4-3.1 4.3M12 13.5v4M8 20.5h8"></path></svg><span class="tab-label">Leagues</span></a>
-  <a href="#foryou" data-tab="foryou"><svg class="gly gly--line" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3.5c.7 4.2 2.8 6.3 7 7-4.2.7-6.3 2.8-7 7-.7-4.2-2.8-6.3-7-7 4.2-.7 6.3-2.8 7-7z"></path><path d="M18.5 15.5c.3 1.3.9 1.9 2.2 2.2-1.3.3-1.9.9-2.2 2.2-.3-1.3-.9-1.9-2.2-2.2 1.3-.3 1.9-.9 2.2-2.2z"></path></svg><span class="tab-label">For you</span></a>
-  <a href="#watch" data-tab="watch"><svg class="gly gly--line" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3.5"></rect><path class="gly-solid" d="M10 9.200v5.600l4.8-2.800z"></path></svg><span class="tab-label">Watch</span></a>
+  <!-- round 12 (B, Deep green): Sofascore's filled icons; Games is the filled ball with its seams cut in the colour behind it -->
+  <a href="#today" data-tab="today"><svg class="gly gly--bb" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"></circle><path class="ball-seam" d="M12 2v20M2 12h20M5 5c3.2 3.5 3.2 10.5 0 14M19 5c-3.2 3.5-3.2 10.5 0 14"></path></svg><span class="tab-label">Games</span></a>
+  <a href="#leagues" data-tab="leagues"><svg class="gly gly--bb" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7 3h10v2h3.5v2.5a4.5 4.5 0 0 1-4 4.5 5 5 0 0 1-3.5 3V17h3v2.5H8V17h3v-2a5 5 0 0 1-3.5-3 4.5 4.5 0 0 1-4-4.5V5H7Zm-1.5 4v.5a2.5 2.5 0 0 0 1.6 2.3A6 6 0 0 1 7 8.5V7Zm13 0H17v1.5a6 6 0 0 1-.1 1.3 2.5 2.5 0 0 0 1.6-2.3ZM6.5 20h11v2h-11Z"></path></svg><span class="tab-label">Leagues</span></a>
+  <a href="#foryou" data-tab="foryou"><svg class="gly gly--bb" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 2.5c.7 4.6 2.8 6.8 7.6 7.7-4.8.9-6.9 3.1-7.6 7.7-.7-4.6-2.8-6.8-7.6-7.7 4.8-.9 6.9-3.1 7.6-7.7ZM18.5 14.5c.3 2 1.2 3 3.2 3.3-2 .4-2.9 1.3-3.2 3.4-.3-2.1-1.2-3-3.2-3.4 2-.3 2.9-1.3 3.2-3.3Z"></path></svg><span class="tab-label">For you</span></a>
+  <a href="#watch" data-tab="watch"><svg class="gly gly--bb" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M6 4h12a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4Zm4 4.5v7l6-3.5Z"></path></svg><span class="tab-label">Watch</span></a>
 </nav>
 </body>
 </html>

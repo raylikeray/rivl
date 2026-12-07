@@ -267,6 +267,25 @@ const isMine = (r) => !!(r.followed || (r.home && r.home.followed) || (r.away &&
       next: the next game to tip among those listed (or null), nextText ("Next tip is at 2:30 PM"), nextTitle ("Suns at
             Rockets"), nextSub ("NBA, Toyota Center")
     } */
+/* Round 12 (Ray picked B): the night's featured game, at most one per league card. Rule: a game with both teams ranked
+   in the Top 25 (the lowest sum of ranks), else a followed team's game, else in the NBA the matchup with the best
+   combined win percentage (from both records; a near tie goes to the closer pair). A card with one game, postponed or
+   cancelled games and teams still to be decided never feature. Returns the game's id or null. */
+const winPct = (rec) => { const m = /^(\d+)-(\d+)/.exec(String(rec || '')); if (!m) return null; const w = +m[1], l = +m[2]; return w + l ? w / (w + l) : null; };
+export function featuredId(games, lk) {
+  const c = (games || []).filter((r) => r && !r.isOff && r.home && r.away && !r.home.tbd && !r.away.tbd);
+  if (c.length < 2) return null;
+  const ranked = c.filter((r) => r.home.rank && r.away.rank && r.home.rank <= 25 && r.away.rank <= 25)
+    .sort((a, b) => (a.home.rank + a.away.rank) - (b.home.rank + b.away.rank));
+  if (ranked.length) return ranked[0].id;
+  const fol = c.find((r) => r.followed || r.home.followed || r.away.followed);
+  if (fol) return fol.id;
+  if (lk !== 'nba') return null;
+  const scored = c.map((r) => ({ r, a: winPct(r.away.record), h: winPct(r.home.record) })).filter((x) => x.a != null && x.h != null)
+    .sort((x, y) => (y.a + y.h) - (x.a + x.h) || Math.abs(x.a - x.h) - Math.abs(y.a - y.h));
+  return scored.length ? scored[0].r.id : null;
+}
+
 export function gamesView(m, opts) {
   opts = opts || {};
   const moreOpen = opts.more instanceof Set ? opts.more : new Set(opts.more || []);
@@ -310,6 +329,8 @@ export function gamesView(m, opts) {
   if (folGames.length) { const fl = folGames.filter((r) => r.isLive).length;
     out.groups.unshift({ key: 'following', label: 'Following', gender: null, count: folGames.length, liveCount: fl, failed: false, note: null, games: folGames, sections: null, more: null,
       headText: opts.live ? fl + ' live' : plural(folGames.length, 'game') }); }
+  /* round 12 (B): the night's featured game in each league card (never in Following), drawn a little larger with records */
+  out.groups.forEach((g) => { g.big = g.key === 'following' ? null : featuredId(g.games, g.key); });
   out.total = all.filter((r) => !r.carried).length; out.liveCount = all.filter((r) => r.isLive).length;
   const next = all.filter((r) => r.isPre && !r.timeTbd && r.start && r.start.time).sort((a, b) => a.sortMs - b.sortMs)[0] || null;
   if (next) {

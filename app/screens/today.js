@@ -12,6 +12,7 @@ import { openCalendar } from './calendar.js';
 import * as follows from '../core/follows.js';
 import { addDays, basketballDay, pillOf } from '../models/util.js';
 import * as prefs from '../core/prefs.js';
+import * as pins from '../core/pins.js';
 
 /* Round 10: the header is the root band (ui/components/headers.js rootHead): the search row pinned, the league strip
    under it slides away on a scroll down and comes back on a scroll up, the Live pill and the day float under the search
@@ -24,7 +25,7 @@ export const title = 'Games';
 /* screen state, kept across tab switches: the day shown, the Live pill, which league cards are closed, which "More games" rows are open */
 const S = { ymd: null, live: false, closed: new Set(), allClosed: false, touch: null, flipped: new Set(), more: new Set() };   // flipped: sections closed by hand ('<league>:<section key>')
 /* round 5, stream G: the line under a league's name (Sofascore's country line) */
-const SCOPE = { nba: 'USA', wnba: 'USA', unrivaled: 'USA', ncaam: 'NCAA Men', ncaaw: 'NCAA Women' };
+const SCOPE = { nba: 'USA', wnba: 'USA', unrivaled: 'USA', ncaam: 'NCAA', ncaaw: 'NCAA' };   // round 12: short, so the name keeps its room beside the pin
 /* the day pill's label: Yesterday, Today, Tomorrow, else "Tue Dec 8" */
 const dayLabel = (ymd) => { const d = dateItem(ymd); return /^(Today|Tomorrow|Yesterday)$/.test(d.day) ? d.day : d.weekday + ' ' + d.short; };
 const dayOfPill = (ymd) => ({ key: ymd, label: dayLabel(ymd), long: dateItem(ymd).long });
@@ -53,6 +54,9 @@ function noLive(v) {
       <span class="nextg-w">${v.next.timeText}</span>${ui.logo(v.next.home, 'list')}</a>` : nothing}`;
 }
 
+/* the long press that moves a pinned card (core/pins.js), once on the Games section */
+function installPinDrag(app) { const root = document.querySelector('[data-tab="today"]'); if (root) pins.installPinDrag(root, () => app.update()); }
+
 export function view(route, app) {
   const ref = basketballDay();
   const sel = S.ymd || ref;
@@ -69,9 +73,11 @@ export function view(route, app) {
   const m = q.data ? todayModel(q.data, { league }) : null;
   const v = gamesView(m, { live: S.live, more: S.more });
   const d = dateItem(sel);
-  /* followed leagues (the star) come first, after the Following card */
+  /* round 12 (B): pinned leagues sit right under Following in pin order; then followed leagues (the star), then the rest */
   const starred = follows.followedLeagues();
-  const rank = (g) => (g.key === 'following' ? -1 : starred.includes(g.key) ? starred.indexOf(g.key) : 100);
+  const pinned = pins.pinned();
+  const rank = (g) => (g.key === 'following' ? -1 : pinned.includes(g.key) ? pinned.indexOf(g.key) : starred.includes(g.key) ? 50 + starred.indexOf(g.key) : 100);
+  installPinDrag(app);
   const groups = v.groups.map((g, i) => [g, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0]);
   const anyGames = groups.some((g) => g.games.length);
   const isOpen = (k) => !S.allClosed && !S.closed.has(k);
@@ -98,7 +104,8 @@ export function view(route, app) {
         ${next ? html`<button type="button" class="nxd-b" data-day=${next} aria-label=${`Next games: ${nd.long}. Go to that day`} @click=${() => pick(app, next)}>Next games: ${nd.weekday}, ${nd.short}${ui.glyph('right', { cls: 'gly gly--s' })}</button>` : nothing}</div>` : nothing}
       ${groups.filter((g) => !(emptyDay && next && g.note && !g.failed)).map((g) => key(g.key, ui.leagueCard({ one: true, band: true, stream: q.status === 'stale' ? 'kept' : 'today',   /* round 10: a kept answer's scores never flash against the fresh one */
          tone: g.key, title: LEAGUE_NAMES[g.key] || g.label, mark: ui.leagueMark(g.key, 'league'), games: g.games,
-        scope: SCOPE[g.key] || null, href: g.key === 'following' ? null : g.key === 'unrivaled' ? '#unr' : '#league/' + g.key, star: g.key === 'following' ? null : { on: starred.includes(g.key), onToggle: () => follows.toggleLeague(g.key) },
+        scope: g.key === 'following' ? g.headText || null : SCOPE[g.key] || null, big: g.big || null,   /* round 12 (B): Following shows its count */
+        pin: g.key === 'following' ? null : { on: pinned.includes(g.key), onToggle: () => { pins.toggle(g.key); app.update(); } }, href: g.key === 'following' ? null : g.key === 'unrivaled' ? '#unr' : '#league/' + g.key, star: g.key === 'following' ? null : { on: starred.includes(g.key), onToggle: () => follows.toggleLeague(g.key) },
         open: anyGames ? isOpen(g.key) : true,   /* round 5 X: the chevron in the head closes and opens one card */
         onToggle: anyGames ? () => { if (S.allClosed) { S.allClosed = false; groups.forEach((x) => { if (x.key !== g.key) S.closed.add(x.key); }); S.closed.delete(g.key); } else if (S.closed.has(g.key)) S.closed.delete(g.key); else S.closed.add(g.key); S.closed = new Set(S.closed); app.update(); } : null,   /* round 5 J: no collapse in the header (Sofascore); Hide all stays at the foot */   /* minor 3: with no games anywhere a card never sits collapsed behind Show all */
         body: g.failed ? ui.failNote({ text: g.note, busy: !!q.promise, onRetry: retry }) : g.note && !g.games.length ? ui.empty(g.note) : null,

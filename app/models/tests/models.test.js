@@ -738,4 +738,18 @@ test('r4 search chips', () => {
   eq(R4S.filterGroups(gs, 'all').groups.length, 3); deep(R4S.filterGroups(gs, 'players').groups.map((g) => g.key), ['players']); eq(R4S.filterGroups(gs, 'games').groups.length, 0); eq(R4S.filterGroups(gs, 'games').label, 'Games');
 });
 
+test('r12 G: featuredId, the night\'s featured game: both ranked Top 25 first, then a followed team, then the best NBA records; never a lone game', () => {
+  const g = (id, a, h, x) => Object.assign({ id, away: Object.assign({ tbd: false }, a), home: Object.assign({ tbd: false }, h), isOff: false }, x || {});
+  const { featuredId } = R4;
+  eq(featuredId([g('1', { rank: 19 }, {}), g('2', { rank: 3 }, { rank: 5 }), g('3', { rank: 1 }, { rank: 20 })], 'ncaam'), '2', 'lowest sum of two ranks');
+  eq(featuredId([g('1', {}, {}), g('2', {}, { followed: true })], 'ncaaw'), '2', 'a followed team next');
+  eq(featuredId([g('1', {}, {}), g('2', {}, {})], 'ncaam'), null, 'college with no ranked pair or follow: none');
+  eq(featuredId([g('1', { record: '6-15' }, { record: '8-13' }), g('2', { record: '15-8' }, { record: '15-7' }), g('3', { record: '20-2' }, { record: '1-20' })], 'nba'), '2', 'NBA: best combined win percentage');
+  eq(featuredId([g('1', { record: '6-15' }, { record: '8-13' })], 'nba'), null, 'one game: nothing to feature');
+  eq(featuredId([g('1', { record: '20-1' }, { record: '20-1' }, { isOff: true }), g('2', { record: '9-1' }, { record: '9-1' }), g('3', { record: '1-1' }, { record: '1-1' })], 'nba'), '2', 'a postponed game never features');
+  const m = today(A.today, O); const v = R4.gamesView(m, {});
+  ok(v.groups.every((x) => x.key !== 'following' || x.big == null), 'Following never features');
+  ok(v.groups.every((x) => x.big == null || x.games.some((r) => r.id === x.big)), 'the featured game is in its card');
+});
+
 run();

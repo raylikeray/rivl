@@ -19,7 +19,7 @@
 .ls-m .lm-tx { display: none; }   /* the name sits under the logo already; a logo that fails leaves its white disc */
 .ls-ball { width: var(--ls-mark); height: var(--ls-mark); color: currentColor; }
 .ls-live { position: absolute; top: calc(-1 * var(--ls-dot-ring)); right: calc(-1 * var(--ls-dot-ring)); width: var(--ls-dot); height: var(--ls-dot); border-radius: var(--r-round);
-  background: var(--ls-dot-c); box-shadow: 0 0 0 var(--ls-dot-ring) var(--brand); }
+  background: var(--ls-dot-c); box-shadow: 0 0 0 var(--ls-dot-ring) var(--band); }
 .ls-l { max-width: var(--full); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); }
 .ls-i[aria-selected="true"] .ls-l { font-weight: var(--w-bold); }
 /* the band (with the strip) stays at the top with the day row under it; the band carries its own blue to the bottom */

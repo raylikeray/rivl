@@ -77,7 +77,7 @@
 .btn:active { opacity: var(--press); }
 .btn:focus-visible { outline: var(--focus-w) solid var(--ink); outline-offset: var(--focus-gap); }
 .btn:disabled { color: var(--ink2); }
-.btn--brand { background: var(--brand); color: var(--on-brand); }
+.btn--brand { background: var(--btn-brand); color: var(--on-btn-brand); }
 .btn--tonal { background: var(--track); color: var(--ink); }
 .btn--text { padding: var(--s0) var(--s2); color: var(--ink); }
 .btn .gly { width: var(--ico-s); height: var(--ico-s); flex: none; }

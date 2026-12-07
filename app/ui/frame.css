@@ -1,11 +1,11 @@
 /* Round 5, stream K: Sofascore's frame. Loaded last (after shell.css), outside the layers, so it restyles the pieces the
    component layer and earlier rounds draw. No raw values here (tools/lint.mjs): every value is a token in tokens.css.
-   1. The top band on every tab root (Games, Stats, Following, Watch): the search field and Settings on RIVL blue.
+   1. The top band on every tab root (Games, Stats, Following, Watch): the search field and Settings on the green band (round 12).
    2. The bottom bar: a floating rounded pill, the selected tab in a light accent capsule; it shrinks to icons while the
       page scrolls down (core/barshrink.js sets html[data-bar="s"]) and comes back on the way up. */
 
 /* ---------- 1. top band ---------- */
-.topb { background: var(--brand); color: var(--tb-ink); padding-top: env(safe-area-inset-top); }
+.topb { background: var(--band); color: var(--tb-ink); padding-top: env(safe-area-inset-top); }
 .topb-row { display: flex; align-items: center; gap: var(--s1); height: var(--tb-row); padding: var(--s0) var(--s1) var(--s0) var(--s3); }
 .topb-sf { flex: 1; min-width: var(--s0); display: flex; align-items: center; gap: var(--tb-gap); height: var(--tb-field-h); padding: var(--s0) var(--tb-field-pad);
   border-radius: var(--r-round); background: var(--tb-field); color: var(--tb-field-ink); position: relative; }
@@ -20,8 +20,8 @@
 .games-top { padding-top: var(--s0); }
 
 /* a tab row on the band colour (Stats, Following): white labels, a white underline; it sticks while the page scrolls */
-.topb-tabs { background: var(--brand); }
-.topb-tabs .tabs, .topb-tabs .tabs--band { justify-content: space-between; gap: var(--s3); height: var(--tb-tabs-h); background: var(--brand); box-shadow: none; }
+.topb-tabs { background: var(--band); }
+.topb-tabs .tabs, .topb-tabs .tabs--band { justify-content: space-between; gap: var(--s3); height: var(--tb-tabs-h); background: var(--band); box-shadow: none; }
 .topb-tabs .tabs--band .tab { color: var(--tb-ink-off); font-weight: var(--w-semi); }
 .topb-tabs .tabs--band .tab[aria-selected="true"] { color: var(--tb-ink); font-weight: var(--w-bold); }
 .topb-tabs .tabs--band .tab[aria-selected="true"]::after { background: var(--tb-ink); }
@@ -38,7 +38,7 @@
 .wp-wrap > .wt .wt-snd { top: var(--s0); }
 
 /* ---------- 2. bottom bar ---------- */
-.tabbar { --bb-w: min(calc(100vw - 2 * var(--bb-in)), var(--bb-max)); --bar-bg: var(--card); --bar-unsel: var(--ink2); --bar-knock: var(--bb-cap);
+.tabbar { --bb-w: min(calc(100vw - 2 * var(--bb-in)), var(--bb-max)); --bar-bg: var(--bb-bg); --bar-unsel: var(--ink2); --bar-knock: var(--bb-cap);
   left: var(--s0); right: var(--s0); bottom: calc(env(safe-area-inset-bottom) + var(--bb-low)); width: var(--bb-w); height: var(--bb-h); margin: var(--s0) auto;
   padding: var(--s0); background: none; box-shadow: none; align-items: stretch; }
 .tabbar::before { content: ""; position: absolute; inset: var(--s0); border-radius: var(--bb-r); background: var(--bar-bg); box-shadow: var(--bb-shadow), inset 0 0 0 var(--hair) var(--bb-line);

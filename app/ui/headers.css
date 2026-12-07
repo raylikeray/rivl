@@ -19,8 +19,8 @@
 main > section.rv-snap { transition: --rv-off var(--d-state) var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .rh .rv-move.is-snap, main > section.rv-snap { transition: none; } }
 
-/* the league strip sits in the red band: bigger logos, no white discs, the live mark a white dot */
-.rh .rh-strip { background: var(--brand); }
+/* the league strip sits in the green band (round 12): real league logos, no white discs, the live mark a white dot */
+.rh .rh-strip { background: var(--band); }
 :root .rh .ls { height: var(--rh-strip-h); padding: var(--s0) var(--s1); }
 :root .rh .ls-i { border-radius: var(--s0); color: var(--ls-off); gap: var(--s1); background: none; }
 /* round 11: no darker tab behind the selected league; it is full white with a short white bar under it at the band's
@@ -36,7 +36,7 @@ main > section.rv-snap { transition: --rv-off var(--d-state) var(--ease-out); }
 :root .rh .ls-m .lm:has(img[hidden]) { display: grid; place-items: center; border-radius: var(--r-chip); background: var(--rh-mark-tx); }
 :root .rh .ls-m .lm:has(img[hidden]) .lm-tx { display: block; font-size: var(--fs-label); font-weight: var(--w-heavy); line-height: var(--line-label); color: var(--tb-ink); transform: scale(.75); }
 :root .rh .ls-live { top: calc(-1 * var(--rh-dot-ring)); right: calc(-1 * var(--rh-dot-ring)); width: var(--rh-dot); height: var(--rh-dot);
-  background: var(--white); box-shadow: 0 0 0 var(--rh-dot-ring) var(--brand); }
+  background: var(--white); box-shadow: 0 0 0 var(--rh-dot-ring) var(--band); }
 
 /* GAMES / LEAGUES on the page under the band: light, an ink capsule on a light grey track; dark, a white capsule on a dark track */
 .rh .rh-sw { background: var(--page); padding: var(--s3) var(--margin) var(--s0); }
@@ -97,7 +97,7 @@ main > section.rv-snap { transition: --rv-off var(--d-state) var(--ease-out); }
 :root .eh .eh-nl { align-self: flex-start; max-width: var(--full); }
 .eh-mini > .logo, .eh-mini > .lm, .eh-mini > .lgp-mk { flex: none; width: var(--logo-list); height: var(--logo-list); }
 .eh-mini-n { min-width: var(--s0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-row); line-height: var(--line-row); font-weight: var(--w-bold); }
-:root .eh .sh-star.is-on { color: var(--brand); }
+:root .eh .sh-star.is-on { color: var(--accent-on-dark); }
 :root .eh .sh-star:not(.is-on) svg path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 
 /* who: the picture, the name 20/700 with the badge beside it, then one or two lines */
