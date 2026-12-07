@@ -97,11 +97,18 @@ let io = null, ioEl = null, ioPill = null;
 const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const shown = (el) => !!el && el.getClientRects().length > 0;
 
+/* the bar sticks under the entity header's pinned part (its bar and tab row, core/entityhead.js --eh-pin); measured here
+   from the header itself, so a scroll made before the header's first measure still lands right */
+function pinnedTop(sch) {
+  const page = sch.closest('[data-child]'); const h = page && page.querySelector('[data-eh]');
+  if (!h) return 0;
+  const bar = h.querySelector(':scope > .eh-bar'), tabs = h.querySelector(':scope > .sh-tabs');
+  return (bar ? bar.offsetHeight : 0) + (tabs ? tabs.offsetHeight : 0);
+}
 function stuckBottom(sch) {
   const bar = sch.querySelector('.sch-bar');
   if (!bar) return 0;
-  const top = parseFloat(getComputedStyle(bar).top);
-  return (Number.isFinite(top) ? top : 0) + bar.offsetHeight;
+  return pinnedTop(sch) + bar.offsetHeight;
 }
 /* the row above today's (the last result) goes to the top of the view, today's place right under it */
 function targetY(anchor) {

@@ -92,7 +92,7 @@
 /* "Lakers · Guard · #77": one run of text (not flex items with a gap), so the dots sit evenly; the team link keeps a
    44 px touch with padding that does not move the line */
 :root .eh .sh-sub:has(> .sh-sub-a) { display: block; }
-:root .eh .sh-sub > .sh-sub-a { display: inline; min-height: var(--s0); margin-block: var(--s0); padding-block: calc((var(--tap) - var(--line-body)) / 2); }
+:root .eh .sh-sub > .sh-sub-a { display: inline; min-height: var(--s0); margin-block: var(--s0); padding-block: calc((var(--tap) - var(--fs-body)) / 2); }
 :root .eh .sh-id > .logo, :root .eh .sh-id > .lm, :root .eh .sh-id > .lgp-mk { flex: none; width: var(--eh-lead); height: var(--eh-lead); }
 :root .eh .sh-id > .lgp-mk .lm, :root .eh .sh-id > .lgp-mk .logo { width: var(--full); height: var(--full); }
 :root .eh .sh-ph.sh-ph--c, :root .eh .sh-ph.sh-ph--c.is-ini { width: var(--eh-lead); height: var(--eh-lead); min-width: var(--eh-lead);
