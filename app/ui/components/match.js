@@ -54,11 +54,11 @@ function meeting(g) {
 
 /** lineScore({periods:{labels, away:{team, cells, total}, home:{...}}}): scoring by period, total in bold. */
 export function lineScore(p) {
-  /* round 11: p.liveAt (index of the period being played) marks that column in the live red */
-  const lv = (i) => (p.liveAt != null && i === p.liveAt ? 'is-live' : null);
-  const row = (s) => html`<tr><th scope="row" class="ls-t">${logo(s.team, 'xs')}<span>${s.team.abbr || s.team.short}</span></th>${s.cells.map((v, i) => html`<td class=${lv(i)}>${v == null ? '-' : v}</td>`)}<td class="ls-tot">${s.total == null ? '-' : s.total}</td></tr>`;
+  /* round 11: p.liveAt (index of the period being played) marks that column's head with the live dot; its scores stay ink */
+  const lv = (i) => p.liveAt != null && i === p.liveAt;
+  const row = (s) => html`<tr><th scope="row" class="ls-t">${logo(s.team, 'xs')}<span>${s.team.abbr || s.team.short}</span></th>${s.cells.map((v) => html`<td>${v == null ? '-' : v}</td>`)}<td class="ls-tot">${s.total == null ? '-' : s.total}</td></tr>`;
   return html`<div class="tbl ls"><div class="tbl-s" tabindex="0" role="region" aria-label="Scoring by period"><table>
-    <thead><tr><th scope="col" class="ls-t"><span class="vh">Team</span></th>${p.labels.map((l, i) => html`<th scope="col" class=${lv(i)}>${l}</th>`)}</tr></thead>
+    <thead><tr><th scope="col" class="ls-t"><span class="vh">Team</span></th>${p.labels.map((l, i) => lv(i) ? html`<th scope="col" class="is-live"><span class="live-dot" aria-hidden="true"></span>${l}<span class="vh">, live</span></th>` : html`<th scope="col">${l}</th>`)}</tr></thead>
     <tbody>${row(p.away)}${row(p.home)}</tbody></table></div></div>`;
 }
 

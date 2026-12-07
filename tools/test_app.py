@@ -6105,7 +6105,8 @@ def r11_i(browser):
             tiles: [...c('Right now').querySelectorAll('.rn-i dt')].map(e => e.textContent.trim()), rows: [...c('Right now').querySelectorAll('.rn-l dt')].map(e => e.textContent.trim()),
             flowT: c('Game flow').querySelector('.gwp-t').textContent.trim(), wc: (c('Game flow').querySelector('.gwp-wc') || {}).textContent || '', bands: [...c('Game flow').querySelectorAll('.gwp-qt')].map(e => [e.textContent.trim(), e.classList.contains('is-now')]),
             y: [...c('Game flow').querySelectorAll('.gwp-y span')].map(e => e.textContent.trim()), perf: c('Top performers').querySelectorAll('.tpf-r').length,
-            liveQ: [...r.querySelectorAll('.qt th.is-live, .qt td.is-live')].map(e => e.textContent.trim()), plays: c('Latest plays').querySelectorAll('.lpl-r').length,
+            liveQ: [...r.querySelectorAll('.qt th.is-live, .qt td.is-live')].map(e => e.textContent.trim()), qDot: r.querySelectorAll('.qt th.is-live .live-dot').length + r.querySelectorAll('.gwp-qt.is-now .live-dot').length,
+            qInk: (() => { const q = r.querySelector('.qt'); const ink = getComputedStyle(q.querySelector('.ls-tot')).color; return [...q.querySelectorAll('td'), ...q.querySelectorAll('th.is-live'), ...r.querySelectorAll('.gwp-qt.is-now')].every(e => getComputedStyle(e).color === ink); })(), plays: c('Latest plays').querySelectorAll('.lpl-r').length,
             playsHref: (c('Latest plays').querySelector('.card-ha') || {}).hash, cmp: (c('Team comparison').querySelector('.card-ha') || {}).hash, cmpRows: c('Team comparison').querySelectorAll('.tcm-r').length,
             tSize: getComputedStyle(c('Game flow').querySelector('.gwp-t')).fontSize, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
         check(L['cards'][:6] == ['Right now', 'Game flow', 'Top performers', 'Scoring by quarter', 'Latest plays', 'Team comparison'], t + ' live Details order (%s)' % L['cards'])
@@ -6113,8 +6114,8 @@ def r11_i(browser):
         check(L['tiles'] == ['Q3 so far', 'Biggest lead', 'Lead changes'] and L['rows'] == ['Run', 'Last play'], t + ' Right now: this quarter, biggest lead, lead changes, run, last play (%s %s)' % (L['tiles'], L['rows']))
         check(L['flowT'] == 'Game flow' and 'LAL 77%' in L['wc'] and L['y'] == ['LAL +20', '0', 'ATL +20'] and [b[0] for b in L['bands']] == ['Q1', 'Q2', 'Q3 · 4:39', 'Q4'] and [b[1] for b in L['bands']] == [False, False, True, False] and L['tSize'] == '18px',
               t + ' Game flow: the lead chart, win chance in the head, team axis, quarters under it with the live one (%s)' % L)
-        check(L['perf'] == 4 and L['liveQ'] == ['Q3', '15', '19'] and L['plays'] == 5 and L['playsHref'] == '#game/nba/401910201/play-by-play' and L['cmp'] == '#compare-teams/nba/13/1' and L['cmpRows'] >= 7 and L['over'] <= 0,
-              t + ' live: two performers a side, the live quarter marked, five latest plays linking the tab, team comparison linking Compare teams (%s)' % L)
+        check(L['perf'] == 4 and L['liveQ'] == ['Q3, live'] and L['qDot'] == 2 and L['qInk'] and L['plays'] == 5 and L['playsHref'] == '#game/nba/401910201/play-by-play' and L['cmp'] == '#compare-teams/nba/13/1' and L['cmpRows'] >= 7 and L['over'] <= 0,
+              t + ' live: two performers a side, the live quarter marked by its dot with ink scores (M1), five latest plays linking the tab, team comparison linking Compare teams (%s)' % L)
         # final
         go(page, '#game/nba/401909952'); page.wait_for_timeout(500)
         F = page.evaluate(CARDS)
