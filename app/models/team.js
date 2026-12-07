@@ -110,6 +110,10 @@ function teamModel(t, opts) {
     ppg: isNum(r.pointsPerGame) ? r.pointsPerGame : null, ppgText: isNum(r.pointsPerGame) ? oneDec(r.pointsPerGame) + ' PPG' : null,
   })).sort((a, b) => b.severity - a.severity || (b.ppg || 0) - (a.ppg || 0));
   if (lk === 'ncaam' || lk === 'ncaaw') missing.injuries = 'ESPN has no college injury report (parity X).';
+  /* round 11: the roster feed often leaves out injuries the injury report has (Powell, Out, Dec 7): fill each roster row
+     (and so the depth chart and its card) from the report by player id */
+  const injById = new Map(injuries.map((x) => [String(x.player.id), x]));
+  roster.forEach((r) => { const x = injById.get(String(r.player.id)); if (x && !r.injury) r.injury = { statusText: x.statusText, detail: x.detail }; });
 
   return {
     id: t.id, league: lk, href: href.team(lk, t.id),

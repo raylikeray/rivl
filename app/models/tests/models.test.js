@@ -689,6 +689,12 @@ test('r11 roster: the NBA depth chart (five slots, ESPN rank), the coach, the co
   const d = team(A.duke, O); eq(d.depth, null, 'college: no depth chart'); eq(d.coach.name, 'Jon Scheyer');
   ok(d.roster.every((r) => r.country === null), 'no country in the feed: no flag');
 });
+test('r11 roster: a player on the injury report but not marked in the roster feed gets his injury (the depth chart ring)', () => {
+  const L = copy(A.lakers); const row = L.roster.find((r) => r.injury == null && r.player);
+  L.injuries = (L.injuries || []).concat([{ player: row.player, status: 'Out', detail: 'Right Hamstring', date: null, returnDate: null }]);
+  const m = team(L, O); const r = m.roster.find((x) => String(x.player.id) === String(row.player.id));
+  ok(r.injury && /out/i.test(r.injury.statusText), 'roster row carries the report injury: ' + JSON.stringify(r.injury));
+});
 test('r4 gamesView: a busy college day opens My teams, Top 25 and the five conferences; the rest is one More row', () => {
   const T = copy(A.today); const L = T.leagues.find((l) => l.league === 'ncaam'); const base = L.games.slice();
   const confs = ['2', '7', '8', '23', '4', '3', '29', '44', '62', '18', '12', '13'];
