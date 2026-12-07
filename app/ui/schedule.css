@@ -1,7 +1,7 @@
 /* Round 5, stream G: the team schedule, Sofascore's Games tab (components/schedule.js). Values from tokens.css only. */
 @layer components {
   /* the bar: List / Calendar and the competition filter, stuck under the team tabs */
-  .sch-bar { position: sticky; top: var(--s0); z-index: var(--z-sticky); display: grid; gap: var(--s2); margin-top: calc(-1 * var(--gap)); padding: calc(var(--s2) + env(safe-area-inset-top)) var(--margin) var(--s2); background: var(--page); }
+  .sch-bar { position: sticky; top: var(--eh-pin, var(--s0)); z-index: calc(var(--z-sticky) - 1); display: grid; gap: var(--s2); margin-top: calc(-1 * var(--gap)); padding: var(--s2) var(--margin); background: var(--page); }
   .sch-sw-i { text-transform: uppercase; letter-spacing: var(--sw-track); }   /* the look is the one segmented control (ui/system.css) */
   .sch-f { position: relative; justify-self: start; display: inline-flex; align-items: center; }
   .sch-f-s, .cl-m-s { appearance: none; min-height: var(--tap); padding: var(--s0) calc(var(--s5) + var(--s3)) var(--s0) var(--s3); border: var(--hair) solid var(--hairline); border-radius: var(--r-img); background: var(--card); color: var(--ink); font: var(--w-med) var(--fs-body) / var(--line-body) var(--font-text); cursor: pointer; }

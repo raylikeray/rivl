@@ -16,6 +16,9 @@ function measure(h) {
   const tabs = h.querySelector(':scope > .sh-tabs');
   const top = bar.offsetHeight + (tabs ? tabs.offsetHeight : 0) - h.offsetHeight;
   if (h.dataset.ehTop !== String(top)) { h.dataset.ehTop = String(top); h.style.top = top + 'px'; } // lint-allow style: the header's own measured height, not a design value
+  // what stays pinned (bar + tab row), for a sticky row in the page body to sit right under it (Team Games' List/Calendar)
+  const pin = h.offsetHeight + top, page = h.closest('[data-child]');
+  if (page && page.dataset.ehPin !== String(pin)) { page.dataset.ehPin = String(pin); page.style.setProperty('--eh-pin', pin + 'px'); } // lint-allow style: measured on screen, not a design value
   if (ro && !seen.has(h)) { seen.add(h); ro.observe(h); }
 }
 
