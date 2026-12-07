@@ -21,10 +21,13 @@ export const wglyph = (name, cls = 'gly') => (FILLED[name]
 
 const hide = (e) => { e.currentTarget.hidden = true; };
 
-/** watchSlide(item, {index, active, onTap}): one clip: poster, the player slot, title, team, a link to the game. */
+/** watchSlide(item, {index, active, onTap}): one clip: poster, the player slot, title, team, a link to the game. A wide
+    clip (wv--whole) shows whole over .wv-fill, a small canvas screens/watch.js paints with the same clip (blurred and
+    darkened in CSS), so no part of the screen is black. */
 export function watchSlide(it, { index, active = false, onTap = null }) {
   const team = it.team;
-  return html`<article class=${'wv' + (it.upright ? ' wv--up' : ' wv--wide') + (it.fit === 'contain' ? ' wv--talk' : ' wv--cover') + (active ? ' is-on' : '')} data-i=${index} aria-label=${it.title}>
+  return html`<article class=${'wv' + (it.upright ? ' wv--up' : ' wv--wide') + (it.fit === 'contain' ? ' wv--talk' : ' wv--cover') + (!it.upright || it.fit === 'contain' ? ' wv--whole' : '') + (active ? ' is-on' : '')} data-i=${index} aria-label=${it.title}>
+    <canvas class="wv-fill" width="27" height="48" aria-hidden="true"></canvas>
     ${it.poster ? html`<img class="wv-poster" src=${it.poster} alt="" decoding="async" loading=${index < 2 ? 'eager' : 'lazy'} @error=${hide}>` : nothing}
     <div class="wv-slot"></div>
     <button class="wv-tap" type="button" aria-label="Play or pause" @click=${onTap}></button>

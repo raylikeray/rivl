@@ -68,42 +68,50 @@
 
   /* ---------- Watch ---------- */
   [data-page="watch"] body { background: var(--video-bg); }
-  .wp-wrap { position: fixed; inset: var(--s0) var(--s0) calc(var(--bar-h) + env(safe-area-inset-bottom)) var(--s0); background: var(--video-bg); color: var(--white); }
+  /* round 12 W2 (Ray): the clip fills the whole screen edge to edge, from behind the status bar and the tabs to behind
+     the floating bottom bar, like Reels; the tabs, pills, caption and Go to game float on soft scrims */
+  .wp-wrap { position: fixed; inset: var(--s0); background: var(--video-bg); color: var(--white); --wv-low: calc(env(safe-area-inset-bottom) + var(--bb-low) + var(--bb-h)); }
   .wp { height: var(--full); overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scrollbar-width: none; }
   .wp::-webkit-scrollbar { display: none; }
   .wp:focus-visible { outline-offset: calc(-1 * var(--focus-w)); }
   .wv { position: relative; height: var(--full); overflow: hidden; scroll-snap-align: start; scroll-snap-stop: always; background: var(--video-bg); }
   .wv-poster, .wv-slot, .wv-slot .vid { position: absolute; inset: var(--s0); width: var(--full); height: var(--full); }
-  /* round 5: on Watch every clip fills the screen from its first frame, poster and video alike; only talk clips
-     (models/watch.js clipItem fit) show the whole wide picture. The story viewer keeps wide clips whole. */
-  .wv-poster { object-fit: cover; }
-  .wv--talk .wv-poster, .wv--talk .vid, .sv-slot.is-wide .vid { object-fit: contain; }
+  /* round 12 W2: upright and near-upright clips cover the screen (focus centred); wide clips (16:9 shows, recaps, talk;
+     the Dec 5 rule) stay whole, centred, over a blurred and darkened copy of the same clip (.wv-fill) instead of black.
+     The story viewer keeps wide clips whole. */
+  .wv-poster { object-fit: cover; object-position: center; }
+  .wv--whole .wv-poster, .wv--whole .vid, .sv-slot.is-wide .vid { object-fit: contain; }
+  .wv-fill { position: absolute; inset: var(--s0); width: var(--full); height: var(--full); display: none; object-fit: cover; filter: blur(var(--s5)) brightness(.5) saturate(1.2); transform: scale(1.2); pointer-events: none; }
+  .wv--whole .wv-fill { display: block; }
   .vid { object-fit: cover; background: transparent; display: block; }
   .wv-slot .vid, .sv-slot .vid { position: absolute; inset: var(--s0); width: var(--full); height: var(--full); }
-  .wv::after { content: ""; position: absolute; inset: auto var(--s0) var(--s0); height: 40%; background: var(--wv-scrim-b); pointer-events: none; }
+  .wv::after { content: ""; position: absolute; inset: auto var(--s0) var(--s0); height: 50%; background: var(--wv-scrim-b), var(--wv-scrim-b) bottom / 100% 60% no-repeat; pointer-events: none; }
   .wv-tap { position: absolute; inset: var(--s0); z-index: 1; }
   .wv-paused { position: absolute; inset: var(--s0); z-index: 1; display: none; place-items: center; pointer-events: none; }
   .wv.is-paused .wv-paused { display: grid; }
   .wv-pl { width: var(--wv-play); height: var(--wv-play); color: var(--white-3); }
-  .wv-cap { position: absolute; z-index: 2; left: var(--pad); right: var(--s7); bottom: var(--s5); display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); pointer-events: none; }
+  .wv-cap { position: absolute; z-index: 2; left: var(--pad); right: var(--s7); bottom: calc(var(--wv-low) + var(--s4)); text-shadow: var(--ct-text); display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); pointer-events: none; }
   .wv-cap a { pointer-events: auto; }
   .wv-team { display: inline-flex; align-items: center; gap: var(--s-6); font-size: var(--fs-body); font-weight: var(--w-semi); min-height: var(--s6); }
   .wv-t { font-size: var(--t-lead); line-height: var(--lh-lead); font-weight: var(--w-semi); }
   .wv-meta { font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--white-3); }
-  .wv-game { display: inline-flex; align-items: center; gap: var(--s1); margin-top: var(--s2); min-height: var(--pill-h); padding: var(--s0) var(--s3); border-radius: var(--r-round); background: var(--wv-pill); color: var(--white); font-size: var(--t-sm); font-weight: var(--w-semi); }
+  .wv-game { display: inline-flex; align-items: center; gap: var(--s1); margin-top: var(--s2); min-height: var(--pill-h); padding: var(--s0) var(--s3); border-radius: var(--r-round); background: var(--wv-pill); -webkit-backdrop-filter: blur(var(--s3)); backdrop-filter: blur(var(--s3)); color: var(--white); font-size: var(--t-sm); font-weight: var(--w-semi); }
   .wv--empty { display: grid; place-items: center; }
   .wv--empty::after { display: none; }
   .wv-none { color: var(--white-3); font-size: var(--fs-body); }
   /* round 11 W: a slide's still is its clip's own first frame (a canvas the player drew), over the thumbnail; a small
      spinner only while the clip on screen waits for data; a caption leaving upward fades before it meets the tabs */
   .wv-slot .wv-still, .sv-slot .wv-still { position: absolute; inset: var(--s0); width: var(--full); height: var(--full); display: block; object-fit: cover; }
-  .wv--talk .wv-still, .sv-slot.is-wide .wv-still { object-fit: contain; }
+  .wv--whole .wv-slot .wv-still, .sv-slot.is-wide .wv-still { object-fit: contain; }
   .wv-slot.has-still, .sv-slot.has-still { background: var(--video-bg); }
+  .wv--whole .wv-slot.has-still { background: none; }
   .wv-slot.is-wait::after { content: ""; position: absolute; z-index: 1; left: 50%; top: 50%; width: var(--spin); height: var(--spin); margin: calc(var(--spin) / -2) var(--s0) var(--s0) calc(var(--spin) / -2); box-sizing: border-box; border-radius: var(--r-round); border: var(--ring) solid var(--white-line); border-top-color: var(--white); animation: wv-turn var(--d-spin) linear infinite; }
   .wv-cap { transition: opacity var(--d-state) var(--ease-out); }
   .wv-cap.is-gone { opacity: 0; }
   .wv-spin { width: var(--spin); height: var(--spin); border-radius: var(--r-round); box-shadow: inset 0 0 0 var(--ring) var(--white-line); }
-  .wt { position: absolute; z-index: 3; inset: var(--s0) var(--s0) auto; padding-top: env(safe-area-inset-top); background: var(--wv-scrim-t); pointer-events: none; }
+  .wt { position: absolute; z-index: 3; inset: var(--s0) var(--s0) auto; padding-top: env(safe-area-inset-top); padding-bottom: var(--s5); background: var(--wv-scrim-t), var(--wv-scrim-t) top / 100% 60% no-repeat; pointer-events: none; }
+  .wt-row { text-shadow: var(--ct-text); }
+  .wt-pills .pill:not([aria-selected="true"]) { -webkit-backdrop-filter: blur(var(--s3)); backdrop-filter: blur(var(--s3)); }
   .wt > * { pointer-events: auto; }
   .wt-row { display: flex; align-items: center; justify-content: center; height: var(--nav-h); padding: var(--s0) var(--tap); }
   .wt-tabs { display: flex; gap: var(--s4); }
@@ -146,10 +154,9 @@
   .wv-cap { transition: none; }
   .wv-slot.is-wait::after { animation: none; }
 }
-/* Outside the layers on purpose: shell.css (unlayered) makes the bar sticky; on Watch it stays put over the clips, on black. */
-[data-page="watch"] .tabbar { position: fixed; inset: auto var(--s0) var(--s0); z-index: var(--z-bar); background: var(--video-bg); box-shadow: inset 0 var(--hair) var(--white-line); }
-[data-page="watch"] .tabbar a { color: var(--white-2); }
-[data-page="watch"] .tabbar a[aria-current="page"] { color: var(--white); }
+/* Outside the layers on purpose: on Watch the floating bar (frame.css) sits over the clip, no strip behind it, with a
+   soft shadow so it holds on a bright frame. */
+[data-page="watch"] .tabbar { background: none; box-shadow: none; --bb-shadow: var(--ss-shadow); }
 @layer components {
   .ir-lg { display: grid; place-items: center; flex: none; width: var(--av-m); height: var(--av-m); }
   /* round 5: a team or league mark stands on the same soft disc a photo does */

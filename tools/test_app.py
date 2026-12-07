@@ -6345,7 +6345,8 @@ def r11_w(browser):
         check(p0[1].get('still'), t + ' the next clip shows its own first frame (a canvas still), not the thumbnail')
         cdp = ctx.new_cdp_session(page)
         h = page.evaluate("document.querySelector('[data-tab=watch] .wp').clientHeight")
-        y0 = h - 60
+        # round 12 W2: the clips run under the floating bottom bar, so the finger starts on the clip just above the bar
+        y0 = min(h - 60, page.evaluate("Math.round(document.querySelector('#tabbar').getBoundingClientRect().top)") - 16)
         cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': 190, 'y': y0}]})
         for i in range(1, 13):
             cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': 190, 'y': y0 - h * 0.5 * i / 12}]}); page.wait_for_timeout(16)
