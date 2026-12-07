@@ -35,9 +35,9 @@ const screens = {
   bracket: () => import('./screens/bracket.js'),
 };
 
-/* Round 4: Search left the bottom bar. Any in-app link to #search (the magnifier at the top of each tab root) opens it
-   as a sheet over the page; the address #search itself still opens Search as a page. Capture phase, so the router's own
-   link handler sees the tap as handled. */
+/* Round 12 Q2: any in-app link to #search (the field in each band) opens Search as a full page over the current tab, with a
+   fresh empty field (Sofascore's open: the band stays, the page cross-fades). Capture phase, so the router's own link
+   handler sees the tap as handled. */
 document.addEventListener('click', (e) => {
   if (e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   const a = e.target.closest && e.target.closest('a[href="#search"]');

@@ -44,6 +44,7 @@ const STROKE = {
      the gear redrawn: eight even teeth around a clean ring, computed, not traced */
   arrowBack: 'M20 12H5M11 6l-6 6 6 6',
   close: 'M6 6l12 12M18 6 6 18',
+  mic: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3ZM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21',   // round 12 Q2: voice search
   left: 'M15 6l-6 6 6 6',
   right: 'M9 6l6 6-6 6',
   clock: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM12 7v5l3.2 2',

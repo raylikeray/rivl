@@ -6789,6 +6789,119 @@ def r11_f(browser):
     ctx2.close(); ctx.close()
 
 
+R12Q_ROWS = "(() => { const r = document.querySelector('[data-child]:not([hidden]) .ss-page'); if (!r) return null; return { names: [...r.querySelectorAll('[data-group=local] .sr-name, [data-group=local] .lr-title')].map((e) => e.textContent.trim()), skel: !!r.querySelector('.sks:not(.spx-sk)'), dym: (r.querySelector('[data-dym]') || {}).textContent || null, answer: !!r.querySelector('[data-answer]'), q: (r.querySelector('.ss-in') || {}).value }; })()"
+R12Q_STALL = """(() => { const f = window.fetch; window.fetch = (u, o) => { const s = String((u && u.url) || u); if (/^https?:/.test(s) && !s.includes('127.0.0.1')) return new Promise((res, rej) => { if (o && o.signal) o.signal.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError'))); }); return f(u, o); }; })()"""
+
+
+def r12_q(browser):
+    """Round 12, stream Q2: Search. "steph" answers from the local index within 150 ms with Stephen Curry first (then
+    Stephon Castle and the rest, with "Did you mean"); fast typing, deleting and retyping never leaves a skeleton, and a
+    stalled network still shows the names and ends in an answer or a Try again (the endless loading's root cause:
+    names waited on the network, the answer waited on unbounded feeds). "ucon" puts UConn's men and women side by side at
+    the top with record, rank, conference place, last and next game where the data has them. Search opens full screen
+    (Sofascore: the band stays, the page cross-fades), clears on leaving, and Back from a result returns to the same
+    results. A vs B compares; "injuries" lists injuries. Sofascore's straight back arrow is the one back glyph."""
+    for theme in ['light', 'dark']:
+        t = '[r12 q %s]' % theme
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE.replace('fx=1', 'fx=real') + '#today'); settle(page)
+        types = []
+        page.evaluate("document.addEventListener('rivl:route', (e) => (window.__r12t = window.__r12t || []).push(e.detail.type))")
+        page.locator('a.topb-sf:visible').first.click(); page.wait_for_function("(window.__r12t || []).length > 0", timeout=5000); page.wait_for_timeout(300)
+        fs = page.evaluate("""(() => { const p = document.querySelector('[data-child]:not([hidden]) .ss-page'); const b = p.querySelector('.ss-band').getBoundingClientRect(); const i = p.querySelector('.ss-in');
+          return { hash: location.hash, sheet: document.querySelectorAll('.ss-sheet, .ss-dim').length, top: Math.round(b.top), w: Math.round(p.getBoundingClientRect().width), h: Math.round(p.getBoundingClientRect().height), focus: document.activeElement === i, value: i.value,
+            back: !!p.querySelector('.ss-band .ss-back'), pills: [...p.querySelectorAll('.ss-chip')].map((e) => e.textContent.trim()), types: window.__r12t }; })()""")
+        check(fs['hash'] == '#search' and fs['sheet'] == 0 and fs['top'] == 0 and fs['w'] == 384 and fs['h'] >= 832 and fs['back'] and fs['value'] == '' and fs['focus'], t + ' Search opens full screen under the band, back arrow beside the field, empty (%s)' % fs)
+        check(fs['pills'] == ['All', 'Teams', 'Players', 'Games', 'Leagues'] and fs['types'] == ['fade'], t + ' pills under the band; the open is a cross-fade, not a slide (%s)' % fs)
+        page.wait_for_function("!!(window.RV && RV.searchLocal && RV.searchLocal.ready())", timeout=8000); page.wait_for_timeout(300)
+        ms = page.evaluate("""(() => new Promise((res) => { const i = document.querySelector('[data-child]:not([hidden]) .ss-in'); const t0 = performance.now(); i.value = 'steph'; i.dispatchEvent(new Event('input', { bubbles: true }));
+          const done = () => { const n = document.querySelector('[data-child]:not([hidden]) [data-group=local] .sr-name'); if (n) res({ ms: performance.now() - t0, first: n.textContent.trim() }); else requestAnimationFrame(done); }; requestAnimationFrame(done); }))()""")
+        check(ms['first'] == 'Stephen Curry' and ms['ms'] < 150, t + ' "steph": Stephen Curry first from the local index within 150 ms (%s)' % ms)
+        r = page.evaluate(R12Q_ROWS)
+        check(r['names'][:2] == ['Stephen Curry', 'Stephon Castle'] and r['dym'] and 'Stephen Curry' in r['dym'] and not r['skel'], t + ' "steph": Curry, then Castle, with Did you mean (%s)' % r)
+        # type fast, delete, retype: the answer always lands and no skeleton is left behind
+        i = page.locator('[data-child]:not([hidden]) .ss-in')
+        i.fill(''); page.wait_for_timeout(50)
+        i.type('steph', delay=15)
+        for _ in range(5): page.keyboard.press('Backspace', delay=10)
+        i.type('ste', delay=15); page.keyboard.press('Backspace'); i.type('eph', delay=15)
+        page.wait_for_timeout(120)
+        r1 = page.evaluate(R12Q_ROWS)
+        check(r1['q'] == 'steph' and r1['names'][:1] == ['Stephen Curry'] and not r1['skel'], t + ' fast type, delete, retype: the names follow the field at once (%s)' % r1)
+        page.wait_for_function("(() => { const r = document.querySelector('[data-child]:not([hidden]) .ss-page'); return r && r.querySelector('[data-answer], [data-slow]'); })()", timeout=12000)
+        r2 = page.evaluate(R12Q_ROWS)
+        check(r2['answer'] and not r2['skel'], t + ' fast typing ends in the answer, never an endless skeleton (%s)' % r2)
+        page.screenshot(path='/home/claude/audit/r12/q/search-steph-%s.png' % theme)
+        page.locator('[data-child]:not([hidden]) .ss-back').click(); settle(page); page.wait_for_timeout(300)
+        check(state(page)['hash'] in ('#today', ''), t + ' the arrow closes Search (%s)' % state(page)['hash'])
+        page.locator('a.topb-sf:visible').first.click(); page.wait_for_timeout(500)
+        check(page.evaluate(R12Q_ROWS)['q'] == '', t + ' Search opens empty after leaving it')
+        page.screenshot(path='/home/claude/audit/r12/q/search-empty-%s.png' % theme)
+        # the back glyph: Sofascore's straight arrow everywhere
+        d = page.evaluate("document.querySelector('[data-child]:not([hidden]) .ss-back path').getAttribute('d')")
+        check(d.startswith('M20.5 10.8H8.9'), t + ' the back glyph is the straight arrow (%s)' % d)
+        log[:] = [x for x in log if 'File not found' not in x and '404' not in x]
+        errors_clear(log, t + ' steph')
+        ctx.close()
+
+        # fixture world: the school pair, A vs B, injuries
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        page = new_page(ctx, log)
+        page.goto(BASE + '#search'); settle(page)
+        page.wait_for_function("!!(window.RV && RV.searchLocal && RV.searchLocal.ready())", timeout=8000); page.wait_for_timeout(300)
+        page.locator('[data-child]:not([hidden]) .ss-in').type('ucon', delay=20)
+        page.wait_for_function("(() => { const p = document.querySelector('[data-child]:not([hidden]) [data-pair]'); return p && /No\\. 15/.test(p.textContent); })()", timeout=12000); page.wait_for_timeout(300)
+        u = page.evaluate("""(() => { const b = document.querySelector('[data-child]:not([hidden]) .ss-body'); const p = b.querySelector('[data-pair]'); const cells = [...p.querySelectorAll('.spx-c')]; const rc = cells.map((c) => c.getBoundingClientRect());
+          const facts = (c) => Object.fromEntries([...c.querySelectorAll('.spx-f')].map((f) => [f.querySelector('.spx-k').textContent, f.querySelector('.spx-v').textContent]));
+          const first = [...b.children].find((x) => !x.matches('.s-dym, .s-cor'));
+          return { top: first === p, side: rc.length === 2 && Math.abs(rc[0].top - rc[1].top) < 1 && rc[0].right <= rc[1].left, labels: cells.map((c) => c.dataset.side), names: cells.map((c) => c.querySelector('.spx-n').textContent),
+            rec: cells.map((c) => c.querySelector('.spx-rec').textContent.trim()), facts: cells.map(facts), below: [...b.querySelectorAll('.sg .ss-h')].map((h) => h.textContent) }; })()""")
+        check(u['top'] and u['side'] and u['labels'] == ['Men', 'Women'] and u['names'] == ['UConn Men', 'UConn Women'], t + ' "ucon": UConn men and women side by side at the top (%s)' % u)
+        check(u['rec'][0] == 'No. 15 Coaches, 4-2' and u['rec'][1].endswith('9-0') and u['facts'][1].get('Conference') == '1st in the Big East' and 'Last' in u['facts'][1], t + ' "ucon": each side has the record and rank, conference place and last game the data holds (%s)' % u)
+        page.screenshot(path='/home/claude/audit/r12/q/search-ucon-%s.png' % theme)
+        i = page.locator('[data-child]:not([hidden]) .ss-in')
+        i.fill('Tyrese Maxey vs Jaylen Brown'); page.wait_for_selector('[data-child]:not([hidden]) .cmp', timeout=8000)
+        check(page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .cmp-top .cmp-ln')].map((e) => e.textContent)") == ['Maxey', 'Brown'], t + ' A vs B: the comparison card')
+        i.fill('injuries'); page.wait_for_selector('[data-child]:not([hidden]) [data-group=injuries]', timeout=8000)
+        n = page.evaluate("document.querySelectorAll('[data-child]:not([hidden]) [data-group=injuries] .sr-name').length")
+        check(n >= 3, t + ' "injuries" lists injured players (%d)' % n)
+        # Back from a result returns to the same query and results; the query is kept in Recent, each removable
+        i.fill('lakers'); page.wait_for_selector('[data-child]:not([hidden]) [data-group=local] a[href^="#team/"]', timeout=8000); page.wait_for_timeout(300)
+        page.locator('[data-child]:not([hidden]) [data-group=local] a[href^="#team/"]').first.click(); settle(page); page.wait_for_timeout(300)
+        h1 = state(page)['hash']
+        page.go_back(); settle(page); page.wait_for_timeout(400)
+        rb = page.evaluate(R12Q_ROWS)
+        check(h1 == '#team/nba/13' and state(page)['hash'] == '#search' and rb and rb['q'] == 'lakers' and 'Los Angeles Lakers' in rb['names'], t + ' Back from a result returns to the same query and results (%s, %s)' % (h1, rb))
+        i.fill(''); page.wait_for_timeout(200)
+        e = page.evaluate("(() => { const r = document.querySelector('[data-child]:not([hidden]) .ss-page'); return { recent: [...r.querySelectorAll('.rs .lr-title')].map((x) => x.textContent.trim()), x: r.querySelectorAll('.rs-x').length, tryg: r.querySelectorAll('[data-try]').length }; })()")
+        check('lakers' in e['recent'] and e['x'] == len(e['recent']) and e['tryg'] >= 4, t + ' empty field: Recent (each removable) and Try asking (%s)' % e)
+        page.screenshot(path='/home/claude/audit/r12/q/search-empty-%s.png' % theme)
+        page.locator('[data-child]:not([hidden]) .rs-x').first.click(); page.wait_for_timeout(200)
+        check(page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .rs .lr-title')].map((x) => x.textContent.trim())").count('lakers') == 0, t + ' a recent search is removed by its X')
+        errors_clear(log, t + ' fixtures')
+        ctx.close()
+
+    # a stalled network (the phone's case): the names still come at once, and the answer ends (a deadline), no endless skeleton
+    ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
+    ctx.add_init_script(R12Q_STALL)
+    page = ctx.new_page()
+    page.route(lambda url: not url.startswith('http://127.0.0.1:%d/' % PORT) and not url.startswith('data:'), lambda r: None)   # never answered
+    page.goto('http://127.0.0.1:%d/rivl/app/index.html#search' % PORT); page.wait_for_timeout(1500)
+    page.wait_for_function("!!(window.RV && RV.searchLocal && RV.searchLocal.ready())", timeout=10000)
+    page.locator('[data-child]:not([hidden]) .ss-in').type('steph', delay=60); page.wait_for_timeout(200)
+    s1 = page.evaluate(R12Q_ROWS)
+    check(s1 and s1['names'][:1] == ['Stephen Curry'] and not s1['skel'], '[r12 q stall] with the network stalled, "steph" shows Stephen Curry at once (%s)' % s1)
+    page.wait_for_function("(() => { const r = document.querySelector('[data-child]:not([hidden]) .ss-page'); return r && r.querySelector('[data-answer], [data-slow]'); })()", timeout=15000)
+    s2 = page.evaluate(R12Q_ROWS)
+    check(not s2['skel'], '[r12 q stall] the answer ends within its deadline, never an endless skeleton (%s)' % s2)
+    page.screenshot(path='/home/claude/audit/r12/q/search-stalled.png')
+    ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -6874,6 +6987,7 @@ def main():
         r11_w(b)
         r11_n(b)
         r11_f(b)
+        r12_q(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

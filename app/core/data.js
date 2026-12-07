@@ -86,7 +86,8 @@ export function whenReady() {
 }
 
 let searchReady = null;
-function needSearch() {
+/** needSearch(): load next/search.js (RV.search, RV.searchLocal) once; Search asks for it when it opens. */
+export function needSearch() {
   if (window.RV && typeof window.RV.search === 'function') return Promise.resolve();
   if (!searchReady) {
     searchReady = new Promise((res, rej) => {

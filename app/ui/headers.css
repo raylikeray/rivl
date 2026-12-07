@@ -131,9 +131,6 @@
 .plh-t { flex: 1; min-width: var(--s0); margin: var(--s0); font-size: var(--fs-title); line-height: var(--line-title); font-weight: var(--w-bold); text-align: left; }
 :root .plh.set2-nav { display: flex; grid-template-columns: none; min-height: var(--plh-h); padding: env(safe-area-inset-top) var(--s2) var(--s0) var(--s1); background: var(--page); }
 /* Search: the plain header on the sheet's own paint, the field under it as one rounded well */
-:root .plh.ss-plh { position: static; flex: none; background: none; }
-:root .ss-f { margin: var(--s0) var(--s3) var(--s2); height: var(--tap); padding: var(--s0) var(--s1) var(--s0) var(--s3); gap: var(--s2); border-radius: var(--r-round); background: var(--sunk); box-shadow: none; }
-.ss-f .ss-mag { flex: none; width: var(--ico-m); height: var(--ico-m); color: var(--ink2); }
 
 /* ---------- 4. the game header, Option A ---------- */
 /* near-black in both themes; each team's colour a faint glow from its own top corner (away left, home right). Every piece

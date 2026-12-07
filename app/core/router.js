@@ -282,6 +282,8 @@ async function go(route, dir, uaAnimated) {
   else if (prev.tab && route.tab) type = prev.name === route.name ? 'swap' : 'tab';
   else if (pageKey(prev) === pageKey(route)) type = 'swap';
   else if (st.tab !== tab) type = 'tab';
+  /* round 12 Q2: Search opens and closes as Sofascore's does: the band stays, the page under it cross-fades (no slide) */
+  else if (prev.name === 'search' || route.name === 'search') type = 'fade';
   else type = dir === 'pop' ? 'pop' : 'push';
   // a full list and the tab root it was opened from share the tab's section, but each has its own place
   const ownPlace = type === 'swap' && prev && prevKey !== scrollKey(route, st.n);
