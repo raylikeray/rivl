@@ -30,6 +30,8 @@ const FILL = {
   star: 'M12 2.6l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.3l-5.9 3.2 1.3-6.5L2.5 9.4l6.6-.8Z',
   // round 10: the medical cross on the injury Out badge
   cross: 'M9.8 3h4.4v6.8H21v4.4h-6.8V21H9.8v-6.8H3V9.8h6.8Z',
+  // round 12: a plain shield, the place of a team the feed does not name (a free agent signing, a waived player)
+  shield: 'M12 2.5 20 5.4v6.1c0 4.9-3.3 8.8-8 10-4.7-1.2-8-5.1-8-10V5.4Z',
 };
 
 const STROKE = {

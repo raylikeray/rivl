@@ -1,0 +1,37 @@
+/* Round 12, stream R: the coach card on the roster, the coach photo in a disc, and the Roster's Transactions view
+   (Arrivals and Departures, Sofascore 113777_*). var() only. */
+
+@layer components {
+
+/* a framed photo (ESPN's coach headshots carry their own background) fills its disc; the disc clips it */
+.photo .shot--cover { left: var(--s0); bottom: var(--s0); width: var(--full); height: var(--full); translate: none; object-fit: cover; object-position: center top; }
+
+/* the roster's coach card is one button; the chevron says it opens */
+.co-row { width: var(--full); text-align: start; color: var(--ink); background: none; font: inherit; }
+.co-row:active { opacity: var(--press); }
+.co-go { display: grid; place-items: center; flex: none; width: var(--tap); height: var(--tap); color: var(--ink); }
+.co-go .gly { width: var(--ico-s); height: var(--ico-s); }
+.co .qc-btns { grid-template-columns: 1fr; }
+.co .qc-qs dd { white-space: nowrap; font-size: var(--fs-section); }   /* a career record (364-301) stays on one line */
+
+/* Transactions: the Arrivals | Departures switch spans the page, then one card of moves */
+.tx-sw { padding: var(--s0) var(--margin); }
+.tx-sw .seg { width: var(--full); }
+.tx-sw .seg-i { flex: 1; }
+.tx-n { font-variant-numeric: tabular-nums; color: inherit; opacity: var(--tx-none); }
+.tx > .rr:first-child { border-top: none; }
+.tx-r { color: var(--ink); text-decoration: none; }
+a.tx-r:active { opacity: var(--press); }
+.tx-m { display: flex; align-items: center; gap: var(--s1); margin-top: var(--s1); font-size: var(--fs-body); color: var(--ink2); min-width: var(--s0); }
+.tx-t { display: inline-grid; place-items: center; flex: none; width: var(--tx-logo); height: var(--tx-logo); }
+.tx-t .logo { width: var(--tx-logo); height: var(--tx-logo); }
+.tx-t--none { color: var(--ink2); opacity: var(--tx-none); }
+.tx-t--none .gly { width: var(--ico-s); height: var(--ico-s); }
+.tx-tt { font-size: var(--fs-label); font-weight: var(--w-semi); color: var(--ink2); white-space: nowrap; }
+.tx-ar { display: inline-grid; place-items: center; color: var(--ink2); }
+.tx-ar .gly { width: var(--ico-xs); height: var(--ico-xs); }
+.tx-d { margin-left: var(--s2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tx-ty { flex: none; padding-right: var(--s3); font-size: var(--fs-label); font-weight: var(--w-semi); color: var(--ink2); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) { .co-row:active, a.tx-r:active { opacity: 1; } }
+}

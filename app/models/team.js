@@ -89,7 +89,7 @@ function teamModel(t, opts) {
   const byId = new Map(roster.map((r) => [String(r.player.id), r]));
   const depth = Array.isArray(t.depth) && t.depth.length ? t.depth.map((p) => ({ key: p.key, label: p.label || String(p.key).toUpperCase(), name: p.name || null,
     slots: [0, 1, 2, 3, 4].map((i) => byId.get(String((p.ids || [])[i])) || null) })).filter((p) => p.slots.some(Boolean)) : null;
-  const coach = t.coach && t.coach.name ? { name: clean(t.coach.name), initials: [t.coach.first, t.coach.last].filter(Boolean).map((x) => x[0]).join('').toUpperCase() || null, photo: t.coach.photo || null, country: countryOf(t.coach.country) } : null;
+  const coach = t.coach && t.coach.name ? { id: t.coach.id ? String(t.coach.id) : null, name: clean(t.coach.name), initials: [t.coach.first, t.coach.last].filter(Boolean).map((x) => x[0]).join('').toUpperCase() || null, photo: t.coach.photo || null, country: countryOf(t.coach.country) } : null;
   if (roster.some((r) => !r.player.photo)) missing.rosterPhotos = 'Some players have no ESPN picture (college and WNBA newcomers); draw initials.';
 
   const leaders = (t.leaders || []).map((l) => ({ key: l.key, label: l.label, player: playerOf(l.player, lk), valueText: l.text || statText(l.value, l.unit), unit: l.unit || 'num' }));

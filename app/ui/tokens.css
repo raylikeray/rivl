@@ -311,7 +311,7 @@
   /* Round 10, stream B3: the one header family (root band, entity header, plain header) and how the bars move */
   :root {
     /* round 11: the roster: headshots on a white disc (dark initials on it), the depth chart, the round flag */
-    --rr-disc: #FFFFFF; --rr-disc-ink: #4A4D55; --rr-flag: 16px; --dc-av: 44px; --dc-ring: 2px; --dc-x: 16px; --dc-x-ico: 12px; --dc-p: 32px;
+    --tx-logo: 20px; --tx-none: .55; --rr-disc: #FFFFFF; --rr-disc-ink: #4A4D55; --rr-flag: 16px; --dc-av: 44px; --dc-ring: 2px; --dc-x: 16px; --dc-x-ico: 12px; --dc-p: 32px;
     --rh-strip-h: 56px; --rh-mark: 28px; --rh-sel: rgb(0 0 0 / .22); --rh-sel-r: 12px 10px 0 0; --rh-dot: 8px; --rh-dot-ring: 2px;
     --rh-mark-tx: rgb(255 255 255 / .16); --sw-h: 36px; --sw-cap: 30px; --sw-pad: 3px; --sw-track-l: #E1E4E9; --sw-track-d: #23262B;
     --dr-arr: 44px; --live-dot-s: 7px;
