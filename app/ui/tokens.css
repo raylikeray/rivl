@@ -132,7 +132,7 @@
     --tb-field-pad: 14px; --tb-mag-s: 20px; --tb-tabs-h: 44px; --tb-gear: 22px; --tb-gap: 12px; --bb-h: 60px;
     --bb-in: 9px; --bb-low: 8px; --bb-r: 30px; --bb-cap-in: 2px; --bb-max: 480px; --bb-ico: 20px;
     --bb-gap: 4px; --bb-sx: .76; --bb-sy: .8; --bb-ico-dy: 14px; --d-fb: 200ms; --bb-bg-w: #1D1D1D;
-    --bb-line-w: rgb(255 255 255 / .12); --bb-cap-w: #4A1A22; --bb-on-w: #FFFFFF; --bb-off-w: #B0B0B0;
+    --bb-line-w: rgb(255 255 255 / .12); --bb-cap-w: var(--brand); --bb-on-w: #FFFFFF; --bb-off-w: #B0B0B0;
     /* Games copied from Sofascore */
     --g5-r: 16px; --g5-gap: 8px; --g5-row: 59px; --g5-when: 64px; --g5-mark: 32px; --g5-head: 64px; --g5-colgap: 8px;
     --g5-in: 2px; --g5-arr-blur: 4px; --g5-sub-pad: 12px;
@@ -225,7 +225,7 @@
     --page: #EEF0F4; --card: #FFFFFF; --sunk: #F3F4F7; --hairline: #E6E8EC; --card-edge: #E1E4EA; --ink: #1B1C20;
     --ink2: #62646B; --pill-line: #D5D9E0; --live: #C4261B; --live-tint: #FDECEC; --win-ink: #12874F; --loss: #E3E6EB;
     --on-loss: #4A4C52; --danger-ink: #B3261E; --danger-tint: #FBE9E7; --dtd-ink: #8A5200; --dtd-tint: #FFF2DD;
-    --badge-top: #1B1C20; --bar-sel: var(--brand); --selection: #D5D9E0; --shadow-card: 0 0 0 var(--hair) var(--card-edge);
+    --badge-top: #1B1C20; --bar-sel: var(--on-brand); --selection: #D5D9E0; --shadow-card: 0 0 0 var(--hair) var(--card-edge);
     --track: #E3E6EB;
 
 
@@ -241,7 +241,7 @@
     --cl-home-bg: #FFFFFF; --cl-home-line: #D6D6DA; --cl-away-bg: #222126;
         /* Sofascore's frame */
     --tb-field: #FFFFFF; --tb-field-ink: #5F6470; --tb-mag: #262626; --bb-line: rgb(0 0 0 / .06);
-    --bb-shadow: 0 6px 22px rgb(0 0 0 / .16); --bb-cap: #FBE3E7;
+    --bb-shadow: 0 6px 22px rgb(0 0 0 / .16); --bb-cap: var(--brand);
     /* Games copied from Sofascore */
     --g5-pill-shadow: 0 1px 4px rgb(0 0 0 / .12); --g5-arr-shadow: rgb(0 0 0 / .08);
         /* Sofascore's standings board */
