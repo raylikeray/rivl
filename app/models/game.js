@@ -338,10 +338,11 @@ function flowOf(g, h) {
 
      game score = PTS + 0.4 x FGM - 0.7 x FGA - 0.4 x (FTA - FTM) + 0.7 x OREB + 0.3 x DREB + STL + 0.7 x AST + 0.7 x BLK
                   - 0.4 x PF - TO                                   (John Hollinger's Game Score, box score only)
-     rating     = 6.0 + 0.17 x game score, held between 3.0 and 10.0
+     rating     = 6.0 + 4 x tanh(game score / 30), held between 0.0 and 10.0 (round 11: a curve that flattens near the top)
 
-   So a player who has done nothing yet is a 6.0, a 20 point game with good shooting lands near 8, and a 10 takes a game
-   score of about 24. When a league's box score has no offensive and defensive rebound split, every rebound counts 0.4.
+   So a player who has done nothing yet is a 6.0, a game score of 25 reads about 8.7, 40 about 9.5, and only a historic
+   night (a game score near 76) reaches 10.0. The old straight line (6 + 0.17 x game score) hit 10 at 24, an ordinary
+   night for a star, so a star's chart was a flat row of 10.0. When a league's box score has no offensive and defensive rebound split, every rebound counts 0.4.
    A player with no minutes has no rating. The team rating is its players' ratings weighted by minutes.
    Colour scale, Sofascore's six steps (round 5): 9.0 and up blue (top), 8.0 to 8.9 teal (great), 7.0 to 7.9 green (good),
    6.5 to 6.9 yellow (fair), 6.0 to 6.4 orange (mid), under 6.0 red (low). The colours are the --rt-* tokens. */
@@ -352,7 +353,11 @@ export function gameRating(st) {
   const fg = madeAtt(st.fg) || [0, 0], ft = madeAtt(st.ft) || [0, 0];
   const boards = isNum(st.oreb) || isNum(st.dreb) ? 0.7 * n(st.oreb) + 0.3 * n(st.dreb) : 0.4 * n(st.reb);
   const gs = n(st.pts) + 0.4 * fg[0] - 0.7 * fg[1] - 0.4 * (ft[1] - ft[0]) + boards + n(st.stl) + 0.7 * n(st.ast) + 0.7 * n(st.blk) - 0.4 * n(st.pf) - n(st.to);
-  return Math.round(Math.max(3, Math.min(10, 6 + gs * 0.17)) * 10) / 10;
+  return Math.round(ratingCurve(gs) * 10) / 10;
+}
+/** the game rating's curve on a game score: 6 + 4 x tanh(gs / 30), held between 0 and 10 (shared with models/compare.js) */
+export function ratingCurve(gs) {
+  return Math.max(0, Math.min(10, 6 + 4 * Math.tanh(gs / 30)));
 }
 export const ratingBand = (v) => (v == null ? null : v >= 9 ? 'top' : v >= 8 ? 'great' : v >= 7 ? 'good' : v >= 6.5 ? 'fair' : v >= 6 ? 'mid' : 'low');
 const ratingOut = (v) => (v == null ? null : { value: v, text: v.toFixed(1), band: ratingBand(v) });

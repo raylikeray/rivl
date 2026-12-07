@@ -85,9 +85,15 @@ export const ratingBox = (v, big = false) => (v == null ? nothing : html`<span c
 
 /** ratingCard({avg, games:[{gameId, dayText, opponent, rating}] oldest first (five at most), older, newer, note, onNote,
     onInfo}): Average RIVL Rating with the last games drawn as a line of coloured boxes and the colour legend */
+/* the rating steps, top first: [from, to] of each colour of the scale (models/game.js ratingBand) */
+const RT_STEPS = [[9, 10], [8, 9], [7, 8], [6.5, 7], [6, 6.5], [2, 6]];
 export function ratingCard({ avg, games, onOlder = null, onNewer = null, note = true, onClose = null, onInfo = null }) {
   const W = 300, H = 120, n = games.length, col = W / 5, x0 = (W - col * n) / 2 + col / 2;
-  const y = (v) => 100 - ((Math.max(3, Math.min(10, v)) - 3) / 7) * 80;
+  /* round 11: each box sits at its real height on the colour scale beside it (six equal steps, low at the bottom, 9+ at the
+     top), placed inside its step by how far into the step it is, so a 9.6 sits above a 9.1 and a 6.2 near the bottom */
+  const y = (v) => { const st = RT_STEPS.findIndex(([lo]) => v >= lo); const [lo, hi] = RT_STEPS[st < 0 ? 5 : st];
+    const pos = (5 - (st < 0 ? 5 : st)) + Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
+    return 106 - (pos / 6) * 92; };
   const pts = games.map((g, i) => [x0 + i * col, y(g.rating)]);
   return html`<section class="card rtc" id="pf-avg" aria-label="Average RIVL Rating">
     <div class="rtc-h"><h2 class="rtc-t">Average RIVL Rating</h2><button type="button" class="ib rtc-i" aria-label="About the average rating" @click=${onInfo}>${mark('info')}</button>

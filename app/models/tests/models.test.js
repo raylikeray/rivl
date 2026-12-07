@@ -553,12 +553,13 @@ test('minor 9: a return date reads "out until ...", never "Back ..." after a bod
 });
 
 /* ---- round 4, stream D: game rating, lineup, game flow ---- */
-test('r4 game: the game rating is the documented score on a 3.0 to 10.0 scale, with its colour bands', () => {
-  eq(gameRating({ min: 33, pts: 20, fg: '8-18', ft: '1-6', oreb: 1, dreb: 7, stl: 1, ast: 4, blk: 0, pf: 0, to: 2 }), 8.2, 'the mockup\'s 8.2');
+test('r4 game: the game rating is the documented score on the 0 to 10 curve (round 11), with its colour bands', () => {
+  eq(gameRating({ min: 33, pts: 20, fg: '8-18', ft: '1-6', oreb: 1, dreb: 7, stl: 1, ast: 4, blk: 0, pf: 0, to: 2 }), 7.7, 'a game score of 13.2 reads 7.7 (round 11 curve)');
   eq(gameRating({ min: 5, pts: 0, fg: '0-0', ft: '0-0', oreb: 0, dreb: 0, stl: 0, ast: 0, blk: 0, pf: 0, to: 0 }), 6, 'nothing done yet is 6.0');
   eq(gameRating({ min: 0, pts: 0 }), null, 'no minutes, no rating'); eq(gameRating(null), null);
-  eq(gameRating({ min: 40, pts: 60, fg: '20-25', ft: '15-15', reb: 12, stl: 3, ast: 10, blk: 2, pf: 1, to: 1 }), 10, 'held at 10');
-  eq(gameRating({ min: 30, pts: 0, fg: '0-15', ft: '0-6', stl: 0, ast: 0, blk: 0, pf: 6, to: 8 }), 3, 'held at 3');
+  eq(gameRating({ min: 40, pts: 60, fg: '20-25', ft: '15-15', reb: 12, stl: 3, ast: 10, blk: 2, pf: 1, to: 1 }), 9.9, 'a 60 point night is 9.9, not yet 10 (round 11: only historic games reach 10)');
+  eq(gameRating({ min: 36, pts: 30, fg: '11-20', ft: '6-7', oreb: 1, dreb: 6, stl: 1, ast: 6, blk: 1, pf: 2, to: 3 }), 8.7, 'a 30 point star night (game score 24.6) is 8.7, no longer maxed at 10');
+  eq(gameRating({ min: 30, pts: 0, fg: '0-15', ft: '0-6', stl: 0, ast: 0, blk: 0, pf: 6, to: 8 }), 3.4, 'a bad night (game score -23.3) is 3.4');
   eq([9, 8.9, 8, 7.9, 7, 6.9, 6.5, 6.4, 6, 5.9].map(ratingBand).join(), 'top,great,great,good,good,fair,fair,mid,mid,low');
 });
 test('r4 game: lineup has five placed starters a side, ratings, bench by minutes, out list, one top performer', () => {
