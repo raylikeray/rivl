@@ -24,7 +24,9 @@ const FILL = {
   chevronDown: 'M5.6 8.6 12 15l6.4-6.4-1.2-1.2L12 12.6 6.8 7.4Z',
   chevronUp: 'M5.6 15.4 12 9l6.4 6.4-1.2 1.2L12 11.4l-5.2 5.2Z',
   chevronRight: 'M8.6 5.6 15 12l-6.4 6.4-1.2-1.2 5.2-5.2-5.2-5.2Z',
-  back: 'M15.6 3.4 7 12l8.6 8.6 1.4-1.4L9.8 12 17 4.8Z',
+  // round 12 Q2: Sofascore's back, a straight arrow with a heavy 2.4 stroke (was a thin chevron), on every page
+  back: 'M20.5 10.8H8.9l5.3-5.3-1.7-1.7L4.3 12l8.2 8.2 1.7-1.7-5.3-5.3h11.6Z',
+  chevronLeft: 'M15.4 5.6 9 12l6.4 6.4 1.2-1.2L11.4 12l5.2-5.2Z',
   play: 'M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20ZM10 7.8v8.4l6.6-4.2Z',
   // FotMob's Following star.
   star: 'M12 2.6l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.3l-5.9 3.2 1.3-6.5L2.5 9.4l6.6-.8Z',
