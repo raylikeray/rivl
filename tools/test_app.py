@@ -6413,6 +6413,162 @@ def r11_n(browser):
     ctx.close()
 
 
+R11F_FEED = """(() => { const R = document.querySelector('main > section[data-tab=foryou]');
+  const days = [...R.querySelectorAll('.fd-dayb')].map((d) => ({ ymd: d.dataset.day, head: (d.querySelector('.fd-day') || {}).textContent || null,
+    cards: [...d.querySelectorAll(':scope > .fd-w')].map((w) => ({ kind: w.dataset.kind, key: w.dataset.key, mine: w.dataset.mine === '1' })) }));
+  return { days, end: (R.querySelector('.fd-end') || {}).textContent || null, skel: R.querySelectorAll('.fd-sk').length, h: document.documentElement.scrollHeight }; })()"""
+R11F_TO_END = """(async () => { let last = -1, same = 0; for (let i = 0; i < 120 && same < 6; i++) { scrollTo(0, document.documentElement.scrollHeight); await new Promise((r) => setTimeout(r, 120));
+  const h = document.documentElement.scrollHeight; const end = !!document.querySelector('main > section[data-tab=foryou] .fd-end'); if (h === last && end) same++; else same = 0; last = h; } return last; })()"""
+
+
+def r11_f(browser):
+    """Round 11, stream F (Ray, Dec 7): For you is an endless, rich feed. 384x832, light and dark, ?fx=1 and ?fx=real.
+    The follows row (logos and photos, Add, Edit) on top, today's tiles, then the cards: game recaps, stat lines, a lineup
+    on the court, top news, a clip row, injury updates, a standings move (against an earlier reading), recruit
+    commitments; the follows' cards first in each day, then the rest; no two cards of one kind back to back where another
+    kind is left; every card shown once; near the bottom the day before loads (skeleton cards meanwhile) back to the
+    season start, where a quiet note ends it; stat lines carry the box score's own numbers; taps open the game, the box
+    score, the lineup, the clip; Popular is the same feed with no follows row; no blue, no betting words, 44 px targets,
+    4.5:1 text, lazy pictures in fixed boxes, nothing above moves as days load, skeletons still under reduced motion."""
+    t = '[r11 f]'
+    shots = '/home/claude/audit/r11/f/'
+    os.makedirs(shots, exist_ok=True)
+    V = 'main > section[data-tab=foryou] '
+    BLUE = ['rgb(55, 78, 246)', 'rgb(44, 107, 237)', 'rgb(29, 95, 224)', 'rgb(15, 27, 61)', 'rgb(122, 139, 255)']
+    for fx in ['1', 'real']:
+        base = BASE if fx == '1' else BASE.replace('fx=1', 'fx=real')
+        for theme in ['light', 'dark']:
+            tag = '%s fx=%s %s' % (t, fx, theme)
+            ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True, reduced_motion='reduce', color_scheme=theme)
+            ctx.add_init_script("try { localStorage.setItem('hw:v5:theme', JSON.stringify(%r)) } catch (e) {}" % theme)
+            log = []
+            page = new_page(ctx, log)
+            page.goto(base + '#today'); settle(page)
+            # an earlier standings reading (yesterday) where two teams sat elsewhere: today's reading finds the moves
+            seeded = page.evaluate("""(async () => { const st = await RV.standings('nba'); const z = {}; (st.groups || []).forEach((g) => (g.rows || []).forEach((r) => { z[r.team.id] = r.zone || null; }));
+              const ids = Object.keys(z); const a = ids.find((id) => z[id] === 'playoff'), b = ids.find((id) => z[id] === 'play-in'); if (!a || !b) return null;
+              const prev = Object.assign({}, z, { [a]: 'play-in', [b]: null }); const d = new Date(); d.setDate(d.getDate() - 1);
+              const ymd = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+              localStorage.setItem('rivl:fy:zones', JSON.stringify({ nba: { ymd, prev: null, zones: prev } })); localStorage.removeItem('rivl:fy:moves'); return [a, b]; })()""")
+            page.evaluate("window.__skel = 0; new MutationObserver(() => { if (document.querySelector('main > section[data-tab=foryou] .fd-sk')) window.__skel++; }).observe(document.getElementById('main'), { childList: true, subtree: true })")
+            page.evaluate("location.hash = '#foryou'"); settle(page)
+            page.wait_for_selector(V + '.fd-feed .fd-w', timeout=15000); page.wait_for_timeout(500)
+            st = state(page)
+            check(st['page'] == 'foryou' and page.locator(V + '.fy-pills [role=tab]').all_inner_texts() == ['For you', 'Popular'], '%s For you opens on the feed; pills For you and Popular (%s)' % (tag, st))
+            # the follows row, then today's tiles, then the feed
+            order = page.evaluate("""(() => { const R = document.querySelector('main > section[data-tab=foryou]'); const top = (s) => { const e = R.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top + scrollY) : null; };
+              return { row: top('.fd-fol'), grid: top('.fy-grid'), feed: top('.fd-feed .fd-w > *'), tiles: R.querySelectorAll('.fd-fol .fd-ft:not(.fd-ft--add)').length,
+                marks: [...R.querySelectorAll('.fd-fol .fd-ft:not(.fd-ft--add)')].every((e) => e.querySelector('.logo, .av')), add: R.querySelectorAll('.fd-fol .fd-ft--add button').length, edit: (R.querySelector('.fd-fol-e') || {}).textContent }; })()""")
+            if fx == '1':
+                check(order['row'] is not None and order['row'] < order['grid'] < order['feed'] and order['tiles'] == 10 and order['marks'] and order['add'] == 1 and order['edit'] == 'Edit',
+                      '%s the follows row (10 logos and photos, Add, Edit) on top, then today\'s tiles, then the feed (%s)' % (tag, order))
+            else:
+                check(order['row'] is None and order['grid'] is not None and order['grid'] < order['feed'], '%s nothing followed (the capture): no row, today\'s tiles, then the feed (%s)' % (tag, order))
+            page.screenshot(path=shots + 'r11f-%s-fx%s-0.png' % (theme, fx))
+            # nothing above moves as days load: a card's place on the page holds while the feed grows under it
+            anchor = page.evaluate("(() => { const w = document.querySelector('main > section[data-tab=foryou] .fd-w'); return [w.dataset.key, Math.round(w.firstElementChild.getBoundingClientRect().top + scrollY)]; })()")
+            for i, y in enumerate([900, 2200, 4200]):
+                page.evaluate('scrollTo(0, %d)' % y); page.wait_for_timeout(700)
+                page.screenshot(path=shots + 'r11f-%s-fx%s-%d.png' % (theme, fx, i + 1))
+            page.evaluate(R11F_TO_END)
+            page.wait_for_timeout(300)
+            page.screenshot(path=shots + 'r11f-%s-fx%s-end.png' % (theme, fx))
+            F = page.evaluate(R11F_FEED)
+            moved = page.evaluate("(k) => { const w = document.querySelector('main > section[data-tab=foryou] .fd-w[data-key=\"' + k + '\"]'); return w ? Math.round(w.firstElementChild.getBoundingClientRect().top + scrollY) : null; }", anchor[0])
+            check(moved == anchor[1], '%s nothing above moves while the days load (%s: %s then %s)' % (tag, anchor[0], anchor[1], moved))
+            ymds = [d['ymd'] for d in F['days']]
+            check(ymds == sorted(ymds, reverse=True) and len(ymds) >= 30, '%s the feed goes back a day at a time (%d days, %s to %s)' % (tag, len(ymds), ymds[0], ymds[-1]))
+            check(F['end'] and 'season started' in F['end'] and F['skel'] == 0, '%s a quiet note ends the feed at the season start (%r)' % (tag, F['end']))
+            check(page.evaluate('window.__skel') > 0, '%s skeleton cards show while a day loads' % tag)
+            keys = [c['key'] for d in F['days'] for c in d['cards']]
+            check(len(keys) == len(set(keys)), '%s every card shows once (%d cards)' % (tag, len(keys)))
+            bad = []
+            for d in F['days']:
+                cs = d['cards']
+                for i in range(1, len(cs)):
+                    if cs[i]['kind'] == cs[i - 1]['kind']:
+                        part = [c for c in cs[i - 1:] if c['mine'] == cs[i]['mine']]
+                        if any(c['kind'] != cs[i]['kind'] for c in part): bad.append((d['ymd'], i, cs[i]['kind']))
+            check(not bad, '%s no two cards of one kind back to back where another kind is left (%s)' % (tag, bad[:4]))
+            mixed = [d['ymd'] for d in F['days'] if [c['mine'] for c in d['cards']] != sorted([c['mine'] for c in d['cards']], reverse=True)]
+            check(not mixed, '%s each day puts the follows\' cards first (%s)' % (tag, mixed))
+            heads = [d['head'] for d in F['days'][1:] if d['cards']]
+            check(all(heads) and not F['days'][0]['head'], '%s an earlier day has its quiet label; today has none (%s)' % (tag, heads[:3]))
+            kinds = set(c['kind'] for d in F['days'] for c in d['cards'])
+            if fx == '1':
+                want = {'recap', 'line', 'lineup', 'story', 'clips', 'injury', 'move', 'recruit'}
+                check(want <= kinds, '%s every card kind: %s (missing %s)' % (tag, sorted(kinds), sorted(want - kinds)))
+                mv = page.evaluate("[...document.querySelectorAll('main > section[data-tab=foryou] [data-card=move]')].map((a) => a.textContent.replace(/\\s+/g, ' ').trim())")
+                check(seeded and len(mv) == 2 and any('Moved into the playoff places' in x for x in mv) and any('Moved into the play-in places' in x for x in mv), '%s standings moves against the earlier reading (%s)' % (tag, mv))
+                # the stat line carries the box score's own numbers
+                ln = page.evaluate("""(async () => { const c = document.querySelector('main > section[data-tab=foryou] [data-card=line]'); if (!c) return null;
+                  const cells = [...c.querySelectorAll('.fd-ln-c')].map((e) => [e.querySelector('.fd-ln-l').textContent, e.querySelector('.fd-ln-v').textContent]);
+                  const href = c.querySelector('.fd-more-l').getAttribute('href'); const m = /#game\\/(\\w+)\\/(\\w+)\\/box/.exec(href); const pid = /#player\\/\\w+\\/(\\d+)/.exec(c.querySelector('.fd-ln-who').getAttribute('href'))[1];
+                  const { game } = await import('./models/game.js'); const g = game(await RV.game(m[1], m[2])); const row = g.box.teams.flatMap((t) => t.starters.concat(t.bench)).find((r) => r.player.id === pid);
+                  const col = (k) => row.cells[g.box.columns.findIndex((x) => x.key === k)];
+                  return { cells, box: [['MIN', col('min')], ['PTS', col('pts')], ['REB', col('reb')], ['AST', col('ast')]], rating: (c.querySelector('.rat') || {}).textContent, want: row.rating && row.rating.text, href }; })()""")
+                check(ln and ln['cells'] == ln['box'] and ln['rating'] == ln['want'], '%s a stat line shows the box score\'s numbers and the game rating (%s)' % (tag, ln))
+                # taps: View all stats opens the box; a recap opens the game; See full lineups opens the lineup; a clip opens Watch on it
+                for sel, pat in [(V + '[data-card=line] .fd-more-l', r'^#game/\w+/\w+/box$'), (V + '[data-card=recap]', r'^#game/\w+/\w+$'), (V + '[data-card=lineup] .fd-more-l', r'^#game/\w+/\w+/lineup$')]:
+                    el = page.locator(sel).first; hr = el.get_attribute('href')
+                    el.scroll_into_view_if_needed(); el.click(); settle(page); page.wait_for_timeout(300)
+                    check(re.match(pat, page.evaluate('location.hash') or '') and page.evaluate('location.hash') == hr and state(page)['page'] == 'game', '%s %s opens %s' % (tag, sel.split(' ')[-1], hr))
+                    page.go_back(); settle(page); page.wait_for_timeout(300)
+                back = page.evaluate("scrollY")
+                check(back > 400, '%s Back returns to the feed where it was (%d)' % (tag, back))
+                c = page.locator(V + '.fd-cl-i').first; cid = c.get_attribute('data-clip')
+                c.scroll_into_view_if_needed(); c.click(); settle(page); page.wait_for_timeout(500)
+                check(page.evaluate('location.hash') == '#watch/' + cid and state(page)['page'] == 'watch', '%s a clip in the row opens Watch on it (%s)' % (tag, cid))
+                page.go_back(); settle(page); page.wait_for_timeout(300)
+            else:
+                check('recap' in kinds, '%s the capture\'s final is a recap card (%s)' % (tag, sorted(kinds)))
+            # the round 10 system: no blue, no betting or vote words, 44 px targets, 4.5:1 text, lazy pictures in fixed boxes
+            sysr = page.evaluate("""((blue) => { const R = document.querySelector('main > section[data-tab=foryou] .fd-feed'); const out = { blue: [], small: [], eager: [], box: [] };
+              R.querySelectorAll('*').forEach((e) => { const cs = getComputedStyle(e); [cs.color, cs.backgroundColor, cs.borderTopColor].forEach((c) => { if (blue.includes(c)) out.blue.push(e.className); }); });
+              R.querySelectorAll('a, button').forEach((e) => { const r = e.getBoundingClientRect(); if (!r.width || e.closest('.lu') || e.matches('.sc-show')) return; if (Math.min(r.width, r.height) < 43.5) out.small.push(e.className + ' ' + Math.round(r.width) + 'x' + Math.round(r.height)); });
+              R.querySelectorAll('img').forEach((i) => { if (i.loading !== 'lazy' && !i.closest('.lm')) out.eager.push(i.className); const p = i.parentElement; const ps = getComputedStyle(p);
+                if (!(p.classList.contains('fd-st-im') ? ps.aspectRatio !== 'auto' : true)) out.box.push(p.className); });
+              out.words = /\\b(odds|spread|moneyline|parlay|sponsored|vote|votes|poll)\\b/i.test(R.textContent); return out; })""", BLUE)
+            check(not sysr['blue'] and not sysr['words'], '%s no blue, no betting or vote words (%s)' % (tag, sysr['blue'][:3]))
+            check(not sysr['small'], '%s every target in the feed is 44 px or more (%s)' % (tag, sysr['small'][:4]))
+            check(not sysr['eager'] and not sysr['box'], '%s pictures load lazily into fixed boxes (%s %s)' % (tag, sysr['eager'][:3], sysr['box'][:3]))
+            page.evaluate('scrollTo(0, 1400)'); page.wait_for_timeout(300)
+            low = page.evaluate(CONTRAST)
+            check(not low, '%s text at 4.5:1 or more (%s)' % (tag, low[:4]))
+            check(state(page)['overflow'] <= 0, tag + ' no sideways overflow')
+            # Popular: the same feed, no follows row, no personal ranking
+            page.evaluate('scrollTo(0, 0)'); page.click(V + '.fy-pills [data-view=popular]'); page.wait_for_timeout(600)
+            P = page.evaluate(R11F_FEED)
+            check(page.evaluate('location.hash') == '#foryou/popular' and page.locator(V + '.fd-fol').count() == 0 and P['days'] and P['days'][0]['cards'] and all(not c['mine'] for d in P['days'] for c in d['cards']),
+                  '%s Popular: the same feed with no follows row and no personal ranking' % tag)
+            page.screenshot(path=shots + 'r11f-popular-%s-fx%s.png' % (theme, fx))
+            page.click(V + '.fy-pills [data-view=foryou]'); page.wait_for_timeout(300)
+            # skeletons stay still under reduced motion
+            an = page.evaluate("(() => { const e = document.createElement('span'); e.className = 'card fd-sk fd-sk--a'; document.querySelector('main > section[data-tab=foryou] .fd-feed').append(e); const a = getComputedStyle(e).animationName; e.remove(); return a; })()")
+            check(an == 'none', '%s reduced motion: the skeletons do not pulse (%s)' % (tag, an))
+            errors_clear([x for x in log if not (fx == 'real' and 'status of 404' in x)], tag)
+            ctx.close()
+    # the old addresses: #following and #foryou/<old list> open #foryou in place; My teams opens the Edit sheet
+    ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+    log = []
+    page = new_page(ctx, log)
+    for old, sheet in [('#foryou/games', None), ('#foryou/teams', 'My teams'), ('#foryou/players', 'My players'), ('#foryou/leagues', 'My leagues'), ('#following', None)]:
+        page.goto(BASE + '#watch'); settle(page)
+        page.evaluate('location.hash = %r' % old); settle(page); page.wait_for_timeout(300)
+        s2 = state(page); on = page.evaluate("(document.querySelector('.ov .fy-ed-p [aria-selected=true]') || {}).textContent || null")
+        check(s2['hash'] == '#foryou' and s2['page'] == 'foryou' and on == sheet, '%s %s opens #foryou%s (%s, %s)' % (t, old, ', the Edit sheet on ' + sheet if sheet else '', s2['hash'], on))
+    # motion on: the skeleton pulses, and the sheet opens from the row
+    ctx2 = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
+    p2 = new_page(ctx2, log)
+    p2.goto(BASE + '#foryou'); settle(p2); p2.wait_for_selector(V + '.fd-fol-e')
+    an = p2.evaluate("(() => { const e = document.createElement('span'); e.className = 'card fd-sk fd-sk--a'; document.querySelector('main > section[data-tab=foryou] .fd-feed').append(e); const a = getComputedStyle(e).animationName; e.remove(); return a; })()")
+    check(an == 'fd-pulse', '%s motion on: a loading card pulses (%s)' % (t, an))
+    p2.click(V + '.fd-fol-e'); p2.wait_for_selector('.ov.is-in .fy-ed'); p2.wait_for_timeout(400)
+    p2.screenshot(path=shots + 'r11f-edit-sheet.png')
+    errors_clear(log, t + ' addresses')
+    ctx2.close(); ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -6497,6 +6653,7 @@ def main():
         r11_p(b)
         r11_w(b)
         r11_n(b)
+        r11_f(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

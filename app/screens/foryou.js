@@ -323,7 +323,7 @@ export function view(route, app) {
     ${ui.rootHead({ title: 'For you', cls: 'fy-head', pin: viewPills(pick) })}
     <div class="fy-body">${lead}${row}
       ${tiles}
-      <div class="fd-feed" aria-label="Feed">${shown.map((b, i) => key(b.ymd, html`<section class="fd-dayb" data-day=${b.ymd}>${b.cards.length ? head(b.ymd, i) : nothing}${b.cards.map((c) => key(c.key, html`<div class="fd-w" data-kind=${c.kind} data-mine=${c.mine ? '1' : '0'}>${card(c)}</div>`))}</section>`))}</div>
+      <div class="fd-feed" aria-label="Feed">${shown.map((b, i) => key(b.ymd, html`<section class="fd-dayb" data-day=${b.ymd}>${b.cards.length ? head(b.ymd, i) : nothing}${b.cards.map((c) => key(c.key, html`<div class="fd-w" data-kind=${c.kind} data-key=${c.key} data-mine=${c.mine ? '1' : '0'}>${card(c)}</div>`))}</section>`))}</div>
       ${tail}<span class="fd-sent" aria-hidden="true"></span>
     </div>
   </div>`;
