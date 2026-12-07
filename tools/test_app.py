@@ -6102,7 +6102,7 @@ def r11_m(browser):
     cdp = ctx.new_cdp_session(page)
     page.goto(BASE.replace('fx=1', 'fx=real') + '#today'); settle(page); page.wait_for_selector('[data-tab=today] .stack [data-game]')
     old = page.evaluate("((r) => [...r.querySelectorAll('[data-game]')].map((e) => e.dataset.game).join() + '|' + r.textContent.replace(/\\s+/g, ' ').trim().slice(0, 80))(document.querySelector('[data-tab=today] .stack'))")
-    page.evaluate("""async () => { const D = await import('./core/data.js'); D._reset(); }""")
+    page.evaluate("""async () => { const D = await import('./core/data.js'); D._reset(); const f = window.fetch; window.fetch = (...a) => new Promise((r) => setTimeout(r, 600)).then(() => f(...a)); }""")   # the new day's answer is slow, so the incoming page must show its skeleton
     page.evaluate(R11M_SWIPE)
     x = 300; cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': 600}]})
     for _ in range(12): x -= 15; cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x, 'y': 600}]}); page.wait_for_timeout(16)
