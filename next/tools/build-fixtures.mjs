@@ -266,6 +266,7 @@ const keep = {}; ['nba', 'wnba', 'ncaam', 'ncaaw'].forEach(lk => { const ps = LE
 const clipWanted = c => c.e === G_LAL_LAST || c.e === '401910086' || (c.tm || []).some(t => (FOLLOW.favs[c.lk] || []).includes(t)) || (c.a || []).some(a => FOLLOW.players.some(p => p.id === a && p.lk === c.lk));
 const feedT = { updated: FEED.updated, items: FEED.items.filter(clipWanted), more: FEED.more.filter(clipWanted) };
 feedT.items.concat(feedT.more).forEach(c => (c.a || []).forEach(a => { if (keep[c.lk]) keep[c.lk].add(a); }));
+keep.nba.add('3975');   // round 12 audit 2 m6: Stephen Curry, so "steph" and "lebron vs curry" find him under ?fx=1 too
 const leadT = { updated: LEAD.updated, source: LEAD.source, leagues: {} };
 Object.keys(LEAD.leagues).forEach(lk => { const g = LEAD.leagues[lk]; leadT.leagues[lk] = Object.assign({}, g, { players: g.players.filter(p => keep[lk].has(p.id)).map(p => { const q = Object.assign({}, p); delete q.prev; delete q.hd; delete q.sn; return q; }) }); });
 const kept = new Set(feedT.items.concat(feedT.more).map(c => String(c.id)));
