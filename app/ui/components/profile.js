@@ -2,41 +2,22 @@
 // injury rows, day headers inside a card, the recruit's commitment card and school logos. Team, player and recruit
 // pages are built from these and the rest of the kit.
 import { html, nothing } from '../../core/html.js';
-import { logo, teamName, rowName, timeParts } from './util.js';
+import { logo, teamName } from './util.js';
 import { avatar } from './avatar.js';
 import { glyph } from './glyphs.js';
-import { hides, hidden, reveal } from '../../core/spoiler.js';
-import { showScore } from './games.js';
+import { hidden, reveal } from '../../core/spoiler.js';
+import { gameRow, dayOf } from './games.js';
 
 // League marks live in games.js (one helper for the whole app).
 const hide = (e) => { e.currentTarget.hidden = true; };
 
 export { leagueMark } from './games.js';
 
-/** nextCard({game, href, kicker}): the Next game card body. Away left, home right, time and day in the middle; live
-    shows the score and the red clock. */
+/** nextCard({game, href}): the player's Next game or Live now card body: the featured size of the one game row (round
+    10, games.js gameRow), the day over the tip time or the live clock, then the note, TV and arena in one grey line. */
 export function nextCard({ game: g, href = null }) {
-  const live = g.isLive || g.status === 'live';
-  const final = g.isFinal || g.status === 'final';
-  let mid;
-  const hid = (live || final) && hides(g);
-  if (hid) {
-    mid = html`<span class=${'nc-st' + (live ? ' is-live' : '')}>${live ? 'Live' : 'Final'}</span>${showScore(g.id)}`;
-  } else if (live || final) {
-    mid = html`<span class="nc-score">${g.away.score} - ${g.home.score}</span><span class=${'nc-st' + (live ? ' is-live' : '')}>${live ? g.clockText || g.statusText || 'Live' : g.statusText}</span>`;
-  } else {
-    const t = g.start && g.start.time ? timeParts(g.start.time) : null;
-    mid = html`<span class="nc-time">${t ? html`${t.digits}<span class="nc-unit">${t.unit}</span>` : 'TBD'}</span><span class="nc-st">${g.dayText || ''}</span>`;
-  }
-  // a college shows its school's short name (two lines at most) with Men or Women in the grey line, as the score rows do
-  const side = (t) => {
-    const college = t && !t.tbd && t.gender;
-    const sub = [college ? t.gender : null, t && !hid ? t.record : null].filter(Boolean).join(', ');
-    return html`<span class="nc-t">${logo(t && !t.tbd ? t : null, 'head')}<span class="nc-n">${!t || t.tbd ? 'To be decided' : college ? t.short || rowName(t) : rowName(t)}</span>${sub ? html`<span class="nc-r">${sub}</span>` : nothing}</span>`;
-  };
-  const body = html`${side(g.away)}<span class="nc-mid">${mid}</span>${side(g.home)}`;
-  return html`${href ? html`<a class="nc" href=${href}>${body}</a>` : html`<div class="nc">${body}</div>`}
-    ${g.tvText || g.venueText || g.note ? html`<p class="nc-meta">${[g.note, g.tvText, g.venueText].filter(Boolean).join(', ')}</p>` : nothing}`;
+  return html`${gameRow(g, { href, size: 'featured', date: dayOf(g), stream: 'player' })}
+    ${g.tvText || g.venueText || g.note ? html`<p class="gr-meta">${[g.note, g.tvText, g.venueText].filter(Boolean).join(', ')}</p>` : nothing}`;
 }
 
 /** teamForm(items:[{id, letter, scoreText, opponent, href}]) oldest first: FotMob's team form, score pills over the

@@ -35,7 +35,7 @@
     --ico-m: 20px; --ico-bar: 28px; --tap: 44px; --hit-pad: 8px; --row-match: 59px; --row-head: 40px; --row-table: 40px;
     --row-list: 56px; --row-mini: 40px; --row-sheet: 48px; --row-fact: 64px; --logo-plate-pad: 14%; --logo-row: 16px;
     --logo-table: 24px; --logo-head: 40px; --logo-flag: 20px; --logo-xs: 16px; --logo-list: 24px; --av-xs: 22px;
-    --av-s: 26px; --av-m: 36px; --av-l: 40px; --av-xl: 64px; --badge: 26px; --mr-mid: 86px; --mr-mid-w: 80px; --chip: 22px;
+    --av-s: 26px; --av-m: 36px; --av-l: 40px; --av-xl: 64px; --badge: 26px; --mr-mid: 86px; --chip: 22px;
     --chip-gap: 6px; --chip-ul-w: 14px; --rank-col: 28px; --num-col: 26px; --num-col-w: 38px; --name-min: 7rem;
     --name-full: 9.5rem; --form-col: 9.5rem; --toggle-w: 51px; --toggle-h: 31px; --toggle-knob: 27px; --set-ico: 26px;
     --set-col: 68px; --row-top: 44px; --sp-h: 128px; --rc-w: 72px; --top-w-max: 340px; --rec-col: 56px;
@@ -89,7 +89,7 @@
     --day-ul-in: 28%; --lp-h: 30px; --lp-gap: 3px; --lp-pad: 5px; --lp-pad-1: 4px;
     --lp-gap-2: 2px; --lp-pad-2: 3px; --lp-pad-3: 2px;
     --lp-dot: 9px; --lp-dot-up: -3px; --lp-dot-in: 6px; --lg-nba: #1D428A; --lg-wnba: #FA4616; --lg-ncaam: #005EB8;
-    --lg-ncaaw: #005EB8; --lg-unrivaled: #7B4BE0; --lc-edge: 4px; --more-h: 48px; --live-bar-w: 3px; --live-bar-in: 20px;
+    --lg-ncaaw: #005EB8; --lg-unrivaled: #7B4BE0; --lc-edge: 4px; --more-h: 48px;
     --track-sub: .02em; --nolive-i: 56px; --ss-edge: 8px; --ss-r: 14px; --ss-f-h: 56px; --ss-chip-h: 32px;
     --ss-tag-h: 34px; --ss-ri: 36px; --ss-shadow: 0 12px 40px rgb(0 0 0 / .5); --ss-rise: 8px; --cal-r: 18px;
     --cal-cell: 50px; --cal-n: 36px; --cal-nav: 44px; --cal-nav-d: 36px; --cal-dot: 4px; --cal-key-dot: 6px;
@@ -110,8 +110,7 @@
     --art-vs-logo: 112px; --art-vs-cut-a: 58%; --art-vs-cut-b: 42%; --art-vs-seam: 3px;
     --art-vs-seam-c: rgb(255 255 255 / .55); --art-vs-name-w: 140px;
     /* Ray's "everything is too tiny" */
-    --mr-logo: 24px;
-    --mr-row: 59px; --mr-pad: 12px; --mr-div-in: 12px; --lp5-h: 32px; --lp5-pad: 12px; --lp5-gap: 8px;
+    --mr-pad: 12px; --lp5-h: 32px; --lp5-pad: 12px; --lp5-gap: 8px;
     --lc-mark: 28px; --lc-head: 56px; --lc-gap: 18px; --lc-sub-h: 40px;
     --lc-sub-gap: 8px; --lc-plate-pad: 3px; --lm-plate: #FFFFFF; --lm-plate-ink: #1B1C20; --bar-in: 64px; --bar-pad: 10px;
     --bar-gap: 5px; --ico-top: 24px; --top-gap: 6px; --days-h: 60px;
@@ -121,9 +120,7 @@
     --fw-grid-gap: 8px; --fw-cell-h: 132px; --fw-cell-m: 52px; --fw-star: 22px; --fw-add-i: 36px; --fw-add-g: 22px;
     --fw-add-ring: 2px;
     /* the team schedule */
-    --sr-h: 59px; --sr-when: 64px; --sr-line: 26px; --sr-gap: 10px; --sr-wl: 24px; --sr-logo: 16px; --sr-sc-w: 32px;
-    --lh-sr: 1.46875rem; --pg-pill-pad: 6px;
-    --pg-pill-y: 2px; --sw-h: 44px; --sw-pad: 3px; --sw-track: .04em; --cl-gap: 3px; --cl-edge: 8px; --cl-h: 68px;
+    --sw-h: 44px; --sw-pad: 3px; --sw-track: .04em; --cl-gap: 3px; --cl-edge: 8px; --cl-h: 68px;
     --cl-logo: 26px; --cl-mark: 12px; --cl-pad: 3px; --cl-pill-x: 4px; --cl-pill-y: 1px;
     --cl-r-track: -.02em; --cl-arr: 44px; --today-h: 44px; --today-gap: 14px; --today-pad: 18px;
     --shadow-today: 0 4px 14px rgb(0 0 0 / .22); --cl-away-ink: #FFFFFF;
@@ -150,10 +147,9 @@
     --sh-tab-h: 48px;
     --fch-h: 40px; --fch-box: 24px; --r-so: 16px;
     --r-so-in: 14px; --rbx-w: 34px; --rbx-h: 24px; --rbx-l: 22px;
-    --rtc-leg-w: 6px; --rtc-leg-h: 96px; --sbx-h: 54px;
-    --bg-logo: 48px; --rf-chip-h: 26px; --rf-dot: 9px;
+    --rtc-leg-w: 6px; --rtc-leg-h: 96px; --sbx-h: 54px; --rf-chip-h: 26px; --rf-dot: 9px;
     --ex-h: 72px; --ex-more-w: 56px; --ex-play: 30px; --mdc-h: 190px; --nwc-img: 80px; --spl-h: 32px;
-    --rkb: 26px; --fl-r: #B22234; --fl-w: #FFFFFF; --fl-b: #3C3B6E; --fl-w-w: 19px; --fl-w-h: 12px; --pgl-v-w: 48px;
+    --rkb: 26px; --fl-r: #B22234; --fl-w: #FFFFFF; --fl-b: #3C3B6E; --fl-w-w: 19px; --fl-w-h: 12px;
     --clp-ic: 36px; --clp-ic-bg: #E9A21F; --clp-ic-ink: #3A2A00;
     /* Sofascore's colours */
 
@@ -176,7 +172,6 @@
     --tf-team: 28px; --tf-opp: 24px; --tf-chip-h: 18px; --tf-gap: 6px; --hh-logo: 24px; --mp-x: 16px; --mp-x-off: -3px;
     --pg-badge: 18px; --pg-badge-off: -2px; --mp-x-ink: #FFFFFF;
     /* the game row's centre column */
-    --sr-mid-w: 112px;
     /* the quiet ink */
     --sh-tc-ink2: rgb(255 255 255 / .8);
     /* the player header's round photo and its full-screen viewer */
@@ -189,7 +184,7 @@
     /* Sofascore's league strip in the top band, the smaller day row, the stacked game  */
     --ls-h: 48px; --ls-r: 8px; --ls-mark: 26px; --ls-mark-pad: 2px; --ls-gap: 3px;
     --ls-disc: #FFFFFF; --ls-ink-off: rgb(255 255 255 / .94); --ls-dot: 7px; --ls-dot-c: #FFFFFF; --ls-dot-ring: 2px;
-    --x-head: 48px; --x-lgap: 6px; --x-mark: 24px; --x-chev: 20px; --x-mid: 80px; --d-cap: 220ms; --cap-stretch: 1.35;
+    --x-head: 48px; --x-mark: 24px; --x-chev: 20px; --d-cap: 220ms; --cap-stretch: 1.35;
     --d-reveal: 220ms; --d-barhide: 240ms;
     /* the team and player header glow */
     --sh-base: #0B0C0F; --sh-lift: #17191E; --sh-p1: 80%; --sh-p1-bright: 34%; --sh-p2: 62%; --sh-p2-bright: 38%;
@@ -214,8 +209,10 @@
     --fy-s-w: 112px; --fy-s-h: 76px;
     /* deep red for the top band and the accent */
     --gsw-on: #F2F2F4;
-    --gsw-on-ink: #1B1D21; --gsw-off-ink: #FFFFFF; --gr-row: 59px;
-    --gr-line: 23.5px; --gr-when: 64px; --gr-logo: 16px; --gr-gap: 12px; --gr-hit-r: 4px; --gr-hit-pad: 4px; --d-flash: 1.5s;
+    --gsw-on-ink: #1B1D21; --gsw-off-ink: #FFFFFF;
+    /* the one game row family (round 10): standard, compact and featured */
+    --gr-row: 64px; --gr-row-s: 56px; --gr-row-f: 80px; --gr-pad-y: 10px; --gr-line: 20px; --gr-line-f: 32px; --gr-when: 72px; --gr-when-line: 19px;
+    --gr-logo: 20px; --gr-logo-f: 28px; --gr-gap: 12px; --gr-hit-r: 6px; --gr-hit-pad: 5px; --gr-chip: 24px; --gr-x: 40px; --d-flash: 1.5s;
   }
 
   /* Light (also the default before prefs.js sets data-theme) */
@@ -310,15 +307,10 @@
       --mr-mid: 78px;
       /* Ray's "everything is too tiny" */
       --mr-pad: 10px;
-      /* the team schedule */
-      --sr-when: 58px; --sr-gap: 8px; --cl-gap: 2px; --cl-edge: 4px; --cl-h: 64px; --cl-logo: 24px;
-      --cl-pill-x: 3px;
+      /* the team schedule's calendar */
+      --cl-gap: 2px; --cl-edge: 4px; --cl-h: 64px; --cl-logo: 24px; --cl-pill-x: 3px;
       /* Sofascore's standings board */
       --sb-col: 50px;
-      /* the game row's centre column */
-      --sr-mid-w: 100px;
-      /* Sofascore's league strip in the top band, the smaller day row, the stacked game  */
-      --x-mid: 76px;
     }
     .crt { --t-sm: var(--fs-label); --lh-sm: var(--line-label); }
   }

@@ -3,7 +3,7 @@ export { icon, logo, tc, timeParts, perGame, pct, ordinal, teamName, rowName, sh
 export { glyph, calendarGlyph } from './glyphs.js';
 export { avatar, initialsOf } from './avatar.js';
 export { iconButton, navBar, pageHeader, tabRow, leaguePills, segmented, hideAll, followButton } from './chrome.js';
-export { matchRow, showScore, describe, leagueCard, leagueMark, clockParts, formChips, compactRow, rowView } from './games.js';
+export { gameRow, showScore, describe, leagueCard, leagueMark, clockParts, formChips } from './games.js';   // round 10: one game row family
 export { card, secTitle, strip, listRow, followRow, factsGrid, topPlayers, empty, failNote, skeleton } from './blocks.js';
 export { standings, legend, statTable } from './table.js';
 export { sourceLine, trending, heroArticle, listArticle, gameEmbed, clipEmbed, categoryRow, articlePage, injuryRow as newsInjuryRow, recruitCard } from './news.js';

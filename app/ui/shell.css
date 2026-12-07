@@ -66,8 +66,6 @@ main > section:focus { outline: none; }
 .lc--one .lc-sec { box-shadow: inset 0 var(--hair) var(--hairline); }
 .lc--one .lc-st { text-transform: uppercase; letter-spacing: var(--track-sub); font-weight: var(--w-bold); font-size: var(--fs-label); }
 .lc--one .lc-sn { font-size: var(--fs-label); color: var(--ink2); }
-.lc--one .lc-b > .mr:first-child { box-shadow: inset 0 var(--hair) var(--hairline); }
-.lc--one .mr--live { background: linear-gradient(var(--live), var(--live)) left center / var(--live-bar-w) calc(var(--full) - var(--live-bar-in)) no-repeat; }
 .lc-more { display: flex; align-items: center; justify-content: center; gap: var(--s-6); width: var(--full); height: var(--more-h); box-shadow: inset 0 var(--hair) var(--hairline); color: var(--ink); font-size: var(--t-tab); font-weight: var(--w-semi); }
 .lc-more:active { opacity: var(--press); }
 
@@ -226,27 +224,7 @@ html[data-pager] main > section:not([hidden]) { overflow-x: clip; }
 .lc--one .lc-st { font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-heavy); color: var(--ink); text-transform: uppercase; letter-spacing: var(--track-sub); }
 .lc--one .lc-sn { font-size: var(--fs-label); color: var(--ink2); font-weight: var(--w-med); }
 .lc-sl { display: inline-flex; align-items: center; gap: var(--s1); flex: none; font-size: var(--fs-label); font-weight: var(--w-semi); color: var(--live); }
-.lc--one .lc-sh + .mr { box-shadow: none; }
 
-/* ---- game rows ---- */
-.lc--one .mr { grid-template-columns: minmax(0, 1fr) var(--mr-logo) minmax(var(--mr-mid), auto) var(--mr-logo) minmax(0, 1fr); column-gap: var(--s-6); min-height: var(--mr-row); padding: var(--s-10) var(--mr-pad); contain-intrinsic-size: auto var(--mr-row); position: relative; box-shadow: none; }
-.lc--one .mr + .mr::before, .lc--one .lc-b > .mr:first-child::before { content: ""; position: absolute; top: var(--s0); left: var(--mr-div-in); right: var(--mr-div-in); height: var(--hair); background: var(--hairline); }
-.lc--one .lc-b > .mr:first-child { box-shadow: none; }
-.lc--one .mr .logo--row { width: var(--mr-logo); height: var(--mr-logo); }
-.lc--one .mr-t--away { margin-right: var(--s0); } .lc--one .mr-t--home { margin-left: var(--s0); }
-.lc--one .mr-n { font-size: var(--fs-row); line-height: var(--line-row); font-weight: var(--w-semi); }
-.lc--one .mr-n.is-small { font-size: var(--fs-body); line-height: var(--line-body); }
-.lc--one .mr-n.is-xsmall { font-size: var(--fs-label); line-height: var(--line-label); }
-.lc--one .mr-n.is-tight { letter-spacing: var(--track-tight); }   /* round 5 F: never cut a long word (fit.js) */
-.lc--one .mr-t.is-lost .mr-n { font-weight: var(--w-reg); }
-.lc--one .mr-rank { font-size: var(--fs-label); font-weight: var(--w-semi); }
-.lc--one .mr-rec { font-size: var(--fs-label); line-height: var(--line-label); color: var(--ink2); }
-.lc--one .mr-mid { min-width: var(--mr-mid); gap: var(--s-half); }
-.lc--one .mr-st { font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); color: var(--ink2); }
-.lc--one .mr-st.is-live { color: var(--live); font-weight: var(--w-bold); }
-.lc--one .mr-score { font-size: var(--fs-row); line-height: var(--line-row); font-weight: var(--w-heavy); }
-.lc--one .mr-time { font-size: var(--fs-body); line-height: var(--line-row); font-weight: var(--w-bold); }
-.lc--one .mr-note { margin-top: var(--s1); font-size: var(--fs-label); line-height: var(--line-label); color: var(--ink2); }
 .lc--one .lc-more { height: var(--more-h); font-size: var(--fs-body); }
 
 /* ---- an empty day: the next day with games ---- */

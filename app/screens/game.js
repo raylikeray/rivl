@@ -218,7 +218,7 @@ function games(m, app, T) {
     const tm = T[sel]; const t = h[sel];
     if (!tm) return html`${sw}${ui.card({ title: t.name, body: ui.skeleton('list', 4) })}`;
     const list = tm.schedule.filter((g) => g.isFinal || g.isLive).slice(-15).reverse();
-    return html`${sw}${ui.card({ title: 'Recent games', aside: t.short, flush: true, body: list.length ? html`<div class="gxh-l">${list.map((g) => key(g.id, ui.compactRow(g, { href: g.href, teamId: t.id, date: g.start ? String(g.start.short || g.start.day || '').replace(/, \d{4}$/, '') : null })))}</div>` : ui.empty('No games yet') })}`;
+    return html`${sw}${ui.card({ title: 'Recent games', aside: t.short, flush: true, body: list.length ? html`<div class="gxh-l">${list.map((g) => key(g.id, ui.gameRow(g, { href: g.href, teamId: t.id, date: g.start ? String(g.start.short || g.start.day || '').replace(/, \d{4}$/, '') : null })))}</div>` : ui.empty('No games yet') })}`;
   }
   /* H2H: the filters, the streak cards, the record, the meetings */
   const cur = m.isLive || m.isFinal ? Object.assign({}, h, { href: m.href, tag: m.h2hRows ? m.h2hRows.tag : null }) : null;
@@ -243,7 +243,7 @@ function games(m, app, T) {
     ${streaks}${h2hStreaks}
     ${fin.length ? gp.h2hRecord({ away: A, home: H, awayWins: winsOf(A), homeWins: winsOf(H), label: 'Last ' + fin.length + (fin.length === 1 ? ' game' : ' games') }) : nothing}
     ${ui.card({ title: 'Meetings', aside: m.lastMeetings && m.lastMeetings.summaryText ? m.lastMeetings.summaryText : null, flush: true, body: rows.length
-      ? html`<div class="gxh-l">${rows.map((g) => key(g.id, ui.compactRow(g, { href: g.href, date: g.dayText || (g.start ? String(g.start.short || g.start.day || '').replace(/, \d{4}$/, '') : null) })))}</div>`
+      ? html`<div class="gxh-l">${rows.map((g) => key(g.id, ui.gameRow(g, { href: g.href, date: g.dayText || (g.start ? String(g.start.short || g.start.day || '').replace(/, \d{4}$/, '') : null) })))}</div>`
       : ui.empty(S.gAt || S.gComp ? 'No meetings match these filters' : 'No meetings this season yet') })}`;
 }
 

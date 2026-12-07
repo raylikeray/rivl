@@ -79,7 +79,7 @@ function setQuery(text, { now = false } = {}) {
   S.timer = setTimeout(() => { S.asked = askFor(S.typed); repaint(); }, 250);
 }
 
-/* a search model game row in the shape the kit's match row reads (RV's game row) */
+/* a search model game row in the shape the one game row reads (RV's game row) */
 function asGame(r) {
   const side = (s) => (s ? Object.assign({}, s, { displayName: s.name, score: s.scoreValue != null ? s.scoreValue : s.score, record: s.record }) : null);
   return { id: r.id, league: r.league, status: r.isOff ? r.status : r.isLive ? 'live' : r.isFinal ? 'final' : 'pre', statusText: r.statusText,
@@ -97,7 +97,7 @@ function group(g, onTap) {
       : ui.listRow({ lead: { team: it.side.team }, title: it.side.team.name, sub: [it.side.rankText, it.side.recordText, it.side.stateText].filter(Boolean).join(', '), href: it.side.href }))); break;
     case 'players': body = g.items.map((p) => key(p.href || p.player.name, ui.statRow({ player: P(p.player), team: p.team, title: p.player.name,
       sub: [p.team ? p.team.name : null, p.leagueLabel].filter(Boolean).join(', '), value: p.lineText || '', href: p.href }))); break;
-    case 'games': body = g.items.map((r) => key(r.league + r.id, ui.matchRow(asGame(r), { href: r.href }))); break;
+    case 'games': body = g.items.map((r) => key(r.league + r.id, ui.gameRow(asGame(r), { href: r.href, date: r.dayText || null, stream: 'search' }))); break;
     case 'injuries': body = g.items.map((p, i) => key(i, ui.statRow({ player: P(p.player), team: p.team, title: p.player ? p.player.name : '',
       sub: [p.team ? p.team.name : null, p.detail, p.returnText ? p.returnText.charAt(0).toLowerCase() + p.returnText.slice(1) : null].filter(Boolean).join(', '), value: html`<span class=${'inj inj--' + (p.severity >= 2 ? 'out' : 'q')}>${p.statusText}</span>`, href: p.href }))); break;
     case 'recruits': body = g.items.map((r, i) => key(i, ui.statRow({ player: { name: { full: r.name }, photo: r.photo, jersey: null }, team: null, title: r.name,
