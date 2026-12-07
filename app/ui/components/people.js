@@ -89,17 +89,20 @@ export function openCoachCard(league, team, c, teamRecord = null) {
 }
 
 /* ---------- Transactions ---------- */
-const teamMark = (t, text, label) => (t ? html`<span class="tx-t" title=${t.name || t.short || ''}>${logo(t, 'xs')}</span>`
-  : text ? html`<span class="tx-tt">${text}</span>`
-  : html`<span class="tx-t tx-t--none" role="img" aria-label=${label}>${glyph('shield', { cls: 'gly' })}</span>`);
-const word = (t, text) => (t ? t.short || t.name : text || 'unknown');
+/* round 12 audit m9: a side with no team reads as words, not a grey shield: "FA" where the move is a signing, waiver,
+   release or claim (the player comes from or goes to free agency), else "Unknown" */
+const FA_TYPES = /sign|waive|release|claim|free agen/i;
+export const sideWord = (type) => (FA_TYPES.test(type || '') ? 'FA' : 'Unknown');
+const teamMark = (t, text, type) => (t ? html`<span class="tx-t" title=${t.name || t.short || ''}>${logo(t, 'xs')}</span>`
+  : html`<span class="tx-tt">${text || sideWord(type)}</span>`);
+const word = (t, text, type) => (t ? t.short || t.name : text || (sideWord(type) === 'FA' ? 'free agency' : 'unknown'));
 
 function txRow(r) {
   const face = { name: { full: r.player.name }, photo: r.player.photo };
-  const said = `${r.player.name}, ${r.type}, from ${word(r.from, r.fromText)} to ${word(r.to, r.toText)}${r.dateText ? ', ' + r.dateText : ''}`;
+  const said = `${r.player.name}, ${r.type}, from ${word(r.from, r.fromText, r.type)} to ${word(r.to, r.toText, r.type)}${r.dateText ? ', ' + r.dateText : ''}`;
   const body = html`<span class="rr-a">${avatar(face, null, 'm')}</span>
     <span class="rr-tx"><span class="rr-n">${r.player.name}</span>
-      <span class="tx-m" aria-hidden="true">${teamMark(r.from, r.fromText, 'Unknown team')}<span class="tx-ar">${glyph('chevronRight', { cls: 'gly' })}</span>${teamMark(r.to, r.toText, 'Unknown team')}${r.dateText ? html`<span class="tx-d">${r.dateText}</span>` : nothing}</span></span>
+      <span class="tx-m" aria-hidden="true">${teamMark(r.from, r.fromText, r.type)}<span class="tx-ar">${glyph('chevronRight', { cls: 'gly' })}</span>${teamMark(r.to, r.toText, r.type)}${r.dateText ? html`<span class="tx-d">${r.dateText}</span>` : nothing}</span></span>
     <span class="tx-ty">${r.type}</span>`;
   return key(r.key, r.player.href ? html`<a class="rr tx-r" href=${r.player.href} aria-label=${said} .rvSeed=${{ name: r.player.name, photo: r.player.photo || null, team: r.to && r.to.id ? r.to : null }}>${body}</a>`
     : html`<div class="rr tx-r" role="group" aria-label=${said}>${body}</div>`);

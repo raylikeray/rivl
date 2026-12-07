@@ -6948,12 +6948,12 @@ def r12_r(browser):
         check(pills and pills[-1] == 'Transactions', '%s Transactions is the last Roster pill (%s)' % (tag, pills))
         page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .spl [role=tab]')].find(b => b.textContent.trim() === 'Transactions').click()"); page.wait_for_timeout(1200)
         ROWS = """(() => [...document.querySelectorAll('[data-child]:not([hidden]) .tx .tx-r')].map(r => ({ n: r.querySelector('.rr-n').textContent.trim(), ty: r.querySelector('.tx-ty').textContent.trim(),
-          d: (r.querySelector('.tx-d') || {}).textContent || null, img: !!r.querySelector('.av img.shot'), href: r.getAttribute('href'), logos: r.querySelectorAll('.tx-m .logo').length, none: r.querySelectorAll('.tx-t--none').length, h: Math.round(r.getBoundingClientRect().height) })))()"""
+          d: (r.querySelector('.tx-d') || {}).textContent || null, img: !!r.querySelector('.av img.shot'), href: r.getAttribute('href'), logos: r.querySelectorAll('.tx-m .logo').length, none: r.querySelectorAll('.tx-t--none').length, tt: [...r.querySelectorAll('.tx-tt')].map((e) => e.textContent.trim()), h: Math.round(r.getBoundingClientRect().height) })))()"""
         a = page.evaluate(ROWS)
         check([x['n'] for x in a] == ['Ziairie Williams', 'Walker Kessler', 'Jaden Hardy', 'Luke Kennard', 'Kobe Bufkin'] and [x['ty'] for x in a] == ['Signed', 'Traded', 'Traded', 'Traded', 'Signed'], '%s Arrivals: newest first, the move named (%s)' % (tag, [(x['n'], x['ty']) for x in a]))
         k = {x['n']: x for x in a}
         check(k.get('Walker Kessler', {}).get('img') and k['Walker Kessler']['href'] == '#player/nba/4433136' and k['Walker Kessler']['logos'] == 2 and k['Walker Kessler']['d'] == 'Jul 8, 2026', '%s Kessler: photo (on the roster), from Utah to the Lakers, the date (%s)' % (tag, k.get('Walker Kessler')))
-        check(not k.get('Luke Kennard', {}).get('img') and not k.get('Ziairie Williams', {}).get('img') and k['Ziairie Williams']['none'] == 1, '%s no photo without an exact name on the same team; a signing from nowhere shows the plain shield (%s)' % (tag, [k.get('Luke Kennard'), k.get('Ziairie Williams')]))
+        check(not k.get('Luke Kennard', {}).get('img') and not k.get('Ziairie Williams', {}).get('img') and k['Ziairie Williams']['none'] == 0 and 'FA' in k['Ziairie Williams']['tt'], '%s no photo without an exact name on the same team; a signing from nowhere reads FA, no grey shield (audit m9) (%s)' % (tag, [k.get('Luke Kennard'), k.get('Ziairie Williams')]))
         check(all(x['h'] >= 44 for x in a), '%s transaction rows are at least 44 px' % tag)
         page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .tx-sw .seg-i')][1].click()"); page.wait_for_timeout(300)
         o = page.evaluate(ROWS)

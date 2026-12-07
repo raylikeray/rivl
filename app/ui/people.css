@@ -25,8 +25,6 @@ a.tx-r:active { opacity: var(--press); }
 .tx-m { display: flex; align-items: center; gap: var(--s1); margin-top: var(--s1); font-size: var(--fs-body); color: var(--ink2); min-width: var(--s0); }
 .tx-t { display: inline-grid; place-items: center; flex: none; width: var(--tx-logo); height: var(--tx-logo); }
 .tx-t .logo { width: var(--tx-logo); height: var(--tx-logo); }
-.tx-t--none { color: var(--ink2); opacity: var(--tx-none); }
-.tx-t--none .gly { width: var(--ico-s); height: var(--ico-s); }
 .tx-tt { font-size: var(--fs-label); font-weight: var(--w-semi); color: var(--ink2); white-space: nowrap; }
 .tx-ar { display: inline-grid; place-items: center; color: var(--ink2); }
 .tx-ar .gly { width: var(--ico-xs); height: var(--ico-xs); }
