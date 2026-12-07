@@ -77,13 +77,8 @@ function lastFinals(tm, m, n) {
 /* ---------- Details ---------- */
 function slides(m, T) {
   const h = m.header, A = h.away, H = h.home, on = m.isLive || m.isFinal;
-  const info = m.eventInfo || {};
   const out = [];
-  /* Game summary */
-  out.push({ key: 'summary', title: 'Game summary', body: html`<p class="ct-sub">${[h.leagueLabel, h.note || (h.seriesText ? null : 'Regular season')].filter(Boolean).join(' | ')}</p>
-    <p class="ct-sub">${[info.dateText, info.timeText].filter(Boolean).join(' | ')}</p>
-    <p class="ct-st">${on ? (m.isFinal ? h.statusText : h.pillText || h.statusText) : 'Tip ' + (info.timeText || '')}</p>
-    ${on ? html`<div class="ct-sc"><span class="ct-box"><b>${A.score}</b><span>${A.abbr || A.short}</span></span><span class="ct-c">:</span><span class="ct-box"><b>${H.score}</b><span>${H.abbr || H.short}</span></span></div>` : ctTeamsLine(A, H)}` });
+  /* round 11: no Game summary slide (it repeated the header: league, date, clock, score) */
   /* Current form: last 10 and the streak */
   const f = { away: lastFinals(T.away, m, 10), home: lastFinals(T.home, m, 10) };
   if (f.away.length || f.home.length) {
@@ -118,7 +113,6 @@ function slides(m, T) {
     ${gp.ctRow(L.biggest.away, 'Biggest lead', L.biggest.home, better(L.biggest.away, L.biggest.home))}${gp.ctRow(L.run.away, 'Max points in a row', L.run.home, better(L.run.away, L.run.home))}` });
   return out;
 }
-const ctTeamsLine = (A, H) => html`<div class="ct-sc"><span class="ct-box"><span>${A.abbr || A.short}</span></span><span class="ct-c">vs</span><span class="ct-box"><span>${H.abbr || H.short}</span></span></div>`;
 
 function highlightsCard(m) {
   if (!m.highlights.length) return nothing;
@@ -135,23 +129,101 @@ function chanceLine(m) {
 }
 
 const LEAGUE_TEXT = { nba: 'NBA', wnba: 'WNBA', ncaam: 'NCAA Men', ncaaw: 'NCAA Women', unrivaled: 'Unrivaled' };
+
+/* ---------- round 11: the pieces of Details, each from real data only (no data, no card) ---------- */
+const ab = (t) => (t && (t.abbr || t.short)) || '';
+/** every play of the game, newest first (the model keeps periods latest first, plays latest first) */
+const allPlays = (m) => m.plays.periods.slice().sort((a, b) => b.period - a.period).flatMap((q) => q.plays);
+function rightNowOf(m) {
+  const h = m.header, A = h.away, H = h.home, P = m.periods, F = m.flow;
+  const tiles = [];
+  if (P && P.away.cells.length) {
+    const i = P.away.cells.length - 1; const a = +P.away.cells[i], b = +P.home.cells[i];
+    if (isFinite(a) && isFinite(b)) tiles.push({ label: P.labels[i] + ' so far', value: a > b ? ab(A) + ' ' + a + '-' + b : b > a ? ab(H) + ' ' + b + '-' + a : 'Tied ' + a + '-' + b });
+  }
+  if (F && F.available && F.maxLead) {
+    const a = +F.maxLead.away || 0, b = +F.maxLead.home || 0;
+    if (a || b) tiles.push({ label: 'Biggest lead', value: a >= b ? ab(A) + ' by ' + a : ab(H) + ' by ' + b });
+    if (F.leadChanges != null) tiles.push({ label: 'Lead changes', value: String(F.leadChanges) });
+  }
+  const run = m.plays.runs && m.plays.runs[0];
+  const last = allPlays(m).find((x) => x.text);
+  const rows = [run ? { label: 'Run', text: run.text + ', ' + run.spanText } : null,
+    last ? { label: 'Last play', text: [last.clockText ? last.clockText + ' ' + (last.periodLabel || '') : null, last.text].filter(Boolean).join(': ').replace(/\s+:/, ':') } : null];
+  return gp.rightNow({ tiles, rows, updated: m.updatedText });
+}
+/* two a side by points, from the box score; the rating box once the game is on */
+function performersOf(m) {
+  const cols = m.box.columns.map((c) => c.key); const at = (r, k) => { const i = cols.indexOf(k); return i < 0 ? null : r.cells[i]; };
+  const out = [];
+  m.box.teams.forEach((T) => {
+    const list = [...T.starters, ...T.bench].filter((r) => r.player && at(r, 'pts') != null && isFinite(+at(r, 'pts')))
+      .sort((a, b) => (+at(b, 'pts') - +at(a, 'pts')) || ((b.rating ? b.rating.value : 0) - (a.rating ? a.rating.value : 0))).slice(0, 2);
+    list.forEach((r) => {
+      const rest = [['reb', 'REB'], ['ast', 'AST']].map(([k, l]) => (at(r, k) != null ? at(r, k) + ' ' + l : null)).filter(Boolean).join(' · ');
+      const fg = at(r, 'fg');
+      out.push({ player: r.player, team: T.team, pts: at(r, 'pts'), rest, rating: r.minutes >= 6 ? r.rating : null,
+        sub: [T.team.short || T.team.name, fg ? fg + ' FG' : null].filter(Boolean).join(' · ') });
+    });
+  });
+  return gp.topPerformers({ rows: out });
+}
+/* the rows that explain the score, ESPN's team stats, in this order when present */
+const CMP = [['fieldGoalPct', 'Field goals'], ['threePointFieldGoalPct', '3 pointers'], ['freeThrowPct', 'Free throws'], ['rebounds', 'Rebounds'], ['offensiveRebounds', 'Offensive rebounds'],
+  ['assists', 'Assists'], ['pointsInPaint', 'Points in the paint'], ['fastBreakPoints', 'Fast break points'], ['turnoverPoints', 'Points off turnovers'], ['turnovers', 'Turnovers']];
+const LOWER = new Set(['turnovers']);
+function comparisonOf(m, href) {
+  const by = new Map(m.teamStats.map((r) => [r.key, r]));
+  const rows = CMP.map(([k, label]) => { const r = by.get(k); if (!r || r.away.text == null || r.home.text == null) return null;
+    const a = num(r.away.text), b = num(r.home.text); if (a == null || b == null) return null;
+    return { key: k, label, away: { text: r.away.text, value: a }, home: { text: r.home.text, value: b }, better: a === b ? null : (LOWER.has(k) ? a < b : a > b) ? 'away' : 'home' }; }).filter(Boolean);
+  return gp.teamComparison({ rows, away: m.header.away, home: m.header.home, href });
+}
+function flowCard(m) {
+  const w = m.winChance && m.isLive ? m.winChance : null;
+  const fav = w && w.favorite ? { side: w.favorite, text: w.favorite === 'away' ? w.awayText : w.homeText } : null;
+  return gp.wpChart({ wp: m.leadChart, away: m.header.away, home: m.header.home,
+    aside: fav ? html`Win chance <b>${ab(m.header[fav.side])} ${fav.text}</b>` : null });
+}
+function quarterTable(m) {
+  if (!m.periods) return nothing;
+  const p = m.isLive ? Object.assign({}, m.periods, { liveAt: m.periods.away.cells.length - 1 }) : m.periods;
+  return html`<section class="card card--flush qt" aria-label="Scoring by quarter">${ui.lineScore(p)}</section>`;
+}
+const playsHref = (m) => '#game/' + m.league + '/' + m.id + '/play-by-play';
+
+/* Details per state (round 11, the information order; audit r9 game.md section 3):
+   live: Right now, Game flow, Top performers, quarter table, Latest plays, Team comparison, then the context;
+   final: Player of the game and Top performers, quarter table, Game flow, Team comparison, the plays link, then the context;
+   before tip: Head to head, Team form, Missing players, Season leaders, then the win chance, the season comparison and
+   where and when. The court card keeps the slides that the header does not say (no Game summary). */
 function details(m, app, T) {
   const h = m.header, id = m.id;
-  const sq = S.sq[id] || (m.scoringPlays.length ? new Set([m.scoringPlays[0].period]) : new Set());
   const info = m.eventInfo;
   const tv = (h.broadcastText || '').split(/,\s*|\s+·\s+/).map((x) => x.trim()).filter(Boolean);
   const lkHref = m.league === 'unrivaled' ? '#unr' : '#league/' + m.league;
-  return html`${gp.wpChart({ wp: m.winProb, away: h.away, home: h.home })}${chanceLine(m)}
-    ${gp.courtCard({ slides: slides(m, T) })}
-    ${m.periods ? html`<section class="card card--flush qt" aria-label="Scoring by quarter">${ui.lineScore(m.periods)}</section>` : nothing}
-    ${gp.scoringByQ({ groups: m.scoringPlays, open: sq, away: h.away, home: h.home, onToggle: (p) => { const n = new Set(sq); if (n.has(p)) n.delete(p); else n.add(p); S.sq[id] = n; app.update(); } })}
-    ${highlightsCard(m)}${potgCard({ potg: m.potg })}
-    ${h.away.id != null && h.home.id != null ? gp.compareButton('#compare-teams/' + m.league + '/' + h.away.id + '/' + h.home.id) : nothing}
-    ${gp.eventInfo({ info, leagueHref: lkHref, leagueText: ['Basketball', 'USA', LEAGUE_TEXT[m.league] || h.leagueLabel].join(', '), dateText: gameDate(h), onCalendar: info && info.ics ? () => download(info.ics) : null })}
-    ${gp.watchCard({ list: tv })}
-    ${formCard({ away: h.away, home: h.home, form: formOf(m, T) })}
-    ${h2hCard({ h2h: m.h2hRows, away: h.away, home: h.home })}
-    ${missingCard({ missing: m.missingPlayers, away: h.away, home: h.home })}`;
+  const cmpHref = h.away.id != null && h.home.id != null ? '#compare-teams/' + m.league + '/' + h.away.id + '/' + h.home.id : null;
+  const court = gp.courtCard({ slides: slides(m, T).filter((x) => !(m.isPre && x.key === 'form')) });
+  const context = html`${gp.eventInfo({ info, leagueHref: lkHref, leagueText: ['Basketball', 'USA', LEAGUE_TEXT[m.league] || h.leagueLabel].join(', '), dateText: gameDate(h), onCalendar: info && info.ics ? () => download(info.ics) : null })}
+    ${gp.watchCard({ list: tv })}`;
+  const form = formCard({ away: h.away, home: h.home, form: formOf(m, T) });
+  const h2h = h2hCard({ h2h: m.h2hRows, away: h.away, home: h.home });
+  const missing = missingCard({ missing: m.missingPlayers, away: h.away, home: h.home });
+  if (m.isLive) {
+    return html`${rightNowOf(m)}${flowCard(m)}${performersOf(m)}${quarterTable(m)}
+      ${gp.latestPlays({ plays: allPlays(m).slice(0, 5), href: playsHref(m) })}
+      ${comparisonOf(m, cmpHref)}${highlightsCard(m)}${court}${missing}${context}${h2h}${form}`;
+  }
+  if (m.isFinal) {
+    const sq = S.sq[id] || new Set();   // on a final every quarter starts closed (reference, not a first read)
+    return html`${potgCard({ potg: m.potg })}${performersOf(m)}${quarterTable(m)}${flowCard(m)}${comparisonOf(m, cmpHref)}
+      ${m.plays.count ? ui.card({ title: 'Play-by-play', aside: m.plays.count + ' plays', href: playsHref(m), body: nothing }) : nothing}
+      ${highlightsCard(m)}
+      ${gp.scoringByQ({ groups: m.scoringPlays, open: sq, away: h.away, home: h.home, onToggle: (p) => { const n = new Set(sq); if (n.has(p)) n.delete(p); else n.add(p); S.sq[id] = n; app.update(); } })}
+      ${court}${context}${h2h}${missing}${form}`;
+  }
+  return html`${h2h}${form}${missing}${gp.leadersCard({ leaders: m.leaders, away: h.away, home: h.home })}
+    ${chanceLine(m)}${court}${cmpHref ? gp.compareButton(cmpHref) : nothing}${context}`;
 }
 function formOf(m, T) {
   const f = {}; ['away', 'home'].forEach((s) => { f[s] = T[s] ? recentForm(T[s], m, s) : null; }); return f;

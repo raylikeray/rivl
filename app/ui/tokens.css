@@ -187,7 +187,7 @@
     /* Sofascore's game page */
     --ct-wood: #C77A44; --ct-wood-2: #B86A37; --ct-panel: #4A3424; --ct-ink: #FFFFFF; --ct-ink2: rgb(255 255 255 / .72);
     --ct-best: rgb(255 255 255 / .22); --ct-h: 236px; --ct-pw: 82%; --ct-dot: 6px; --ct-dot-on: 18px; --ct-bar-h: 4px;
-    --ct-wl: 16px; --wp-h: 96px; --wp-fill: .85; --wp-y-w: 40px; --rg: 44px; --rg-w: 3.4; --cb-h: 6px; --bx-name-w: 148px;
+    --ct-wl: 16px; --wp-h: 96px; --wp-fill: .85; --wp-y-w: 40px; --wp-y-w-flow: 56px; --rn-lab: 68px; --lpl-clock: 40px; --rg: 44px; --rg-w: 3.4; --cb-h: 6px; --bx-name-w: 148px;
     --bx-col: 40px; --bx-sw-h: 40px; --bx-sw-w: 96px;
     --to-w: 6px; --to-h: 3px; --to-on: rgb(255 255 255 / .92);
     --to-off: rgb(255 255 255 / .28); --sq-pt: 20px; --evi-ic: 20px;

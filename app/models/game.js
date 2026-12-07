@@ -683,20 +683,38 @@ export function recentForm(tm, gm, side) {
    periodStats: {tabs:[{key ('all' | '1' ...), label}], by:{key: {rings:[{key, label, away:{made, att, pct, text}, home}],
      bars:[{key, label, away:{text, value}, home, better}]}}}: ALL from the box score and ESPN's team stats, a period from
      the play log.
-   timeInLead: {away, home: {minutes, text ("12:00")}, biggest:{away, home}, run:{away, home}} or null. */
+   timeInLead: {away, home: {minutes, text ("12:00")}, biggest:{away, home}, run:{away, home}} or null.
+   leadChart: winProb's margin shape (always the margin), label "Game flow", axis texts with the team ("LAL +12"), and
+     bands:[{label, from, to (0..1), now}] under the chart (round 11). */
 const mmss = (min) => { const s = Math.round(min * 60); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-function winProbOf(g, h, flow) {
+function winProbOf(g, h, flow, marginOnly = false) {
   if (!flow || !flow.available || h.isPre) return null;
   const total = flow.totalMinutes || 48; const endX = h.isFinal ? 1 : Math.min(1, (flow.end.t || 0) / total);
   const st = h.start && h.start.time ? h.start.time : null;
   const ws = flow.winChance;
-  if (ws && ws.length > 1) {
+  if (!marginOnly && ws && ws.length > 1) {
     const pts = ws.map((home, i) => ({ x: Math.round(((i / (ws.length - 1)) * endX) * 1000) / 1000, v: Math.round(((100 - home) - 50) / 50 * 1000) / 1000 }));
     return { kind: 'chance', points: pts, end: endX, top: '100%', mid: '50%', bottom: '100%', startText: st, endText: h.isFinal ? 'FT' : null, label: 'Win probability' };
   }
   const max = Math.max(1, ...flow.knots.map((k) => Math.abs(k.lead)));
   const pts = flow.knots.map((k) => ({ x: Math.min(1, Math.round((k.t / total) * 1000) / 1000), v: Math.round((k.lead / max) * 1000) / 1000 }));
   return { kind: 'margin', points: pts, end: endX, top: String(max), mid: '0', bottom: String(max), startText: st, endText: h.isFinal ? 'FT' : null, label: 'Score margin' };
+}
+/* round 11: Game flow, the lead chart on Details (the score margin over the game, away above), always the margin even when
+   a win chance series exists. Axis texts name the side ("LAL +12" above, "ATL +12" below); bands are the periods under the
+   chart ({label "Q1", "H1", "OT", from, to as 0..1 of the drawn length}), the live one carrying the time left. */
+const BAND_SHORT = { '1st': 'Q1', '2nd': 'Q2', '3rd': 'Q3', '4th': 'Q4', '1st half': 'H1', '2nd half': 'H2' };
+function leadChartOf(g, h, flow) {
+  const base = winProbOf(g, h, flow, true); if (!base) return null;
+  const total = flow.totalMinutes || 48;
+  const ab = (t) => (t && (t.abbr || t.short)) || '';
+  const clock = h.isLive && h.clockText ? String(h.clockText).replace(/^\S+\s+/, '') : null;
+  const now = h.isLive ? flow.end.t : null;
+  const bands = (flow.bands || []).filter((b) => b.to <= total + 1e-9).map((b) => {
+    const label = BAND_SHORT[b.label] || b.label; const cur = now != null && now >= b.from && now < b.to;
+    return { label: cur && clock ? label + ' \u00b7 ' + clock : label, from: b.from / total, to: b.to / total, now: cur };
+  });
+  return Object.assign(base, { label: 'Game flow', top: ab(h.away) + ' +' + base.top, mid: '0', bottom: ab(h.home) + ' +' + base.bottom, bands });
 }
 function scoringPlaysOf(plays, h) {
   return plays.periods.map((q) => {
@@ -829,6 +847,7 @@ function gameModel(g, opts) {
   out.potg = potgOf(out.lineup, h);
   /* round 6, stream AC */
   out.winProb = winProbOf(g, h, flow);
+  out.leadChart = leadChartOf(g, h, flow);
   out.scoringPlays = scoringPlaysOf(out.plays, h);
   out.periodStats = periodStatsOf(g, h, flow, out.teamStats);
   out.timeouts = timeoutsOf(g, h);
