@@ -203,10 +203,12 @@ function details(m, app, T) {
   const tv = (h.broadcastText || '').split(/,\s*|\s+·\s+/).map((x) => x.trim()).filter(Boolean);
   const lkHref = m.league === 'unrivaled' ? '#unr' : '#league/' + m.league;
   const cmpHref = h.away.id != null && h.home.id != null ? '#compare-teams/' + m.league + '/' + h.away.id + '/' + h.home.id : null;
-  const court = gp.courtCard({ slides: slides(m, T).filter((x) => !(m.isPre && x.key === 'form')) });
+  const form = formCard({ away: h.away, home: h.home, form: formOf(m, T) });
+  /* m6: before tip the form slide is dropped only when the Team form card above shows the form; with no form data there
+     the slide stays (when it has its own data) so a pre game never loses form completely */
+  const court = gp.courtCard({ slides: slides(m, T).filter((x) => !(m.isPre && x.key === 'form' && form !== nothing)) });
   const context = html`${gp.eventInfo({ info, leagueHref: lkHref, leagueText: ['Basketball', 'USA', LEAGUE_TEXT[m.league] || h.leagueLabel].join(', '), dateText: gameDate(h), onCalendar: info && info.ics ? () => download(info.ics) : null })}
     ${gp.watchCard({ list: tv })}`;
-  const form = formCard({ away: h.away, home: h.home, form: formOf(m, T) });
   const h2h = h2hCard({ h2h: m.h2hRows, away: h.away, home: h.home });
   const missing = missingCard({ missing: m.missingPlayers, away: h.away, home: h.home });
   if (m.isLive) {

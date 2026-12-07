@@ -62,9 +62,12 @@ function sections(m) {
   ];
 }
 
-/* "Day to day" then "Back, out until Sat, Dec 12" (models/util.js injuryLine, the wording Games and News use too) */
-const injuryCard = (inj) => ui.card({ title: 'Injury', body: ui.injuryRow({ status: inj.statusText, severity: inj.severity, detail: inj.line,
-  note: [inj.comment, inj.reportedText ? 'Reported ' + inj.reportedText.replace(/^(Today|Yesterday|Tomorrow)$/, (w) => w.toLowerCase()) : null].filter(Boolean).map((x) => String(x).replace(/\.$/, '')).join('. ') || null }) });
+/* m5: the header already shows the injury badge and its line, so Season keeps only what the header lacks (the report's
+   comment and when it was reported) as one line under Last game */
+const injuryNote = (inj) => {
+  const t = [inj.comment, inj.reportedText ? 'Reported ' + inj.reportedText.replace(/^(Today|Yesterday|Tomorrow)$/, (w) => w.toLowerCase()) : null].filter(Boolean).map((x) => String(x).replace(/\.$/, '')).join('. ');
+  return t ? html`<p class="pf-note pf-inj" aria-label="Injury report">${t}.</p>` : nothing;
+};
 
 function gameCard(m) {
   const g = m.live || m.next;
@@ -177,13 +180,13 @@ function season(m, ctx, lk, id) {
   const line = lineOf(m, rows, where);
   const sp = m.splits;
   const empty = !rows.length && !Object.keys(line).length;
-  /* round 11, the information order: injury, live or next game, last game in full, the last five (rating chart), the
+  /* round 11, the information order: live or next game, last game in full, the last five (rating chart), the
      season averages, shooting, what the RIVL rating is made of (traits), then the shotmap and the rest */
   return html`${filters(m, ctx)}<div class="stack">
-    ${m.injury ? injuryCard(m.injury) : nothing}
     ${gameCard(m)}
     ${empty ? ui.card({ title: 'Season', body: ui.empty(where === 'all' ? 'No games yet this season' : 'No ' + where + ' games yet this season') }) : nothing}
     ${rows.length ? ui.lastGameCard({ game: rows[0] }) : nothing}
+    ${m.injury ? injuryNote(m.injury) : nothing}
     ${ratingPart(rows, ctx)}
     ${boxes(m, line, where)}
     ${ui.shootingCard({ rows: shootingRows(line) })}

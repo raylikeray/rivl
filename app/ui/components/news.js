@@ -70,10 +70,11 @@ export function articlePage(a) {
     </div></article>`;
 }
 
-/** injuryRow({player, team, name, status, severe, note, when, href}): FotMob's compact report row inside a card. */
+/** injuryRow({player, team, name, status, severe, note, when, href, injury}): FotMob's compact report row inside a card.
+    injury ({statusText, severity, line}) goes to the quick card with the team (m3). */
 /* lead: a team ({logo}) or a league ({league}) drawn on a soft disc where a player's photo would be */
 const lead = (l) => html`<span class="ir-lg">${l.logo ? logo(l, 'list') : leagueMark(l.league, 'list')}</span>`;
-export const injuryRow = (i) => html`<a class="ir" href=${i.href || null} ?data-qc=${!!i.player} .rvSeed=${i.team ? { team: i.team } : null}>${i.lead ? lead(i.lead) : avatar(i.player, i.team, 'm')}
+export const injuryRow = (i) => html`<a class="ir" href=${i.href || null} ?data-qc=${!!i.player} .rvSeed=${{ team: i.team || null, injury: i.injury || null }}>${i.lead ? lead(i.lead) : avatar(i.player, i.team, 'm')}
   <span class="ir-b"><span class="ir-top"><span class="ir-n">${i.name}</span>${i.when ? html`<span class="ir-w">${i.when}</span>` : nothing}</span>
     <span class="ir-meta">${i.team && (i.player || !i.lead) ? html`${logo(i.team, 'flag')}<span class="ir-tm">${i.team.short || i.team.name || i.team.label}</span>` : nothing}${statusBadge(i.status, i.severe, 'ir-st' + (i.severe ? ' is-out' : ''))}</span>
     ${i.note ? html`<span class="ir-note">${i.note}</span>` : nothing}</span></a>`;

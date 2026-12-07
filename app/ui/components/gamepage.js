@@ -44,7 +44,7 @@ export function wpChart({ wp, away, home, aside = null }) {
       <line class="gwp-m" x1="0" x2=${W} y1=${M} y2=${M}></line>
       ${wp.end < 1 ? svg`<line class="gwp-now" x1=${xs(wp.end)} x2=${xs(wp.end)} y1="0" y2=${H}></line>` : nothing}</svg>
       <span class="gwp-y" aria-hidden="true"><span>${wp.top}</span><span>${wp.mid}</span><span>${wp.bottom}</span></span></div>
-    ${wp.bands && wp.bands.length ? html`<div class="gwp-q" aria-hidden="true">${wp.bands.map((b, i) => html`<span class=${'gwp-qt' + (b.now ? ' is-now' : '') + (i && b.to - b.from < (wp.bands[0].to - wp.bands[0].from) * 0.8 ? ' is-ot' : '')}>${b.label}</span>`)}</div>`
+    ${wp.bands && wp.bands.length ? html`<div class="gwp-q" aria-hidden="true">${wp.bands.map((b, i) => html`<span class=${'gwp-qt' + (b.now ? ' is-now' : '') + (i && b.to - b.from < (wp.bands[0].to - wp.bands[0].from) * 0.8 ? ' is-ot' : '')}>${b.now ? html`<span class="live-dot"></span>` : nothing}${b.label}</span>`)}</div>`
       : html`<div class="gwp-x" aria-hidden="true"><span>${wp.startText || ''}</span><span>${wp.endText || ''}</span></div>`}</section>`;
 }
 
@@ -253,6 +253,6 @@ export function teamComparison({ rows, away, home, href = null }) {
 export function leadersCard({ leaders, away, home }) {
   if (!leaders || !leaders.rows || !leaders.rows.length) return nothing;
   const side = (x, t, h) => (x ? html`<a class=${'gld-p' + (h ? ' gld-p--h' : '')} href=${x.player.href || null} @click=${tapPlayer(x.player, t)}><b>${x.valueText}</b><span>${x.player.short || x.player.name}</span></a>` : html`<span class="gld-p">-</span>`);
-  return card({ title: leaders.label || 'Leaders', body: html`<div class="gld"><div class="gld-tm">${logo(away, 'xs')}<span>${away.abbr || shortName(away)}</span><span class="gld-sp"></span><span>${home.abbr || shortName(home)}</span>${logo(home, 'xs')}</div>
+  return card({ title: leaders.label || 'Leaders', aside: leaders.aside || null, body: html`<div class="gld"><div class="gld-tm">${logo(away, 'xs')}<span>${away.abbr || shortName(away)}</span><span class="gld-sp"></span><span>${home.abbr || shortName(home)}</span>${logo(home, 'xs')}</div>
     ${leaders.rows.map((r) => key(r.key, html`<div class="gld-r">${side(r.away, away, false)}<span class="gld-l">${r.label}</span>${side(r.home, home, true)}</div>`))}</div>` });
 }

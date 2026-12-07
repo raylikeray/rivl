@@ -49,7 +49,7 @@ const skel = (n, cls) => Array.from({ length: n }, () => html`<div class=${cls}>
 /** quickCardView({card, state, following, onFollow, onClose}): the sheet's body. state: 'loading' | 'ready' | 'error'.
     Round 5: a clean team-colour panel (no wedge, ring or faded logo), the team's logo crisp beside the meta line, the
     name stepped down to fit, a shaped skeleton while the player loads, About as an even grid, the shared Follow button. */
-export function quickCardView({ card: c, state = 'ready', following = false, onFollow = null, onClose = null }) {
+export function quickCardView({ card: c, state = 'ready', following = false, onFollow = null, onClose = null, onRetry = null }) {
   const face = faceOf(c); const cut = cutoutOk(face.photo);
   const dot = (a) => a.join(' · ');
   const wait = state === 'loading' && !c.stats.length;
@@ -69,7 +69,8 @@ export function quickCardView({ card: c, state = 'ready', following = false, onF
       <dl class="qc-qs">${c.stats.map((s) => html`<div><dd>${s.text}</dd><dt>${s.label}</dt></div>`)}</dl></div>`
       : wait ? html`<div class="qc-box qc-box--sk" role="status" aria-label="Loading"><i class="sk-b qc-sk0"></i><div class="qc-qs">${skel(4, 'qc-skc')}</div></div>
         <div class="qc-bio qc-bio--sk" aria-hidden="true">${skel(4, 'qc-skb')}</div>`
-      : html`<div class="qc-box qc-box--wait"><p class="qc-sl">${state === 'error' ? 'This player could not be loaded' : 'No games yet this season'}</p></div>`}
+      : state === 'error' ? html`<div class="qc-box qc-box--wait" role="alert"><p class="qc-sl">This player could not be loaded</p>${onRetry ? html`<button type="button" class="qc-retry" @click=${onRetry}>Try again</button>` : nothing}</div>`
+      : html`<div class="qc-box qc-box--wait"><p class="qc-sl">No games yet this season</p></div>`}
     ${c.about.length ? html`<h3 class="qc-h">About</h3><dl class=${'qc-bio' + (c.about.length === 1 ? ' qc-bio--one' : '')}>${c.about.map((b) => html`<div><dt>${b.label}</dt><dd>${b.text}</dd></div>`)}</dl>` : nothing}
     ${c.table.rows.length ? html`<h3 class="qc-h">Season averages</h3>
       <div class="qc-avg"><table><caption class="vh">Season averages</caption>
@@ -96,21 +97,26 @@ export function openPlayerCard(league, id, seed = null) {
   /* View profile is a plain link: the router closes the sheet and gives the page the sheet's history entry, so one Back
      returns to the list and the tab in use stays lit (core/router.js navigate) */
   const sheet = openSheet(() => quickCardView({ card: cardOf(), state: st.state, following: follows.hasPlayer(league, id), onFollow: st.raw ? follow : null,
-    onClose: () => sheet.close() }), { label: 'Player card', onClose: () => { if (open === sheet) open = null; } });
+    onClose: () => sheet.close(), onRetry: st.state === 'error' ? fetchIt : null }), { label: 'Player card', onClose: () => { if (open === sheet) open = null; } });
   sheet.host.classList.add('ov--qc');
   swipeDown(sheet.host, () => sheet.close());
   open = sheet;
-  load('player', league, id).then((d) => { if (sheet.closed) return; if (d && d.header && d.header.player) { st.raw = d; st.state = 'ready'; } else if (!st.raw) st.state = 'error'; sheet.update(); },
-    () => { if (sheet.closed) return; if (!st.raw) st.state = 'error'; sheet.update(); });
+  /* m2: a failed load keeps the name the row passed and offers Try again (never a blank card) */
+  function fetchIt() {
+    if (!st.raw) { st.state = 'loading'; if (sheet && !sheet.closed) sheet.update(); }
+    load('player', league, id).then((d) => { if (sheet.closed) return; if (d && d.header && d.header.player) { st.raw = d; st.state = 'ready'; } else if (!st.raw) st.state = 'error'; sheet.update(); },
+      () => { if (sheet.closed) return; if (!st.raw) st.state = 'error'; sheet.update(); });
+  }
+  fetchIt();
   return sheet;
 }
 
 /* what the tapped link already shows: the picture and the name */
 function seedOf(a) {
-  const img = a.querySelector('img.shot'); const name = a.querySelector('.sr-name, .lr-title, .sq-n, .tp-row-n, .ldr-n, .ij-nm, .lz-nm, .ir-n, .fw-inj-n');
+  const img = a.querySelector('img.shot'); const name = a.querySelector('.sr-name, .lr-title, .sq-n, .tp-row-n, .ldr-n, .ij-nm, .lz-nm, .ir-n, .fw-inj-n, .rr-n, .dc-n');
   const label = name ? name.textContent.trim() : null;
-  const more = a.rvSeed || {};   // rows that know the team hand it over (.rvSeed on the link), so the card opens in its colour
-  return { name: label || null, photo: img ? img.getAttribute('src') : null, team: more.team || null, position: more.position || null, number: more.number || null, injury: more.injury || null };
+  const more = a.rvSeed || {};   // rows that know the team (and roster rows the name and photo) hand it over (.rvSeed on the link)
+  return { name: more.name || label || null, photo: more.photo || (img ? img.getAttribute('src') : null), team: more.team || null, position: more.position || null, number: more.number || null, injury: more.injury || null };
 }
 
 let installed = false;

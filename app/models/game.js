@@ -181,8 +181,11 @@ function teamStatsOf(list) {
 function leadersOf(L, lk) {
   if (!L) return { label: null, rows: [] };
   const keys = []; [...(L.away || []), ...(L.home || [])].forEach((x) => { if (!keys.includes(x.key)) keys.push(x.key); });
-  const pick = (side, k) => { const x = (L[side] || []).find((y) => y.key === k); return x ? { player: playerOf(x.player, lk), valueText: x.text || statText(x.value, 'num') } : null; };
-  return { label: L.basis === 'season' ? 'Season leaders' : 'Game leaders', basis: L.basis || null, rows: keys.map((k) => { const any = [...(L.away || []), ...(L.home || [])].find((x) => x.key === k); return { key: k, label: any.label, away: pick('away', k), home: pick('home', k) }; }) };
+  /* m6: before tip ESPN's leaders are season averages per game (checked against the hub's season lines: SGA 32.0 PPG over
+     21 games), so they read with one decimal like every average ("32.0", never a one-game looking "32") and say so */
+  const season = L.basis === 'season';
+  const pick = (side, k) => { const x = (L[side] || []).find((y) => y.key === k); return x ? { player: playerOf(x.player, lk), valueText: season && isNum(x.value) ? x.value.toFixed(1) : x.text || statText(x.value, 'num') } : null; };
+  return { label: season ? 'Season leaders' : 'Game leaders', aside: season ? 'Per game averages' : null, basis: L.basis || null, rows: keys.map((k) => { const any = [...(L.away || []), ...(L.home || [])].find((x) => x.key === k); return { key: k, label: any.label, away: pick('away', k), home: pick('home', k) }; }) };
 }
 
 /* scoring runs: unanswered points by one side, RUN_MIN or more */

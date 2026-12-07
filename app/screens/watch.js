@@ -126,7 +126,7 @@ function cue(v) {
    own slides paused on frame 0, so a swipe drags the real first frame in (never a thumbnail, never another clip's
    player); the clip starts the moment the page snaps there (the scroll lands on a clip edge with no finger down), not
    after a timer. Captions are drawn in each slide and move with it; one leaving upward fades before it reaches the tabs. */
-const W = { pool: [], vd: null, items: [], app: null, t: 0, route: null, focus: null, placed: false, touching: false };
+const W = { pool: [], vd: null, items: [], app: null, t: 0, route: null, focus: null, placed: false, touching: false, lift: null };
 function pager() { return document.querySelector('section[data-tab="watch"] .wp'); }
 function onWatch() { const s = document.querySelector('section[data-tab="watch"]'); return !!(s && !s.hidden && document.visibilityState === 'visible' && !document.documentElement.classList.contains('ly-on')); }
 function pool() { if (!W.pool.length) W.pool = [makeVideo(true), makeVideo(true), makeVideo(true)]; return W.pool; }
@@ -162,7 +162,9 @@ function sync() {
   const v = place(i, slides);
   if (!v) return;
   if (W.vd !== v) { if (v.currentTime > 0.05) v.currentTime = 0; W.vd = v; }
-  if (st.paused) stop(v); else if (v.paused) start(v);
+  /* m7: play is asked for in the same task as the snap, before anything else is drawn; a clip still finishing its silent
+     frame-0 prime (playing, muted, not wanted yet) is taken over too, so it never keeps the prime's mute */
+  if (st.paused) stop(v); else if (v.paused || v.dataset.want !== '1') start(v);
   caps(el);
 }
 /** caps(el): a caption whose slide has moved up past a quarter screen is hidden (it would run under the tabs). */
@@ -175,12 +177,39 @@ function onScroll() {
   const el = pager(); if (!el) return;
   caps(el);
   clearTimeout(W.t);
+  if (!W.touching && W.lift != null && !snapped(el)) early(el);
   if (!W.touching && snapped(el)) sync();   // the page has landed on a clip: play it now
   else W.t = setTimeout(sync, 150);         // a browser that lands off an edge: the nearest clip, once the scroll rests
 }
+const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return true; } };
+/* m7: under reduced motion the browser still glides to the snap point after the lift (about 220 ms). The clip does not
+   wait for it: a lift past half a screen lands on the next clip (one per swipe, scroll-snap-stop), so it starts on the
+   lift itself; a shorter one starts on the first scroll after the lift, which shows the way the page is going. The
+   landing (sync) then finds it already playing, or corrects it if the browser chose otherwise */
+function early(el, dir = Math.sign(el.scrollTop - W.lift)) {
+  const h = el.clientHeight || 1;
+  if (!dir) return false;
+  W.lift = null;
+  const k = Math.max(0, Math.min(W.items.length - 1, dir > 0 ? Math.ceil(el.scrollTop / h) : Math.floor(el.scrollTop / h)));
+  const it = W.items[k]; const v = it && W.pool.find((x) => x.dataset.id === it.id);
+  if (!v || k === st.active) return true;
+  W.pool.forEach((x) => { if (x !== v) stop(x); });
+  st.active = k; st.paused = false;
+  if (v.currentTime > 0.05) v.currentTime = 0;
+  W.vd = v; start(v);
+  return true;
+}
 function onTouch(e) {
   W.touching = e.touches.length > 0;
-  if (!W.touching) { const el = pager(); if (el && snapped(el)) sync(); }
+  W.lift = null;
+  if (W.touching) return;
+  const el = pager(); if (!el) return;
+  if (snapped(el)) sync();
+  else if (reduced() && W.items.length) {
+    const h = el.clientHeight || 1; const d = el.scrollTop - st.active * h;
+    W.lift = el.scrollTop;
+    if (Math.abs(d) > h / 2) early(el, Math.sign(d));
+  }
 }
 const TOUCH = { handleEvent: onTouch, passive: true };
 document.addEventListener('rivl:route', () => setTimeout(sync, 0));

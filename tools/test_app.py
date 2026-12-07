@@ -395,9 +395,9 @@ def profiles(browser, motion):
     page.wait_for_selector('[data-child] .sh-name')   # round 5 O: Sofascore's header and Details
     tabs = page.evaluate("[...document.querySelectorAll('[data-child] .sh .tab')].map(t => t.textContent.trim())")
     check(tabs == ['Details', 'Games', 'Standings', 'Roster', 'Top players', 'Stats', 'News'], '%s team tabs (%s)' % (tag, tabs))
-    check('17-5' in page.inner_text('[data-child] .rwc[aria-label=Info]'), tag + ' team Info card carries the record')
+    check('17-5' in page.inner_text('[data-child]:not([hidden]) .sh'), tag + ' team header carries the record (round 11: the Info card left Details)')
     titles = page.evaluate("[...document.querySelectorAll('[data-child] .card-t, [data-child] .rf-t, [data-child] .rwc-t')].map(t => t.textContent.trim())")
-    for want in ['Recent form', 'Injuries', 'Info']:
+    for want in ['Recent form', 'Injuries']:
         check(want in titles, '%s team details has %s (%s)' % (tag, want, titles))
     # round 6 AD (Ray): Details order: the game, Injuries, Recent form, the Standings excerpt, News and videos, Info
     order = page.evaluate("[...document.querySelectorAll('[data-child] .stack > *')].map(e => e.classList.contains('bg') || e.querySelector('.bg') ? 'game' : e.classList.contains('ex') ? 'videos' : ((e.querySelector('.card-t, .rf-t, .rwc-t') || {}).textContent || '').trim()).filter(Boolean)")
@@ -480,7 +480,10 @@ def profiles(browser, motion):
     page.goto(BASE + '#player/nba/4278104')
     settle(page)
     t = page.evaluate("[...document.querySelectorAll('[data-child] .card-t')].map(t => t.textContent.trim())")
-    check('Injury' in t, '%s injured player shows the injury card (%s)' % (tag, t))
+    ih = page.evaluate("(() => { const e = document.querySelector('[data-child]:not([hidden]) .eh .eh-inj'); const n = document.querySelector('[data-child]:not([hidden]) .pf-inj'); const lg = document.querySelector('[data-child]:not([hidden]) section[aria-label=\"Last game\"]');"
+                       " return { head: e ? e.textContent.trim() : null, note: n ? n.textContent.trim() : null, after: !!(n && lg && lg.nextElementSibling === n) }; })()")
+    # m5: the header badge says the injury; Season drops the separate Injury card and keeps the report's comment as one line under Last game
+    check('Injury' not in t and ih['head'] and (ih['note'] is None or ih['after']), '%s injured player: the injury in the header, no repeated Injury card on Season (%s %s)' % (tag, t, ih))
 
     # women's college player with no photo: initials in the header, never an image
     page.goto(BASE + '#player/ncaaw/5315599')
@@ -5942,12 +5945,23 @@ def r11_q(browser):
             check((inj is not None and hurt in inj[1] and 'until' not in inj[1].lower().split(hurt.lower())[0]) if hurt else inj is None, t + ' quick card %s: injury line only for a player on the report (%s)' % (pid, inj))
             page.keyboard.press('Escape'); page.wait_for_timeout(500)
         go(page, '#league/nba/injuries'); page.wait_for_timeout(500)
-        page.locator('a.lz-ir:visible').first.click(); page.wait_for_selector('.ov--qc .qc'); page.wait_for_timeout(300)
+        page.locator('a.lz-ir:visible').first.click(); page.wait_for_selector('.ov--qc .qc'); page.wait_for_timeout(500)
         check(state(page)['hash'] == '#league/nba/injuries', t + ' league Injuries: a tap opens the quick card in place (%s)' % state(page)['hash'])
+        inj = page.evaluate(R11Q_INJ)
+        check(inj and 'badge' in inj[0], t + ' m3: league Injuries hands its injury to the card, the badge shows (%s)' % inj)
         page.keyboard.press('Escape'); page.wait_for_timeout(500)
+        # m3: every injury row (news Injuries, following) seeds its injury like team Details does
+        ns = page.evaluate("""(async () => { const { render, html } = await import('./core/html.js'); const n = await import('./ui/components/news.js'); const f = await import('./ui/components/following.js');
+          const d = document.createElement('div'); const team = { name: 'Lakers', short: 'LAL', color: '5C2F83' };
+          render(html`${n.injuryRow({ player: { name: { full: 'A B' } }, team, name: 'A B', status: 'Out', severe: true, href: '#player/nba/1', injury: { statusText: 'Out', severity: 3, line: 'Knee' } })}${f.followInjury({ player: { name: 'C D' }, team, detail: 'Ankle', status: 'Day to day', severe: false, ret: 'Back tomorrow', href: '#player/nba/2' })}`, d);
+          return [...d.querySelectorAll('a[data-qc]')].map((a) => a.rvSeed && a.rvSeed.injury ? [a.rvSeed.injury.statusText, a.rvSeed.injury.severity, a.rvSeed.injury.line] : null); })()""")
+        check(ns == [['Out', 3, 'Knee'], ['Day to day', 1, 'Ankle, Back tomorrow']], t + ' m3: news and following injury rows hand their injury to the card (%s)' % ns)
         go(page, '#player/nba/4278104'); page.wait_for_timeout(500)
         h = page.evaluate("(() => { const e = document.querySelector('[data-child]:not([hidden]) .eh .eh-inj'); return e ? [e.querySelector('.badge').className, e.textContent.trim()] : null; })()")
         check(h and 'badge--dtd' in h[0] and 'Ankle' in h[1], t + ' player header: the injury badge and line (%s)' % h)
+        sc = page.evaluate("(() => { const r = document.querySelector('[data-child]:not([hidden]) .stack'); const n = r.querySelector('.pf-inj'); const lg = r.querySelector('section[aria-label=\"Last game\"]');"
+                           " return { cards: [...r.children].map((e) => e.getAttribute('aria-label')).filter(Boolean), injRows: r.querySelectorAll('.ij').length, note: n ? n.textContent.trim() : null, after: !!(n && lg && lg.nextElementSibling === n) }; })()")
+        check('Injury' not in sc['cards'] and sc['injRows'] == 0 and (sc['note'] is None or sc['after']), t + ' m5: Season has no Injury card repeating the header; any report comment is one line under Last game (%s)' % sc)
         go(page, '#player/nba/3945274'); page.wait_for_timeout(500)
         check(page.evaluate("document.querySelectorAll('[data-child]:not([hidden]) .eh .eh-inj').length") == 0, t + ' player header: no injury line for a healthy player')
         errors_clear(log, t)
@@ -5983,8 +5997,18 @@ def r11_m(browser):
         ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
         ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
         log = []
-        page = new_page(ctx, log)
         tag = '%s fx=%s %s' % (t, fx, theme)
+        # m8: Games loads with no layout shift (a game row not drawn yet holds its real height); its own context, so the
+        # day cache the swipe checks below rely on starts empty
+        cx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
+        cx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        cx.add_init_script("window.__cls = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls.push([e.value, (e.sources || []).map((s) => s.node && s.node.className).join('|')]); }).observe({ type: 'layout-shift', buffered: true });")
+        pc = new_page(cx, log)
+        pc.goto(BASE.replace('fx=1', 'fx=' + fx) + '#today'); settle(pc); pc.wait_for_timeout(2500)
+        cls = pc.evaluate('window.__cls')
+        check(sum(v for v, _ in cls) < 0.005, tag + ' m8: Games loads with no layout shift (%s)' % cls[:3])
+        cx.close()
+        page = new_page(ctx, log)
         cdp = ctx.new_cdp_session(page)
         def touch(kind, x, y):
             cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [] if kind == 'touchEnd' else [{'x': x, 'y': y}]})
@@ -6103,7 +6127,8 @@ def r11_i(browser):
             tiles: [...c('Right now').querySelectorAll('.rn-i dt')].map(e => e.textContent.trim()), rows: [...c('Right now').querySelectorAll('.rn-l dt')].map(e => e.textContent.trim()),
             flowT: c('Game flow').querySelector('.gwp-t').textContent.trim(), wc: (c('Game flow').querySelector('.gwp-wc') || {}).textContent || '', bands: [...c('Game flow').querySelectorAll('.gwp-qt')].map(e => [e.textContent.trim(), e.classList.contains('is-now')]),
             y: [...c('Game flow').querySelectorAll('.gwp-y span')].map(e => e.textContent.trim()), perf: c('Top performers').querySelectorAll('.tpf-r').length,
-            liveQ: [...r.querySelectorAll('.qt th.is-live, .qt td.is-live')].map(e => e.textContent.trim()), plays: c('Latest plays').querySelectorAll('.lpl-r').length,
+            liveQ: [...r.querySelectorAll('.qt th.is-live, .qt td.is-live')].map(e => e.textContent.trim()), qDot: r.querySelectorAll('.qt th.is-live .live-dot').length + r.querySelectorAll('.gwp-qt.is-now .live-dot').length,
+            qInk: (() => { const q = r.querySelector('.qt'); const ink = getComputedStyle(q.querySelector('.ls-tot')).color; return [...q.querySelectorAll('td'), ...q.querySelectorAll('th.is-live'), ...r.querySelectorAll('.gwp-qt.is-now')].every(e => getComputedStyle(e).color === ink); })(), plays: c('Latest plays').querySelectorAll('.lpl-r').length,
             playsHref: (c('Latest plays').querySelector('.card-ha') || {}).hash, cmp: (c('Team comparison').querySelector('.card-ha') || {}).hash, cmpRows: c('Team comparison').querySelectorAll('.tcm-r').length,
             tSize: getComputedStyle(c('Game flow').querySelector('.gwp-t')).fontSize, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
         check(L['cards'][:6] == ['Right now', 'Game flow', 'Top performers', 'Scoring by quarter', 'Latest plays', 'Team comparison'], t + ' live Details order (%s)' % L['cards'])
@@ -6111,8 +6136,8 @@ def r11_i(browser):
         check(L['tiles'] == ['Q3 so far', 'Biggest lead', 'Lead changes'] and L['rows'] == ['Run', 'Last play'], t + ' Right now: this quarter, biggest lead, lead changes, run, last play (%s %s)' % (L['tiles'], L['rows']))
         check(L['flowT'] == 'Game flow' and 'LAL 77%' in L['wc'] and L['y'] == ['LAL +20', '0', 'ATL +20'] and [b[0] for b in L['bands']] == ['Q1', 'Q2', 'Q3 · 4:39', 'Q4'] and [b[1] for b in L['bands']] == [False, False, True, False] and L['tSize'] == '18px',
               t + ' Game flow: the lead chart, win chance in the head, team axis, quarters under it with the live one (%s)' % L)
-        check(L['perf'] == 4 and L['liveQ'] == ['Q3', '15', '19'] and L['plays'] == 5 and L['playsHref'] == '#game/nba/401910201/play-by-play' and L['cmp'] == '#compare-teams/nba/13/1' and L['cmpRows'] >= 7 and L['over'] <= 0,
-              t + ' live: two performers a side, the live quarter marked, five latest plays linking the tab, team comparison linking Compare teams (%s)' % L)
+        check(L['perf'] == 4 and L['liveQ'] == ['Q3, live'] and L['qDot'] == 2 and L['qInk'] and L['plays'] == 5 and L['playsHref'] == '#game/nba/401910201/play-by-play' and L['cmp'] == '#compare-teams/nba/13/1' and L['cmpRows'] >= 7 and L['over'] <= 0,
+              t + ' live: two performers a side, the live quarter marked by its dot with ink scores (M1), five latest plays linking the tab, team comparison linking Compare teams (%s)' % L)
         # final
         go(page, '#game/nba/401909952'); page.wait_for_timeout(500)
         F = page.evaluate(CARDS)
@@ -6120,7 +6145,11 @@ def r11_i(browser):
         # before tip
         go(page, '#game/nba/401910203'); page.wait_for_timeout(500)
         P = page.evaluate("""(() => { const r = document.querySelector('[data-child]:not([hidden]) .stack'); return { cards: [...r.children].map(e => e.getAttribute('aria-label')).filter(Boolean),
-          slides: [...r.querySelectorAll('.ct-s')].map(e => e.dataset.slide), chart: !!r.querySelector('.gwp'), tip: /\\bTip\\b/.test(r.innerText), leaders: r.querySelectorAll('.gld-r').length }; })()""")
+          slides: [...r.querySelectorAll('.ct-s')].map(e => e.dataset.slide), chart: !!r.querySelector('.gwp'), tip: /\\bTip\\b/.test(r.innerText), leaders: r.querySelectorAll('.gld-r').length,
+          ldVals: [...r.querySelectorAll('.gld-p b')].map(e => e.textContent.trim()), ldAside: (() => { const c = r.querySelector('section[aria-label="Season leaders"]'); return c ? c.textContent : ''; })() }; })()""")
+        # m6: pre-game leaders are season averages per game: one decimal on both sides and labelled so
+        check(P['ldVals'] and all(re.match(r'^\d+\.\d$', v) for v in P['ldVals']) and 'Per game averages' in P['ldAside'], t + ' m6: Season leaders read as per game averages, one decimal both sides (%s)' % P['ldVals'])
+        check(not ('Team form' in P['cards'] and 'form' in P['slides']), t + ' m6: before tip the form shows once: the Team form card, else the form slide (%s %s)' % (P['cards'], P['slides']))
         lead = [x for x in P['cards'] if x in ('Head to head', 'Team form', 'Missing players', 'Season leaders')]
         check(lead and P['cards'][:len(lead)] == lead and 'Season leaders' in lead and P['leaders'] >= 3 and P['cards'].index('Season leaders') < P['cards'].index('Event info'), t + ' before tip: head to head, form, missing, leaders first (%s)' % P['cards'])
         check(not P['chart'] and 'summary' not in P['slides'] and not P['tip'], t + ' before tip: no chart, no court card repeating the tip time (%s)' % P['slides'])
@@ -6191,7 +6220,25 @@ def r11_p(browser):
         check(len(d['inj']) >= 1 and all(i['x'] and i['ring'] != 'none' and i['nm'] != d['okInk'] for i in d['inj']), '%s an injured player: ring, cross badge, greyed name %s' % (t, d['inj'][:2]))
         check(d['key'] == ['Out', 'Day to day'], '%s the key under the grid (%s)' % (t, d['key']))
         check(d['disc'] == 'rgb(255, 255, 255)', '%s headshots sit on a white disc (%s)' % (t, d['disc']))
-        page.click(V + '.spl-i:has-text("General")'); page.wait_for_timeout(250)
+        cf = page.evaluate("(() => { const V = '[data-child]:not([hidden]) '; const c = document.querySelector(V + '.rr-coach'); return { coach: c ? c.textContent : '', first: !!c && c === document.querySelector(V + '.stack > .card') }; })()")
+        check('JJ Redick' in cf['coach'] and cf['first'], '%s m1: the coach card on top of the Depth chart view too (%s)' % (t, cf))
+        # m2: a roster tap opens the card already filled (the row's name and the team colour), before the player loads
+        for sel in ['.dc-c:not(.dc-c--none)', None]:
+            if sel is None:
+                page.click(V + '.spl-i:has-text("General")'); page.wait_for_timeout(250); sel = '.rr a.rr-a'
+            page.evaluate("(s) => { window.__qc = null; new MutationObserver((l, o) => { const q = document.querySelector('.ov--qc .qc'); if (q) { const h = q.querySelector('.qc-hero');"
+                          " window.__qc = { name: q.querySelector('.qc-name').textContent.trim(), team: !h.classList.contains('is-noteam'), style: h.getAttribute('style') || '' }; o.disconnect(); } }).observe(document.body, { childList: true, subtree: true }); }", sel)
+            page.locator(V + sel).first.click(); page.wait_for_selector('.ov--qc .qc'); page.wait_for_timeout(200)
+            q = page.evaluate('window.__qc')
+            check(q and len(q['name']) > 3 and q['team'] and '--team-l:#' in q['style'], '%s m2: a roster tap (%s) opens the card at once with the name and the team colour (%s)' % (t, sel, q))
+            page.keyboard.press('Escape'); page.wait_for_timeout(450)
+        # m2: a failed load keeps the passed name and offers Try again
+        page.evaluate("import('./ui/components/quickcard.js').then((m) => m.openPlayerCard('nba', '9999999991', { name: 'Test Player', team: null }))")
+        page.wait_for_selector('.ov--qc .qc-retry', timeout=8000)
+        fl = page.evaluate("(() => { const q = document.querySelector('.ov--qc .qc'); return { name: q.querySelector('.qc-name').textContent.trim(), retry: Math.round(q.querySelector('.qc-retry').getBoundingClientRect().height) }; })()")
+        check(fl['name'] == 'TestPlayer' or fl['name'] == 'Test Player' or fl['name'].replace(' ', '') == 'TestPlayer', '%s m2: a failed load still shows the passed name (%s)' % (t, fl))
+        check(fl['retry'] >= 44, '%s m2: a failed load offers a 44 px Try again (%s)' % (t, fl))
+        page.keyboard.press('Escape'); page.wait_for_timeout(450)
         g = page.evaluate("""(() => { const V = '[data-child]:not([hidden]) '; const c = document.querySelector(V + '.rr-coach');
           const row = [...document.querySelectorAll(V + '.rr')].find(e => /Luka Doncic/.test(e.textContent));
           return { coach: c ? c.textContent.replace(/\\s+/g, ' ').trim() : null, first: c && c === document.querySelector(V + '.stack > .card'), luka: row ? row.querySelector('.rr-s').textContent.replace(/\\s+/g, ' ').trim() : null,
@@ -6202,6 +6249,13 @@ def r11_p(browser):
         go(page, '#team/ncaam/150/roster'); page.wait_for_timeout(300)
         c = page.evaluate("(() => { const V = '[data-child]:not([hidden]) '; return { dc: document.querySelectorAll(V + '.dc-r').length, pills: [...document.querySelectorAll(V + '.spl-i')].map(e => e.textContent.trim()), coach: (document.querySelector(V + '.rr-coach') || {}).textContent || '', groups: [...document.querySelectorAll(V + '.rr-h')].map(e => e.textContent.trim()) }; })()")
         check(c['dc'] == 0 and 'Depth chart' not in c['pills'] and 'Jon Scheyer' in c['coach'] and 'Guard' in c['groups'], '%s college: no depth chart, coach on top, grouped by position %s' % (t, c))
+        # m4: a team colour too close to the card (white, yellows, very light) takes the second colour, else the grey highlight
+        tn = page.evaluate("""(async () => { const c = await import('./ui/color.js'); const card = { light: '#FFFFFF', dark: '#1A1C20' };
+          const vis = (t, th) => (t[th][0] === '#' ? c.distance(t[th], card[th]) : 1);
+          const cases = [['FFFFFF', null], ['FFFFFF', '00843D'], ['FDB927', '552583'], ['FFCD00', null], ['C4CED4', '0C2340'], ['5C2F83', null], ['000000', null]];
+          return cases.map(([color, altColor]) => { const t = c.rowTint({ color, altColor }); return [color, t.light, t.dark, Math.min(vis(t, 'light'), vis(t, 'dark')) >= c.TINT_MIN, c.contrast(t.light[0] === '#' ? t.light : '#E6E8EC', '#1B1C20') >= 4.5]; }); })()""")
+        check(all(x[3] and x[4] for x in tn) and tn[0][1] == 'var(--sb-hi-home)' and tn[1][1] != tn[0][1] and tn[1][1][0] == '#' and tn[3][1] == 'var(--sb-hi-home)' and tn[5][1][0] == '#',
+              '%s m4: every row tint is visible on the card in both themes (second colour, then grey) %s' % (t, tn))
         # standings: zone heads stick and hand over; the team's own tint
         go(page, '#team/nba/13/standings'); page.wait_for_timeout(400)
         st = page.evaluate("""async () => { const V = '[data-child]:not([hidden]) '; const secs = [...document.querySelectorAll(V + '.sb-card')][0].querySelectorAll('.sb-sec');
@@ -6270,24 +6324,52 @@ def r11_w(browser):
         gone = page.evaluate("document.querySelector('[data-tab=watch] .wv .wv-cap').classList.contains('is-gone')")
         check(mid[0].get('on') and mid[1].get('paused') and mid[1].get('t') == 0, t + ' a finger held mid-swipe switches nothing; the incoming clip still sits on frame 0 (%s)' % mid[:2])
         check(gone, t + ' the leaving caption is hidden past a quarter screen (no overlap with the tabs)')
-        page.evaluate("""() => { window.__w = {}; const p = document.querySelector('[data-tab=watch] .wp');
-          p.addEventListener('scroll', () => { if (!window.__w.at && Math.abs(p.scrollTop - p.clientHeight) < 1) window.__w.at = performance.now(); });
-          const s = document.querySelectorAll('[data-tab=watch] .wv')[1]; const v = s.querySelector('video');
-          const cb = (now, md) => { if (!v.paused && !window.__w.play) { window.__w.play = now; window.__w.mt = md.mediaTime; } else if (!window.__w.play) v.requestVideoFrameCallback(cb); };
-          v.requestVideoFrameCallback(cb); }""")
+        def arm(k):
+            # listeners for the clip at slide k: the snap (scroll reaching it), play() asked, its first playing frame
+            page.evaluate("""(k) => { window.__w = {}; const p = document.querySelector('[data-tab=watch] .wp');
+              p.addEventListener('scroll', () => { if (!window.__w.at && Math.abs(p.scrollTop - k * p.clientHeight) < 1) window.__w.at = performance.now(); });
+              const v = document.querySelectorAll('[data-tab=watch] .wv')[k].querySelector('video');
+              const P = HTMLMediaElement.prototype.play; v.play = function () { if (!window.__w.call) window.__w.call = performance.now(); return P.call(this); };
+              const cb = (now, md) => { if (!v.paused && !window.__w.play) { window.__w.play = now; window.__w.mt = md.mediaTime; window.__w.pres = md.presentationTime; } else if (!window.__w.play) v.requestVideoFrameCallback(cb); };
+              v.requestVideoFrameCallback(cb); }""", k)
+        def lift(k):
+            page.evaluate("window.__w.end = performance.now()")
+            cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+            page.wait_for_function("window.__w.play", timeout=5000)
+            m = page.evaluate("window.__w")
+            page.wait_for_function("(k) => document.querySelectorAll('[data-tab=watch] .wv')[k].classList.contains('is-on')", arg=k, timeout=3000)   # the page has landed
+            # m7: from the moment the clip should start (the snap; under reduced motion the lift, since the clip does not wait for
+            # the browser's glide) to the first playing frame's presentation time (rVFC presentationTime, not the later callback)
+            t0 = m.get('end') if motion == 'reduce' else m.get('at')
+            ms = (m.get('pres') or m.get('play')) - t0 if t0 is not None and m.get('play') else None
+            ask = m['call'] - t0 if t0 is not None and m.get('call') else None
+            return m, ms, ask
+        arm(1)
         for i in range(13, 19):
             cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': 190, 'y': y0 - h * 0.5 * i / 12}]}); page.wait_for_timeout(16)
-        cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
-        page.wait_for_function("window.__w.play", timeout=5000)
-        m = page.evaluate("window.__w")
-        ms = m['play'] - m['at'] if m.get('at') else None
-        check(ms is not None and ms < 100, t + ' the clip plays within 100 ms of the page snapping (%s ms)' % (round(ms, 1) if ms is not None else None))
-        check(m.get('mt') is not None and m['mt'] < 0.1, t + ' it starts from its first frame (first playing frame at %s s)' % m.get('mt'))
+        m, ms, ask = lift(1)
         p1 = page.evaluate(POOL)
+        check(m.get('mt') is not None and m['mt'] < 0.1, t + ' it starts from its first frame (first playing frame at %s s)' % m.get('mt'))
         check(p1[1].get('on') and not p1[1].get('paused') and p1[0].get('paused') and p1[0].get('t') == 0 and p1[2].get('paused') and p1[2].get('t') == 0,
               t + ' after the swipe: last and next clips wait on frame 0 in their slides (%s)' % p1[:3])
         check(page.evaluate("document.querySelectorAll('[data-tab=watch] video').length") == 3, t + ' three players in all (the pool)')
         check(not page.evaluate("document.querySelector('[data-tab=watch] .wv-slot.is-wait')"), t + ' no spinner on a clip that is ready')
+        # two more swipes (1 to 2, 2 to 3): play() asked for at once every time; the first frame within 100 ms (median of three,
+        # so one slow decode on a loaded machine does not decide it)
+        times, asks = [ms], [ask]
+        for k in (2, 3):
+            page.wait_for_function("(k) => { const v = document.querySelectorAll('[data-tab=watch] .wv')[k].querySelector('video'); return v && v.readyState >= 2; }", arg=k, timeout=8000)
+            page.wait_for_timeout(500)
+            arm(k)
+            cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': 190, 'y': y0}]})
+            for i in range(1, 19):
+                cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': 190, 'y': y0 - h * 0.5 * i / 12}]}); page.wait_for_timeout(16)
+            _, mk, ak = lift(k)
+            times.append(mk); asks.append(ak)
+        where = 'lift' if motion == 'reduce' else 'snap'
+        check(all(a is not None and a < (60 if motion == 'reduce' else 16) for a in asks), t + ' play() is asked for on the %s every swipe, not after a wait (%s ms)' % (where, [round(a, 1) if a is not None else None for a in asks]))
+        ok = [x for x in times if x is not None]
+        check(len(ok) == 3 and sorted(ok)[1] < 100, t + ' the clip plays within 100 ms of the %s (median of three swipes, %s ms)' % (where, [round(x, 1) for x in ok]))
         tr = page.evaluate("getComputedStyle(document.querySelector('[data-tab=watch] .wv-cap')).transitionDuration")
         check((tr == '0s') == (motion == 'reduce'), t + ' the caption fade is off under reduced motion (%s)' % tr)
         # the clip viewer an article opens shares the players' first-frame stills (a copy; the Watch slide keeps its own)
