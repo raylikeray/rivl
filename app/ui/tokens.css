@@ -72,8 +72,8 @@
     /* player header Option A, player traits, player quick card */
 
     --trc-q: 16px; --qc-r: 22px;
-    --qc-r-box: 14px; --qc-r-tbl: 12px; --qc-gap: 8px; --qc-max: 480px; --qc-hero-h: 204px; --qc-cut-w: 226px;
-    --qc-cut-h: 164px; --qc-cut-x: -18px; --qc-cut-b: 40px; --qc-disc: 112px; --qc-disc-x: 34px; --qc-disc-b: 56px;
+    --qc-r-box: 14px; --qc-r-tbl: 12px; --qc-gap: 8px; --qc-max: 480px; --qc-hero-h: 204px; --qc-cut-w: 200px;
+    --qc-cut-h: 145px; --qc-tuck: 8px; --qc-disc: 112px; --qc-disc-x: 34px; --qc-disc-b: 56px;
     --qc-lift: -40px; --qc-tx-w: 58%;
     --qc-btn-h: 46px; --qc-shadow: 0 -8px 40px rgb(0 0 0 / .55); --qc-grab: rgb(255 255 255 / .55); --qc-col: 2.375rem;
     /* the Following tab and the Settings rows */
