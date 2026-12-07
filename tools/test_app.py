@@ -799,7 +799,9 @@ def games_screens(browser, motion):
         go(page, '#today')
         page.wait_for_selector('[data-tab=today] .lc .gr')
         row = page.evaluate("""(() => { const r = document.querySelector('[data-tab=today] .lc .gr[data-game="401910201"]'); if (!r) return null;
-          const ink = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim(), live = getComputedStyle(document.documentElement).getPropertyValue('--live').trim();
+          /* round 12 B: on Games a live game sits on the near-black glow: its text colour is the glow's white and its clock the dark theme's live red */
+          const glow = r.classList.contains('gr--glow'); const tv = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+          const ink = glow ? tv('--glow-ink') : tv('--ink'), live = glow ? tv('--live-on-dark') : tv('--live');
           const probe = (c) => { const e = document.createElement('i'); e.style.color = c; document.body.append(e); const v = getComputedStyle(e).color; e.remove(); return v; };
           const st = r.querySelector('.gr-st.is-live');
           return { names: [...r.querySelectorAll('.gr-n')].map(e => e.textContent.replace('@ ', '').trim()), when: r.querySelector('.gr-when').textContent.trim(),
@@ -809,9 +811,9 @@ def games_screens(browser, motion):
         if row:
             check(row['names'] == ['Lakers', 'Hawks'], t + ' away team on top, the home team under it (round 7 stacked row) (%s)' % row['names'])
             check('Q3' in row['when'] and len(row['scores']) == 2, t + ' the live clock in the time column and both scores (%s)' % row)
-            check(row['scoreInk'] and row['clockLive'], t + ' round 10: a live score is ink, the live clock is the live red (%s)' % row)
+            check(row['scoreInk'] and row['clockLive'], t + ' round 10: a live score is the row\'s ink (white on the round 12 glow), the live clock is the live red (%s)' % row)
         marks = page.evaluate("[...document.querySelectorAll('[data-tab=today] .lc-mark img')].map(i => i.getAttribute('src'))")
-        check(marks and all(('/leagues/' in m or 'misc_logos' in m) for m in marks), t + ' league cards use league logos (%s)' % marks[:3])
+        check(marks and all(('/leagues/' in m or m.endswith(('img/ncaam.png', 'img/ncaaw.png'))) for m in marks), t + ' league cards use league logos (round 12 B: the NCAA men\'s and women\'s marks) (%s)' % marks[:3])
         tr = page.evaluate(TEXT_RULES)
         check(not tr['small'] and not tr['dash'] and not tr['betting'], t + ' Games: no text under 11 px, no em dash, no betting words (%s)' % tr)
         page.click('[data-tab=today] .hide-p')
@@ -1279,9 +1281,9 @@ def bottom_bar(browser):
                         check(hb['vis'] == 'hidden' and hb['top'] >= hb['vh'], t + ': a child page has no bottom bar (%s)' % hb)
                         check(b['current'] == [tab], '%s: %s still owns the page (%s)' % (t, tab, b['current']))
                         break
-                    # round 5 K: Sofascore's floating pill at its measured size: 9 px in from each side, 8 px above the bottom, 60 px tall, rounded, with a shadow
-                    check(b['pos'] == 'fixed' and abs(b['bottom'] - (b['vh'] - 8)) <= 1 and b['left'] == 9 and abs(b['width'] - (b['vw'] - 18)) <= 1 and b['height'] == 60,
-                          t + ': floating bar 9 px in from the sides, 8 px above the bottom, 60 px tall (%s)' % b)
+                    # round 12 (B, Sofascore's floating capsule raised higher): 10 px in from each side, 18 px above the bottom, 64 px tall, rounded, with a shadow
+                    check(b['pos'] == 'fixed' and abs(b['bottom'] - (b['vh'] - 18)) <= 1 and b['left'] == 10 and abs(b['width'] - (b['vw'] - 20)) <= 1 and b['height'] == 64,
+                          t + ': floating bar 10 px in from the sides, 18 px above the bottom, 64 px tall (%s)' % b)
                     check(b['radius'] >= 28 and b['shadow'] and b['bg'] not in ('rgba(0, 0, 0, 0)', 'transparent'), t + ': a rounded pill with a soft shadow (%s, %s, %s)' % (b['radius'], b['shadow'], b['bg']))
                     check(all(b['icons']) and len(b['icons']) == 4, t + ': four drawn icons, no News tab (%s)' % b['icons'])
                     check(len(b['capsule']) == 1 and b['capsule'][0].startswith('1|') and 'rgba(0, 0, 0, 0)' not in b['capsule'][0], t + ': the lit tab sits in a capsule (%s)' % b['capsule'])
@@ -4941,7 +4943,7 @@ def r6_leagues_switch(browser):
         # the Games card head: the name (with >) opens LEAGUES, the chevron only closes the card
         hd = page.evaluate("""(() => { const h = document.querySelector('%s .lc--one[aria-label=NBA] .lc-h--link'); if (!h) return null; const a = h.querySelector('a.lc-hl'); const t = h.querySelector('button.lc-tog');
           return { href: a && a.getAttribute('href'), go: !!(a && a.querySelector('.lc-go')), name: a && a.querySelector('.lc-t').textContent, tog: !!t, tw: t ? t.getBoundingClientRect().width : 0, th: t ? t.getBoundingClientRect().height : 0, ah: a ? a.getBoundingClientRect().height : 0 }; })()""" % T)
-        check(hd and hd['href'] == '#league/nba' and hd['go'] and hd['name'] == 'NBA' and hd['tog'] and hd['tw'] >= 44 and hd['th'] >= 44 and hd['ah'] >= 44, tag + ' NBA head: name with > links to Leagues, a 44 px chevron button (%s)' % hd)
+        check(hd and hd['href'] == '#league/nba' and hd['go'] and hd['name'] == 'NBA' and hd['tog'] and hd['tw'] >= 40 and hd['th'] >= 44 and hd['ah'] >= 44, tag + ' NBA head: name with > links to Leagues, a 40 x 44 px chevron button (round 12 B: beside the 40 x 44 pin) (%s)' % hd)
         page.click(T + ' .lc--one[aria-label=NBA] .lc-tog'); page.wait_for_timeout(250)
         shut = page.evaluate("[location.hash, document.querySelectorAll('%s .lc--one[aria-label=NBA] .gr').length, document.querySelector('%s .lc--one[aria-label=NBA] .lc-tog').getAttribute('aria-expanded')]" % (T, T))
         check(shut[0] == '#today' and shut[1] == 0 and shut[2] == 'false', tag + ' the chevron closes the card and stays on Games (%s)' % shut)
@@ -5060,11 +5062,11 @@ def r5_x(browser):
         st = page.evaluate("""(() => { const row = document.querySelector('[data-tab=today] .rh .rh-strip .ls'); const it = [...row.querySelectorAll('.ls-i')];
           return { n: it.length, labels: it.map(i => i.querySelector('.ls-l').textContent), digits: it.filter(i => /[0-9]/.test(i.textContent)).length,
             inView: it.every(i => { const r = i.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.width > 0; }), scroll: row.scrollWidth - row.clientWidth,
-            logos: it.filter(i => i.querySelector('.ls-m svg.ls-g')).length, sel: it.filter(i => i.getAttribute('aria-selected') === 'true').map(i => i.textContent.trim()),
+            logos: it.filter(i => i.querySelector('.ls-m svg.ls-ball, .ls-m .ls-lg img')).length, sel: it.filter(i => i.getAttribute('aria-selected') === 'true').map(i => i.textContent.trim()),
             pillRow: document.querySelectorAll('[data-tab=today] .pills--lg').length,
             flush: Math.abs(it[0].getBoundingClientRect().bottom - document.querySelector('[data-tab=today] .rh-strip').getBoundingClientRect().bottom) }; })()""")   # round 10: the strip is the band's sliding piece
         check(st['n'] == 5 and st['labels'] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'] and st['digits'] == 0 and st['inView'] and st['scroll'] <= 0 and st['logos'] == 5,
-              tag + ' the strip: five leagues, each a mark (round 11: a white line drawing) and its name, no counts, all in view without scrolling %s' % st)
+              tag + ' the strip: five leagues, each a mark (round 12 B: the real league logo, All the filled ball) and its name, no counts, all in view without scrolling %s' % st)
         check(st['sel'] == ['All'] and st['pillRow'] == 0 and st['flush'] <= 1, tag + ' All selected on a tab flush with the band bottom; no grey pill row %s' % st)
         page.click('[data-tab=today] .ls-i[data-lk=ncaam]'); page.wait_for_timeout(300)
         check(state(page)['hash'] == '#today/ncaam' and page.evaluate("document.querySelector('[data-tab=today] .ls-i[aria-selected=true]').dataset.lk") == 'ncaam', tag + ' a tap on NCAAM picks it')
@@ -5456,7 +5458,7 @@ def r6_following(browser):
 
 
 def r7_rows(browser):
-    """Round 7 (Ray, Dec 6): the red band and status bar; the GAMES / LEAGUES switch in the band; Sofascore's stacked rows
+    """Round 7 (Ray, Dec 6), the band green since round 12 (B): the band and status bar; the GAMES / LEAGUES switch in the band; Sofascore's stacked rows
     on Games and Following (time over state at the left, teams stacked, scores stacked, a live score in the text colour
     and the clock in red); the red mark when a team scores; Live on hides the day pill; 12 px pills; For you pills clear
     the band and the league mark has no disc; no story circles on Following; a live header has no date; one rating card."""
@@ -5472,14 +5474,15 @@ def r7_rows(browser):
           const rows = [...R.querySelectorAll('.lc--one .gr')]; const live = R.querySelector('.gr--live');
           const band = R.querySelector('.topb'), strip = R.querySelector('.rh-strip'), sw = R.querySelector('.rh-sw'), gsw = R.querySelector('.gsw'), cap = R.querySelector('.gsw-i[aria-selected=true]');
           return { rows: rows.length, stacked: rows.every(r => r.querySelectorAll('.gr-tm').length === 2 && r.querySelector('.gr-when')),
-            liveSc: live ? cs(live.querySelector('.gr-v')).color : null, liveSt: live ? cs(live.querySelector('.gr-st')).color : null, ink: cs(R.querySelector('.lc-t')).color,
+            liveSc: live ? cs(live.querySelector('.gr-v')).color : null, liveSt: live ? cs(live.querySelector('.gr-st')).color : null, ink: live ? cs(live.querySelector('.gr-n')).color : cs(R.querySelector('.lc-t')).color,
             band: cs(band).backgroundColor, swIn: !!sw && Math.abs(sw.getBoundingClientRect().top - strip.getBoundingClientRect().bottom) < 1, swBg: sw ? cs(sw).backgroundColor : '', page: cs(document.body).backgroundColor,
             stripBg: strip ? cs(strip).backgroundColor : '', track: gsw ? Math.round(gsw.getBoundingClientRect().height) : 0, capH: cap ? Math.round(cap.getBoundingClientRect().height) : 0, capBg: cap ? cs(cap).backgroundColor : '',
             pill: parseFloat(cs(R.querySelector('.livep')).fontSize), pillH: Math.round(R.querySelector('.livep').getBoundingClientRect().height),
             meta: (document.querySelector('meta[name=theme-color]') || {}).content }; })()""")
         check(g['rows'] > 0 and g['stacked'], '%s Games: stacked rows (%s)' % (tag, g))
-        check(g['liveSc'] is None or (g['liveSc'] == g['ink'] and g['liveSt'] != g['liveSc']), '%s a live score is the text colour, the clock red (%s)' % (tag, g))
-        check(g['band'] == 'rgb(200, 16, 46)' and g['meta'] == g['band'] and g['stripBg'] == g['band'], '%s red band with the league strip in it, status bar the same red (round 10) (%s)' % (tag, g))
+        check(g['liveSc'] is None or (g['liveSc'] == g['ink'] and g['liveSt'] != g['liveSc']), '%s a live score is the row\'s text colour (round 12 B: white on the glow), the clock red (%s)' % (tag, g))
+        band = 'rgb(14, 90, 62)' if theme == 'light' else 'rgb(11, 74, 51)'
+        check(g['band'] == band and g['meta'] == g['band'] and g['stripBg'] == g['band'], '%s the green band (round 12 B) with the league strip in it, the status bar the same green (%s)' % (tag, g))
         check(g['track'] == 0 and g['capH'] == 0 and not g['swIn'], '%s round 11: no GAMES / LEAGUES switch under the band (Leagues is a tab) (%s)' % (tag, g))
         check(g['pill'] == 12 and g['pillH'] == 32, '%s pills 32 tall with 12 px text (%s)' % (tag, g))
         page.click('[data-tab=today] .livep'); page.wait_for_timeout(300)
@@ -5505,7 +5508,7 @@ def r7_rows(browser):
     if href:
         page.goto(BASE + href); settle(page); page.wait_for_timeout(500)
         h = page.evaluate("({ date: document.querySelectorAll('[data-child]:not([hidden]) .mh-date').length, meta: (document.querySelector('meta[name=theme-color]') || {}).content })")
-        check(h['date'] == 0 and h['meta'] and h['meta'] != 'rgb(200, 16, 46)', '%s a live game: no date in the header, the status bar takes the header colour (%s)' % (t, h))
+        check(h['date'] == 0 and h['meta'] and h['meta'] not in ('rgb(14, 90, 62)', 'rgb(11, 74, 51)'), '%s a live game: no date in the header, the status bar takes the header colour, not the band (%s)' % (t, h))
     page.goto(BASE + '#player/nba/3945274'); settle(page); page.wait_for_timeout(600)
     r = page.evaluate("({ cards: [...document.querySelectorAll('[data-child]:not([hidden]) .card-t')].map(e => e.textContent.trim()).filter(x => /rating|traits/i.test(x)), rt: !!document.querySelector('[data-child]:not([hidden]) .trc-rt') })")
     check(r['cards'] == ['RIVL rating'] and r['rt'], '%s the player page has one RIVL rating card with the traits in it (%s)' % (t, r))
@@ -5611,8 +5614,8 @@ def r10_rows(browser):
     ctx.close()
 
 
-R10_SPEC = {'light': {'--page': '#EEF0F4', '--card': '#FFFFFF', '--sunk': '#F3F4F7', '--hairline': '#E6E8EC', '--ink': '#1B1C20', '--ink2': '#62646B', '--live': '#C4261B', '--brand': '#C8102E', '--win': '#12874F'},
-            'dark': {'--page': '#0E0F12', '--card': '#1A1C20', '--sunk': '#23262B', '--hairline': '#2B2E34', '--ink': '#FFFFFF', '--ink2': '#A3A7AE', '--live': '#FF5A4D', '--brand': '#C8102E', '--win': '#12874F'}}
+R10_SPEC = {'light': {'--page': '#EEF0F4', '--card': '#FFFFFF', '--sunk': '#F3F4F7', '--hairline': '#E6E8EC', '--ink': '#1B1C20', '--ink2': '#62646B', '--live': '#C4261B', '--band': '#0E5A3E', '--accent': '#0E5A3E', '--win': '#12874F'},   # round 12 B: the green brand
+            'dark': {'--page': '#0E0F12', '--card': '#1A1C20', '--sunk': '#23262B', '--hairline': '#2B2E34', '--ink': '#FFFFFF', '--ink2': '#A3A7AE', '--live': '#FF5A4D', '--band': '#0B4A33', '--accent': '#4ADE80', '--win': '#12874F'}}
 R10_SCAN = r"""(() => { const BLUES = ['rgb(55, 78, 246)', 'rgb(44, 107, 237)', 'rgb(29, 95, 224)', 'rgb(15, 27, 61)', 'rgb(122, 139, 255)'];
   const SIZES = [12, 14, 16, 18, 20, 28]; const out = { blue: [], size: [] };
   const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && e.offsetParent !== null; };
@@ -5641,7 +5644,7 @@ def r10_system(browser):
         bg = page.evaluate("getComputedStyle(document.body).backgroundColor")
         check(bg == page.evaluate("(() => { const e = document.createElement('i'); e.style.color = 'var(--page)'; document.body.append(e); const v = getComputedStyle(e).color; e.remove(); return v; })()"), t + ' the page is the one ground (%s)' % bg)
         edge = page.evaluate("getComputedStyle(document.querySelector('[data-tab=today] .lc')).boxShadow")
-        check(('1px' in edge and '225, 228, 234' in edge) if theme == 'light' else edge == 'none', t + ' Games cards: a 1px edge in light, none in dark (%s)' % edge)
+        check(('1px' in edge and '225, 228, 234' in edge and '16px' in edge) if theme == 'light' else ('36, 39, 44' in edge and '20px' in edge), t + ' Games cards (round 12 B): a 1px edge and a soft shadow in light, a faint edge and a deep soft shadow in dark (%s)' % edge)
         for h in ['#today', '#following', '#game/nba/401909453', '#team/nba/13', '#player/nba/3945274', '#league/nba', '#settings']:
             go(page, h); page.wait_for_timeout(500)
             r = page.evaluate(R10_SCAN)
@@ -5791,7 +5794,8 @@ R10_CONTROLS = r"""(() => {
     if (h !== 24 || c.borderTopLeftRadius !== '6px' || c.fontSize !== '12px' || c.fontWeight !== '700' || !said) out.badge.push(name(e) + ' ' + h + ' ' + c.borderTopLeftRadius + ' ' + c.fontSize + '/' + c.fontWeight); });
   root.querySelectorAll('.card-t').forEach((e) => { if (!vis(e)) return; const c = getComputedStyle(e);
     if (c.fontSize !== '18px' || c.fontWeight !== '700' || !['left', 'start'].includes(c.textAlign)) out.title.push(name(e) + ' ' + c.fontSize + '/' + c.fontWeight + ' ' + c.textAlign); });
-  root.querySelectorAll('.btn--brand').forEach((e) => { if (vis(e) && getComputedStyle(e).backgroundColor !== 'rgb(200, 16, 46)') out.brand.push(name(e)); });
+  const brand = document.documentElement.dataset.theme === 'dark' ? 'rgb(74, 222, 128)' : 'rgb(14, 90, 62)';   /* round 12 B: the green primary button */
+  root.querySelectorAll('.btn--brand').forEach((e) => { if (vis(e) && getComputedStyle(e).backgroundColor !== brand) out.brand.push(name(e)); });
   for (const k of ['flat', 'pill', 'seg', 'badge', 'title', 'brand']) out[k] = [...new Set(out[k])].slice(0, 8);
   return out; })()"""
 R10_BOTTOM = r"""(() => { const root = document.querySelector('[data-child]:not([hidden])'); if (!root) return null;
@@ -5825,7 +5829,7 @@ def r10_controls(browser):
             check(not r['seg'], '%s %s: segmented controls 36 with 30 capsules, one in ink (%s)' % (t, h, r['seg']))
             check(not r['badge'], '%s %s: badges 24 tall, radius 6, 12 / 700, with a word, letter or icon (%s)' % (t, h, r['badge']))
             check(not r['title'], '%s %s: card titles 18 / 700, left (%s)' % (t, h, r['title']))
-            check(not r['brand'], '%s %s: the primary button is brand red (%s)' % (t, h, r['brand']))
+            check(not r['brand'], '%s %s: the primary button is the brand green (round 12 B) (%s)' % (t, h, r['brand']))
             b = page.evaluate(R10_BOTTOM)
             if b and not b['barVis'] and b['tall']:
                 page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)"); page.wait_for_timeout(150)
@@ -5858,8 +5862,8 @@ R10C_COL = "(n) => { const e = document.createElement('i'); e.style.color = 'var
 
 
 def r10_fixes(browser):
-    """Round 10 (stream C, the final audit's list): the selected bottom tab a brand red capsule with white icon and label
-    (light, dark, Watch); Watch pills read unselected in both themes; the court card keeps its wood; the box score switch
+    """Round 10 (stream C, the final audit's list): the selected bottom tab (round 12 B: Sofascore's grey pill with the
+    accent icon and label; light, dark, Watch); Watch pills read unselected in both themes; the court card keeps its wood; the box score switch
     has a visible track; only the head-to-head leader is win green; leaders marked by weight, no filled box; play-by-play
     opens on a period with plays; Team Games' List / Calendar bar sticks under the pinned tab row; Compare fields radius 12
     with the compact title; no lone dash on a bracket matchup; Recent form has no stray dot; Settings tiles neutral."""
@@ -5871,11 +5875,11 @@ def r10_fixes(browser):
         t = '[r10 fixes %s]' % theme
         page.goto(BASE + '#today'); settle(page)
         col = lambda n: page.evaluate(R10C_COL, n)
-        brand, white, ink2, card = col('--brand'), 'rgb(255, 255, 255)', col('--ink2'), col('--card')
+        cap, accent, white, ink2, card = col('--bb-cap'), col('--accent'), 'rgb(255, 255, 255)', col('--ink2'), col('--card')
         BAR = "(() => { const a = document.querySelector('#tabbar a[aria-current=page]'); return [getComputedStyle(a, '::before').backgroundColor, getComputedStyle(a).color, getComputedStyle(a.querySelector('.tab-label')).color]; })()"
-        check(page.evaluate(BAR) == [brand, white, white], t + ' Games: the selected tab is a brand capsule, white icon and label (%s)' % page.evaluate(BAR))
+        check(page.evaluate(BAR) == [cap, accent, accent], t + ' Games: the selected tab on the light grey pill with the accent icon and label (round 12 B) (%s)' % page.evaluate(BAR))
         go(page, '#watch'); page.wait_for_timeout(600)
-        check(page.evaluate(BAR)[0] == brand, t + ' Watch: the selected tab capsule is brand red (%s)' % page.evaluate(BAR))
+        check(page.evaluate(BAR) == ['rgb(46, 50, 56)', 'rgb(74, 222, 128)', 'rgb(74, 222, 128)'], t + ' Watch: the selected tab on the lighter grey pill of the dark capsule, the soft green icon and label (round 12 B) (%s)' % page.evaluate(BAR))
         wp = page.evaluate("[...document.querySelectorAll('.wt-pills .pill')].map((e) => [e.getAttribute('aria-selected') === 'true', getComputedStyle(e).backgroundColor])")
         check(wp and all((bg == white) == on for on, bg in wp), t + ' Watch: only the selected league pill is solid white (%s)' % wp[:3])
         go(page, '#game/nba/401909952'); page.wait_for_timeout(500)
@@ -6522,18 +6526,20 @@ def r12_w(browser):
 
 
 R11N_STRIP = """(() => { const S = document.querySelector('main > section:not([hidden]) .rh-strip .ls'); if (!S) return null; const sb = S.getBoundingClientRect();
-  return [...S.querySelectorAll('.ls-i')].map((b) => { const r = b.getBoundingClientRect(); const a = getComputedStyle(b, '::after'); const svg = b.querySelector('svg.ls-g');
-    return { lk: b.dataset.lk, sel: b.getAttribute('aria-selected') === 'true', color: getComputedStyle(b).color, bg: getComputedStyle(b).backgroundColor, img: !!b.querySelector('img'),
+  return [...S.querySelectorAll('.ls-i')].map((b) => { const r = b.getBoundingClientRect(); const a = getComputedStyle(b, '::after'); const svg = b.querySelector('svg.ls-ball'); const im = b.querySelector('.ls-m img'); const mk = b.querySelector('.ls-m');
+    return { lk: b.dataset.lk, sel: b.getAttribute('aria-selected') === 'true', color: getComputedStyle(b).color, bg: getComputedStyle(b).backgroundColor, img: im ? im.getAttribute('src') : null,
+      mark: mk ? [Math.round(mk.getBoundingClientRect().width), Math.round(mk.getBoundingClientRect().height)] : null, lift: getComputedStyle(im || svg || b).filter,
       svg: svg ? svg.innerHTML.replace(/\\s+/g, ' ') : null, gw: svg ? Math.round(svg.getBoundingClientRect().width) : 0, stroke: svg ? getComputedStyle(svg).stroke : null, fill: svg ? getComputedStyle(svg).fill : null,
       ul: a.content !== 'none' && a.content !== 'normal' ? { h: parseFloat(a.height), w: parseFloat(a.width), bg: a.backgroundColor, bottom: Math.round(r.bottom - parseFloat(a.bottom || 0)) } : null,
       w: Math.round(r.width), stripBottom: Math.round(sb.bottom), itemBottom: Math.round(r.bottom) }; }); })()"""
 
 
 def r11_n(browser):
-    """Round 11, stream N (Ray's video, Dec 7). 1. The strip: the selected league has a short white bar about 3 px tall at
-    the band's bottom edge under it, no darker tab behind it. 2. Every strip mark is a white line drawing in one colour
-    (unselected white at .72, selected full white), 24 px, no picture logos; men's and women's college have different
-    marks. 3. Bottom tabs Games, Leagues, For you, Watch; no Following tab and no GAMES / LEAGUES switch; Leagues opens on
+    """Round 11, stream N (Ray's video, Dec 7), with round 12's strip (Ray picked B, Deep green). 1. The strip: the
+    selected league sits on the darker rounded-top block with the neon bar 3 px tall along its bottom edge at the band's
+    bottom (round 11's short white bar and no block are replaced). 2. The marks are the real league logos on a soft shadow
+    (All the filled ball), all labels white, 28 px; men's and women's college have different marks (round 11's white
+    line drawings are replaced). 3. Bottom tabs Games, Leagues, For you, Watch; no Following tab and no GAMES / LEAGUES switch; Leagues opens on
     the strip's league, a choice shared with Games; Following's lists (teams, players, games, leagues, with Edit and Add)
     are For you's views; old addresses redirect in place; the bar's capsule slides and the bar shrinks on the new tab set.
     384x832, light and dark, ?fx=1 and ?fx=real."""
@@ -6558,16 +6564,17 @@ def r11_n(browser):
                 if not S:
                     continue
                 sel = [x for x in S if x['sel']]; off = [x for x in S if not x['sel']]
-                check(len(sel) == 1 and sel[0]['color'] == 'rgb(255, 255, 255)' and all(x['color'] == 'rgba(255, 255, 255, 0.72)' for x in off),
-                      '%s %s: selected full white, the others white at .72 (%s)' % (tag, h, [(x['lk'], x['color']) for x in S]))
-                check(all(x['bg'] in ('rgba(0, 0, 0, 0)', 'transparent') for x in S), '%s %s: no darker tab behind the selected league (%s)' % (tag, h, [x['bg'] for x in S]))
+                check(len(sel) == 1 and all(x['color'] == 'rgb(255, 255, 255)' for x in S),
+                      '%s %s: every label white on the band (round 12 B) (%s)' % (tag, h, [(x['lk'], x['color']) for x in S]))
+                blk = 'rgb(10, 68, 48)' if theme == 'light' else 'rgb(7, 48, 31)'
+                check(sel and sel[0]['bg'] == blk and all(x['bg'] in ('rgba(0, 0, 0, 0)', 'transparent') for x in off), '%s %s: the selected league on the darker block, the others on the band (%s)' % (tag, h, [x['bg'] for x in S]))
                 u = sel[0]['ul'] if sel else None
-                check(u and abs(u['h'] - 3) < 0.5 and 20 <= u['w'] <= 40 and u['w'] < sel[0]['w'] and u['bg'] == 'rgb(255, 255, 255)' and abs(sel[0]['itemBottom'] - sel[0]['stripBottom']) <= 1,
-                      '%s %s: a short white bar 3 px tall under the selected league at the strip\'s bottom edge (%s)' % (tag, h, sel and sel[0]))
+                check(u and abs(u['h'] - 3) < 0.5 and abs(u['w'] - sel[0]['w']) <= 1 and u['bg'] == 'rgb(46, 242, 122)' and abs(sel[0]['itemBottom'] - sel[0]['stripBottom']) <= 1,
+                      '%s %s: the neon bar 3 px tall along the selected block\'s bottom edge at the strip\'s bottom (%s)' % (tag, h, sel and sel[0]))
                 check(not any(x['ul'] for x in off), '%s %s: no bar under the others' % (tag, h))
-                check(all(x['svg'] and not x['img'] and x['gw'] == 24 and x['fill'] == 'none' and x['stroke'] == x['color'] for x in S),
-                      '%s %s: every mark a 24 px line drawing in the item\'s white, no picture logo (%s)' % (tag, h, [(x['lk'], x['gw'], x['img'], x['fill'], x['stroke']) for x in S]))
-                check(len(set(x['svg'] for x in S)) == 5, '%s %s: five different marks; men\'s and women\'s college differ' % (tag, h))
+                check(S[0]['svg'] and not S[0]['img'] and all(x['img'] and not x['svg'] for x in S[1:]) and all(x['mark'] == [28, 28] and 'drop-shadow' in (x['lift'] or '') for x in S),
+                      '%s %s: All the filled ball, the others the real league logos, 28 px on a soft shadow (%s)' % (tag, h, [(x['lk'], x['img'], x['mark'], x['lift']) for x in S]))
+                check(len(set(x['svg'] or x['img'] for x in S)) == 5, '%s %s: five different marks; men\'s and women\'s college differ' % (tag, h))
             page.goto(base + '#today'); settle(page)
             page.screenshot(path=shots + 'r11n-games-%s-fx%s.png' % (theme, fx))
             # Leagues: its own tab on the strip's league; the choice is shared with Games
@@ -6600,14 +6607,13 @@ def r11_n(browser):
             page.goto(base + '#today'); settle(page); page.wait_for_timeout(300)
             A = page.evaluate("""(() => { const R = document.querySelector('main > section[data-tab=today]');
               const live = [...R.querySelectorAll('.gr-st.is-live')].map((e) => { const d = e.querySelector('.live-dot'); return [e.textContent.trim(), !!d && getComputedStyle(d).display !== 'none' && d.getBoundingClientRect().width > 3]; });
-              const box = (lk) => { const g = R.querySelector('.ls-i[data-lk=' + lk + '] svg'); const b = g.getBBox(); return [Math.round(b.width * 10) / 10, Math.round(b.height * 10) / 10]; };
+              const box = (lk) => { const g = R.querySelector('.ls-i[data-lk=' + lk + '] .ls-m'); const b = g.getBoundingClientRect(); return [Math.round(b.width * 10) / 10, Math.round(b.height * 10) / 10]; };
               const tx = [...document.querySelectorAll('.lm img[hidden] + .lm-tx')].filter((e) => e.offsetParent).map((e) => { const g = e.querySelector('svg'), a = e.getBoundingClientRect(), b = g && g.getBoundingClientRect();
                 return { text: e.textContent.trim(), g: b ? Math.round(b.width) : 0, inside: !!b && b.left >= a.left && b.right <= a.right + 0.5 && b.top >= a.top && b.bottom <= a.bottom + 0.5 }; });
               return { live, marks: ['all', 'nba', 'wnba', 'ncaam', 'ncaaw'].map(box), tx }; })()""")
             if fx == '1':
                 check(A['live'] and all(d and not re.match(r'^0\d:', t) for t, d in A['live']), tag + ' m1: every live clock in a game row has its live dot, minutes with no leading zero (%s)' % A['live'])
-            nb = A['marks'][1]
-            check(nb[0] >= 15.5 and nb[1] >= 18 and nb[0] * nb[1] >= 0.8 * max(w * h for w, h in A['marks']), tag + ' m2: the NBA mark is drawn at the others\' optical size, about 16 x 19 (%s)' % A['marks'])
+            check(all(m == [28, 28] for m in A['marks']), tag + ' m2: every strip mark in the same 28 px box (round 12 B: real logos) (%s)' % A['marks'])
             page.goto(base + '#league/ncaam/recruits'); settle(page); page.wait_for_timeout(800)
             P = page.evaluate("""(() => { const R = document.querySelector('main > section:not([hidden])'); const row = R.querySelector('.lgs > .spl'), on = row && row.querySelector('[aria-selected=true]');
               const c = R.querySelector('.lgs .strip .strip-i');
@@ -6629,23 +6635,23 @@ def r11_n(browser):
             check(state(page)['overflow'] <= 0, tag + ' no sideways overflow')
             errors_clear([x for x in log if not (fx == 'real' and 'status of 404' in x)], tag)
             ctx.close()
-    # audit 2 m6: a league logo that fails to load shows the strip's line mark on its disc (12 px or more, inside it), never
-    # letters under 12 px or cut off ("NCA")
+    # audit 2 m6, round 12: a league logo that fails to load leaves its letters (12 px or more, inside its box), never a
+    # disc and never cut off ("NCA"); the NCAA marks are the app's own files and always load
     for theme in ['light', 'dark']:
         ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True, reduced_motion='reduce', color_scheme=theme)
         ctx.add_init_script("try { localStorage.setItem('hw:v5:theme', JSON.stringify(%r)) } catch (e) {}" % theme)
         log = []
         page = new_page(ctx, log)
-        page.route(re.compile(r'.*/(leagues/500/(nba|wnba)|misc_logos/500/ncaa)\.png.*'), lambda r: r.abort())   # after new_page's own route, so it wins
+        page.route(re.compile(r'.*/leagues/500/(nba|wnba)\.png.*'), lambda r: r.abort())   # after new_page's own route, so it wins
         seen = 0
         for h in ['#today', '#leagues', '#foryou']:
             page.goto(BASE + h); settle(page); page.wait_for_timeout(600)
             if h == '#leagues':
                 page.click('main > section:not([hidden]) .ls-i[data-lk=all]'); settle(page); page.wait_for_timeout(400)
-            tx = page.evaluate("""[...document.querySelectorAll('main > section:not([hidden]) .lm img[hidden] + .lm-tx')].filter((e) => e.offsetParent).map((e) => { const g = e.querySelector('svg'), a = e.getBoundingClientRect(), b = g && g.getBoundingClientRect();
-              return { text: e.textContent.trim(), g: b ? Math.round(b.width) : 0, inside: !!b && b.left >= a.left && b.right <= a.right + 0.5 && b.top >= a.top && b.bottom <= a.bottom + 0.5 }; })""")
+            tx = page.evaluate("""[...document.querySelectorAll('main > section:not([hidden]) .lm img[hidden] + .lm-tx, main > section:not([hidden]) .ls-lg img[hidden] + .ls-tx')].filter((e) => e.offsetParent).map((e) => { const a = e.getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect();
+              return { text: e.textContent.trim(), fs: parseFloat(getComputedStyle(e).fontSize), disc: getComputedStyle(e).borderTopLeftRadius, inside: b.left >= a.left - 0.5 && b.right <= a.right + 0.5 }; })""")
             seen += len(tx)
-            check(all(not x['text'] and x['g'] >= 12 and x['inside'] for x in tx), '[r11 n %s] m6 %s: a failed league logo shows the line mark, 12 px or more, inside its disc, no letters (%s)' % (theme, h, tx[:4]))
+            check(all(x['text'] in ('N', 'W') and x['fs'] >= 12 and x['inside'] and not x['disc'].endswith('%') and float(x['disc'][:-2] or 0) < 12 for x in tx), '[r11 n %s] m6 %s: a failed league logo leaves its letter, 12 px or more, uncut, never on a disc (%s)' % (theme, h, tx[:4]))
         check(seen >= 4, '[r11 n %s] m6: the failed league logos were drawn (%d)' % (theme, seen))
         errors_clear([x for x in log if not x.startswith('requestfailed') and 'net::' not in x], '[r11 n m6 %s]' % theme)
         ctx.close()
@@ -6961,6 +6967,162 @@ def r12_r(browser):
         errs = [x for x in log if 'pageerror' in x]
         check(not errs, '%s no page errors (%s)' % (tag, errs[:2]))
         ctx.close()
+
+
+R12G = {'light': {'--band': '#0E5A3E', '--band-sel': '#0A4430', '--band-bar': '#2EF27A', '--accent': '#0E5A3E', '--btn-brand': '#0E5A3E', '--on-btn-brand': '#FFFFFF', '--bb-cap': '#E6E9EE', '--bb-bg': '#FFFFFF'},
+        'dark': {'--band': '#0B4A33', '--band-sel': '#07301F', '--band-bar': '#2EF27A', '--accent': '#4ADE80', '--btn-brand': '#4ADE80', '--on-btn-brand': '#0E0F12', '--bb-cap': '#2E3238', '--bb-bg': '#17191C'}}
+R12G_JS = r"""(() => {
+  const rgb = (s) => { const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/.exec(s || ''); return m ? [+m[1], +m[2], +m[3], m[4] == null ? 1 : +m[4]] : null; };
+  const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const hex = (c) => c ? '#' + c.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase() : null;
+  const css = (e, p, pe) => e ? getComputedStyle(e, pe || null)[p] : null;
+  const box = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom), l: Math.round(r.left), r: Math.round(r.right), w: Math.round(r.width), h: Math.round(r.height) }; };
+  const root = document.documentElement; const tok = (n) => getComputedStyle(root).getPropertyValue(n).trim().toUpperCase();
+  const S = document.querySelector('[data-tab=today]');
+  const items = [...S.querySelectorAll('.ls-i')];
+  const sel = S.querySelector('.ls-i[aria-selected=true]');
+  const bar = document.getElementById('tabbar'); const cur = bar.querySelector('a[aria-current=page]'); const off = bar.querySelector('a:not([aria-current=page])');
+  const cards = [...S.querySelectorAll('.lc--one')];
+  const heads = cards.map((c) => { const h = c.querySelector('.lc-h'); const p = c.querySelector('.lc-pin');
+    return { lk: c.dataset.lk || null, h: box(h).h, bg: hex(rgb(css(h, 'backgroundColor'))), shadow: css(c, 'boxShadow'), pin: p ? p.getAttribute('aria-pressed') : null, pinC: p ? hex(rgb(css(p, 'color'))) : null, title: (c.querySelector('.lc-t') || {}).textContent }; });
+  const gaps = cards.slice(1).map((c, i) => box(c).t - box(cards[i]).b);
+  const rows = [...S.querySelectorAll('.lc--one .gr')];
+  const big = [...S.querySelectorAll('.lc--one .gr--big')].map((r) => ({ lk: r.closest('.lc--one').dataset.lk, h: box(r).h, recs: [...r.querySelectorAll('.gr-rec')].map((x) => x.textContent), logo: box(r.querySelector('.gr-tm .logo')).w }));
+  const bigPer = {}; big.forEach((b) => { bigPer[b.lk] = (bigPer[b.lk] || 0) + 1; });
+  const glow = [...S.querySelectorAll('.lc--one .gr--glow')].map((r) => { const st = r.querySelector('.gr-st'); const a = /--team-glow-a:\s*([^;]+)/.exec(r.getAttribute('style') || ''); const g = a && a[1] !== 'transparent' ? a[1] : null;
+    const gc = g ? [parseInt(g.slice(1, 3), 16), parseInt(g.slice(3, 5), 16), parseInt(g.slice(5, 7), 16)] : rgb(css(r, 'backgroundColor'));
+    return { live: r.classList.contains('gr--live'), bg: hex(rgb(css(r, 'backgroundColor'))), img: /radial-gradient/.test(css(r, 'backgroundImage')), name: hex(rgb(css(r.querySelector('.gr-n'), 'color'))),
+      clock: hex(rgb(css(st, 'color'))), dot: !!st.querySelector('.live-dot'), crClock: cr(rgb(css(st, 'color')), gc), crTime: cr(rgb(css(r.querySelector('.gr-t'), 'color')), gc) }; });
+  const liveRows = rows.filter((r) => r.classList.contains('gr--live')).length;
+  const plain = rows.find((r) => !r.classList.contains('gr--live') && !r.classList.contains('gr--big'));
+  const allColours = new Set(); [...document.querySelectorAll('body *')].forEach((e) => { const c = getComputedStyle(e); [c.color, c.backgroundColor, c.borderTopColor, c.fill].forEach((v) => allColours.add(v)); });
+  return {
+    tok: Object.fromEntries(['--band', '--band-sel', '--band-bar', '--accent', '--btn-brand', '--on-btn-brand', '--bb-cap', '--bb-bg', '--brand'].map((n) => [n, tok(n)])),
+    band: hex(rgb(css(S.querySelector('.topb'), 'backgroundColor'))), stripBg: hex(rgb(css(S.querySelector('.rh-strip'), 'backgroundColor'))),
+    meta: (document.querySelector('meta[name=theme-color]') || {}).content || null,
+    strip: items.map((i) => ({ k: i.dataset.lk, img: (i.querySelector('.ls-m img') || {}).getAttribute ? i.querySelector('.ls-m img').getAttribute('src') : null, ball: !!i.querySelector('svg.ls-ball circle[fill=currentColor]'),
+      line: !!i.querySelector('.gly--line, .ls-g'), filter: css(i.querySelector('.ls-m img, .ls-ball'), 'filter'), label: (i.querySelector('.ls-l') || {}).textContent, ink: hex(rgb(css(i, 'color'))) })),
+    sel: sel ? { k: sel.dataset.lk, bg: hex(rgb(css(sel, 'backgroundColor'))), r: css(sel, 'borderTopLeftRadius'), bar: hex(rgb(css(sel, 'backgroundColor', '::after'))), barH: parseFloat(css(sel, 'height', '::after')), barW: parseFloat(css(sel, 'width', '::after')), w: box(sel).w, barBottom: css(sel, 'bottom', '::after') } : null,
+    stripH: box(S.querySelector('.rh .ls')).h, rowH: box(S.querySelector('.rh .topb-row')).h,
+    bar: { box: box(bar), vh: innerHeight, bg: hex(rgb(css(bar, 'backgroundColor', '::before'))), shadow: css(bar, 'boxShadow', '::before'), cap: hex(rgb(css(cur, 'backgroundColor', '::before'))), curC: hex(rgb(css(cur, 'color'))), curL: hex(rgb(css(cur.querySelector('.tab-label'), 'color'))), offC: hex(rgb(css(off, 'color'))),
+      filled: [...bar.querySelectorAll('svg')].every((s) => !s.classList.contains('gly--line')), ico: box(bar.querySelector('svg')).w },
+    heads, gaps, big, bigPer, glow, liveRows,
+    plain: plain ? { time: hex(rgb(css(plain.querySelector('.gr-t'), 'color'))), h: box(plain).h, logo: box(plain.querySelector('.gr-tm .logo')).w, logoFilter: css(plain.querySelector('.gr-tm .logo img'), 'filter'), card: hex(rgb(css(plain.closest('.card'), 'backgroundColor'))) } : null,
+    oldRed: [...allColours].filter((v) => /rgba?\(200, 16, 46/.test(v || '')),
+    pins: (JSON.parse(localStorage.getItem('hw:app:prefs') || '{}').pins) || [],
+  }; })()"""
+
+
+def r12_g(browser):
+    """Round 12, stream G (Ray picked B, Deep green, Dec 7): the green system and the Games look of
+    /home/claude/rivlgreen/project/B.dc.html, light and dark, fixtures and the saved real answers. The band, its darker
+    selected block and the neon bar; the strip's real league logos (All a filled ball) with a soft shadow; Sofascore's
+    floating bottom bar raised off the bottom with the selected tab on a light grey (dark: lighter grey) pill in the
+    accent; Games cards with a soft shadow 14 px apart, 48 px tinted heads with a pin; pinned leagues right under Following
+    in pin order (prefs), a long press drags them; the night's featured game larger with records (at most one a card);
+    live games on the near-black glow with the clock at 4.5:1 or more; no old brand red anywhere."""
+    shots = '/home/claude/audit/r12/g/'
+    os.makedirs(shots, exist_ok=True)
+    for fx in ['1', 'real']:
+        for theme in ['light', 'dark']:
+            t = '[r12 g fx=%s %s]' % (fx, theme)
+            ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True, color_scheme=theme, reduced_motion='reduce')
+            ctx.add_init_script("try { localStorage.setItem('hw:v5:theme', JSON.stringify(%r)) } catch (e) {}" % theme)
+            log = []
+            page = new_page(ctx, log)
+            page.goto(BASE.replace('fx=1', 'fx=' + fx) + '#today'); settle(page); page.wait_for_timeout(300)
+            g = page.evaluate(R12G_JS)
+            page.screenshot(path=shots + 'r12g-games-%s-%s.png' % (fx, theme))
+            want = R12G[theme]
+            check(all(g['tok'][k] == v for k, v in want.items()) and not g['tok']['--brand'], t + ' tokens: band, block, neon bar, accent, primary button, bar capsule as B; no --brand left (%s)' % g['tok'])
+            check(g['band'] == want['--band'] and g['stripBg'] == want['--band'], t + ' the band and the strip in the band green (%s %s)' % (g['band'], g['stripBg']))
+            bh = want['--band']; mrgb = 'rgb(%d, %d, %d)' % (int(bh[1:3], 16), int(bh[3:5], 16), int(bh[5:7], 16))
+            check(g['meta'] == mrgb, t + ' the status bar follows the band (%s)' % g['meta'])
+            st = g['strip']
+            check([s['k'] for s in st] == ['all', 'nba', 'wnba', 'ncaam', 'ncaaw'] and st[0]['ball'] and not any(s['line'] for s in st), t + ' strip: All a filled ball, no line drawings (%s)' % st)
+            imgs = [s['img'] for s in st[1:]]
+            check('leagues/500/nba.png' in (imgs[0] or '') and 'leagues/500/wnba.png' in (imgs[1] or '') and (imgs[2] or '').endswith('img/ncaam.png') and (imgs[3] or '').endswith('img/ncaaw.png'),
+                  t + ' strip: the real league logos, ESPN 500 px for NBA and WNBA, the chosen NCAA men\'s and women\'s marks (%s)' % imgs)
+            check(all('drop-shadow' in (s['filter'] or '') for s in st), t + ' strip marks on a soft shadow (%s)' % [s['filter'] for s in st])
+            check(all(s['ink'] == '#FFFFFF' for s in st), t + ' strip labels white on the band (%s)' % [s['ink'] for s in st])
+            sl = g['sel']
+            check(sl and sl['bg'] == want['--band-sel'] and sl['r'] == '12px' and sl['bar'] == '#2EF27A' and sl['barH'] == 3 and abs(sl['barW'] - sl['w']) <= 1 and sl['barBottom'] == '0px',
+                  t + ' selected league: the darker rounded-top block with the neon bar along its whole bottom edge (%s)' % sl)
+            check(g['rowH'] == 62 and g['stripH'] == 62, t + ' band: a 62 px search row and a 62 px strip, as B (%s %s)' % (g['rowH'], g['stripH']))
+            b = g['bar']
+            check(b['box']['h'] == 64 and b['vh'] - b['box']['b'] >= 18 and b['box']['l'] == 10 and b['bg'] == want['--bb-bg'] and b['shadow'] != 'none',
+                  t + ' bottom bar: a 64 px floating capsule 10 px in, 18 px or more off the bottom, %s with a soft shadow (%s)' % (want['--bb-bg'], b))
+            check(b['cap'] == want['--bb-cap'] and b['curC'] == want['--accent'] and b['curL'] == want['--accent'] and b['offC'] == ('#62646B' if theme == 'light' else '#A3A7AE') and b['filled'] and b['ico'] == 24,
+                  t + ' bottom bar: the selected tab on the grey pill with the accent icon and label, the others grey, filled 24 px icons (%s)' % b)
+            hd = g['heads']
+            check(len(hd) >= 2 and all(h['h'] == 48 and h['bg'] == ('#F5F6F9' if theme == 'light' else '#202328') and h['shadow'] != 'none' for h in hd), t + ' cards: 48 px tinted heads, a soft shadow (%s)' % hd[:3])
+            check(g['gaps'] and all(x == 14 for x in g['gaps']), t + ' cards 14 px apart (%s)' % g['gaps'])
+            check(all((h['pin'] is None) == (h['lk'] == 'following') for h in hd) and all(h['pinC'] == (want['--accent'] if h['pin'] == 'true' else ('#62646B' if theme == 'light' else '#A3A7AE')) for h in hd if h['pin']),
+                  t + ' a pin on every league card head (none on Following), grey off, the accent on (%s)' % [(h['lk'], h['pin'], h['pinC']) for h in hd])
+            check(all(v == 1 for v in g['bigPer'].values()) and all(x['h'] >= 84 and x['logo'] == 30 and len(x['recs']) == 2 for x in g['big']) and all(x['lk'] != 'following' for x in g['big']),
+                  t + ' the featured game: at most one a card, never in Following, 84 px, 30 px logos, both records (%s)' % g['big'])
+            if fx == '1':
+                check(len(g['big']) >= 1, t + ' fixtures: a featured game shows (%s)' % g['big'])
+            check(len(g['glow']) == g['liveRows'] and g['liveRows'] >= 1 and all(x['bg'] == '#0D0E11' and x['img'] and x['name'] == '#FFFFFF' and x['clock'] == '#FF5A4D' and x['dot'] and x['crClock'] >= 4.5 and x['crTime'] >= 4.5 for x in g['glow']),
+                  t + ' live games on the near-black glow, white names, the clock in live red with its dot at 4.5:1 or more on the glow (%s)' % g['glow'])
+            p = g['plain']
+            check(p and p['time'] == ('#6E7178' if theme == 'light' else '#8E9299') and p['h'] >= 66 and p['logo'] == 26 and 'drop-shadow' in (p['logoFilter'] or ''),
+                  t + ' rows: 66 px, the lighter time column, 26 px logos with depth (%s)' % p)
+            check(not g['oldRed'], t + ' no old brand red (#C8102E) anywhere on the page (%s)' % g['oldRed'][:3])
+            # pins: pin WNBA then NCAAM (or the last two league cards here): they move right under Following in pin order
+            keys = [h['lk'] for h in hd if h['pin'] is not None]
+            a, z = keys[-1], keys[-2]
+            page.click('.lc--one[data-lk=%s] .lc-pin' % a); page.wait_for_timeout(150)
+            page.click('.lc--one[data-lk=%s] .lc-pin' % z); page.wait_for_timeout(250)
+            g2 = page.evaluate(R12G_JS); order = [h['lk'] for h in g2['heads']]
+            lead = 1 if order and order[0] == 'following' else 0
+            check(g2['pins'] == [a, z] and order[lead:lead + 2] == [a, z], t + ' pins: pinned leagues sit right under Following in pin order, stored in prefs (%s %s)' % (g2['pins'], order))
+            check([h['pin'] for h in g2['heads'] if h['lk'] in (a, z)] == ['true', 'true'], t + ' pins: the pinned heads say so (aria-pressed)')
+            # long press on the second pinned card's head, drag it above the first
+            page.evaluate("(k) => { const r = document.querySelector('.lc--one[data-lk=' + k + '] .lc-h').getBoundingClientRect(); scrollBy(0, r.top - 560); }", z); page.wait_for_timeout(300)
+            hb = page.evaluate("(k) => { const r = document.querySelector('.lc--one[data-lk=' + k + '] .lc-h').getBoundingClientRect(); return [r.left + r.width * 0.3, r.top + r.height / 2, 120]; }", z)
+            page.mouse.move(hb[0], hb[1]); page.mouse.down(); page.wait_for_timeout(650)
+            lifted = page.evaluate("(k) => document.querySelector('.lc--one[data-lk=' + k + ']').classList.contains('is-lifted')", z)
+            for i in range(1, 11):
+                page.mouse.move(hb[0], hb[1] - hb[2] * i / 10); page.wait_for_timeout(16)
+            page.mouse.up(); page.wait_for_timeout(300)
+            g3 = page.evaluate(R12G_JS); order3 = [h['lk'] for h in g3['heads']]
+            check(lifted and g3['pins'] == [z, a] and order3[lead:lead + 2] == [z, a] and state(page)['hash'] in ('', '#today'), t + ' a long press lifts a pinned card; the drag reorders the pins and stays on Games (%s %s %s)' % (lifted, g3['pins'], order3))
+            page.click('.lc--one[data-lk=%s] .lc-pin' % z); page.wait_for_timeout(200)
+            check(page.evaluate(R12G_JS)['pins'] == [a], t + ' unpin takes a league off the pinned list')
+            errors_clear(log, t)
+            ctx.close()
+    # the near-black headers carry the accent: a soft green Follow star and the neon tab underline; the primary button
+    for theme in ['light', 'dark']:
+        t = '[r12 g headers %s]' % theme
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True, color_scheme=theme, reduced_motion='reduce')
+        ctx.add_init_script("try { localStorage.setItem('hw:v5:theme', JSON.stringify(%r)) } catch (e) {}" % theme)
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE + '#team/nba/13'); settle(page)
+        h = page.evaluate("""(() => { const tab = document.querySelector('[data-child] .sh-tabs .tab[aria-selected=true]') || document.querySelector('.eh .tab[aria-selected=true]');
+          return { ul: tab ? getComputedStyle(tab, '::after').backgroundColor : null }; })()""")
+        check(h['ul'] == 'rgb(46, 242, 122)', t + ' team page: the selected tab underline is the neon (%s)' % h)
+        page.evaluate("document.querySelector('[data-child] .sh-star') && document.querySelector('[data-child] .sh-star').click()"); page.wait_for_timeout(200)
+        sc = page.evaluate("(() => { const s = document.querySelector('[data-child] .sh-star.is-on'); return s ? getComputedStyle(s).color : null; })()")
+        check(sc in (None, 'rgb(74, 222, 128)'), t + ' team page: the Follow star when on is the soft green on the near-black (%s)' % sc)
+        page.goto(BASE + '#foryou'); settle(page)
+        btn = page.evaluate("(() => { const b = [...document.querySelectorAll('.btn--brand')].find((e) => e.offsetParent); return b ? [getComputedStyle(b).backgroundColor, getComputedStyle(b).color] : null; })()")
+        want = ['rgb(14, 90, 62)', 'rgb(255, 255, 255)'] if theme == 'light' else ['rgb(74, 222, 128)', 'rgb(14, 15, 18)']
+        check(btn is None or btn == want, t + ' the primary button: the band green with white text (light), soft green with near-black text (dark) (%s)' % btn)
+        errors_clear(log, t)
+        ctx.close()
+    # a league logo that cannot load leaves its letters on a faint square, never a disc
+    ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+    log = []
+    page = new_page(ctx, log)
+    page.route(re.compile(r'.*/leagues/500/(nba|wnba)\.png.*'), lambda r: r.abort())
+    page.goto(BASE + '#today'); settle(page); page.wait_for_timeout(300)
+    tx = page.evaluate("[...document.querySelectorAll('[data-tab=today] .ls-i')].slice(1, 3).map((i) => { const x = i.querySelector('.ls-tx'); const r = x.getBoundingClientRect(); return [x.textContent, getComputedStyle(x).display, Math.round(r.width), getComputedStyle(x).borderTopLeftRadius]; })")
+    check(all(x[1] == 'grid' and x[0] in ('N', 'W') and x[2] >= 24 and x[3] == '6px' for x in tx), '[r12 g] a strip logo that fails leaves its first letter on a faint square (%s)' % tx)
+    del log[:]
+    ctx.close()
 
 
 def main():
