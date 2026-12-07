@@ -286,8 +286,13 @@ function results(L) {
       : g.key === 'teams' ? Object.assign({}, g, { items: g.items.filter((t) => (t.kind === 'school' ? !pairCard && !school : !seen.has(t.side.href) && !pairKeys.has('t:' + t.side.team.league + ':' + t.side.team.id))) }) : g)).filter((g) => g.items.length);
     groups = filterGroups(groups, S.chip).groups;
     if (m.alternatives.length && S.chip === 'all') alts = ui.chips(m.alternatives, (c) => setQuery(c.query, { now: true }), 'Also try');
+    /* round 12 audit 2 M1: one "Did you mean" only. The local closest names are listed above under that title; the
+       remote near names add only the ones not already there, with no second title */
+    const fixedName = L.corrected && norm(L.corrected) !== norm(typed);
+    const localNear = new Set(L.items.length ? [] : L.near.map((e) => hrefOf(e.go)));
+    const near = (m.near || []).filter((n) => !localNear.has(n.href));
     if (m.empty && !L.items.length) none = html`${ui.card({ body: ui.empty(`Nothing found for "${S.asked}"`) })}
-      ${(m.near || []).length ? html`<h3 class="ss-h">Did you mean</h3>${ui.card({ flush: true, body: m.near.map((n) => ui.listRow({ title: n.label, sub: n.sub, href: n.href })) })}` : nothing}
+      ${near.length ? html`${localNear.size ? nothing : html`<h3 class="ss-h" data-dym-h>${fixedName ? 'Closest names' : 'Did you mean'}</h3>`}${ui.card({ flush: true, body: near.map((n) => ui.listRow({ title: n.label, sub: n.sub, href: n.href })) })}` : nothing}
       ${m.suggestions.length ? ui.chips(m.suggestions, (c) => setQuery(c.query, { now: true }), 'Try') : nothing}`;
     if (q.status !== 'loading') XS.result(S.asked, m.empty && !L.items.length);
   }
@@ -298,7 +303,7 @@ function results(L) {
     ${fixed ? dym(fixed) : showing}
     ${pair}${card}
     ${localRows(items, card !== nothing || pair !== nothing ? 'More matches' : 'Top matches')}
-    ${!L.items.length && L.near.length ? html`<h3 class="ss-h">Did you mean</h3>${localRows(L.near, 'Closest names')}` : nothing}
+    ${!L.items.length && L.near.length ? localRows(L.near, fixed ? 'Closest names' : 'Did you mean') : nothing}
     ${alts}
     ${groups.map((g) => key(g.key, group(g)))}
     ${m && m.error ? ui.card({ body: html`${ui.empty('Search did not load')}<button type="button" class="pill" @click=${retry}>Try again</button>` }) : nothing}

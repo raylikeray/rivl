@@ -384,14 +384,26 @@ async function tile(C, e, full) {
   const st = !t.record || !t.standingText || (!t.rank && /^ncaa/.test(e.lk)) ? await C.src.standings(e.lk) : null; const r = rowFor(st, e.id);
   if (r && !t.record) t.record = { text: `${r.row.wins}-${r.row.losses}`, wins: r.row.wins, losses: r.row.losses };
   if (r && !t.standingText && r.group && r.group.name) t.standingText = `${ord(r.i + 1)} in the ${r.group.name}`;
-  /* the AP rank (Ray's pick); a team the AP list we hold does not reach shows another poll's rank, named */
+  if (full && !tv) { const td = await C.src.today({ league: e.lk }); const gs = []; ((td && td.leagues) || []).forEach(l => (l.games || []).forEach(g => { if (g.home && g.away && (g.home.id === String(e.id) || g.away.id === String(e.id))) gs.push(g); }));
+    t.live = gs.find(g => g.status === 'live') || null; t.next = t.live ? null : gs.find(g => g.status === 'pre') || null; const fin = gs.find(g => g.status === 'final'); if (fin) t.last = U.lastBlock(fin, e.id) || { game: fin };
+    /* round 12 audit 2 M2: the last and next game from the team's own ESPN schedule when the team page did not answer */
+    if (!t.live && (!t.next || !t.last)) {
+      const raw = await C.src.raw(`${HW.API(L)}/teams/${e.id}/schedule`, 900000);
+      const evs = ((raw && raw.events) || []).map(x => { try { return HW.parseEvent(x, L); } catch (err) { return null; } }).filter(Boolean).sort((a, b) => new Date(a.date) - new Date(b.date));
+      const pk = evs.length ? U.pickGames(evs.map(g => RV._shape.gameRow(L, g, C.ctx, null))) : {};
+      if (pk.live) { t.live = pk.live; t.next = null; }
+      if (!t.live && !t.next && pk.next) t.next = pk.next;
+      if (!t.last && pk.last) t.last = U.lastBlock(pk.last, e.id) || { game: pk.last };
+    }
+    t.state = t.live ? 'live' : t.next ? 'upcoming' : 'idle'; }
+  /* the rank: AP first (Ray's pick). ESPN's game rows carry the AP rank of a ranked team (curatedRank), so a game on
+     hand gives it on every path (round 12 audit 2 M2); then the AP poll; another poll only when the AP list does not
+     reach the team, and then named */
+  if (!t.rank) { const side = [t.live, t.next, t.last && t.last.game].filter(Boolean).map(g => usOf(g, e.id)).find(x => x && x.rank); if (side) t.rank = side.rank; }
   if (!t.rank && st) { const polls = st.polls && st.polls.length ? st.polls : st.rankings ? [st.rankings] : []; const ap = polls.find(p => p.key === 'ap') || polls[0];
     const at = p => (p && Array.isArray(p.rows) ? p.rows.find(x => x.team && String(x.team.id) === String(e.id)) : null);
     let pr = at(ap), poll = null; if (!pr) { const o = polls.find(p => p !== ap && at(p)); if (o) { pr = at(o); poll = o.poll || (o.key === 'coaches' ? 'Coaches Poll' : o.key); } }
     if (pr && pr.rank) { t.rank = pr.rank; t.rankPoll = poll; } if (pr && !t.record && pr.record) t.record = { text: String(pr.record), wins: null, losses: null }; }
-  if (full && !tv) { const td = await C.src.today({ league: e.lk }); const gs = []; ((td && td.leagues) || []).forEach(l => (l.games || []).forEach(g => { if (g.home && g.away && (g.home.id === String(e.id) || g.away.id === String(e.id))) gs.push(g); }));
-    t.live = gs.find(g => g.status === 'live') || null; t.next = t.live ? null : gs.find(g => g.status === 'pre') || null; const fin = gs.find(g => g.status === 'final'); if (fin) t.last = { game: fin };
-    t.state = t.live ? 'live' : t.next ? 'upcoming' : 'idle'; }
   return t;
 }
 async function unitOf(C, e, g, full, f, hit) {
