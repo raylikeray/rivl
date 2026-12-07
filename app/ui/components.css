@@ -5,11 +5,12 @@
 
 /* ---------- logos and faces ---------- */
 .logo { display: inline-grid; place-items: center; flex: none; width: var(--logo-row); height: var(--logo-row); }
-.logo img { width: var(--full); height: var(--full); object-fit: contain; }
+.logo img { width: var(--full); height: var(--full); object-fit: contain; transform: scale(var(--logo-zoom)); filter: var(--logo-lift); }
 .logo-d { display: none; }
+.logo--onband img { transform: none; }   /* header logos keep their measured size (the headers set it) */
 [data-theme="dark"] .logo:has(.logo-d:not([hidden])) .logo-l { display: none; }
 [data-theme="dark"] .logo-d:not([hidden]) { display: block; }
-[data-theme="dark"] .logo img[data-art="dark"] { background: var(--logo-plate); border-radius: var(--r-round); padding: var(--logo-plate-pad); }
+/* round 12 (Ray): no light disc behind a dark mark on dark; the dark-page art and the soft shadow (--logo-lift) do it */
 .logo--xs { width: var(--logo-xs); height: var(--logo-xs); }
 .logo--table { width: var(--logo-table); height: var(--logo-table); }
 .logo--list { width: var(--logo-list); height: var(--logo-list); }

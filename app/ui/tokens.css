@@ -217,6 +217,8 @@
   :root, [data-theme="light"] {
     color-scheme: light;
     /* The system: page, card (with a 1px edge), sunk panel, hairline, ink, second ink; live, win, loss, injuries */
+    /* round 12: logos about 20 percent bigger inside their slots and lifted by a soft shadow (no disc behind them) */
+    --logo-zoom: 1.2; --logo-lift: drop-shadow(0 1px 1.5px rgb(16 20 28 / .22));
     --page: #EEF0F4; --card: #FFFFFF; --sunk: #F3F4F7; --hairline: #E6E8EC; --card-edge: #E1E4EA; --ink: #1B1C20;
     --ink2: #62646B; --pill-line: #D5D9E0; --live: #C4261B; --live-tint: #FDECEC; --win-ink: #12874F; --loss: #E3E6EB;
     --on-loss: #4A4C52; --danger-ink: #B3261E; --danger-tint: #FBE9E7; --dtd-ink: #8A5200; --dtd-tint: #FFF2DD;
@@ -271,6 +273,7 @@
 
     --check-off: #555555; --team-none: #222A31; --team-none-deep: #161C21; --mark-neutral: #6E7076; --toggle-off: #39393D;
     --tb-fade: rgb(255 255 255 / .14); --logo-plate: #CCCCCC;
+    --logo-lift: drop-shadow(0 0 1px rgb(255 255 255 / .35)) drop-shadow(0 1px 2px rgb(0 0 0 / .55));   /* round 12: a dark mark lifts off a dark card */
     /* player header Option A, player traits, player quick card */
     --q-shadow: 0 8px 22px rgb(0 0 0 / .35);
     /* shell */

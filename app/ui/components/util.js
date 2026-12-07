@@ -121,24 +121,50 @@ export function bandLogo(team, size = 'head', { bandTeam } = {}) {
 
 /** A logo straight on the surface: no box, no ring. Equal slot sizes; the art is contained. darkBand: the logo sits on
     a band that turns neutral in dark mode (team and player headers), so the dark-page art is used there. */
+/* Round 12 (Ray: logos looked scratchy, Golden State most): a 500 px logo scaled by the browser to a 20 to 40 px slot
+   loses its fine lines. ESPN's own resizer (the combiner, the address its feeds use for logos, transparent kept) serves
+   the art at the size the slot needs, so every ESPN logo gets a srcset of resized copies plus the 500 px original, and
+   the browser picks by the slot's real width and the screen's pixel ratio (sizes=auto; a lazy image is measured before
+   it loads). Anything else keeps its one address. A resized copy that fails falls back to the original once. */
+const ESPN_ART = /^https:\/\/a\.espncdn\.com(\/i\/(?:teamlogos|espn\/misc_logos)\/[^?#]+\.png)$/;
+const STEPS = [48, 96, 144, 240];
+export function logoSet(url) {
+  const m = ESPN_ART.exec(url || '');
+  if (!m) return null;
+  return STEPS.map((w) => `https://a.espncdn.com/combiner/i?img=${m[1]}&w=${w}&h=${w}&transparent=true ${w}w`).concat(url + ' 500w').join(', ');
+}
+/* the slot's width for the browser's pick, by the logo's size name, generous so the copy is never too small (the
+   slots differ by screen; sizes=auto is not used: Chrome then sizes the image as a 300 x 150 box until it loads) */
+const SLOT = { head: '4rem', league: '2.5rem', band: '8rem', big: '8rem' };
+export const logoSizes = (size) => SLOT[size] || '2.5rem';
+/* a resized copy that failed: the original once (the same src, so its own failure is read from decode(), which an
+   unchanged src does not report as a second error) */
+const unset = (img, orig) => {
+  if (!img.hasAttribute('srcset')) return false;
+  img.removeAttribute('srcset'); img.removeAttribute('sizes'); if (orig && img.getAttribute('src') !== orig) img.src = orig;
+  img.decode().catch(() => { img.hidden = true; });
+  return true;
+};
+
 export function logo(team, size = 's', { onTeam = false, dim = false, darkBand = false } = {}) {
   if (!team) return html`<span class=${'logo logo--' + size} aria-hidden="true"></span>`;
   const src = onTeam ? logoOnTeam(team) : team.logo;
-  /* Round 4, one rule for every logo on a page surface: dark mode shows the same full-colour logo as light mode, never
-     ESPN's all-white dark-page art. A mark that would vanish on dark (read from its pixels, artOf above) stands on a
-     light chip (components.css, img[data-art="dark"]). Only a logo on its own team colour (onTeam) still picks its art
-     by the ink of that colour. */
-  const dark = null;
-  // A failed dark-page or on-colour logo falls back to the light art once, then hides.
+  /* Round 12 (Ray): on a dark page ESPN's dark-page art (its 500-dark cut, made for dark backgrounds) replaces the old
+     light disc behind dark marks; no circle behind any logo. A team with no dark cut keeps its own art (the dark one
+     fails and hides). Both carry a soft shadow that lifts a dark mark off a dark card (components.css). A logo on its
+     own team colour (onTeam) still picks its art by the ink of that colour. */
+  const dark = onTeam ? null : darkLogoOf(team);
+  // A failed resized copy falls back to its original; a failed dark-page or on-colour logo to the light art once, then hides.
   const fallback = (e) => {
-    const img = e.currentTarget;
+    const img = e.currentTarget; if (unset(img, img.dataset.orig)) return;
     if (!img.dataset.fb && team.logo && img.getAttribute('src') !== team.logo) { img.dataset.fb = '1'; img.src = team.logo; }
     else img.hidden = true;
   };
-  const hide = (e) => { e.currentTarget.hidden = true; };
+  const hide = (e) => { const img = e.currentTarget; if (unset(img, img.dataset.orig)) return; img.hidden = true; };
+  const one = (cls, url, onErr) => html`<img class=${cls} src=${url} srcset=${logoSet(url) || nothing} sizes=${logoSet(url) ? logoSizes(size) : nothing} data-orig=${url}
+    alt="" loading="lazy" decoding="async" @load=${readArt} @error=${onErr}>`;
   return html`<span class=${'logo logo--' + size + (dim ? ' is-dim' : '')} aria-hidden="true">${src
-    ? html`<img class="logo-l" src=${src} alt="" loading="lazy" decoding="async" @load=${readArt} @error=${onTeam ? fallback : hide}>${dark && dark !== src
-      ? html`<img class="logo-d" src=${dark} alt="" loading="lazy" decoding="async" @load=${readArt} @error=${hide}>` : nothing}`
+    ? html`${one('logo-l', src, onTeam ? fallback : hide)}${dark && dark !== src ? one('logo-d', dark, hide) : nothing}`
     : nothing}</span>`;
 }
 

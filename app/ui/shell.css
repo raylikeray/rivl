@@ -198,14 +198,10 @@ html[data-pager] main > section:not([hidden]) { overflow-x: clip; }
 .logo--league { width: var(--lc-mark); height: var(--lc-mark); }
 .lm { position: relative; }
 .lm-tx { display: none; }
-.lm img[hidden] + .lm-tx { display: grid; place-items: center; position: absolute; inset: var(--s0); border-radius: var(--r-round); background: var(--lm-plate); color: var(--lm-plate-ink); overflow: hidden; }
+.lm .logo-l[hidden] ~ .lm-tx { display: grid; place-items: center; position: absolute; inset: var(--s0); border-radius: var(--r-round); background: none; color: var(--ink); overflow: hidden; }
 /* round 11 audit 2 m6: no letters (they were under 12 px and clipped): the strip's line mark, sized to the disc */
 .lm-tx .gly { width: 72%; height: 72%; }
-/* the NCAA mark: on a white disc with room around it, the same in dark and light */
-.lm--ncaa { background: var(--lm-plate); border-radius: var(--r-round); overflow: hidden; }
-.lm--ncaa img { width: calc(var(--full) - 2 * var(--lc-plate-pad)); height: calc(var(--full) - 2 * var(--lc-plate-pad)); }
-.logo--flag.lm--ncaa img { width: calc(var(--full) - var(--lc-plate-pad)); height: calc(var(--full) - var(--lc-plate-pad)); }
-[data-theme="light"] .lm--ncaa, :root:not([data-theme="dark"]) .lm--ncaa { box-shadow: 0 0 0 var(--hair) var(--pill-line); }
+/* round 12 (Ray): no white circle behind league marks either; the NCAA mark stands on the card like the others */
 
 /* ---- conference bands inside a college card ---- */
 .lc--one .lc-sec { box-shadow: none; }

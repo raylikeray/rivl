@@ -3008,9 +3008,10 @@ def r4_shell_games(browser):
           const dark = imgs.filter(i => /500-dark/.test(i.getAttribute('src') || '') || i.classList.contains('logo-d')).length;
           const i = imgs[0]; i.dataset.art = 'dark'; const bg = getComputedStyle(i).backgroundColor; delete i.dataset.art; const plain = getComputedStyle(i).backgroundColor;
           return { n: imgs.length, dark, bg, plain }; })()""")
-        check(lg['n'] > 0 and lg['dark'] == 0, tag + ' game rows use the full colour logo, never the dark-page art (%d of %d)' % (lg['dark'], lg['n']))
-        if theme == 'dark':
-            check(lg['bg'] != lg['plain'] and lg['plain'] in ('rgba(0, 0, 0, 0)', 'transparent'), tag + ' only a logo that would vanish on dark gets the light chip (%s vs %s)' % (lg['bg'], lg['plain']))
+        # round 12 (Ray): on dark the dark-page art is offered beside the light art (the light one shows if it fails), and
+        # no logo stands on a light chip or disc any more
+        check(lg['n'] > 0 and lg['dark'] > 0, tag + ' game rows carry ESPN\'s dark-page art for dark pages (%d of %d)' % (lg['dark'], lg['n']))
+        check(lg['bg'] in ('rgba(0, 0, 0, 0)', 'transparent') and lg['plain'] in ('rgba(0, 0, 0, 0)', 'transparent'), tag + ' no chip behind a logo, dark art or not (%s, %s)' % (lg['bg'], lg['plain']))
         errors_clear(log, tag)
         ctx.close()
 
@@ -3621,7 +3622,7 @@ def r5_games(browser):
         check(not m['cut'], tag + ' no team name is cut %s' % m['cut'])
         check(m['gap'] >= 8, tag + ' Sofascore space between league cards, 8 px (%d)' % m['gap'])
         check(all(a >= 16 and b >= 700 and c >= 24 and d >= 44 and e != m['cardBg'] for a, b, c, d, e in m['head']), tag + ' the Unrivaled hub\'s card head (round 5 X): 16.5 px bold title, 24 px mark, a light grey band apart from the white card, 48 px tall %s' % m['head'])
-        check(len(m['ncaa']) >= 1 and all(a >= 24 and _lum_css(b) > 0.9 for a, b in m['ncaa']), tag + ' the NCAA mark is 24 px on a white disc %s' % m['ncaa'])
+        check(len(m['ncaa']) >= 1 and all(a >= 24 and b in ('rgba(0, 0, 0, 0)', 'transparent') for a, b in m['ncaa']), tag + ' the NCAA mark is 24 px with no disc behind it (round 12) %s' % m['ncaa'])
         check([p[0] for p in m['pills']] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'] and all(p[1] >= 12 and p[2] >= 44 for p in m['pills']) and m['fit'] == '', tag + ' league strip (round 5 X): All, NBA, WNBA, NCAAM, NCAAW, names only (no counts), 12.5 px labels as Sofascore\'s sport strip, 48 px tall, no Unrivaled, no grey pill row %s %s' % (m['pills'], m['fit']))
         b = m['bar']
         # round 5 K: Sofascore's floating pill at its measured size: 60 px, 20 px icons, 11 px labels, 8 px above the bottom; the page leaves room for the pill and the gap under it
@@ -6499,7 +6500,7 @@ def r11_n(browser):
             A = page.evaluate("""(() => { const R = document.querySelector('main > section[data-tab=today]');
               const live = [...R.querySelectorAll('.gr-st.is-live')].map((e) => { const d = e.querySelector('.live-dot'); return [e.textContent.trim(), !!d && getComputedStyle(d).display !== 'none' && d.getBoundingClientRect().width > 3]; });
               const box = (lk) => { const g = R.querySelector('.ls-i[data-lk=' + lk + '] svg'); const b = g.getBBox(); return [Math.round(b.width * 10) / 10, Math.round(b.height * 10) / 10]; };
-              const tx = [...document.querySelectorAll('.lm img[hidden] + .lm-tx')].filter((e) => e.offsetParent).map((e) => { const g = e.querySelector('svg'), a = e.getBoundingClientRect(), b = g && g.getBoundingClientRect();
+              const tx = [...document.querySelectorAll('.lm .logo-l[hidden] ~ .lm-tx')].filter((e) => e.offsetParent).map((e) => { const g = e.querySelector('svg'), a = e.getBoundingClientRect(), b = g && g.getBoundingClientRect();
                 return { text: e.textContent.trim(), g: b ? Math.round(b.width) : 0, inside: !!b && b.left >= a.left && b.right <= a.right + 0.5 && b.top >= a.top && b.bottom <= a.bottom + 0.5 }; });
               return { live, marks: ['all', 'nba', 'wnba', 'ncaam', 'ncaaw'].map(box), tx }; })()""")
             if fx == '1':
@@ -6540,7 +6541,7 @@ def r11_n(browser):
             page.goto(BASE + h); settle(page); page.wait_for_timeout(600)
             if h == '#leagues':
                 page.click('main > section:not([hidden]) .ls-i[data-lk=all]'); settle(page); page.wait_for_timeout(400)
-            tx = page.evaluate("""[...document.querySelectorAll('main > section:not([hidden]) .lm img[hidden] + .lm-tx')].filter((e) => e.offsetParent).map((e) => { const g = e.querySelector('svg'), a = e.getBoundingClientRect(), b = g && g.getBoundingClientRect();
+            tx = page.evaluate("""[...document.querySelectorAll('main > section:not([hidden]) .lm .logo-l[hidden] ~ .lm-tx')].filter((e) => e.offsetParent).map((e) => { const g = e.querySelector('svg'), a = e.getBoundingClientRect(), b = g && g.getBoundingClientRect();
               return { text: e.textContent.trim(), g: b ? Math.round(b.width) : 0, inside: !!b && b.left >= a.left && b.right <= a.right + 0.5 && b.top >= a.top && b.bottom <= a.bottom + 0.5 }; })""")
             seen += len(tx)
             check(all(not x['text'] and x['g'] >= 12 and x['inside'] for x in tx), '[r11 n %s] m6 %s: a failed league logo shows the line mark, 12 px or more, inside its disc, no letters (%s)' % (theme, h, tx[:4]))
