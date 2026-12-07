@@ -1,5 +1,11 @@
 /* Game page, Sofascore's tabs (round 6, stream AC). Used by app/screens/game.js and the team compare screen only.
-     wpChart        Details: the "Time left" chart (win probability, or the score margin), away above, home below
+     wpChart        Details: the "Time left" chart (win probability, or the score margin), away above, home below;
+                    round 11: Game flow (the lead chart) with the win chance in its head and the periods under it
+     rightNow       Details, live (round 11): this period so far, biggest lead, lead changes, the latest run, the last play
+     topPerformers  Details, live and final (round 11): two per team by points, the full line
+     latestPlays    Details, live (round 11): the newest plays of any kind, the head links to Play-by-play
+     teamComparison Details, live and final (round 11): the team numbers that explain the score, as split bars
+     leadersCard    Details, before tip (round 11): the season leaders of both teams
      courtCard      Details: the swipeable card on the orange court with page dots (Game summary, Current form ...)
      scoringByQ     Details: the scoring plays by quarter, each quarter a collapsible group with the running score
      compareButton  Details: "Compare teams"
@@ -23,22 +29,23 @@ const both = (away, home) => gameColors(home, away);
 
 /* ---------- Details: the Time left chart ---------- */
 /** wpChart({wp, away, home}): wp from the game model (winProb). */
-export function wpChart({ wp, away, home }) {
+export function wpChart({ wp, away, home, aside = null }) {
   if (!wp || wp.points.length < 2) return nothing;
   const c = both(away, home); const W = 300, H = 96, M = H / 2, A = 44;
   const xs = (x) => (x * W).toFixed(1);
   const area = (sign) => { const pts = wp.points.map((p) => xs(p.x) + ' ' + (M - Math.max(0, p.v * sign) * A * sign).toFixed(1));
     return 'M0 ' + M + ' L' + pts.join(' L') + ' L' + xs(wp.points[wp.points.length - 1].x) + ' ' + M + 'Z'; };
   const cols = []; for (let i = 1; i < 4; i++) cols.push(svg`<line class="gwp-g" x1=${(W * i) / 4} x2=${(W * i) / 4} y1="0" y2=${H}></line>`);
-  return html`<section class="card gwp" aria-label=${wp.label}>
-    <div class="gwp-h"><span class="gwp-t">${wp.label}</span><span class="gwp-lg">${logo(away, 'xs')}<span>${away.abbr || away.short}</span></span><span class="gwp-lg">${logo(home, 'xs')}<span>${home.abbr || home.short}</span></span></div>
+  return html`<section class=${'card gwp' + (wp.bands ? ' gwp--flow' : '')} aria-label=${wp.label}>
+    <div class="gwp-h"><span class="gwp-t">${wp.label}</span>${aside ? html`<span class="gwp-wc">${aside}</span>` : html`<span class="gwp-lg">${logo(away, 'xs')}<span>${away.abbr || away.short}</span></span><span class="gwp-lg">${logo(home, 'xs')}<span>${home.abbr || home.short}</span></span>`}</div>
     <div class="gwp-b"><svg class="gwp-svg" viewBox=${'0 0 ' + W + ' ' + H} preserveAspectRatio="none" role="img" aria-label=${wp.label + ' over the game, ' + (away.short || '') + ' above, ' + (home.short || '') + ' below'}>
       <rect class="gwp-bg" x="0" y="0" width=${W} height=${H}></rect>${cols}
       <path class="gwp-a tc" style=${sideStyle(c, 'away')} d=${area(1)}></path><path class="gwp-a tc" style=${sideStyle(c, 'home')} d=${area(-1)}></path>
       <line class="gwp-m" x1="0" x2=${W} y1=${M} y2=${M}></line>
       ${wp.end < 1 ? svg`<line class="gwp-now" x1=${xs(wp.end)} x2=${xs(wp.end)} y1="0" y2=${H}></line>` : nothing}</svg>
       <span class="gwp-y" aria-hidden="true"><span>${wp.top}</span><span>${wp.mid}</span><span>${wp.bottom}</span></span></div>
-    <div class="gwp-x" aria-hidden="true"><span>${wp.startText || ''}</span><span>${wp.endText || ''}</span></div></section>`;
+    ${wp.bands && wp.bands.length ? html`<div class="gwp-q" aria-hidden="true">${wp.bands.map((b, i) => html`<span class=${'gwp-qt' + (b.now ? ' is-now' : '') + (i && b.to - b.from < (wp.bands[0].to - wp.bands[0].from) * 0.8 ? ' is-ot' : '')}>${b.label}</span>`)}</div>`
+      : html`<div class="gwp-x" aria-hidden="true"><span>${wp.startText || ''}</span><span>${wp.endText || ''}</span></div>`}</section>`;
 }
 
 /* ---------- Details: the court card ---------- */
@@ -203,4 +210,49 @@ export const h2hRecord = ({ away, home, awayWins, homeWins, label }) => card({ t
 export function timeoutBars(t) {
   if (!t) return nothing;
   return html`<span class="to" role="img" aria-label=${t.left + (t.left === 1 ? ' timeout' : ' timeouts') + ' left'}>${Array.from({ length: t.total }, (_, i) => html`<span class=${'to-b' + (i < t.left ? ' is-on' : '')}></span>`)}</span>`;
+}
+
+/* ---------- round 11: the information order (Details per state) ---------- */
+/** rightNow({tiles:[{label, value}], rows:[{label, text}], updated}): live only; what the header does not say */
+export function rightNow({ tiles, rows, updated = null }) {
+  const t = (tiles || []).filter((x) => x && x.value != null), r = (rows || []).filter((x) => x && x.text);
+  if (!t.length && !r.length) return nothing;
+  return card({ title: 'Right now', aside: updated, body: html`<div class="rn">${t.length ? html`<dl class="rn-g">${t.map((x) => html`<div class="rn-i"><dt>${x.label}</dt><dd>${x.value}</dd></div>`)}</dl>` : nothing}
+    ${r.length ? html`<dl class="rn-r">${r.map((x) => html`<div class="rn-l"><dt>${x.label}</dt><dd>${x.text}</dd></div>`)}</dl>` : nothing}</div>` });
+}
+
+/** topPerformers({rows:[{player, team, sub, pts, rest, rating, onTap}]}): two a side by points, the full line at the right */
+export function topPerformers({ rows }) {
+  if (!rows || !rows.length) return nothing;
+  return card({ title: 'Top performers', body: html`<ul class="tpf">${rows.map((r) => key(r.player.id || r.player.name, html`<li><a class="tpf-r" href=${r.player.href || null} @click=${tapPlayer(r.player, r.team)}>
+    ${avatar(r.player, r.team, 'm')}<span class="tpf-tx"><span class="tpf-n">${r.player.name}</span><span class="tpf-s">${r.sub}</span></span>
+    <span class="tpf-v"><span><b>${r.pts}</b> PTS</span>${r.rest ? html`<span class="tpf-rest">${r.rest}</span>` : nothing}</span>${r.rating ? ratingBadge(r.rating) : nothing}</a></li>`))}</ul>` });
+}
+
+/** latestPlays({plays, href, count}): the newest plays of any kind, newest first; a scoring play in bold with the score */
+export function latestPlays({ plays, href }) {
+  if (!plays || !plays.length) return nothing;
+  return card({ title: 'Latest plays', aside: 'All plays', href, body: html`<ol class="lpl">${plays.map((p) => key(p.id, html`<li class=${'lpl-r' + (p.scoring ? ' is-score' : '')}>
+    <span class="lpl-c">${p.clockText || ''}</span><span class="lpl-x">${p.text}</span>${p.scoring && p.scoreText ? html`<span class="lpl-s">${p.scoreText}</span>` : nothing}</li>`))}</ol>` });
+}
+
+/** teamComparison({rows:[{key, label, away:{text, value}, home, better}], away, home, href}): the split bars; the better
+    figure bold; the head links to Compare teams */
+export function teamComparison({ rows, away, home, href = null }) {
+  if (!rows || !rows.length) return nothing;
+  const c = both(away, home);
+  const w = (v, m) => (m > 0 ? Math.max(0, Math.min(100, (100 * (+v || 0)) / m)) : 0).toFixed(1);
+  return card({ title: 'Team comparison', aside: href ? 'Compare teams' : null, href, body: html`<div class="tcm">${rows.map((r) => { const m = Math.max(+r.away.value || 0, +r.home.value || 0);
+    return key(r.key, html`<div class="tcm-r" data-key=${r.key}><div class="tcm-t"><b class=${r.better === 'away' ? 'is-best' : ''}>${r.away.text == null ? '-' : r.away.text}</b><span>${r.label}</span><b class=${r.better === 'home' ? 'is-best' : ''}>${r.home.text == null ? '-' : r.home.text}</b></div>
+      <div class="tcm-b"><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect class="tcm-bg" x="0" y="0" width="100" height="6" rx="3"></rect><rect class="tc tcm-f" style=${sideStyle(c, 'away')} x=${(100 - w(r.away.value, m)).toString()} y="0" width=${w(r.away.value, m)} height="6" rx="3"></rect></svg>
+        <svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect class="tcm-bg" x="0" y="0" width="100" height="6" rx="3"></rect><rect class="tc tcm-f" style=${sideStyle(c, 'home')} x="0" y="0" width=${w(r.home.value, m)} height="6" rx="3"></rect></svg></div></div>`); })}</div>` });
+}
+
+/** leadersCard({leaders:{label, rows:[{key, label, away:{player, valueText}, home}]}, away, home}): before tip, each
+    team's season leader per stat, away left and home right */
+export function leadersCard({ leaders, away, home }) {
+  if (!leaders || !leaders.rows || !leaders.rows.length) return nothing;
+  const side = (x, t, h) => (x ? html`<a class=${'gld-p' + (h ? ' gld-p--h' : '')} href=${x.player.href || null} @click=${tapPlayer(x.player, t)}><b>${x.valueText}</b><span>${x.player.short || x.player.name}</span></a>` : html`<span class="gld-p">-</span>`);
+  return card({ title: leaders.label || 'Leaders', body: html`<div class="gld"><div class="gld-tm">${logo(away, 'xs')}<span>${away.abbr || shortName(away)}</span><span class="gld-sp"></span><span>${home.abbr || shortName(home)}</span>${logo(home, 'xs')}</div>
+    ${leaders.rows.map((r) => key(r.key, html`<div class="gld-r">${side(r.away, away, false)}<span class="gld-l">${r.label}</span>${side(r.home, home, true)}</div>`))}</div>` });
 }

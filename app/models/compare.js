@@ -15,9 +15,9 @@
 
    rating: this season with a game log, the average of the game ratings (models/game.js gameRating), as the player page's
      Average RIVL Rating; otherwise lineRating(line), the Average RIVL Rating of a season line. The game rating's formula (models/game.js gameRating) on the
-     season's per game figures: 6.0 + 0.17 x game score, held between 3.0 and 10.0. */
+     season's per game figures: 6.0 + 4 x tanh(game score / 30), held between 0.0 and 10.0. */
 import { isNum } from './util.js';
-import { gameRating } from './game.js';
+import { gameRating, ratingCurve } from './game.js';
 
 export const SEASON_LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw'];
 export const seasonLabel = (lk, year) => (!isNum(+year) ? '' : lk === 'wnba' ? String(year) : String(year - 1).slice(2) + '/' + String(year).slice(2));
@@ -49,7 +49,7 @@ export function lineRating(l) {
   const z = (v) => (isNum(v) ? v : 0);
   const boards = isNum(l.oreb) && isNum(l.dreb) ? 0.7 * l.oreb + 0.3 * l.dreb : 0.4 * z(l.reb);
   const gs = l.pts + 0.4 * z(l.fgm) - 0.7 * l.fga - 0.4 * (z(l.fta) - z(l.ftm)) + boards + z(l.stl) + 0.7 * z(l.ast) + 0.7 * z(l.blk) - 0.4 * z(l.pf) - z(l.to);
-  return Math.round(Math.max(3, Math.min(10, 6 + gs * 0.17)) * 100) / 100;
+  return Math.round(ratingCurve(gs) * 100) / 100;
 }
 
 function logRating(pv, hub, year) {

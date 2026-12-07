@@ -2483,8 +2483,8 @@ def r4_player(browser):
         check(h and h['name'] == 'Luka Doncic' and h['chip'] == 'Los Angeles Lakers' and h['chipHref'] == '#team/nba/13', where + ' header: name, team line leads to the team: %r' % h)
         check(h['tabs'] == ['Season', 'Games', 'Career', 'News', 'Info'] and h['star'] and h['ph'], where + ' tabs, star and the photo in the header')
         check(h['ink'] == 'rgb(255, 255, 255)' and h['over'] <= 0 and h['old'] == 0, where + ' white ink on the slate, nothing overflowing')
-        go(page, '#player/nba/3945274/info'); page.wait_for_timeout(400)
-        # traits
+        go(page, '#player/nba/3945274'); page.wait_for_timeout(600)
+        # traits (round 11: on Season, after Shooting)
         t = page.evaluate("""(() => { const c = document.querySelector('[data-child]:not([hidden]) .trc'); if (!c) return null; const b = c.getBoundingClientRect(); const s = c.querySelector('svg').getBoundingClientRect();
           const tx = [...c.querySelectorAll('svg text')].map((e) => e.getBoundingClientRect());
           return { labels: [...c.querySelectorAll('.trc-l')].map((e) => e.textContent), pcts: [...c.querySelectorAll('.trc-p')].map((e) => e.textContent), note: c.querySelector('.trc-n').textContent,
@@ -2498,7 +2498,8 @@ def r4_player(browser):
         check('RIVL rating is one number' in tip, where + ' traits: the explainer says how the RIVL rating at the top relates to the chart (round 7: one card)')
         go(page, '#player/nba/3945274/stats'); page.wait_for_timeout(300)
         rt = page.evaluate("(() => { const c = [...document.querySelectorAll('[data-child]:not([hidden]) .card')].find((x) => (x.querySelector('.card-t') || {}).textContent === 'RIVL rating'); return c ? { about: (c.querySelector('[data-rating-about]') || {}).textContent || '', traits: (c.querySelector('[data-rating-traits]') || {}).textContent || '', rows: c.querySelectorAll('.lr').length, hex: document.querySelectorAll('[data-child]:not([hidden]) .trc').length } : null; })()")
-        check(rt is None, where + ' Stats tab: no second RIVL rating card (round 7, Ray: the rating and the traits are one card on Info): %r' % rt)
+        n_rt = page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .card-t')].filter((x) => x.textContent.trim() === 'RIVL rating').length")
+        check(n_rt == 1, where + ' an old /stats link opens Season with one RIVL rating card, the traits in it (round 7: one card; round 11: on Season): %r' % n_rt)
         go(page, '#player/ncaaw/5315599/info'); page.wait_for_timeout(300)
         c = page.evaluate("(() => { const c = document.querySelector('[data-child]:not([hidden])'); const p = c.querySelector('.sh-ph'); return { trc: c.querySelectorAll('.trc').length, sq: p.classList.contains('is-sq') || p.classList.contains('is-ini'), round: getComputedStyle(p).borderRadius, ln: c.querySelector('.sh-name').textContent, num: (c.querySelector('.inf-n') || {}).textContent || '', over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()")
         check(c['trc'] == 0, where + ' traits: hidden for college (no whole-league comparison group)')
@@ -4365,7 +4366,7 @@ def r5_player_team(browser):
             bet: /odds|gambl|1-800|spread|moneyline/i.test(c.textContent), over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
         check(t['name'] == 'Los Angeles Lakers' and t['scope'] == 'NBA \u00b7 Western Conference' and t['star'], where + ' team header: name, "NBA \u00b7 Western Conference", star (round 10, Team mockup) (%s)' % t)
         check(t['tabs'] == ['Details', 'Games', 'Standings', 'Roster', 'Top players', 'Stats', 'News'], where + ' team tabs (%s)' % t['tabs'])
-        check(t['game'] and 'USA, NBA' in (t['gh'] or '') and t['formT'] == 'Recent form' and 1 <= t['form'] <= 5 and t['dots'] == 0, where + ' Details: game card, Recent form with no stray carousel dot (round 10) (%s)' % t)
+        check(t['game'] and re.sub(r'^NBA', '', (t['gh'] or '').strip()) in ('Live now', 'Next game') and t['formT'] == 'Recent form' and 1 <= t['form'] <= 5 and t['dots'] == 0, where + ' Details: the live or next game card first (round 11), Recent form with no stray carousel dot (round 10) (%s)' % t)
         check(t['ex'] == 2 and (t['more'] or '').startswith('+'), where + ' Details: two real team clips and a +N tile (%s)' % t)
         check(not t['bet'] and t['over'] <= 0, where + ' no betting words, no overflow')
         for tab, sel in [('Standings', '.sb-card'), ('Roster', '.rr'), ('Top players', '.see'), ('Stats', '.rkb'), ('News', '.mdc')]:
@@ -4759,7 +4760,7 @@ def r5_game_extras(browser):
         go(page, '#game/nba/401909952/summary')
         page.wait_for_timeout(600)
         F = page.evaluate(EXTRAS)
-        check(F['pg'] and F['pg']['n'] == 'Luka Doncic' and F['pg']['r'] == '10.0' and 'rat--top' in F['pg']['band'] and 'rat--l' in F['pg']['band'] and F['pg']['l'] == '39 MIN · 32 PTS · 8 REB · 10 AST' and F['pg']['img'],
+        check(F['pg'] and F['pg']['n'] == 'Luka Doncic' and F['pg']['r'] == '9.0' and 'rat--top' in F['pg']['band'] and 'rat--l' in F['pg']['band'] and F['pg']['l'] == '39 MIN · 32 PTS · 8 REB · 10 AST' and F['pg']['img'],
               t + ' final: player of the game with headshot, rating box and stat line (%s)' % F['pg'])
         check(F['tf'] is None and F['hh'] and len(F['hh']['rows']) == 1 and F['hh']['wins'] == [] and F['ev'] and 'Attendance 15,561' in F['ev']['rows'] and F['ev']['cal'] is None,
               t + ' final: team form hidden without results, head to head lists the game still to come, event info with attendance (%s)' % [F['tf'], F['hh'], F['ev']])
@@ -5162,18 +5163,18 @@ def r6_game(browser):
         D = page.evaluate("""(() => { const r = document.querySelector('[data-child]:not([hidden]) .stack'); const kids = [...r.children].map(e => e.getAttribute('aria-label') || e.className.split(' ').slice(-1)[0]);
           return { kids, wp: !!r.querySelector('.gwp .gwp-a'), slides: [...r.querySelectorAll('.ct-s')].map(e => e.dataset.slide), dots: r.querySelectorAll('.ct-dot').length,
             sq: [...r.querySelectorAll('.gsq-h')].map(e => [e.textContent.trim(), e.getAttribute('aria-expanded')]), sqRows: r.querySelectorAll('.gsq-r').length,
-            cmp: (r.querySelector('.cmpb-a') || {}).hash || null, ev: [...r.querySelectorAll('.evi .evi-t')].map(e => e.textContent.trim()), evHref: (r.querySelector('.evi-lk') || {}).hash || null,
+            cmp: (r.querySelector('.cmpb-a') || r.querySelector('section[aria-label="Team comparison"] .card-ha') || {}).hash || null, ev: [...r.querySelectorAll('.evi .evi-t')].map(e => e.textContent.trim()), evHref: (r.querySelector('.evi-lk') || {}).hash || null,
             tv: [...r.querySelectorAll('.wtw .evi-t')].map(e => e.textContent.trim()), text: r.innerText }; })()""")
         check(D['wp'], t + ' Details opens with the Time left chart')
-        check(D['slides'][:4] == ['summary', 'form', 'standings', 'offdef'] or D['slides'][:2] == ['summary', 'standings'] or D['slides'][0] == 'summary', t + ' the court card starts with Game summary (%s)' % D['slides'])
+        check('summary' not in D['slides'] and D['slides'][0] in ('form', 'standings'), t + ' the court card has no Game summary slide (round 11: it repeated the header) (%s)' % D['slides'])
         check({'scoring', 'general', 'leaders', 'lead'} <= set(D['slides']) and D['dots'] == len(D['slides']), t + ' court card: scoring, general, leaders, time in lead, one dot each (%s, %d dots)' % (D['slides'], D['dots']))
-        check(len(D['sq']) == 4 and D['sq'][0][0].startswith('Q4 124 - 114') and D['sq'][0][1] == 'true' and all(x[1] == 'false' for x in D['sq'][1:]) and D['sqRows'] > 5, t + ' scoring plays by quarter, the latest open (%s)' % D['sq'])
+        check(len(D['sq']) == 4 and D['sq'][0][0].startswith('Q4 124 - 114') and all(x[1] == 'false' for x in D['sq']), t + ' scoring plays by quarter on a final, every quarter closed (round 11: reference, not a first read) (%s)' % D['sq'])
         check(D['cmp'] == '#compare-teams/nba/13/1', t + ' Compare teams links the two teams (%s)' % D['cmp'])
         check(D['ev'][0] == 'Basketball, USA, NBA' and D['evHref'] == '#league/nba' and 'State Farm Arena' in D['ev'] and 'Atlanta, GA' in D['ev'], t + ' Event info: league with its link, arena, city (%s)' % D['ev'])
         check(D['tv'] == ['Spectrum Sports Net', 'Spectrum Sports Net +'], t + ' Where to watch: the broadcasters (%s)' % D['tv'])
         check(not re.search(r'(?i)\b(odds|spread|moneyline|bet|gambl|vote|who will win)', D['text']), t + ' no odds, no votes')
-        order = [k for k in D['kids'] if k in ('Win probability', 'Game card', 'Scoring by quarter', 'Scoring plays', 'cmpb', 'Event info', 'Where to watch', 'Team form', 'Head to head', 'Missing players')]
-        check(order[:6] == ['Win probability', 'Game card', 'Scoring by quarter', 'Scoring plays', 'cmpb', 'Event info'], t + ' Details in Sofascore\'s order (%s)' % order)
+        order = [k for k in D['kids'] if k in ('Player of the game', 'Top performers', 'Scoring by quarter', 'Game flow', 'Team comparison', 'Play-by-play', 'Scoring plays', 'Game card', 'Event info')]
+        check(order == ['Player of the game', 'Top performers', 'Scoring by quarter', 'Game flow', 'Team comparison', 'Play-by-play', 'Scoring plays', 'Game card', 'Event info'], t + ' final Details in the round 11 order (%s)' % order)
         page.screenshot(path=out + 'details-final-%s.png' % theme, full_page=True)
         # the carousel: a dot tap moves to its slide
         page.click(V + '.ct-dot >> nth=2'); page.wait_for_timeout(300)
@@ -5500,7 +5501,7 @@ def r7_rows(browser):
         page.goto(BASE + href); settle(page); page.wait_for_timeout(500)
         h = page.evaluate("({ date: document.querySelectorAll('[data-child]:not([hidden]) .mh-date').length, meta: (document.querySelector('meta[name=theme-color]') || {}).content })")
         check(h['date'] == 0 and h['meta'] and h['meta'] != 'rgb(200, 16, 46)', '%s a live game: no date in the header, the status bar takes the header colour (%s)' % (t, h))
-    page.goto(BASE + '#player/nba/3945274/info'); settle(page); page.wait_for_timeout(600)
+    page.goto(BASE + '#player/nba/3945274'); settle(page); page.wait_for_timeout(600)
     r = page.evaluate("({ cards: [...document.querySelectorAll('[data-child]:not([hidden]) .card-t')].map(e => e.textContent.trim()).filter(x => /rating|traits/i.test(x)), rt: !!document.querySelector('[data-child]:not([hidden]) .trc-rt') })")
     check(r['cards'] == ['RIVL rating'] and r['rt'], '%s the player page has one RIVL rating card with the traits in it (%s)' % (t, r))
     errors_clear(log, t)
@@ -6069,6 +6070,93 @@ def r11_m(browser):
     ctx.close()
 
 
+def r11_i(browser):
+    """Round 11, stream I (the information order): the game rating curve (6 + 4 tanh(gs / 30), held 0 to 10, a star no
+    longer maxes at 10.0); game Details per state (live: Right now, Game flow, Top performers, quarter table with the live
+    quarter marked, Latest plays, Team comparison; final: Player of the game, Top performers, quarter table, Game flow,
+    Team comparison, the plays link; before tip: no chart, no court summary, leaders and the pregame cards first); player
+    Season order (live or next, Last game, last 5, averages, Shooting, traits) with rating boxes at their real height;
+    team Details order (live or next, last, Injuries, Team leaders, Form, own conference) and Standings on the own
+    conference first. Light and dark, ?fx=1; the real live game with ?fx=real."""
+    for theme in ['light', 'dark']:
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        t = '[r11 i %s]' % theme
+        page.goto(BASE + '#today'); settle(page)
+        R = page.evaluate("""(async () => { const { gameRating } = await import('./models/game.js'); const p = await RV.player('nba', '3945274');
+          const v = p.gameLog.rows.filter((r) => r.stats).map((r) => gameRating(r.stats)).filter((x) => x != null);
+          return { zero: gameRating({ min: 10, pts: 0 }), star: gameRating({ min: 36, pts: 30, fg: '11-20', ft: '6-7', oreb: 1, dreb: 6, stl: 1, ast: 6, blk: 1, pf: 2, to: 3 }),
+            huge: gameRating({ min: 40, pts: 60, fg: '20-25', ft: '15-15', reb: 12, stl: 3, ast: 10, blk: 2, pf: 1, to: 1 }), log: v }; })()""")
+        check(R['zero'] == 6 and R['star'] == 8.7 and R['huge'] == 9.9, t + ' rating curve: nothing done 6.0, a 30 point night 8.7, a 60 point night 9.9 (%s)' % R)
+        check(R['log'] and max(R['log']) < 10 and len(set(R['log'])) > 3, t + ' a star\'s log is no longer a row of 10.0 (%s)' % R['log'])
+        CARDS = "[...document.querySelector('[data-child]:not([hidden]) .stack').children].map(e => e.getAttribute('aria-label')).filter(Boolean)"
+        # live
+        go(page, '#game/nba/401910201'); page.wait_for_timeout(600)
+        L = page.evaluate("""(() => { const r = document.querySelector('[data-child]:not([hidden]) .stack'); const c = (l) => r.querySelector('section[aria-label="' + l + '"]');
+          return { cards: [...r.children].map(e => e.getAttribute('aria-label')).filter(Boolean), slides: [...r.querySelectorAll('.ct-s')].map(e => e.dataset.slide),
+            tiles: [...c('Right now').querySelectorAll('.rn-i dt')].map(e => e.textContent.trim()), rows: [...c('Right now').querySelectorAll('.rn-l dt')].map(e => e.textContent.trim()),
+            flowT: c('Game flow').querySelector('.gwp-t').textContent.trim(), wc: (c('Game flow').querySelector('.gwp-wc') || {}).textContent || '', bands: [...c('Game flow').querySelectorAll('.gwp-qt')].map(e => [e.textContent.trim(), e.classList.contains('is-now')]),
+            y: [...c('Game flow').querySelectorAll('.gwp-y span')].map(e => e.textContent.trim()), perf: c('Top performers').querySelectorAll('.tpf-r').length,
+            liveQ: [...r.querySelectorAll('.qt th.is-live, .qt td.is-live')].map(e => e.textContent.trim()), plays: c('Latest plays').querySelectorAll('.lpl-r').length,
+            playsHref: (c('Latest plays').querySelector('.card-ha') || {}).hash, cmp: (c('Team comparison').querySelector('.card-ha') || {}).hash, cmpRows: c('Team comparison').querySelectorAll('.tcm-r').length,
+            tSize: getComputedStyle(c('Game flow').querySelector('.gwp-t')).fontSize, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
+        check(L['cards'][:6] == ['Right now', 'Game flow', 'Top performers', 'Scoring by quarter', 'Latest plays', 'Team comparison'], t + ' live Details order (%s)' % L['cards'])
+        check('summary' not in L['slides'] and 'Win probability' not in L['cards'], t + ' live: no court summary slide, no separate win probability chart (%s)' % L['slides'])
+        check(L['tiles'] == ['Q3 so far', 'Biggest lead', 'Lead changes'] and L['rows'] == ['Run', 'Last play'], t + ' Right now: this quarter, biggest lead, lead changes, run, last play (%s %s)' % (L['tiles'], L['rows']))
+        check(L['flowT'] == 'Game flow' and 'LAL 77%' in L['wc'] and L['y'] == ['LAL +20', '0', 'ATL +20'] and [b[0] for b in L['bands']] == ['Q1', 'Q2', 'Q3 · 4:39', 'Q4'] and [b[1] for b in L['bands']] == [False, False, True, False] and L['tSize'] == '18px',
+              t + ' Game flow: the lead chart, win chance in the head, team axis, quarters under it with the live one (%s)' % L)
+        check(L['perf'] == 4 and L['liveQ'] == ['Q3', '15', '19'] and L['plays'] == 5 and L['playsHref'] == '#game/nba/401910201/play-by-play' and L['cmp'] == '#compare-teams/nba/13/1' and L['cmpRows'] >= 7 and L['over'] <= 0,
+              t + ' live: two performers a side, the live quarter marked, five latest plays linking the tab, team comparison linking Compare teams (%s)' % L)
+        # final
+        go(page, '#game/nba/401909952'); page.wait_for_timeout(500)
+        F = page.evaluate(CARDS)
+        check(F[:6] == ['Player of the game', 'Top performers', 'Scoring by quarter', 'Game flow', 'Team comparison', 'Play-by-play'] and 'Right now' not in F and 'Latest plays' not in F, t + ' final Details order (%s)' % F)
+        # before tip
+        go(page, '#game/nba/401910203'); page.wait_for_timeout(500)
+        P = page.evaluate("""(() => { const r = document.querySelector('[data-child]:not([hidden]) .stack'); return { cards: [...r.children].map(e => e.getAttribute('aria-label')).filter(Boolean),
+          slides: [...r.querySelectorAll('.ct-s')].map(e => e.dataset.slide), chart: !!r.querySelector('.gwp'), tip: /\\bTip\\b/.test(r.innerText), leaders: r.querySelectorAll('.gld-r').length }; })()""")
+        lead = [x for x in P['cards'] if x in ('Head to head', 'Team form', 'Missing players', 'Season leaders')]
+        check(lead and P['cards'][:len(lead)] == lead and 'Season leaders' in lead and P['leaders'] >= 3 and P['cards'].index('Season leaders') < P['cards'].index('Event info'), t + ' before tip: head to head, form, missing, leaders first (%s)' % P['cards'])
+        check(not P['chart'] and 'summary' not in P['slides'] and not P['tip'], t + ' before tip: no chart, no court card repeating the tip time (%s)' % P['slides'])
+        # player Season
+        go(page, '#player/nba/3945274'); page.wait_for_timeout(700)
+        S = page.evaluate("""(() => { const r = document.querySelector('[data-child]:not([hidden]) .stack'); const lg = r.querySelector('section[aria-label="Last game"]');
+          const bx = [...r.querySelectorAll('.rtc-b')].map(g => [+g.querySelector('text').textContent, +g.querySelector('rect').getAttribute('y')]);
+          return { cards: [...r.children].map(e => (e.getAttribute('aria-label') || '').replace(/,.*$/, '')).filter(Boolean), lgHref: lg && (lg.querySelector('.lgc-h') || {}).hash,
+            lgBoxes: lg ? [...lg.querySelectorAll('.lgc-b dt')].map(e => e.textContent) : [], lgMore: lg ? lg.querySelector('.lgc-m').textContent : '',
+            shoot: [...r.querySelectorAll('.shc-t > span:first-child')].map(e => e.textContent), bx }; })()""")
+        want = ['Live now', 'Last game', 'Average RIVL Rating', 'Season averages', 'Shooting', 'RIVL rating and player traits']
+        check([c for c in S['cards'] if c in want] == want and S['cards'][:2] == ['Live now', 'Last game'], t + ' player Season order (%s)' % S['cards'])
+        check(S['lgHref'] == '#game/nba/401909952' and S['lgBoxes'] == ['PTS', 'REB', 'AST', 'STL'] and '11-22 FG' in S['lgMore'] and 'double-double' in S['lgMore'] and S['shoot'] == ['Field goals', '3 pointers', 'Free throws'],
+              t + ' Last game in full, opening the game; Shooting rows (%s)' % S)
+        ok = len(S['bx']) == 5 and all((a[0] > b[0]) == (a[1] < b[1]) for a in S['bx'] for b in S['bx'] if a[0] != b[0]) and max(v for v, _ in S['bx']) < 10
+        check(ok, t + ' rating chart: boxes sit at their real height (higher rating higher), none at 10.0 (%s)' % S['bx'])
+        go(page, '#player/nba/3945274/info'); page.wait_for_timeout(400)
+        check(page.evaluate("document.querySelectorAll('[data-child]:not([hidden]) .trc').length") == 0, t + ' Info no longer holds the traits (moved to Season)')
+        # team
+        go(page, '#team/nba/13'); page.wait_for_timeout(700)
+        T = page.evaluate("[...document.querySelector('[data-child]:not([hidden]) .stack').children].map(e => e.getAttribute('aria-label') || (e.querySelector('.sb-card') || {getAttribute: () => null}).getAttribute('aria-label')).filter(Boolean)")
+        tw = ['Live now', 'Last game', 'Injuries', 'Team leaders', 'Recent form', 'Western Conference']
+        check([c for c in T if c in tw] == tw and T[:2] == ['Live now', 'Last game'] and 'Info' not in T, t + ' team Details order, no Info card (%s)' % T)
+        lt = page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .tld-k')].map(e => e.textContent)")
+        check(lt[:3] == ['Points', 'Rebounds', 'Assists'], t + ' Team leaders: points, rebounds, assists (%s)' % lt)
+        go(page, '#team/nba/13/standings'); page.wait_for_selector('[data-child]:not([hidden]) .sb-card'); page.wait_for_timeout(300)
+        g = page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .sb-card')].map(e => e.getAttribute('aria-label'))")
+        check(g and g[0] == 'Western Conference', t + ' team Standings open on the own conference (%s)' % g[:2])
+        errors_clear(log, t)
+        ctx.close()
+    # the real live game (?fx=real): Details opens on what the header does not say
+    ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
+    log = []
+    page = new_page(ctx, log)
+    page.goto(BASE.replace('fx=1', 'fx=real') + '#game/nba/401909453'); settle(page); page.wait_for_timeout(800)
+    cards = page.evaluate("[...((document.querySelector('[data-child]:not([hidden]) .stack') || {}).children || [])].map(e => e.getAttribute('aria-label')).filter(Boolean)")
+    check(cards[:2] == ['Right now', 'Game flow'] and 'Top performers' in cards and not page.evaluate("document.querySelectorAll('[data-child]:not([hidden]) .ct-s[data-slide=summary]').length"), '[r11 i real] live Details on real data: Right now, Game flow, Top performers, no summary slide (%s)' % cards)
+    ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -6149,6 +6237,7 @@ def main():
         r10_fixes(b)
         r11_q(b)
         r11_m(b)
+        r11_i(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

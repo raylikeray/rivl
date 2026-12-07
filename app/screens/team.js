@@ -108,34 +108,39 @@ function scopeText(m) {
   return h.conferenceText || (h.standingText ? h.standingText.replace(/^.* in (the )?/, '') : null) || h.leagueLabel || LEAGUE_SHORT[m.league];
 }
 
-/* round 6 AD (Ray): Details reads next / live / last game, Injuries, Recent form, the Standings excerpt, News and videos,
-   then Info and the record splits */
+/* Team leaders (round 11): the first four of the team's leaders (points, rebounds, assists, then the next), value and who,
+   each opening the player; the head opens Stats */
+function leadersCard(m, ctx) {
+  const L = (m.leaders || []).filter((l) => l && l.player && l.valueText != null).slice(0, 4);
+  if (!L.length) return nothing;
+  const href = sections(m, ctx).some((x) => x.key === 'top' && x.available !== false) ? ctx.sectionHref('top') : null;
+  return ui.card({ title: 'Team leaders', aside: href ? 'All' : null, href, body: html`<div class="tld">${L.map((l) => key(l.label, html`<a class="tld-i" href=${l.player.href || null}>
+    <span class="tld-k">${l.label}</span><b class="tld-v">${l.valueText}</b><span class="tld-p">${l.player.short || l.player.name}</span></a>`))}</div>` });
+}
+
+/* round 11 (the information order): Details reads the next game (or the live one) and the last game, Injuries, Team
+   leaders, Form, the team's own conference table, then videos and the record splits. The Info card is gone: record,
+   standing and streak are in the header. */
 function details(m, ctx) {
   const team = m.header.team;
-  const g = m.live || m.last || m.next;
+  const first = m.live || m.next;
+  const last = m.last && (!first || m.last.id !== first.id) ? m.last : null;
   const form = formItems(m);
   const vids = ctx.videos || [];
-  const lg = LEAGUE_SHORT[m.league];
-  const info = [
-    { label: 'Country', value: USA.includes(m.league) ? 'USA' : null },
-    { label: 'City', value: team.location || null },
-    { label: 'Conference', value: !USA.includes(m.league) ? scopeText(m) : null },
-    { label: 'Standing', value: m.header.standingText },
-    { label: 'Record', value: m.header.recordText },
-    { label: 'Streak', value: m.header.streakText },
-  ].filter((x) => x.value);
+  const big = (g, text) => so.bigGame({ game: g, teamId: team.id, href: g.href, head: { mark: ui.leagueMark(m.league), text } });
   const board = ctx.board;
   const mine = board ? groupsWith(board, [String(m.header.team.id)]) : [];
   return html`<div class="stack">
-    ${g ? so.bigGame({ game: g, teamId: team.id, href: g.href, head: { mark: ui.leagueMark(m.league), text: [USA.includes(m.league) ? 'USA' : null, lg].filter(Boolean).join(', ') } })
-      : ui.card({ title: 'Next game', body: ui.empty(m.schedule.length ? 'No game left on the schedule' : 'No games on the schedule yet') })}
+    ${first ? big(first, m.live ? 'Live now' : 'Next game') : nothing}
+    ${last ? big(last, 'Last game') : nothing}
+    ${!first && !last ? ui.card({ title: 'Next game', body: ui.empty(m.schedule.length ? 'No game left on the schedule' : 'No games on the schedule yet') }) : nothing}
     ${injuriesCard(m)}
+    ${leadersCard(m, ctx)}
     ${form.length ? so.recentForm(form) : nothing}
     ${mine.length ? boardExcerpt(m, ctx)
       : ctx.standings && Array.isArray(ctx.standings) ? (() => { const gr = groupOf(ctx.standings, team.id); return gr ? standingsCard(m, gr, { excerpt: true, ctx }) : nothing; })() : nothing}
     ${vids.length ? so.explore({ text: 'Explore videos, news, facts, and more about this team.', href: ctx.sectionHref('media'),
       clips: vids.slice(0, 2).map((v) => ({ poster: v.poster, title: v.title, href: clipHref(v) })), more: Math.max(0, vids.length - 2) }) : nothing}
-    ${so.rowsCard('Info', info)}
     ${m.splits.length ? so.rowsCard('Record', m.splits.map((x) => ({ label: x.label, value: x.text }))) : nothing}
   </div>`;
 }
@@ -167,7 +172,10 @@ function standingsTab(m, ctx) {
   const board = ctx.board;
   if (board && board.groups.length) {
     const id = String(m.header.team.id);
-    return html`<div class="pf-sb">${ui.standingsBoard({ board, hi: { [id]: 'mine' }, groups: board.college ? groupsWith(board, [id]) : null, pills: !board.college,
+    /* round 11: the team's own conference (or division) first; college shows only its own */
+    const own = groupsWith(board, [id]);
+    const order = board.college ? own : own.length ? [...own, ...board.groups.filter((g) => !own.includes(g))] : null;
+    return html`<div class="pf-sb">${ui.standingsBoard({ board, hi: { [id]: 'mine' }, groups: order, pills: !board.college,
       onMode: (k) => { ctx.setState({ sbMode: k }); ctx.update(); },
       teamHref: (r) => (r.teamId ? `#team/${m.league}/${r.teamId}` : null) })}</div>`;
   }

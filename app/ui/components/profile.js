@@ -69,3 +69,30 @@ export const clipTile = ({ poster, title, dayText = null, href = null }) => html
   <span class="ct-t">${title}</span>${dayText ? html`<span class="ct-d">${dayText}</span>` : nothing}</a>`;
 
 export { teamName };
+
+/** lastGameCard({game, line}): round 11, the player's last game in full: the day, opponent and result in the head (the
+    head opens the game), PTS REB AST and the fourth number (STL, or BLK when larger) in four boxes, then the shooting,
+    minutes and a double-double or triple-double note in one grey line. game: a game log row (models/player.js). */
+export function lastGameCard({ game: g }) {
+  const st = g && g.stats; if (!st || st.pts == null) return nothing;
+  const four = (st.blk || 0) > (st.stl || 0) ? ['blk', 'BLK'] : ['stl', 'STL'];
+  const boxes = [['pts', 'PTS'], ['reb', 'REB'], ['ast', 'AST'], four].filter(([k]) => st[k] != null);
+  const tens = ['pts', 'reb', 'ast', 'stl', 'blk'].filter((k) => (st[k] || 0) >= 10).length;
+  const more = [st.fg ? st.fg + ' FG' : null, st.tp ? st.tp + ' 3PT' : null, st.ft ? st.ft + ' FT' : null, st.min != null ? st.min + ' MIN' : null,
+    tens >= 3 ? 'triple-double' : tens === 2 ? 'double-double' : null].filter(Boolean).join(' · ');
+  const res = g.won == null ? null : g.won ? 'W' : 'L';
+  return html`<section class="card lgc" aria-label="Last game"><a class="lgc-h" href=${g.href || null}><h2 class="card-t">Last game</h2>
+    <span class="lgc-r">${[g.dayText, g.opponentText].filter(Boolean).join(' ')}${res ? html` · <b class=${'lgc-wl ' + (g.won ? 'is-w' : 'is-l')}>${res}</b> ${g.scoreText || ''}` : nothing}</span>${glyph('chevronRight', { cls: 'gly gly--s card-chev' })}</a>
+    <dl class="lgc-g">${boxes.map(([k, l]) => html`<div class="lgc-b"><dt>${l}</dt><dd>${st[k]}</dd></div>`)}</dl>
+    ${more ? html`<p class="lgc-m">${more}</p>` : nothing}</section>`;
+}
+
+/** shootingCard({rows:[{label, pct (number), pctText, madeText}]}): round 11, field goals, 3 pointers and free throws as
+    bars of their percentage, made-attempted per game beside it */
+export function shootingCard({ rows }) {
+  const list = (rows || []).filter((r) => r && r.pct != null);
+  if (!list.length) return nothing;
+  return html`<section class="card shc" aria-label="Shooting"><h2 class="card-t">Shooting</h2>${list.map((r) => html`<div class="shc-r">
+    <div class="shc-t"><span>${r.label}</span><span><b>${r.pctText}</b>${r.madeText ? html` <span class="shc-m">${r.madeText}</span>` : nothing}</span></div>
+    <svg class="shc-b" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect class="shc-bg" x="0" y="0" width="100" height="6" rx="3"></rect><rect class="shc-f" x="0" y="0" width=${Math.max(0, Math.min(100, r.pct)).toFixed(1)} height="6" rx="3"></rect></svg></div>`)}</section>`;
+}

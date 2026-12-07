@@ -315,3 +315,10 @@ a.sq:active, a.lr:active, a.ij:active, a.lz-ir:active, a.ir[href]:active { backg
   @layer components { .ly--pv .pv-f { animation: pv-in var(--pv-in) ease-out; } }
 }
 @keyframes pv-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
+
+/* round 11: Team leaders on the team's Details (screens/team.js leadersCard) */
+.tld { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); padding: var(--s0) var(--pad) var(--s4); }
+.tld-i { display: flex; flex-direction: column; gap: var(--s-half); min-height: var(--tap); padding: var(--s-10) var(--s3); border-radius: var(--r-card); background: var(--sunk); color: var(--ink); text-decoration: none; min-width: 0; }
+.tld-k { font-size: var(--fs-label); font-weight: var(--w-semi); color: var(--ink2); }
+.tld-v { font-size: var(--fs-title); line-height: var(--line-title); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
+.tld-p { font-size: var(--fs-body); color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
