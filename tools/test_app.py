@@ -5673,7 +5673,9 @@ def r10_headers(browser):
             mv: cs(h.querySelector('.rv-move')).transform, bg: [h, h.querySelector('.rv-move'), h.querySelector('.dr5')].filter(Boolean).map((e) => cs(e).backgroundColor),
             y: Math.round(scrollY), bar: document.documentElement.dataset.bar || '' }; })()"""
         top = page.evaluate(G)
-        check(top['off'] == 0 and top['pinTop'] == 0 and top['bg'] == ['rgba(0, 0, 0, 0)'] * 3, t + ' Games at the top: the whole header, no paint behind Live and the day %s' % top)
+        # round 11 (Ray): the pinned Live / day row has the page colour behind it, so no card text shows through it
+        check(top['off'] == 0 and top['pinTop'] == 0 and top['bg'][:2] == ['rgba(0, 0, 0, 0)'] * 2 and top['bg'][2] == ('rgb(238, 240, 244)' if theme == 'light' else 'rgb(14, 15, 18)'),
+              t + ' Games at the top: the whole header, the page colour behind Live and the day %s' % top)
         page.mouse.move(192, 600)
         for _ in range(5):
             page.mouse.wheel(0, 140); page.wait_for_timeout(90)
@@ -5683,7 +5685,7 @@ def r10_headers(browser):
               t + ' Games scrolled down: the strip and the switch slide away by their height, the search row and Live / day stay pinned %s' % dn)
         page.mouse.wheel(0, -18); page.wait_for_timeout(450)
         small = page.evaluate(G)
-        check(small['off'] == dn['off'] and small['bar'] == 's', t + ' a reversal under 24 px moves neither the header nor the bottom bar %s' % small)
+        check(small['off'] == dn['off'] and small['bar'] == 's', t + ' a short reversal: the header follows it, then finishes closed (the nearer end); the bottom bar stays small %s' % small)
         page.mouse.wheel(0, -70); page.wait_for_timeout(500)
         up = page.evaluate(G)
         check(up['off'] == 0 and up['y'] > 300 and up['bar'] == '', t + ' a clear scroll up brings the strip, the switch and the full bottom bar back %s' % up)

@@ -37,11 +37,9 @@
   font-weight: var(--w-bold); text-transform: uppercase; color: var(--ink2); background: none; }
 :root .rh .gsw-i[aria-selected="true"] { background: var(--sw-on); color: var(--sw-on-ink); }
 
-/* the Live pill and the day float under it with their own shadow: no strip, no bar behind them */
-:root .rh .dr5 { position: relative; padding: var(--s-10) var(--margin); background: none; pointer-events: none; }
-/* the strip of page above them (between the pinned row and the pills) is the page colour, so no card text shows through
-   it; the row itself stays clear: no bar look, the pills keep their own shadow */
-:root .rh .dr5::before { content: ""; position: absolute; inset: var(--s0) var(--s0) auto; height: var(--s-10); background: var(--page); }
+/* the Live pill and the day: a row with the page colour behind it (round 11, Ray: no card text may show through the
+   pinned row); the pills keep their own shadow */
+:root .rh .dr5 { position: relative; padding: var(--s-10) var(--margin); background: var(--page); pointer-events: auto; }
 :root .rh .dr5 > * { pointer-events: auto; }
 :root .rh .livep.livep--r5:not(.is-on) { background: var(--card); color: var(--live); box-shadow: var(--float), inset 0 0 0 var(--hair) var(--live-line); }
 :root .rh .livep-o { width: var(--live-dot-s); height: var(--live-dot-s); background: currentColor; box-shadow: none; order: -1; }
