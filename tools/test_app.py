@@ -6538,10 +6538,11 @@ R11N_STRIP = """(() => { const S = document.querySelector('main > section:not([h
 
 
 def r11_n(browser):
-    """Round 11, stream N (Ray's video, Dec 7). 1. The strip: the selected league has a short white bar about 3 px tall at
-    the band's bottom edge under it, no darker tab behind it. 2. Every strip mark is a white line drawing in one colour
-    (unselected white at .72, selected full white), 24 px, no picture logos; men's and women's college have different
-    marks. 3. Bottom tabs Games, Leagues, For you, Watch; no Following tab and no GAMES / LEAGUES switch; Leagues opens on
+    """Round 11, stream N (Ray's video, Dec 7), with round 12's strip (Ray picked B, Deep green). 1. The strip: the
+    selected league sits on the darker rounded-top block with the neon bar 3 px tall along its bottom edge at the band's
+    bottom (round 11's short white bar and no block are replaced). 2. The marks are the real league logos on a soft shadow
+    (All the filled ball), all labels white, 28 px; men's and women's college have different marks (round 11's white
+    line drawings are replaced). 3. Bottom tabs Games, Leagues, For you, Watch; no Following tab and no GAMES / LEAGUES switch; Leagues opens on
     the strip's league, a choice shared with Games; Following's lists (teams, players, games, leagues, with Edit and Add)
     are For you's views; old addresses redirect in place; the bar's capsule slides and the bar shrinks on the new tab set.
     384x832, light and dark, ?fx=1 and ?fx=real."""
@@ -6566,16 +6567,17 @@ def r11_n(browser):
                 if not S:
                     continue
                 sel = [x for x in S if x['sel']]; off = [x for x in S if not x['sel']]
-                check(len(sel) == 1 and sel[0]['color'] == 'rgb(255, 255, 255)' and all(x['color'] == 'rgba(255, 255, 255, 0.72)' for x in off),
-                      '%s %s: selected full white, the others white at .72 (%s)' % (tag, h, [(x['lk'], x['color']) for x in S]))
-                check(all(x['bg'] in ('rgba(0, 0, 0, 0)', 'transparent') for x in S), '%s %s: no darker tab behind the selected league (%s)' % (tag, h, [x['bg'] for x in S]))
+                check(len(sel) == 1 and all(x['color'] == 'rgb(255, 255, 255)' for x in S),
+                      '%s %s: every label white on the band (round 12 B) (%s)' % (tag, h, [(x['lk'], x['color']) for x in S]))
+                blk = 'rgb(10, 68, 48)' if theme == 'light' else 'rgb(7, 48, 31)'
+                check(sel and sel[0]['bg'] == blk and all(x['bg'] in ('rgba(0, 0, 0, 0)', 'transparent') for x in off), '%s %s: the selected league on the darker block, the others on the band (%s)' % (tag, h, [x['bg'] for x in S]))
                 u = sel[0]['ul'] if sel else None
-                check(u and abs(u['h'] - 3) < 0.5 and 20 <= u['w'] <= 40 and u['w'] < sel[0]['w'] and u['bg'] == 'rgb(255, 255, 255)' and abs(sel[0]['itemBottom'] - sel[0]['stripBottom']) <= 1,
-                      '%s %s: a short white bar 3 px tall under the selected league at the strip\'s bottom edge (%s)' % (tag, h, sel and sel[0]))
+                check(u and abs(u['h'] - 3) < 0.5 and abs(u['w'] - sel[0]['w']) <= 1 and u['bg'] == 'rgb(46, 242, 122)' and abs(sel[0]['itemBottom'] - sel[0]['stripBottom']) <= 1,
+                      '%s %s: the neon bar 3 px tall along the selected block\'s bottom edge at the strip\'s bottom (%s)' % (tag, h, sel and sel[0]))
                 check(not any(x['ul'] for x in off), '%s %s: no bar under the others' % (tag, h))
-                check(all(x['svg'] and not x['img'] and x['gw'] == 24 and x['fill'] == 'none' and x['stroke'] == x['color'] for x in S),
-                      '%s %s: every mark a 24 px line drawing in the item\'s white, no picture logo (%s)' % (tag, h, [(x['lk'], x['gw'], x['img'], x['fill'], x['stroke']) for x in S]))
-                check(len(set(x['svg'] for x in S)) == 5, '%s %s: five different marks; men\'s and women\'s college differ' % (tag, h))
+                check(S[0]['svg'] and not S[0]['img'] and all(x['img'] and not x['svg'] for x in S[1:]) and all(x['mark'] == [28, 28] and 'drop-shadow' in (x['lift'] or '') for x in S),
+                      '%s %s: All the filled ball, the others the real league logos, 28 px on a soft shadow (%s)' % (tag, h, [(x['lk'], x['img'], x['mark'], x['lift']) for x in S]))
+                check(len(set(x['svg'] or x['img'] for x in S)) == 5, '%s %s: five different marks; men\'s and women\'s college differ' % (tag, h))
             page.goto(base + '#today'); settle(page)
             page.screenshot(path=shots + 'r11n-games-%s-fx%s.png' % (theme, fx))
             # Leagues: its own tab on the strip's league; the choice is shared with Games
@@ -6608,14 +6610,13 @@ def r11_n(browser):
             page.goto(base + '#today'); settle(page); page.wait_for_timeout(300)
             A = page.evaluate("""(() => { const R = document.querySelector('main > section[data-tab=today]');
               const live = [...R.querySelectorAll('.gr-st.is-live')].map((e) => { const d = e.querySelector('.live-dot'); return [e.textContent.trim(), !!d && getComputedStyle(d).display !== 'none' && d.getBoundingClientRect().width > 3]; });
-              const box = (lk) => { const g = R.querySelector('.ls-i[data-lk=' + lk + '] svg'); const b = g.getBBox(); return [Math.round(b.width * 10) / 10, Math.round(b.height * 10) / 10]; };
+              const box = (lk) => { const g = R.querySelector('.ls-i[data-lk=' + lk + '] .ls-m'); const b = g.getBoundingClientRect(); return [Math.round(b.width * 10) / 10, Math.round(b.height * 10) / 10]; };
               const tx = [...document.querySelectorAll('.lm img[hidden] + .lm-tx')].filter((e) => e.offsetParent).map((e) => { const g = e.querySelector('svg'), a = e.getBoundingClientRect(), b = g && g.getBoundingClientRect();
                 return { text: e.textContent.trim(), g: b ? Math.round(b.width) : 0, inside: !!b && b.left >= a.left && b.right <= a.right + 0.5 && b.top >= a.top && b.bottom <= a.bottom + 0.5 }; });
               return { live, marks: ['all', 'nba', 'wnba', 'ncaam', 'ncaaw'].map(box), tx }; })()""")
             if fx == '1':
                 check(A['live'] and all(d and not re.match(r'^0\d:', t) for t, d in A['live']), tag + ' m1: every live clock in a game row has its live dot, minutes with no leading zero (%s)' % A['live'])
-            nb = A['marks'][1]
-            check(nb[0] >= 15.5 and nb[1] >= 18 and nb[0] * nb[1] >= 0.8 * max(w * h for w, h in A['marks']), tag + ' m2: the NBA mark is drawn at the others\' optical size, about 16 x 19 (%s)' % A['marks'])
+            check(all(m == [28, 28] for m in A['marks']), tag + ' m2: every strip mark in the same 28 px box (round 12 B: real logos) (%s)' % A['marks'])
             page.goto(base + '#league/ncaam/recruits'); settle(page); page.wait_for_timeout(800)
             P = page.evaluate("""(() => { const R = document.querySelector('main > section:not([hidden])'); const row = R.querySelector('.lgs > .spl'), on = row && row.querySelector('[aria-selected=true]');
               const c = R.querySelector('.lgs .strip .strip-i');
@@ -6637,23 +6638,23 @@ def r11_n(browser):
             check(state(page)['overflow'] <= 0, tag + ' no sideways overflow')
             errors_clear([x for x in log if not (fx == 'real' and 'status of 404' in x)], tag)
             ctx.close()
-    # audit 2 m6: a league logo that fails to load shows the strip's line mark on its disc (12 px or more, inside it), never
-    # letters under 12 px or cut off ("NCA")
+    # audit 2 m6, round 12: a league logo that fails to load leaves its letters (12 px or more, inside its box), never a
+    # disc and never cut off ("NCA"); the NCAA marks are the app's own files and always load
     for theme in ['light', 'dark']:
         ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True, reduced_motion='reduce', color_scheme=theme)
         ctx.add_init_script("try { localStorage.setItem('hw:v5:theme', JSON.stringify(%r)) } catch (e) {}" % theme)
         log = []
         page = new_page(ctx, log)
-        page.route(re.compile(r'.*/(leagues/500/(nba|wnba)|misc_logos/500/ncaa)\.png.*'), lambda r: r.abort())   # after new_page's own route, so it wins
+        page.route(re.compile(r'.*/leagues/500/(nba|wnba)\.png.*'), lambda r: r.abort())   # after new_page's own route, so it wins
         seen = 0
         for h in ['#today', '#leagues', '#foryou']:
             page.goto(BASE + h); settle(page); page.wait_for_timeout(600)
             if h == '#leagues':
                 page.click('main > section:not([hidden]) .ls-i[data-lk=all]'); settle(page); page.wait_for_timeout(400)
-            tx = page.evaluate("""[...document.querySelectorAll('main > section:not([hidden]) .lm img[hidden] + .lm-tx')].filter((e) => e.offsetParent).map((e) => { const g = e.querySelector('svg'), a = e.getBoundingClientRect(), b = g && g.getBoundingClientRect();
-              return { text: e.textContent.trim(), g: b ? Math.round(b.width) : 0, inside: !!b && b.left >= a.left && b.right <= a.right + 0.5 && b.top >= a.top && b.bottom <= a.bottom + 0.5 }; })""")
+            tx = page.evaluate("""[...document.querySelectorAll('main > section:not([hidden]) .lm img[hidden] + .lm-tx, main > section:not([hidden]) .ls-lg img[hidden] + .ls-tx')].filter((e) => e.offsetParent).map((e) => { const a = e.getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect();
+              return { text: e.textContent.trim(), fs: parseFloat(getComputedStyle(e).fontSize), disc: getComputedStyle(e).borderTopLeftRadius, inside: b.left >= a.left - 0.5 && b.right <= a.right + 0.5 }; })""")
             seen += len(tx)
-            check(all(not x['text'] and x['g'] >= 12 and x['inside'] for x in tx), '[r11 n %s] m6 %s: a failed league logo shows the line mark, 12 px or more, inside its disc, no letters (%s)' % (theme, h, tx[:4]))
+            check(all(x['text'] in ('N', 'W') and x['fs'] >= 12 and x['inside'] and not x['disc'].endswith('%') and float(x['disc'][:-2] or 0) < 12 for x in tx), '[r11 n %s] m6 %s: a failed league logo leaves its letter, 12 px or more, uncut, never on a disc (%s)' % (theme, h, tx[:4]))
         check(seen >= 4, '[r11 n %s] m6: the failed league logos were drawn (%d)' % (theme, seen))
         errors_clear([x for x in log if not x.startswith('requestfailed') and 'net::' not in x], '[r11 n m6 %s]' % theme)
         ctx.close()
