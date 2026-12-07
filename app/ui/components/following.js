@@ -52,7 +52,7 @@ export function followStory({ headline, image = null, team = null, tag = null, w
     out) over the return date, and the team's logo at the end. */
 export function followInjury({ player, team = null, detail = null, status = null, severe = false, ret = null, href = null }) {
   const face = { photo: player.photo, name: { full: player.name, initials: player.initials }, jersey: player.number };
-  return html`<a class="fw-inj" href=${href}>${avatar(face, team, 'm')}
+  return html`<a class="fw-inj" href=${href} data-qc .rvSeed=${team ? { team } : null}>${avatar(face, team, 'm')}
     <span class="fw-inj-tx"><span class="fw-inj-n">${player.name}</span>${detail ? html`<span class="fw-inj-d">${detail}</span>` : nothing}</span>
     <span class="fw-inj-rt">${statusBadge(status, severe, 'fw-inj-s' + (severe ? ' is-out' : ''))}${ret ? html`<span class="fw-inj-r">${ret}</span>` : nothing}</span>
     ${team ? logo(team, 'row') : nothing}</a>`;

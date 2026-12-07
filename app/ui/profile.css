@@ -49,7 +49,7 @@
 
 .sq-n { font-size: var(--fs-body); line-height: var(--line-body); }
 
-a.sq:active, a.lr:active, a.ij:active { background: var(--sunk); }
+a.sq:active, a.lr:active, a.ij:active, a.lz-ir:active, a.ir[href]:active { background: var(--sunk); }
 
 /* injuries */
 .ij { display: flex; align-items: center; gap: var(--s3); min-height: var(--row-two); padding: var(--s2) var(--pad); }

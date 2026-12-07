@@ -52,7 +52,8 @@ export const injuryRow = ({ player = null, team = null, name = null, status, sev
   const st = html`${statusBadge(status, severity >= 3, 'ij-s' + (severity >= 3 ? ' is-out' : ''))}${detail ? html`<span class="ij-d">${detail}</span>` : nothing}`;
   const body = html`${player ? avatar(player, team, 'm') : nothing}<span class="ij-t">${name ? html`<span class="ij-nm">${name}</span><span class="ij-h ij-h--s">${st}</span>` : html`<span class="ij-h">${st}</span>`}
     ${note ? html`<span class="ij-n">${note}</span>` : nothing}</span>${trail ? html`<span class="ij-tr">${trail}</span>` : nothing}`;
-  return href ? html`<a class="ij" href=${href}>${body}</a>` : html`<div class="ij">${body}</div>`;
+  /* round 11: a tap opens the player quick card wherever the list shows (data-qc), in the team's colour */
+  return href ? html`<a class="ij" href=${href} data-qc .rvSeed=${team ? { team } : null}>${body}</a>` : html`<div class="ij">${body}</div>`;
 };
 
 /** commitCard({name, team, logoSrc, line, flip, href}): the recruit's school, logo large and centred. */

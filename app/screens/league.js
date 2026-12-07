@@ -314,7 +314,7 @@ function injuriesTab(lk) {
   return html`<p class="lz-sum">${c.total} players on the report${c.out ? html`, <b class="lz-st is-out">${c.out} out</b>` : nothing}</p>
     ${teams.map((t) => key((t.team && t.team.id) || 'none', html`<section class="card lz lz-inj" aria-label=${t.team ? t.team.name : 'Injuries'}>
       <a class="lz-th" href=${t.team ? `#team/${lk}/${t.team.id}` : null}>${ui.logo(t.team, 'list')}<span class="lz-tt">${t.team ? t.team.name : ''}</span><span class="lz-a">${t.rows.length}</span></a>
-      ${t.rows.map((r) => key(r.player.id, html`<a class="lz-r lz-ir" href=${`#player/${lk}/${r.player.id}`} .rvSeed=${t.team ? { team: t.team } : null}>${ui.avatar(face(r.player), null, 'm')}
+      ${t.rows.map((r) => key(r.player.id, html`<a class="lz-r lz-ir" href=${`#player/${lk}/${r.player.id}`} data-qc .rvSeed=${t.team ? { team: t.team } : null}>${ui.avatar(face(r.player), null, 'm')}
         <span class="lz-tx"><span class="lz-nm">${r.player.name.full}</span><span class="lz-why">${[r.detail, r.returnDate ? 'expected back ' + r.returnDate.date : null].filter(Boolean).join(', ')}</span></span>
         ${ui.statusBadge(r.statusWord || r.status, r.severity >= 3, 'lz-st ' + statusCls(r))}</a>`))}</section>`))}`;
 }

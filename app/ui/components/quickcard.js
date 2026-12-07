@@ -7,6 +7,7 @@
 //   installPlayerCards()               one listener for the whole app: on the Game, Team, Stats and Search screens a tap
 //                                      on a link to a player page opens the card instead of leaving the page. The card's
 //                                      own "View profile" goes to the page. A link marked data-direct is left alone.
+//                                      Round 11: a link marked data-qc (the injury rows) opens the card on any page.
 // Unrivaled players have their own pages and data; they are not carded (their links are #unr/player/...).
 import { html, nothing } from '../../core/html.js';
 import { load, peek } from '../../core/data.js';
@@ -99,7 +100,7 @@ export function openPlayerCard(league, id, seed = null) {
 
 /* what the tapped link already shows: the picture and the name */
 function seedOf(a) {
-  const img = a.querySelector('img.shot'); const name = a.querySelector('.sr-name, .lr-title, .sq-n, .tp-row-n, .ldr-n');
+  const img = a.querySelector('img.shot'); const name = a.querySelector('.sr-name, .lr-title, .sq-n, .tp-row-n, .ldr-n, .ij-nm, .lz-nm, .ir-n, .fw-inj-n');
   const label = name ? name.textContent.trim() : null;
   const more = a.rvSeed || {};   // rows that know the team hand it over (.rvSeed on the link), so the card opens in its colour
   return { name: label || null, photo: img ? img.getAttribute('src') : null, team: more.team || null, position: more.position || null, number: more.number || null };
@@ -113,7 +114,7 @@ export function installPlayerCards(root = document) {
     if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const a = e.target && e.target.closest ? e.target.closest('a[href^="#player/"]') : null;
     if (!a || a.hasAttribute('data-direct') || a.closest('.qc')) return;
-    if (!CARD_PAGES.includes(document.documentElement.dataset.page)) return;
+    if (!a.hasAttribute('data-qc') && !CARD_PAGES.includes(document.documentElement.dataset.page)) return;
     const m = /^#player\/([a-z]+)\/([^/?#]+)$/.exec(a.getAttribute('href'));
     if (!m || !LEAGUES.includes(m[1])) return;
     e.preventDefault(); e.stopPropagation();
