@@ -24,9 +24,11 @@ function face(player, team) {
     : html`<span class="face" aria-hidden="true">${logo(team, 'xs')}</span>`;
 }
 
-/** avatar(player, team, 'xs'|'s'|'m'|'l'|'xl', {ring}): 22, 26, 40, 52, 64. */
-export function avatar(player, team, size = 'm', { ring = false } = {}) {
+/** avatar(player, team, 'xs'|'s'|'m'|'l'|'xl', {ring, cover}): 22, 26, 40, 52, 64. cover (round 12): a framed photo
+    with its own background (ESPN's coach headshots), filling the disc instead of standing in it as a cut-out does. */
+export function avatar(player, team, size = 'm', { ring = false, cover = false } = {}) {
   return html`<span class=${'av av--' + size + (ring ? ' av--ring' : '') + ' photo'}>${player && player.photo
-    ? html`<img class="shot" src=${player.photo} alt="" width="600" height="436" loading="lazy" decoding="async" style=${photoStyle('disc')} @error=${hideOnError}>`
+    ? (cover ? html`<img class="shot shot--cover" src=${player.photo} alt="" loading="lazy" decoding="async" @error=${hideOnError}>`
+      : html`<img class="shot" src=${player.photo} alt="" width="600" height="436" loading="lazy" decoding="async" style=${photoStyle('disc')} @error=${hideOnError}>`)
     : nothing}${face(player, team)}</span>`;
 }

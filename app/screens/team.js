@@ -4,7 +4,8 @@
 import { clipHref } from '../core/cliplink.js';   // round 6 AD: a video card opens that clip in Watch
 import { html, nothing, key } from '../core/html.js';
 import { teamName } from '../ui/components/util.js';
-import { query, peek } from '../core/data.js';
+import { query, peek, later } from '../core/data.js';
+import { coachRow, openCoachCard, transactionsView } from '../ui/components/people.js';
 import * as follows from '../core/follows.js';
 import * as ui from '../ui/components/index.js';
 import { team as teamModel, seasonList, seasonCalendar } from '../models/team.js';
@@ -205,11 +206,15 @@ function rosterRow(m, r, sub, ctx, withFlag) {
       ${r.injury ? html`<span class="rr-s rr-inj">${ui.statusBadge(r.injury.statusText, sev === 'is-out', 'rr-st ' + sev)}${r.injury.detail ? html`<span>${r.injury.detail}</span>` : nothing}</span>` : nothing}</a>
     ${pid && lk !== 'unrivaled' ? ui.starButton({ on, label: r.player.name, onToggle: () => { follows.togglePlayer(follows.snapshot(lk, { id: pid, name: r.player.name, photo: r.player.photo }, m.header.team)); ctx.update(); } }) : nothing}</div>`);
 }
-function coachCard(c) {
+/* round 12: the coach card opens the coach sheet; its face is ESPN's coach photo when RV.coach matched this exact name
+   and team (loaded when the browser is idle), else the initials */
+function coachCard(m, c) {
   if (!c) return nothing;
-  return html`<section class="card rr-coach" aria-label="Coach"><div class="rr"><span class="rr-a">${ui.avatar(face({ name: c.name, photo: c.photo, initials: c.initials }), null, 'm')}</span>
-    <span class="rr-tx"><span class="rr-n">${c.name}</span><span class="rr-s"><span>Coach</span>${flag(c.country)}</span></span></div></section>`;
+  const team = m.header.team;
+  const q = c.id && team && team.id ? later('coach', m.league, team.id, c.id, c.name) : null;
+  return coachRow({ coach: c, data: q && q.data, extra: flag(c.country), onOpen: () => openCoachCard(m.league, team, c) });
 }
+const TX_LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw'];
 /* Sofascore's depth chart: columns Starters to 5th, rows PG to C; an injured player has a ring and a cross at the top left */
 const DEPTH_COLS = ['Starters', '2nd', '3rd', '4th', '5th'];
 function depthCell(m, r) {
@@ -226,15 +231,17 @@ function depthChart(m) {
     <ul class="dc-key" aria-label="Key">${[['is-out', 'Out'], ['is-dtd', 'Day to day']].map(([k, t]) => html`<li class=${'dc-k ' + k}><span class="dc-ki" aria-hidden="true">${ui.glyph('cross')}</span>${t}</li>`)}</ul></section>`;
 }
 function roster(m, ctx) {
-  if (!m.roster.length) return html`<div class="stack">${coachCard(m.coach)}${ui.card({ title: 'Roster', body: ui.empty('No roster yet') })}</div>`;
+  if (!m.roster.length) return html`<div class="stack">${coachCard(m, m.coach)}${ui.card({ title: 'Roster', body: ui.empty('No roster yet') })}</div>`;
   const R = m.roster;
   const views = [m.depth ? { key: 'depth', label: 'Depth chart' } : null, { key: 'general', label: 'General' },
     R.some((r) => r.ageText) ? { key: 'age', label: 'Age' } : null,
     R.some((r) => inches(r.heightText)) ? { key: 'height', label: 'Height' } : null,
-    R.some((r) => r.college) ? { key: 'prev', label: 'Previous club' } : null].filter(Boolean);
+    R.some((r) => r.college) ? { key: 'prev', label: 'Previous club' } : null,
+    TX_LEAGUES.includes(m.league) ? { key: 'tx', label: 'Transactions' } : null].filter(Boolean);
   const v = views.some((x) => x.key === ctx.getState('rosterView')) ? ctx.getState('rosterView') : views[0].key;
   const pills = so.pills(views, v, (k) => { ctx.setState({ rosterView: k }); ctx.update(); }, 'Roster view');
-  if (v === 'depth') return html`${pills}<div class="stack">${coachCard(m.coach)}${depthChart(m)}${m.rosterNote ? html`<p class="pf-note">${m.rosterNote}</p>` : nothing}</div>`;
+  if (v === 'tx') return html`${pills}${transactionsView({ entry: query('transactions', m.league, m.header.team.id), side: ctx.getState('txSide') === 'out' ? 'out' : 'in', onSide: (k) => { ctx.setState({ txSide: k }); ctx.update(); } })}`;
+  if (v === 'depth') return html`${pills}<div class="stack">${coachCard(m, m.coach)}${depthChart(m)}${m.rosterNote ? html`<p class="pf-note">${m.rosterNote}</p>` : nothing}</div>`;
   const groups = [...POS, ['?', 'Players']].map(([k, label]) => ({ label, rows: R.filter((r) => groupKey(r) === k) })).filter((g) => g.rows.length);
   const subOf = (r) => (v === 'age' ? (r.ageText ? r.ageText + ' yrs' : null) : v === 'height' ? r.heightText : v === 'prev' ? r.college
     : [r.number ? '#' + r.number.replace('#', '') : null, r.position, r.classText].filter(Boolean).join(' · ') || null);
@@ -242,7 +249,7 @@ function roster(m, ctx) {
   if (v === 'age') { const a = R.map((r) => parseFloat(r.ageText)).filter(isFinite); if (a.length) avg = ['Average age', (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) + ' yrs']; }
   if (v === 'height') { const a = R.map((r) => inches(r.heightText)).filter((x) => x); if (a.length) { const n = Math.round(a.reduce((x, y) => x + y, 0) / a.length); avg = ['Average height', Math.floor(n / 12) + "'" + (n % 12) + '"']; } }
   return html`${pills}
-    <div class="stack">${coachCard(m.coach)}${avg ? html`<section class="card rr-avg" aria-label=${avg[0]}><span>${avg[0]}</span><b>${avg[1]}</b></section>` : nothing}
+    <div class="stack">${coachCard(m, m.coach)}${avg ? html`<section class="card rr-avg" aria-label=${avg[0]}><span>${avg[0]}</span><b>${avg[1]}</b></section>` : nothing}
     ${groups.map((g) => html`<section class="card" aria-label=${g.label}><h2 class="rr-h">${g.label}</h2>${g.rows.map((r) => rosterRow(m, r, subOf(r), ctx, v === 'general'))}</section>`)}
     ${m.rosterNote ? html`<p class="pf-note">${m.rosterNote}</p>` : nothing}</div>`;
 }
