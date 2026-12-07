@@ -3796,8 +3796,11 @@ def r5_v(browser):
             far = max(sum(abs(a - b) for a, b in zip(p, q)) for p in px for q in px)
             top = max(lum(c) for c in px)
             k = (h['inkL'] + 0.05) / (top + 0.05); kt = (h['tabL'] + 0.05) / (top + 0.05)
-            check(h['tc'] and h['grad'] >= 2, '%s %s header paints the team colour as a glow (%d radial gradients), not the slate' % (tag, kind, h['grad']))
-            check(far >= 40 and sum(abs(a - b) for a, b in zip(ul, lr)) >= 24, '%s %s header: the glow shows at least two colours (upper left %s, lower right %s, widest gap %d)' % (tag, kind, ul, lr, far))
+            # round 11 (Ray): the game header's Option A treatment: one faint glow of the team colour from the top right
+            # (away from the logo), the rest the near-black base
+            ur, ll = img.getpixel((W - 3, 3)), img.getpixel((3, H - 3))
+            check(h['tc'] and h['grad'] == 1, '%s %s header paints the team colour as one glow (%d radial gradients), not a wash' % (tag, kind, h['grad']))
+            check(sum(abs(a - b) for a, b in zip(ur, ll)) >= 12 and far <= 150, '%s %s header: the glow shows at the top right and stays faint (upper right %s, lower left %s, widest gap %d)' % (tag, kind, ur, ll, far))
             check(top <= 0.18 and k >= 4.5 and kt >= 4.5, '%s %s header: every sampled pixel dark (top luminance %.3f), white ink %.2f:1, tabs %.2f:1 (4.5 or more)' % (tag, kind, top, k, kt))
             check(h['dark'] == 0, '%s %s header logos are the full-colour art (%d of %d dark-page art)' % (tag, kind, h['dark'], h['imgs']))
         ph = page.evaluate("""(() => { const rgb = %s; const p = document.querySelector('[data-child] .sh-ph'); const r = p.getBoundingClientRect(), n = document.querySelector('[data-child] .sh-name').getBoundingClientRect(); const cs = getComputedStyle(p);
