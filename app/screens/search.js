@@ -394,6 +394,9 @@ document.addEventListener('rivl:route', (e) => {
   requestAnimationFrame(() => { const i = document.querySelector('[data-child]:not([hidden]) .ss-in'); if (i && !i.value) { try { i.focus({ preventScroll: true }); } catch (err) { /* old browser */ } } });
 });
 
+/* Escape closes Search, as the sheet's did */
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.documentElement.dataset.page === 'search' && !document.querySelector('.ov, .ly')) shell.back(); });
+
 /** openSearch({chip, q}): Search as a page over the current tab (the magnifier in every band, Following's Add cells). */
 export function openSearch({ chip = 'all', q = '' } = {}) {
   S.seed = { chip, q }; S.entry = null;

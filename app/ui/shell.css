@@ -99,7 +99,7 @@ main > section:focus { outline: none; }
 .ss-in { flex: 1; min-width: var(--s0); height: var(--tap); border: 0; background: none; outline: none; font-size: var(--fs-row); color: var(--ink); caret-color: var(--ink); }
 .ss-in::placeholder { color: var(--ink2); }
 .ss-in::-webkit-search-cancel-button { display: none; }
-.ss-chips { flex: none; display: flex; gap: var(--s-6); padding: var(--s3) var(--s3) var(--s2); }
+.ss-chips { flex: none; display: flex; gap: var(--s-6); padding: var(--s3) var(--s2) var(--s2); }   /* round 12 Q2: the page side margin, so five pills fit at 360 */
 .ss-chip { flex: 1 1 auto; min-width: var(--s0); }   /* the look is the one pill (ui/system.css) */
 .ss-body { padding-bottom: var(--s3); }   /* round 12 Q2: the page scrolls, full height, behind the floating bar */
 .ss-band .ss-in::placeholder { color: var(--tb-field-ink); }
