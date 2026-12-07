@@ -13,7 +13,7 @@ const cellOf = (r, k) => ({ wl: r.wlText, pct: r.pctText, str: r.strText, conf: 
     showSingle is off */
 export function sbPills({ board, onMode, extra = null }) {
   if (!board.modes.length) return nothing;
-  return html`<div class="sb-strip" role="group" aria-label="Standings grouping">${board.modes.map((m) => html`<button type="button" class=${'sb-pill' + (m.selected ? ' is-on' : '')}
+  return html`<div class="sb-strip" role="group" aria-label="Standings grouping">${board.modes.map((m) => html`<button type="button" class=${'pill sb-pill' + (m.selected ? ' is-on' : '')}
     aria-pressed=${m.selected ? 'true' : 'false'} @click=${() => { if (!m.selected && onMode) onMode(m.key); }}>${m.label}</button>`)}${extra || nothing}</div>`;
 }
 

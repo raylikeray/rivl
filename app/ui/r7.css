@@ -8,8 +8,7 @@
 :root .games-top .dr5 { padding-top: var(--s3); }
 
 /* ---------- 2. pills: 32 tall, 12 px text (Sofascore's Filter and Live) ---------- */
-:root :is(.pill, .spl-i, .sb-pill, .seg-i, .livep.livep--r5, .dsw-l) { font-size: var(--fs-label); line-height: var(--line-label); }
-:root .lgs .spl-i { font-size: var(--fs-label); }
+:root :is(.livep.livep--r5, .dsw-l) { font-size: var(--fs-label); line-height: var(--line-label); }   /* pills: ui/system.css */
 
 /* ---------- 3. For you: the pills clear the band; bigger logos; the league logo with no disc; a live score in the
    text colour, the clock in red ---------- */
@@ -54,8 +53,6 @@
 
 /* ---------- 6. the merged rating and traits card ---------- */
 .trc-h--r { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
-.trc-rt { display: inline-grid; place-items: center; min-width: var(--s6); height: var(--badge); padding: var(--s0) var(--s2); border-radius: var(--r-round);
-  background: var(--badge-top); color: var(--on-chip); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
 .trc--r { padding-bottom: var(--pad); }
 :root :is(.ls-m, .fy-mk) .lm--ncaa { background: none; box-shadow: none; }
 :root :is(.ls-m, .fy-mk) .lm--ncaa img { width: var(--full); height: var(--full); }

@@ -24,8 +24,6 @@
 /* ---------- 4. the LEAGUES side: section pills, the league list (All), the college polls ---------- */
 .lgs { display: flex; flex-direction: column; gap: var(--g5-gap); }
 .lgs > .spl { padding: calc((var(--tap) - var(--spl-h)) / 2) var(--margin); }
-.lgs .spl-i { position: relative; min-height: var(--spl-h); padding: var(--s0) var(--s3); font-size: var(--fs-body); line-height: var(--line-body); }
-.lgs .spl-i::after { content: ""; position: absolute; inset: calc((var(--spl-h) - var(--tap)) / 2) var(--s0); }
 .lgs-b { display: flex; flex-direction: column; gap: var(--gap); }
 .lgl { overflow: hidden; padding: var(--s1) var(--s0); }
 .lgl-r { display: flex; align-items: center; gap: var(--s3); min-height: var(--lgl-row); padding: var(--s0) var(--pad); color: var(--ink); }
@@ -61,4 +59,4 @@
 .pol-eq { display: block; width: var(--s2); height: var(--hair); background: var(--ink2); }
 /* the season chip, Players / Teams and Quick find sit on the ground, as on the league page */
 .lgs .fch-row { background: none; padding: var(--s0) var(--margin); }
-.lgs-b > .spl { background: none; padding: var(--s0) var(--margin); }
+.lgs-b > .spl { background: none; padding: calc((var(--tap) - var(--pill-h)) / 2) var(--margin); }

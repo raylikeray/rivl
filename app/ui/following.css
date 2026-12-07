@@ -5,7 +5,7 @@
 /* ---------- Following ---------- */
 
 .fw-st { display: flex; align-items: baseline; gap: var(--s3); padding: var(--s-20) var(--pad) var(--s0); }
-.fw-st-t { flex: 1; min-width: 0; font-size: var(--fs-section); line-height: var(--line-section); font-weight: var(--w-heavy); }
+.fw-st-t { flex: 1; min-width: 0; }
 .fw-st-n { font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-semi); color: var(--ink2); }
 .fw-st-a { position: relative; z-index: 1; font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-semi); color: var(--ink); }
 .fw-st-a::after { content: ""; position: absolute; inset: calc((var(--lh-sm) - var(--tap)) / 2) calc(-1 * var(--s3)); }
@@ -29,13 +29,10 @@
 .fw-inj-n { font-size: var(--fs-body); line-height: var(--line-body); font-weight: var(--w-semi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fw-inj-d { font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--ink2); overflow-wrap: normal; }
 .fw-inj-rt { flex: none; display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
-.fw-inj-s { font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-bold); color: var(--ink2); }
-.fw-inj-s.is-out { color: var(--danger-ink); }
 .fw-inj-r { font-size: var(--fs-label); line-height: var(--line-label); color: var(--ink2); }
 .fw-note { padding: var(--s3) var(--pad); font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--ink2); }
 
 .fw-none-b { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s3); margin-top: var(--s3); }
-.fw-btn { display: inline-grid; place-items: center; min-height: var(--fw-btn-h); padding: var(--s0) var(--s-20); border-radius: var(--r-round); background: var(--ink); color: var(--card); font-size: var(--fs-body); font-weight: var(--w-bold); }
 
 /* the Edit sheet and the choice sheet */
 .fw-er-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; margin-left: var(--s2); text-align: left; }
@@ -52,7 +49,7 @@
 .pg--set2 { padding-bottom: var(--s5); }
 .set2-nav { position: sticky; top: var(--s0); z-index: var(--z-sticky); display: grid; grid-template-columns: var(--tap) 1fr var(--tap); align-items: center; min-height: var(--nav-h); padding: env(safe-area-inset-top) var(--s1) var(--s0); background: var(--page); }
 .set2-t { text-align: center; font-size: var(--fs-row); line-height: var(--line-title); font-weight: var(--w-bold); }
-.sg2-h { padding: var(--s-20) var(--s-20) var(--s0); font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-bold); letter-spacing: var(--set-cap-track); text-transform: uppercase; color: var(--ink2); }
+.sg2-h { padding: var(--s-20) var(--pad) var(--s2); }
 .sg2:first-of-type .sg2-h { padding-top: var(--s2); }
 .sg2-c { margin-top: var(--s2); }
 .sg2-c > :not(.set-h) { margin-left: var(--s0); }
@@ -72,10 +69,6 @@ button.sr2:active, a.sr2:active { background: var(--sunk); }
 .sr2-v { flex: none; display: inline-flex; align-items: center; gap: var(--s1); max-width: 50%; font-size: var(--fs-body); line-height: var(--line-body); color: var(--ink2); text-align: right; }
 .sr2-v .gly { flex: none; color: var(--ink2); }
 .sr2-seg { padding: var(--s1) var(--s4) var(--s4); }
-.sr2-seg .seg { background: var(--page); }
-[data-theme="light"] .sr2-seg .seg { background: var(--sunk); }
-.pg--set2 .seg-i { position: relative; }
-.pg--set2 .seg-i::after { content: ""; position: absolute; inset: calc((var(--seg-h) - var(--seg-in) * 2 - var(--tap)) / 2) var(--s0); }
 
 }
 

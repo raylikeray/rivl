@@ -87,10 +87,10 @@ export function chips(list) {
 }
 
 /** pills([{key,label}], selected, onPick, label): Sofascore's dark-when-selected secondary pills */
-export const pills = (items, selected, onPick, label = 'View') => html`<div class="spl" role="tablist" aria-label=${label}>${items.map((i) => key(i.key, html`<button type="button" role="tab" class="spl-i"
+export const pills = (items, selected, onPick, label = 'View') => html`<div class="spl" role="tablist" aria-label=${label}>${items.map((i) => key(i.key, html`<button type="button" role="tab" class="pill spl-i"
   aria-selected=${i.key === selected ? 'true' : 'false'} @click=${() => onPick(i.key)}>${i.label}</button>`))}</div>`;
 
-export const ratingBox = (v, big = false) => (v == null ? nothing : html`<span class=${'rbx rbx--' + ratingBand(v) + (big ? ' rbx--l' : '')}>${big ? (Math.round(v * 100) / 100).toFixed(2) : v.toFixed(1)}</span>`);
+export const ratingBox = (v, big = false) => (v == null ? nothing : html`<span class=${'badge badge--rt-' + ratingBand(v) + ' rbx rbx--' + ratingBand(v) + (big ? ' rbx--l' : '')}>${big ? (Math.round(v * 100) / 100).toFixed(2) : v.toFixed(1)}</span>`);
 
 /** ratingCard({avg, games:[{gameId, dayText, opponent, rating}] oldest first (five at most), older, newer, note, onNote,
     onInfo}): Average RIVL Rating with the last games drawn as a line of coloured boxes and the colour legend */
@@ -141,10 +141,11 @@ export function bigGame({ game: g, teamId, head, href }) {
     <a class="bg-row" href=${href} data-team=${teamId}>${side(g.away, false)}<span class="bg-m">${mid}</span>${side(g.home, true)}</a></section>`;
 }
 
-/** recentForm(items): five score chips (green win, red loss) over the opponents' logos; a grey dot under the latest */
+/** recentForm(items): five results, each a W or L badge (win green, loss grey) over the score and the opponent's logo;
+    a grey dot under the latest. Round 10: the letter carries the result, never the colour alone. */
 export const recentForm = (items) => html`<section class="card rf" aria-label="Recent form"><h2 class="rf-t">Recent form</h2>
   <div class="rf-g">${items.map((f, i) => html`<a class="rf-i" href=${f.href || null} aria-label=${`${f.letter === 'W' ? 'Win' : 'Loss'} ${f.scoreText || ''} ${f.opponentText || ''}`}>
-    <span class=${'rf-c rf-c--' + f.letter}>${f.scoreText || f.letter}</span>${logo(f.opponent, 'head')}${i === items.length - 1 ? html`<span class="rf-dot"></span>` : nothing}</a>`)}</div></section>`;
+    <span class=${'badge badge--letter rf-c rf-c--' + f.letter + (f.letter === 'W' ? ' badge--w' : ' badge--l')}>${f.letter}</span>${f.scoreText ? html`<span class="rf-s">${f.scoreText}</span>` : nothing}${logo(f.opponent, 'head')}${i === items.length - 1 ? html`<span class="rf-dot"></span>` : nothing}</a>`)}</div></section>`;
 
 /** explore({text, href, clips:[{poster, title}], more}): the "Explore videos..." card with a strip of real clips */
 export const explore = ({ text, href, clips, more = 0 }) => html`<section class="card ex" aria-label="Videos"><a class="ex-h" href=${href}><span>${text}</span>${glyph('chevronRight', { cls: 'gly ex-c' })}</a>
@@ -158,4 +159,4 @@ export const newsCard = (n) => html`<a class="nwc card" href=${n.href}>${n.image
   <span class="nwc-tx"><b>${n.headline}</b>${n.description ? html`<span class="nwc-d">${n.description}</span>` : nothing}<span class="nwc-s">${['ESPN', n.dayText].filter(Boolean).join(', ')}</span></span></a>`;
 
 /** rankBadge(rank, of): the round league rank badge in the Statistics tab: green in the top third, orange the middle, red */
-export const rankBadge = (rank, of = 30) => (rank == null ? nothing : html`<span class=${'rkb rkb--' + (rank <= of / 3 ? 'top' : rank <= (2 * of) / 3 ? 'mid' : 'low')}>${rank}</span>`);
+export const rankBadge = (rank, of = 30) => (rank == null ? nothing : html`<span class=${'badge rkb rkb--' + (rank <= of / 3 ? 'top' : rank <= (2 * of) / 3 ? 'mid' : 'low')}>${rank}</span>`);

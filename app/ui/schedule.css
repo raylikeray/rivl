@@ -2,9 +2,7 @@
 @layer components {
   /* the bar: List / Calendar and the competition filter, stuck under the team tabs */
   .sch-bar { position: sticky; top: var(--s0); z-index: var(--z-sticky); display: grid; gap: var(--s2); margin-top: calc(-1 * var(--gap)); padding: calc(var(--s2) + env(safe-area-inset-top)) var(--margin) var(--s2); background: var(--page); }
-  .sch-sw { display: grid; grid-template-columns: 1fr 1fr; padding: var(--sw-pad); border-radius: var(--r-round); background: var(--sunk); }
-  .sch-sw-i { min-height: calc(var(--sw-h) - 2 * var(--sw-pad)); border: 0; border-radius: var(--r-round); background: none; color: var(--ink); font: var(--w-bold) var(--t-tab) / var(--lh-tab) var(--font-text); letter-spacing: var(--sw-track); text-transform: uppercase; cursor: pointer; }
-  .sch-sw-i[aria-checked="true"] { background: var(--ink); color: var(--card); }
+  .sch-sw-i { text-transform: uppercase; letter-spacing: var(--sw-track); }   /* the look is the one segmented control (ui/system.css) */
   .sch-f { position: relative; justify-self: start; display: inline-flex; align-items: center; }
   .sch-f-s, .cl-m-s { appearance: none; min-height: var(--tap); padding: var(--s0) calc(var(--s5) + var(--s3)) var(--s0) var(--s3); border: var(--hair) solid var(--hairline); border-radius: var(--r-img); background: var(--card); color: var(--ink); font: var(--w-med) var(--fs-body) / var(--line-body) var(--font-text); cursor: pointer; }
   .sch-f-g, .cl-m-g { position: absolute; right: var(--s3); pointer-events: none; color: var(--ink2); }

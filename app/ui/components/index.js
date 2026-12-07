@@ -4,7 +4,7 @@ export { glyph, calendarGlyph } from './glyphs.js';
 export { avatar, initialsOf } from './avatar.js';
 export { iconButton, navBar, pageHeader, tabRow, leaguePills, segmented, hideAll, followButton } from './chrome.js';
 export { matchRow, showScore, describe, leagueCard, leagueMark, clockParts, formChips, compactRow, rowView } from './games.js';
-export { card, secTitle, strip, listRow, followRow, factsGrid, topPlayers, empty, failNote, skeleton } from './blocks.js';
+export { card, secTitle, strip, listRow, followRow, factsGrid, topPlayers, empty, failNote, skeleton, badge, statusBadge, resultBadge } from './blocks.js';
 export { standings, legend, statTable } from './table.js';
 export { sourceLine, trending, heroArticle, listArticle, gameEmbed, clipEmbed, categoryRow, articlePage, injuryRow as newsInjuryRow, recruitCard } from './news.js';
 export { lastGames, shotChart } from './charts.js';

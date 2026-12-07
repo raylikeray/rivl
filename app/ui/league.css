@@ -75,7 +75,6 @@
 .lz-tm { display: flex; align-items: center; gap: var(--s1); color: var(--ink2); font-size: var(--t-sm); line-height: var(--lh-sm); min-width: var(--s0); }
 .lz-tm span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lz-v { flex: none; font-size: var(--t-lead); line-height: var(--lh-lead); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
-.lz-rt { border-radius: var(--r-round); }
 .lz-see { text-decoration: none; }
 .lz .lgp-all { border-top: var(--hair) solid var(--hairline); }
 

@@ -23,7 +23,7 @@ export function tapPlayer(player, team) {
 }
 
 /** ratingBadge({text, band}, big): the game rating on its colour (top, good, mid, low). */
-export const ratingBadge = (r, big = false) => (r ? html`<span class=${'rat rat--' + r.band + (big ? ' rat--l' : '')}>${r.text}</span>` : nothing);
+export const ratingBadge = (r, big = false) => (r ? html`<span class=${'badge badge--rt-' + r.band + ' rat rat--' + r.band + (big ? ' rat--l' : '')}>${r.text}</span>` : nothing);
 
 const STAR = html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9z"></path></svg>`;
 const starMark = () => html`<span class="mk mk--star">${STAR}</span>`;

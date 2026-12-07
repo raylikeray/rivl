@@ -94,7 +94,7 @@ export function shotmapBody({ lk = 'nba', shots, mode = 'total', onMode, values 
   const neutral = !league || !league.enough;
   return html`<div class="shm shc">
     ${pills}
-    <div class="shm-modes spl" role="tablist" aria-label="Shots shown">${MODES.map((i) => html`<button type="button" role="tab" class="spl-i" aria-selected=${i.key === mode ? 'true' : 'false'} @click=${() => onMode && onMode(i.key)}>${i.label}</button>`)}</div>
+    <div class="shm-modes spl" role="tablist" aria-label="Shots shown">${MODES.map((i) => html`<button type="button" role="tab" class="pill spl-i" aria-selected=${i.key === mode ? 'true' : 'false'} @click=${() => onMode && onMode(i.key)}>${i.label}</button>`)}</div>
     <div class="shm-one">${heatCourt(shots, { mode, label, lk })}</div>
     ${foot}
     <div class="shm-div"></div>

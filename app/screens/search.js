@@ -216,7 +216,7 @@ function panel(onBack) {
         placeholder="Search teams, players, games" .value=${S.typed} @input=${(e) => setQuery(e.target.value)}>
       ${S.typed ? html`<button type="button" class="ib ss-x" aria-label="Clear search" @click=${(e) => { const i = e.currentTarget.closest('form').querySelector('input'); setQuery('', { now: true }); if (i) i.focus(); }}>${ui.glyph('close')}</button>` : nothing}
     </form>
-    <div class="ss-chips" role="tablist" aria-label="Show">${CHIPS.map((c) => html`<button type="button" role="tab" class="ss-chip" data-chip=${c.key}
+    <div class="ss-chips" role="tablist" aria-label="Show">${CHIPS.map((c) => html`<button type="button" role="tab" class="pill ss-chip" data-chip=${c.key}
       aria-selected=${c.key === S.chip ? 'true' : 'false'} @click=${() => { S.chip = c.key; repaint(); }}>${c.label}</button>`)}</div>
     <div class="ss-body">
       ${!S.asked ? html`${localRows(local.items)}${local.items.length ? nothing : recent()}`

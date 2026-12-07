@@ -42,7 +42,7 @@ export function traitsCard({ traits: t, team = null, open = false, onToggle = nu
   /* round 7 (Ray, Dec 6: a rating and traits side by side confused): one card. The RIVL rating heads it, the traits
      chart under it shows what the rating is made of in this season's numbers; with no chart (college) the rating stands alone */
   const r = rating && rating.overallText ? rating : null;
-  const rateHead = r ? html`<div class="trc-h trc-h--r"><h2 class="card-t">RIVL rating</h2><span class="trc-rt" aria-label=${'RIVL rating ' + r.overallText + (r.scale ? ', scale ' + r.scale : '')}>${r.overallText}</span></div>` : nothing;
+  const rateHead = r ? html`<div class="trc-h trc-h--r"><h2 class="card-t">RIVL rating</h2><span class="badge badge--player trc-rt" aria-label=${'RIVL rating ' + r.overallText + (r.scale ? ', scale ' + r.scale : '')}>${r.overallText}</span></div>` : nothing;
   if (!t) {
     if (!r) return nothing;
     return html`<section class="card trc trc--r" aria-label="RIVL rating">${rateHead}

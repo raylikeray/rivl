@@ -1,0 +1,97 @@
+/* Round 10, stream B1: one of each control and container. Loaded last, so these rules decide the look; the older files
+   keep only layout (where a row sits, how wide it is). Values in tokens.css ("Round 10 B1").
+   1. Pill        .pill: 32 tall, 44 to tap, 12 / 600; unselected card fill with a 1px edge, selected ink with card text
+   2. Segmented   .seg track 36 (its own --track fill so it never matches what is behind it) with 30 tall .seg-i capsules
+   3. Badges      .badge: 24 tall, radius 6, 12 / 700, a letter, word, number or icon on every one
+   4. Buttons     .btn--brand (the one primary action), .btn--tonal, .btn--text (ink 600 with a chevron)
+   5. Card        .card radius 16, 1px edge in light, flat in dark; .card-t 18 / 700 left; list rows 40, 56, 64
+   6. Child pages without the bottom bar keep no room for it */
+
+/* ---------- 1. Pill ---------- */
+.pill { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-6); position: relative;
+  height: var(--pill-h); min-height: var(--pill-h); padding: var(--s0) var(--pill-x); border: 0; border-radius: var(--r-round);
+  background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 var(--hair) var(--pill-line);
+  font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); letter-spacing: var(--track-0); white-space: nowrap;
+  transition: background-color var(--d-sys) var(--ease-out), color var(--d-sys) var(--ease-out); }
+.pill::before { content: ""; position: absolute; left: var(--s0); right: var(--s0); top: 50%; height: max(var(--full), var(--tap)); transform: translateY(-50%); }
+.pill:is([aria-selected="true"], [aria-pressed="true"], [aria-checked="true"], .is-on) { background: var(--ink); color: var(--card); box-shadow: none; }
+.pill.is-dim { color: var(--ink2); }
+.pill:is([aria-selected="true"], [aria-pressed="true"], .is-on).is-dim { color: var(--card); }
+.pill:active { opacity: var(--press); }
+.pill:focus-visible { outline: var(--focus-w) solid var(--ink); outline-offset: var(--focus-gap); }
+.pill .lm, .pill .logo { flex: none; }
+/* a row of pills that scrolls sideways clips what spills out of it: it keeps room above and below for the 44 px touch */
+.spl { padding-block: calc((var(--tap) - var(--pill-h)) / 2); }
+
+/* ---------- 2. Segmented control ---------- */
+.seg { display: flex; align-items: center; gap: var(--s0); height: var(--seg-h); padding: var(--seg-in); border-radius: var(--r-round); background: var(--track); box-shadow: none; }
+.seg--fit { width: max-content; max-width: var(--full); }
+.seg-i { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: var(--s1); position: relative; min-width: var(--s0);
+  height: var(--seg-i-h); min-height: var(--seg-i-h); padding: var(--s0) var(--s3); border: 0; border-radius: var(--r-round);
+  background: transparent; color: var(--ink); box-shadow: none; font: inherit; font-size: var(--fs-body); line-height: var(--line-body);
+  font-weight: var(--w-bold); white-space: nowrap; transition: background-color var(--d-sys) var(--ease-out), color var(--d-sys) var(--ease-out); }
+.seg-i::before { content: ""; position: absolute; left: var(--s0); right: var(--s0); top: 50%; height: max(var(--full), var(--tap)); transform: translateY(-50%); }
+.seg-i:is([aria-checked="true"], [aria-selected="true"], [aria-pressed="true"]) { background: var(--ink); color: var(--card); box-shadow: none; }
+.seg-i:active { opacity: var(--press); }
+.seg-i:focus-visible { outline: var(--focus-w) solid var(--ink); outline-offset: var(--focus-gap); }
+
+/* ---------- 3. Badges ---------- */
+.badge { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--s1); height: var(--badge-h); min-width: var(--badge-h);
+  padding: var(--s0) var(--badge-x); border-radius: var(--r-badge); background: var(--loss); color: var(--on-loss); box-shadow: none;
+  font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: var(--track-0); }
+.badge--letter { padding: var(--s0) var(--badge-x-s); }
+.badge--w { background: var(--win); color: var(--on-win); }
+.badge--l { background: var(--loss); color: var(--on-loss); }
+.badge--ink { background: var(--ink); color: var(--card); }
+.badge--out { background: var(--danger-tint); color: var(--danger-ink); }
+.badge--dtd { background: var(--dtd-tint); color: var(--dtd-ink); }
+.badge--live { background: var(--live-tint); color: var(--live); }
+.badge--live::before { content: ""; width: var(--live-dot); height: var(--live-dot); border-radius: var(--r-round); background: currentColor; }
+.badge--none { background: var(--sunk); color: var(--ink2); }
+.badge .gly, .badge svg { width: var(--badge-ico); height: var(--badge-ico); flex: none; }
+/* the game rating, 0 to 10, on the RIVL scale; 9 and up is ink with a gold edge */
+.badge--rt-low { background: var(--rt-low); color: var(--rt-low-ink); }
+.badge--rt-mid { background: var(--rt-mid); color: var(--rt-mid-ink); }
+.badge--rt-fair { background: var(--rt-fair); color: var(--rt-fair-ink); }
+.badge--rt-good { background: var(--rt-good); color: var(--rt-good-ink); }
+.badge--rt-great { background: var(--rt-great); color: var(--rt-great-ink); }
+.badge--rt-top { background: var(--rt-top); color: var(--rt-top-ink); box-shadow: inset 0 0 0 var(--ring) var(--gold); }
+
+/* the player rating, 40 to 99: ink with a gold edge whatever the number, so it never reads as live or a loss */
+.badge--player { background: var(--rt-top); color: var(--rt-top-ink); box-shadow: inset 0 0 0 var(--ring) var(--gold); }
+/* a league rank in the team Stats tab: the number on the RIVL scale's green, amber and red thirds */
+.rkb--top { background: var(--rt-good); color: var(--rt-good-ink); }
+.rkb--mid { background: var(--rt-mid); color: var(--rt-mid-ink); }
+.rkb--low { background: var(--rt-low); color: var(--rt-low-ink); }
+
+/* ---------- 4. Buttons ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s1); position: relative; min-height: var(--btn-h);
+  padding: var(--s0) var(--btn-x); border: 0; border-radius: var(--r-round); background: transparent; color: var(--ink); box-shadow: none;
+  font: inherit; font-size: var(--fs-body); line-height: var(--line-body); font-weight: var(--w-semi); white-space: nowrap; text-decoration: none;
+  transition: opacity var(--d-press) var(--ease-out); }
+.btn:active { opacity: var(--press); }
+.btn:focus-visible { outline: var(--focus-w) solid var(--ink); outline-offset: var(--focus-gap); }
+.btn:disabled { color: var(--ink2); }
+.btn--brand { background: var(--brand); color: var(--on-brand); }
+.btn--tonal { background: var(--track); color: var(--ink); }
+.btn--text { padding: var(--s0) var(--s2); color: var(--ink); }
+.btn .gly { width: var(--ico-s); height: var(--ico-s); flex: none; }
+
+/* ---------- 5. Card, card title, list rows ---------- */
+.card { border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-card); }
+/* every card and section title: Highlights, Recent form, Leaders, Videos, My teams, Settings groups, Suggestions */
+:is(.card-t, .sys-t, .st-t, .lz-t, .lz-ic-t, .rtc-t, .rwc-t, .clp-t, .ex-h, .rf-t, .fw-st-t, .rr-h, .pl-t, .tes-t, .sg2-h, .ss-h, .nw-fy-h, .pcx-ct) { margin: var(--s0); font-size: var(--fs-section); line-height: var(--line-section); font-weight: var(--w-bold); text-align: left; letter-spacing: var(--track-0); color: var(--ink); text-transform: none; }
+.card-b { padding: var(--pad); }
+.row-t, .row-l, .row-2 { display: flex; align-items: center; gap: var(--s3); padding: var(--s0) var(--pad); }
+.row-t { min-height: var(--row-table); }
+.row-l { min-height: var(--row-list); }
+.row-2 { min-height: var(--row-two); }
+:is(.row-t, .row-l, .row-2) + :is(.row-t, .row-l, .row-2) { box-shadow: inset 0 var(--hair) var(--hairline); }
+
+/* ---------- 6. Child pages: no room kept for the bottom bar, and one ground from page to body ---------- */
+html[data-page]:not([data-page="today"]):not([data-page="foryou"]):not([data-page="following"]):not([data-page="watch"]) body { padding-bottom: env(safe-area-inset-bottom); }
+main > [data-child] { background: var(--page); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pill, .seg-i, .btn { transition: none; }
+}

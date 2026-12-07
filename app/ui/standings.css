@@ -6,11 +6,7 @@
 /* the pill row on its white strip, a faint shadow under it on the grey page */
 .sb-strip { display: flex; align-items: center; gap: var(--sb-gap); padding: var(--s3) var(--pad); background: var(--card); box-shadow: var(--sb-strip-shadow); overflow-x: auto; scrollbar-width: none; }
 .stack > .sb:first-child > .sb-strip, .sb--flush > .sb-strip { margin-top: calc(-1 * var(--gap)); }
-.sb-pill { flex: none; min-height: var(--sb-pill-h); padding: var(--s0) var(--sb-pill-x); border: 0; border-radius: var(--r-round); background: var(--sunk); color: var(--ink);
-  font: inherit; font-size: var(--t-lead); line-height: var(--lh-lead); font-weight: var(--w-med); cursor: pointer; position: relative; }
-.sb-pill::after { content: ""; position: absolute; inset: calc(-1 * var(--s1)) var(--s0); }
-.sb-pill.is-on { background: var(--ink); color: var(--card); }
-.sb-pill:focus-visible { outline: var(--focus-w) solid var(--ink); outline-offset: var(--focus-gap); }
+.sb-pill { flex: none; }   /* the look is the one pill (ui/system.css) */
 .sb-strip > .sb-tool { margin-left: auto; }
 
 .sb-grp { display: flex; flex-direction: column; gap: var(--s2); margin: var(--s0) var(--margin-list); }

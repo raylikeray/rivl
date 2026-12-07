@@ -142,15 +142,12 @@
 .st-h { display: flex; align-items: center; gap: var(--s3); padding: var(--s0) var(--pad); }
 .st-ico { width: var(--news-ico); height: var(--news-ico); color: var(--ink); }
 .st-t { flex: 1; font-size: var(--fs-title); line-height: var(--line-title); font-weight: var(--w-bold); }
-.st-h:has(.st-ico) .st-t { font-size: var(--fs-section); line-height: var(--line-section); }
 .st-a { font-size: var(--fs-body); color: var(--ink2); }
 
 /* ---------- league pills, segmented, Hide all, date row ---------- */
 .pills { display: flex; gap: var(--s2); padding: var(--s0) var(--pad); overflow-x: auto; scrollbar-width: none; }
 .pills::-webkit-scrollbar { display: none; }
-.pill { flex: none; display: inline-flex; align-items: center; gap: var(--s-6); height: var(--pill-h); padding: var(--s0) var(--s4); border-radius: var(--r-round); background: var(--card); box-shadow: inset 0 0 0 var(--hair) var(--pill-line); font-size: var(--t-tab); font-weight: var(--w-med); white-space: nowrap; }
-.pill[aria-selected="true"] { background: var(--ink); color: var(--card); box-shadow: none; }
-.pill.is-dim { color: var(--ink2); }
+/* the pill itself: ui/system.css */
 /* M9 (the league pill row, Search): each pill answers a 44 px tall touch; the row pads for the larger hit area and gives the room back */
 .pills--lg { padding-block: calc((var(--tap) - var(--pill-h)) / 2); margin-block: calc((var(--pill-h) - var(--tap)) / 2); }
 .pills--lg .pill { position: relative; }
@@ -160,9 +157,7 @@
 .pill[aria-selected="true"] .lp-n { color: inherit; opacity: .7; }
 
 .segrow { display: flex; gap: var(--s2); padding: var(--s0) var(--margin); }
-.seg { flex: 1; display: flex; height: var(--seg-h); padding: var(--seg-in); border-radius: var(--r-round); background: var(--sunk); }
-.seg-i { flex: 1; border-radius: var(--r-round); font-size: var(--t-tab); font-weight: var(--w-semi); color: var(--ink); }
-.seg-i[aria-checked="true"] { background: var(--ink); color: var(--card); box-shadow: var(--shadow-seg); }
+.seg { flex: 1; }   /* the look of the segmented control: ui/system.css */
 .seg-menu { flex: none; display: inline-flex; align-items: center; gap: var(--s1); height: var(--seg-h); padding: var(--s0) var(--s4); border-radius: var(--r-round); background: var(--sunk); font-size: var(--t-tab); font-weight: var(--w-semi); }
 
 .hide { display: flex; flex-direction: column; align-items: center; gap: var(--s3); padding: var(--s2) var(--pad); }
@@ -305,7 +300,7 @@ a.mr:active { background: var(--sunk); }
 .lr-title { font-size: var(--t-tab); line-height: var(--lh-tab); }
 .lr-sub { font-size: var(--fs-label); line-height: var(--line-label); color: var(--ink2); }
 .lr-trail { font-size: var(--t-tab); font-weight: var(--w-semi); font-variant-numeric: tabular-nums; }
-.lr:first-child .lr-trail.is-top, .lr-trail.is-top { display: inline-grid; place-items: center; min-width: var(--badge); height: var(--badge); padding: var(--s0) var(--s2); border-radius: var(--r-round); background: var(--badge-top); color: var(--on-chip); }
+.lr:first-child .lr-trail.is-top, .lr-trail.is-top { display: inline-grid; place-items: center; min-width: var(--badge-h); height: var(--badge-h); padding: var(--s0) var(--s2); border-radius: var(--r-badge); background: var(--badge-top); color: var(--on-chip); }
 
 .fr { display: flex; align-items: center; gap: var(--s3); min-height: var(--row-list); padding: var(--s0) var(--s3) var(--s0) var(--pad); background: var(--card); border-radius: var(--r-card); box-shadow: var(--shadow-card); }
 .fr-a { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s4); }
@@ -352,8 +347,6 @@ a.mr:active { background: var(--sunk); }
 .empty { padding: var(--s5) var(--pad); text-align: center; font-size: var(--fs-body); color: var(--ink2); }
 .fail { display: flex; flex-direction: column; align-items: center; gap: var(--s1); padding: var(--s4) var(--pad); text-align: center; }
 .fail-t { font-size: var(--fs-body); line-height: var(--line-body); color: var(--ink2); }
-.fail-b { min-height: var(--tap); padding: var(--s0) var(--s4); font-size: var(--fs-body); font-weight: var(--w-semi); color: var(--ink); }
-.fail-b:disabled { color: var(--ink2); }
 .sk { display: flex; align-items: center; gap: var(--s2); min-height: var(--row-match); padding: var(--s0) var(--pad); }
 .sk--match { justify-content: center; }
 .sk--list { min-height: var(--row-list); }
@@ -445,7 +438,6 @@ a.mr:active { background: var(--sunk); }
 
 .games-top { position: sticky; top: var(--s0); z-index: var(--z-sticky); background: var(--card); padding-top: env(safe-area-inset-top); }
 .pills--card { padding: var(--s3) var(--pad); }
-.st-h--sm .st-t { font-size: var(--fs-body); line-height: var(--line-body); font-weight: var(--w-bold); }
 .st-n { font-size: var(--t-sm); font-weight: var(--w-reg); color: var(--ink2); }
 
 /* ---------- head to head ---------- */
@@ -504,8 +496,6 @@ a.mr:active { background: var(--sunk); }
 /* ---------- plays ---------- */
 
 /* ---------- injuries ---------- */
-.inj-s { flex: none; padding: var(--s-half) var(--s2); border-radius: var(--r-round); font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); background: var(--sunk); color: var(--ink2); }
-.inj-s--out { color: var(--ink2); }
 .inj-h { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--pad) var(--s1); font-size: var(--t-sm); font-weight: var(--w-semi); }
 .inj-h .lr-sub { margin-left: auto; font-weight: var(--w-reg); }
 
@@ -554,7 +544,6 @@ a.mr:active { background: var(--sunk); }
 .tb tr.is-focus th, .tb tr.is-focus td { background: var(--sunk); }
 .gp .pills { padding-top: var(--s0); }
 .card--flush > .pills--card + .tbl { margin-top: calc(-1 * var(--s1)); }
-.games .st-t { font-size: var(--fs-section); line-height: var(--line-section); }
 }
 
 /* ---------- M9: every control's hit area is at least 44 px tall ----------

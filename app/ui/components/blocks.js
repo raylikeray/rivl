@@ -72,11 +72,19 @@ function topCard({ label, first, rest = [], href = null, photo = 'cutout' }) {
 }
 
 /** empty(text): FotMob's quiet card text. */
+/* Round 10 B1: the one badge set (ui/system.css). Colour is never alone: every badge carries a letter, word, number or icon.
+   badge(text, kind): kind is w, l, ink (Starter, Bonus), out, dtd, live, none, or rt-<band> for a game rating. */
+export const badge = (text, kind = 'l', cls = '') => html`<span class=${'badge badge--' + kind + (text.length === 1 ? ' badge--letter' : '') + (cls ? ' ' + cls : '')}>${kind === 'out' ? glyph('cross') : nothing}${text}</span>`;
+/** statusBadge(text, severe): an injury status; Out (severe) is the danger badge with a cross, anything else Day to day amber */
+export const statusBadge = (text, severe, cls = '') => (text ? badge(text, severe ? 'out' : 'dtd', cls) : nothing);
+/** resultBadge(won): W on the win green, L on the grey chip */
+export const resultBadge = (won, cls = '') => badge(won ? 'W' : 'L', won ? 'w' : 'l', cls);
+
 export const empty = (text) => html`<p class="empty">${text}</p>`;
 
 /** failNote({text, onRetry, busy}): a feed that did not answer (M3): the quiet line and a Try again button, never "no games". */
 export const failNote = ({ text, onRetry = null, busy = false }) => html`<div class="fail" role="status"><p class="fail-t">${text}</p>
-  ${onRetry ? html`<button type="button" class="fail-b" ?disabled=${busy} @click=${onRetry}>${busy ? 'Loading' : 'Try again'}</button>` : nothing}</div>`;
+  ${onRetry ? html`<button type="button" class="btn btn--text fail-b" ?disabled=${busy} @click=${onRetry}>${busy ? 'Loading' : html`Try again${glyph('chevronRight')}`}</button>` : nothing}</div>`;
 
 /** skeleton(kind, n): grey bars with the final geometry. kind: match | list | card */
 export function skeleton(kind = 'match', n = 3) {

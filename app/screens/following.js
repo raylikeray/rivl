@@ -129,7 +129,7 @@ function gamesTab(app, m) {
   const f = allFollows();
   if (!(f.teams || []).length) {
     return html`${ui.card({ body: html`<p class="fw-note">Follow a team and its games of the season show here, by day.</p>
-      <div class="fw-none-b"><button type="button" class="fw-btn" @click=${() => search('teams')}>Find teams</button></div>` })}`;
+      <div class="fw-none-b"><button type="button" class="btn btn--brand fw-btn" @click=${() => search('teams')}>Find teams</button></div>` })}`;
   }
   const days = m.games.days;
   const body = days.length ? ui.fwDays({ days })

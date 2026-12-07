@@ -92,11 +92,8 @@
 .gh-tabs .tab[aria-selected="true"]::after { background: var(--white); }
 
 /* ---------- rating badge and marks ---------- */
-.rat { display: inline-grid; place-items: center; flex: none; min-width: var(--rat-w); height: var(--rat-h); padding: var(--s0) var(--s1); border-radius: var(--rat-r);
-  font-size: var(--fs-label); line-height: 1; font-weight: var(--w-heavy); color: var(--white); font-variant-numeric: tabular-nums lining-nums; }
-.rat--l { min-width: var(--rat-w-l); height: var(--rat-h-l); font-size: var(--t-sm); }
-.rat--top { background: var(--rt-top); color: var(--rt-top-ink); box-shadow: inset 0 0 0 var(--ring) var(--gold); } .rat--great { background: var(--rt-great); color: var(--rt-great-ink); } .rat--good { background: var(--rt-good); color: var(--rt-good-ink); }
-.rat--fair { background: var(--rt-fair); color: var(--rt-fair-ink); } .rat--mid { background: var(--rt-mid); color: var(--rt-mid-ink); } .rat--low { background: var(--rt-low); color: var(--rt-low-ink); }
+/* the rating badge's look is the one badge (ui/system.css, .badge--rt-*); .rat is the hook the lineup positions */
+.rat { min-width: var(--rat-w); }
 .mk { display: inline-grid; place-items: center; flex: none; height: var(--mk); min-width: var(--mk); padding: var(--s0) var(--s1); border-radius: var(--r-round);
   font-size: var(--fs-label); line-height: 1; font-weight: var(--w-heavy); font-variant-numeric: tabular-nums lining-nums; white-space: pre; }
 .mk--pf { background: var(--mk-pf); color: var(--mk-pf-ink); }
@@ -139,6 +136,7 @@
 .pn-ph .av .face-num { font-size: var(--fs-section); }
 .pn-ph .rat, .pn-ph .mk, .pn-ph .oncourt { position: absolute; }
 .pn-ph .rat, .pn-ph .mk { box-shadow: 0 0 0 var(--ring) var(--mk-ring); }
+.pn-ph .rat.badge--rt-top { box-shadow: inset 0 0 0 var(--ring) var(--gold), 0 0 0 var(--ring) var(--mk-ring); }
 .pn-ph .rat { right: var(--pn-off-rat-x); top: var(--pn-off-rat-y); }
 .pn-ph .mk--pf { left: var(--pn-off-pf-x); bottom: var(--pn-off-pf-y); }
 .pn-ph .mk--out { left: var(--pn-off-out-x); top: var(--pn-off-rat-y); }
@@ -234,9 +232,6 @@
 /* ---------- Plays: Sofascore's play-by-play (round 5, stream N) ---------- */
 .pbp { margin-top: calc(-1 * var(--gap)); }
 .pbp-bar { padding: var(--pbp-strip-y) var(--pbp-edge); background: var(--card); }
-.pbp-seg { height: var(--pbp-seg-h); padding: var(--pbp-seg-in); background: var(--sunk); }
-.pbp-seg .seg-i { font-size: var(--fs-row); font-weight: var(--w-bold); color: var(--ink); }
-.pbp-seg .seg-i[aria-checked="true"] { background: var(--ink); color: var(--card); box-shadow: none; }
 .pbp-list { display: flex; flex-direction: column; gap: var(--pbp-gap); margin: var(--s0); padding: var(--pbp-gap) var(--pbp-edge) var(--pbp-gap) var(--s0); list-style: none; overflow-anchor: none; }
 .pbp-none { margin: var(--pbp-gap) var(--pbp-edge) var(--s0) var(--pbp-col); padding: var(--pbp-pad-y) var(--pbp-pad-x); border-radius: var(--r-card); background: var(--card); font-size: var(--fs-body); line-height: var(--line-body); color: var(--ink2); }
 .pl { display: flex; align-items: center; }
@@ -376,8 +371,6 @@
 .ct-bar { display: block; width: var(--full); height: var(--ct-bar-h); margin: var(--s-half) var(--s0) var(--s1); }
 .ct-bf { fill: var(--team-chart); }
 .ct-fm { display: inline-flex; gap: var(--s-half); }
-.ct-wl { display: inline-grid; place-items: center; width: var(--ct-wl); height: var(--ct-wl); border-radius: var(--r-chip); font-size: var(--fs-label); line-height: 1; color: var(--on-chip); }
-.ct-wl.is-w { background: var(--win); } .ct-wl.is-l { background: var(--loss); color: var(--on-loss); }
 .ct-ld { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--s2); padding: var(--s-half) var(--s0); font-size: var(--fs-label); line-height: var(--line-label); }
 .ct-ldp { display: flex; flex-direction: column; min-width: 0; } .ct-ldp--h { align-items: flex-end; text-align: right; }
 .ct-ldp b { font-size: var(--fs-label); } .ct-ldp span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ct-ink2); }
@@ -402,8 +395,6 @@
 .gsq-n { min-width: 0; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gsq-pt { display: inline-grid; place-items: center; min-width: var(--sq-pt); height: var(--sq-pt); border-radius: var(--r-chip); background: var(--team); color: var(--team-ink); font-weight: var(--w-bold); }
 .cmpb { display: flex; justify-content: center; padding: var(--s1) var(--s0); }
-.cmpb-a { display: inline-grid; place-items: center; min-height: var(--tap); padding: var(--s0) var(--s5); border-radius: var(--r-round); background: var(--brand); color: var(--on-chip); font-size: var(--t-sm); font-weight: var(--w-semi); }
-.cmpb-a:active { opacity: var(--press); }
 
 /* Event info and Where to watch */
 .evi, .wtw { display: flex; flex-direction: column; padding: var(--s0) var(--pad) var(--s2); }
@@ -417,10 +408,8 @@
 .evi-cal { flex: none; min-height: var(--tap); padding: var(--s0) var(--s3); border-radius: var(--r-round); box-shadow: inset 0 0 0 var(--hair) var(--hairline); color: var(--ink); font: inherit; font-size: var(--fs-label); font-weight: var(--w-semi); }
 
 /* Box score */
-.bx-sw { display: flex; justify-content: center; gap: var(--s0); width: max-content; margin: var(--s3) auto var(--s2); padding: var(--s-3q); border-radius: var(--r-round); background: var(--sunk); }
-.bx-swi { display: inline-flex; align-items: center; justify-content: center; gap: var(--s1); min-width: var(--bx-sw-w); height: var(--bx-sw-h); border-radius: var(--r-round); font: inherit; font-size: var(--t-sm); font-weight: var(--w-bold); color: var(--ink); }
-.bx-swi[aria-checked="true"] { background: var(--ink); color: var(--card); }
-.bx-swi::after { content: ""; position: absolute; }
+.bx-sw { margin: var(--s3) auto var(--s2); }   /* the look is the one segmented control (ui/system.css) */
+.bx-swi { flex: none; min-width: var(--bx-sw-w); }
 .bx-dv { display: flex; align-items: center; justify-content: space-between; min-height: var(--tap); padding: var(--s0) var(--pad); font-size: var(--t-sm); }
 .bx-tg { appearance: none; position: relative; width: var(--bx-tg-w); height: var(--bx-tg-h); margin: var(--s0); border-radius: var(--r-round); background: var(--sunk); cursor: pointer; }
 .bx-tg::before { content: ""; position: absolute; top: calc((var(--bx-tg-h) - var(--bx-tg-knob)) / 2); left: calc((var(--bx-tg-h) - var(--bx-tg-knob)) / 2); width: var(--bx-tg-knob); height: var(--bx-tg-knob); border-radius: var(--r-round); background: var(--card); box-shadow: var(--shadow-knob); }
@@ -444,11 +433,9 @@
 .bx-p { display: flex; align-items: center; gap: var(--s2); width: var(--full); min-height: var(--row-list); font: inherit; color: inherit; text-align: left; }
 .bx-av { position: relative; flex: none; width: var(--av-m); height: var(--av-m); }
 .bx-av .av { display: block; width: var(--av-m); height: var(--av-m); }
-.bx-st { position: absolute; left: 50%; bottom: calc(-1 * var(--s-half)); transform: translateX(-50%); padding: var(--s0) var(--s-3q); border-radius: var(--r-chip); background: var(--ink); color: var(--card); font-size: var(--fs-bar); line-height: var(--line-label); font-weight: var(--w-bold); }
 .bx-tx { display: flex; flex-direction: column; min-width: 0; }
 .bx-n { font-weight: var(--w-semi); overflow: hidden; text-overflow: ellipsis; }
-.bx-s { font-size: var(--fs-label); line-height: var(--line-label); color: var(--ink2); }
-.bx-rt .rat--none { background: var(--sunk); color: var(--ink2); }
+.bx-s { display: flex; align-items: center; gap: var(--s1); font-size: var(--fs-label); line-height: var(--line-label); color: var(--ink2); white-space: nowrap; }   /* the Starter badge sits on this line */
 .bx-leg { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s1) var(--s3); padding: var(--s1) var(--pad) var(--s3); font-size: var(--fs-label); line-height: var(--line-label); }
 .bx-leg div { display: flex; gap: var(--s2); } .bx-leg dt { font-weight: var(--w-bold); min-width: var(--s6); } .bx-leg dd { color: var(--ink2); }
 .bx-note { display: flex; gap: var(--s2); margin: var(--s2) var(--pad) var(--s3); padding: var(--s2) var(--s3); border-radius: var(--r-img); background: var(--page); font-size: var(--fs-label); line-height: var(--line-label); color: var(--ink2); }
@@ -460,8 +447,7 @@
 .gij-av { flex: none; width: var(--av-m); height: var(--av-m); } .gij-av .av { width: var(--av-m); height: var(--av-m); display: block; }
 .gij-tx { display: flex; flex-direction: column; min-width: 0; }
 .gij-n { font-size: var(--t-sm); line-height: var(--lh-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gij-s { font-size: var(--fs-label); line-height: var(--line-label); }
-.gij-s.is-out { color: var(--danger-ink); } .gij-s.is-doubt { color: var(--dtd-ink); }
+
 
 /* Statistics */
 .sts-bar { border-radius: var(--r-card); }
