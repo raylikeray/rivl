@@ -440,7 +440,11 @@ function onBarClick(e) {
     } else barGo(tab, '#' + tab);   // a child page of this tab: back to its root, no new entry
     return;
   }
-  barGo(tab, st.tabLast[tab] || '#' + tab);
+  /* round 11: Games and Leagues share the strip's league (prefs.league). Back on either root, the shared choice wins over
+     the league in the address it was left at (its section is remembered by screens/league.js); a child page left open
+     there comes back as it was */
+  const last = st.tabLast[tab];
+  barGo(tab, last && (tab === 'today' || tab === 'leagues') && parse(last).tab ? '#' + tab : last || '#' + tab);
 }
 
 /* Round 10 (quality finding 7): bottom-tab taps never pile up in Back. Leaving Games adds one entry over it; every other

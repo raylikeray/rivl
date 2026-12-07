@@ -89,7 +89,9 @@ function storyCard(c) {
 }
 
 /* ---------- page ---------- */
-const viewPills = (pick) => html`<div class="pills pills--lg fy-pills" role="tablist" aria-label="For you views">${VIEWS.map((v) => key(v.key, html`
+/* the view pills are the page's tab row: a sideways swipe on the page moves to the next or previous view (core/swipe.js),
+   as Following's tab row did */
+const viewPills = (pick) => html`<div class="pills pills--lg fy-pills" role="tablist" aria-label="For you views" data-swipe>${VIEWS.map((v) => key(v.key, html`
     <button type="button" role="tab" class="pill" data-view=${v.key} aria-selected=${v.key === S.view ? 'true' : 'false'} @click=${() => pick(v.key)}>${v.label}</button>`))}</div>`;
 
 export function view(route, app) {
