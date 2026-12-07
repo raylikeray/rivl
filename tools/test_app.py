@@ -6725,6 +6725,90 @@ def r11_f(browser):
     ctx2.close(); ctx.close()
 
 
+R12S_SLOW = """(() => { let v; Object.defineProperty(window, 'RV', { configurable: true, get() { return v; }, set(x) { v = x; const o = x.team;
+  if (typeof o === 'function') x.team = (...a) => new Promise((r) => setTimeout(() => r(o.apply(x, a)), 2200)); } });
+  window.__ls = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__ls.push(e.value); }).observe({ type: 'layout-shift', buffered: true }); })();"""
+R12S_PINNED = """(() => {
+  const opaque = (c) => { const m = /rgba?\\(([^)]+)\\)/.exec(c); if (!m) return false; const p = m[1].split(',').map(Number); return p.length < 4 || p[3] > 0.05; };
+  const skip = '.topb, .rh-strip, .eh, .sh, .gh-bg, .sb-h, .wv, .wp-wrap, .tabbar, #tabbar, [role=dialog]';
+  const roots = [...document.querySelectorAll('main *')].filter((e) => { const cs = getComputedStyle(e); if (cs.position !== 'sticky' && cs.position !== 'fixed') return false;
+    const r = e.getBoundingClientRect(); return r.height > 0 && r.top < 420 && r.bottom > 0 && !e.closest(skip); });
+  const bars = []; roots.forEach((root) => [root, ...root.querySelectorAll('*')].forEach((e) => { if (e.closest(skip)) return; const r = e.getBoundingClientRect();
+    if (r.height < 20 || r.width < 300 || r.bottom <= 0) return; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') return;
+    if (parseFloat(cs.borderTopLeftRadius) >= 12) return;   // a control itself (a pill, a segmented track), not a bar behind one
+    if (opaque(cs.backgroundColor)) bars.push(e.className.toString().slice(0, 40) + ' ' + cs.backgroundColor); }));
+  const rows = [...document.querySelectorAll('main > section:not([hidden]) :is(.dr5, .rv-pin .fy-pills, .sch-bar)')].filter((e) => e.getBoundingClientRect().height > 0)
+    .map((e) => [e.className.toString().slice(0, 20), getComputedStyle(e).backgroundColor, getComputedStyle(e).backdropFilter + ' ' + getComputedStyle(e, '::before').backdropFilter]);
+  return { bars, rows }; })()"""
+
+
+def r12_s(browser):
+    """Round 12, stream S. 1. No grey or solid bar behind any pinned control row (Games Live / day, For you pills, team
+    Games bar, anything sticky): clear backing with a backdrop blur. 6. Leagues > Injuries lists the NBA report when ESPN
+    sends athletes with no id (?fx=real), college says it has no report. 8. An overtime final in a game log keeps its
+    score and Final/OT. 9. Logos: ESPN's resized copies in a srcset (transparent), dark-page art offered, no disc, 20
+    percent bigger. 10. Game Details: no layout shift while the team answers land late (pre-game, live, final)."""
+    for theme in ['light', 'dark']:
+        t = '[r12 S %s]' % theme
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        # 1. pinned rows, scrolled so content passes under them
+        for h in ['#today', '#foryou', '#team/nba/13/games', '#league/nba']:
+            page.goto(BASE + h); settle(page); page.wait_for_timeout(600)
+            page.mouse.move(192, 600)
+            for _ in range(6):
+                page.mouse.wheel(0, 200); page.wait_for_timeout(100)
+            page.wait_for_timeout(600)
+            pin = page.evaluate(R12S_PINNED)
+            check(not pin['bars'], '%s %s: no solid bar in any pinned row %s' % (t, h, pin['bars']))
+            check(all(r[1] == 'rgba(0, 0, 0, 0)' and 'blur' in r[2] for r in pin['rows']), '%s %s: each pinned control row is clear with a blur behind it %s' % (t, h, pin['rows']))
+        # 8. the game log's score reader
+        ot = page.evaluate("""async () => { const M = await import('./models/player.js'); return [M.logScore({ score: '151-145 OT' }), M.logScore({ score: '131-129 2OT' }), M.logScore({ score: '', homeScore: 145, awayScore: 151 })]; }""")
+        check(ot[0] == {'hi': 151, 'lo': 145, 'ot': 'OT'} and ot[1]['ot'] == '2OT' and ot[2]['hi'] == 151, '%s an overtime final keeps its score and OT %s' % (t, ot))
+        # 9. logos
+        page.goto(BASE + '#today'); settle(page); page.wait_for_timeout(500)
+        lg = page.evaluate("""(() => { const imgs = [...document.querySelectorAll('main > section:not([hidden]) .gr .logo img.logo-l')];
+          const probe = document.createElement('span'); probe.className = 'logo logo--list'; probe.innerHTML = '<img class="logo-l" alt="">';   // lint-allow html
+          document.querySelector('main > section:not([hidden]) .gr').appendChild(probe); const z = getComputedStyle(probe.firstChild); const zoom = z.transform, lift = z.filter; probe.remove();
+          const i = imgs[0]; const box = i.parentElement; return { n: imgs.length, set: imgs.filter((x) => /combiner\\/i\\?img=\\/i\\/teamlogos\\/.+transparent=true 48w.*500w$/.test(x.getAttribute('srcset') || '')).length,
+            dark: document.querySelectorAll('main > section:not([hidden]) .gr .logo img.logo-d').length, bg: [getComputedStyle(i).backgroundColor, getComputedStyle(box).backgroundColor],
+            zoom, lift,
+            marks: [...document.querySelectorAll('main > section:not([hidden]) .lc-mark .lm')].map((e) => getComputedStyle(e).backgroundColor) }; })()""")
+        check(lg['n'] > 0 and lg['set'] == lg['n'], '%s every ESPN logo has the resized copies in a srcset (%d of %d)' % (t, lg['set'], lg['n']))
+        check(lg['dark'] > 0, '%s the dark-page art is offered beside the light art (%d)' % (t, lg['dark']))
+        check(all(b in ('rgba(0, 0, 0, 0)', 'transparent') for b in lg['bg'] + lg['marks']), '%s no disc behind a logo or league mark %s %s' % (t, lg['bg'], lg['marks']))
+        check(lg['zoom'].startswith('matrix(1.2') and 'drop-shadow' in lg['lift'], '%s logos 20 percent bigger with a soft shadow (%s, %s)' % (t, lg['zoom'], lg['lift']))
+        errors_clear(log, t)
+        ctx.close()
+        # 6. injuries on ESPN's real answer (athletes with no id), and college
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        page = new_page(ctx, [])
+        page.goto(BASE.replace('fx=1', 'fx=real') + '#league/nba/injuries'); settle(page); page.wait_for_timeout(1200)
+        inj = page.evaluate("[...document.querySelectorAll('main > section:not([hidden]) .lz-ir')].map((a) => a.getAttribute('href'))")
+        check(len(inj) >= 5 and all(h and h.startswith('#player/nba/') and h.split('/')[-1].isdigit() for h in inj), '%s Leagues > Injuries lists the NBA report with player ids from the links %s' % (t, inj[:3]))
+        page.goto(BASE + '#league/ncaam/injuries'); settle(page); page.wait_for_timeout(800)
+        txt = page.evaluate("(document.querySelector('main > section:not([hidden]) .lgs-b') || document.body).textContent")
+        check('no official injury report' in txt, '%s college says plainly it has no injury report' % t)
+        ctx.close()
+        # 10. game Details: no layout shift while the team answers land 2.2 s late
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme); ctx.add_init_script(R12S_SLOW)
+        for gid, state in [('401910203', 'pre-game'), ('401910201', 'live'), ('401910205', 'final')]:
+            for sc in [0, 500]:
+                page = new_page(ctx, [])
+                page.goto(BASE + '#game/nba/' + gid); page.wait_for_timeout(1200)
+                if sc:
+                    page.mouse.move(192, 500); page.mouse.wheel(0, sc)
+                page.wait_for_timeout(3200)
+                cls = page.evaluate('window.__ls.reduce((a, b) => a + b, 0)')
+                check(cls < 0.001, '%s %s Details%s: no layout shift while late cards land (%.4f)' % (t, state, ' scrolled' if sc else '', cls))
+                page.close()
+        ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -6810,6 +6894,7 @@ def main():
         r11_w(b)
         r11_n(b)
         r11_f(b)
+        r12_s(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')
