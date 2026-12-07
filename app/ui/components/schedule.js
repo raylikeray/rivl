@@ -111,11 +111,24 @@ function stuckBottom(sch) {
   return pinnedTop(sch) + bar.offsetHeight;
 }
 /* the row above today's (the last result) goes to the top of the view, today's place right under it */
+/* round 12 audit M4: the pinned bar is clear with a blur, so nothing may come to rest half under it. When the page cannot
+   scroll far enough (a short season list) and a competition head (or the card's own top) would end under the bar, the
+   page stops short so that head sits fully below the bar. Pure, for tests: heads are [top, bottom] in page coordinates. */
+export function clearOfBar(y, heads, pinTop, barBottom) {
+  let v = y;
+  for (const [t, b] of heads) if (t - v < barBottom && b - v > pinTop) v = Math.min(v, t - barBottom);
+  return Math.max(0, Math.round(v));
+}
 function targetY(anchor) {
   const sch = anchor.closest('.sch');
   const prev = anchor.previousElementSibling;
   const el = prev && prev.classList.contains('gr') ? prev : anchor;
-  return Math.max(0, Math.round(window.scrollY + el.getBoundingClientRect().top - stuckBottom(sch)));
+  const sb = stuckBottom(sch);
+  const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  const y = Math.min(maxY, Math.max(0, Math.round(window.scrollY + el.getBoundingClientRect().top - sb)));
+  const list = anchor.closest('.sch-l');
+  const heads = list ? [list, ...list.querySelectorAll('.sr-h')].map((h) => { const r = h.getBoundingClientRect(); return [r.top + window.scrollY, (h === list ? r.top + 1 : r.bottom) + window.scrollY]; }) : [];
+  return clearOfBar(y, heads, pinnedTop(sch), sb);
 }
 function toToday(pill) {
   const sch = pill.closest('.sch'); const anchor = sch && sch.querySelector('.sch-l [data-anchor]');
