@@ -33,12 +33,12 @@ const CASES = [
   ['#league/wnba/games', 'today', { league: 'wnba' }, '#wnba'],
   ['#league/ncaaw/recruits', 'leagues', { league: 'ncaaw', section: 'recruits' }, '#league/ncaaw/recruits'],
   ['#news/latest', 'leagues', { section: 'news' }, '#leagues/news'],
-  /* round 11: no Following tab; its addresses open the same list on For you */
-  ['#following', 'foryou', { view: 'games' }, '#foryou/games'],
-  ['#following/teams', 'foryou', { view: 'teams' }, '#foryou/teams'],
-  ['#following/players', 'foryou', { view: 'players' }, '#foryou/players'],
-  ['#following/leagues', 'foryou', { view: 'leagues' }, '#foryou/leagues'],
+  /* round 11: no Following tab; round 11 F (Ray): no Following pill either. Its addresses open For you (the follows row
+     on top of the feed); My teams and My players open the Edit sheet on that list */
+  ['#following', 'foryou', {}, '#foryou'],
+  ['#following/games', 'foryou', {}, '#foryou'],
   ['#following/news', 'foryou', {}, '#foryou'],
+  ['#foryou/games', 'foryou', {}, '#foryou'],
   ['#foryou/popular', 'foryou', { view: 'popular' }, '#foryou/popular'],
   ['#foryou', 'foryou', {}, '#foryou'],
   ['#watch', 'watch', {}, '#watch'],
@@ -70,8 +70,14 @@ test('parse and href round-trip every route', () => {
   }
 });
 
+test('round 11 F: the old My teams, My players and My leagues addresses open For you with the Edit sheet on that list', () => {
+  for (const [h, edit] of [['#following/teams', 'teams'], ['#following/players', 'players'], ['#following/leagues', 'leagues'], ['#foryou/teams', 'teams'], ['#foryou/players', 'players'], ['#foryou/leagues', 'leagues']]) {
+    const r = parse(h); eq(r.name, 'foryou', h); eq(r.params.edit, edit, h); ok(r.moved, h + ' is rewritten in place'); eq(href(r), '#foryou', h);
+  }
+});
+
 test('tab roots are marked', () => {
-  ok(parse('#stats').tab); ok(parse('#stats').moved); ok(parse('#nba').tab); ok(parse('#stats/nba').moved); ok(parse('#league/nba').tab); ok(parse('#foryou').tab); ok(parse('#following').moved); ok(parse('#following/teams').moved); ok(!parse('#league/nba').moved);
+  ok(parse('#stats').tab); ok(parse('#stats').moved); ok(parse('#nba').tab); ok(parse('#stats/nba').moved); ok(parse('#league/nba').tab); ok(parse('#foryou').tab); ok(parse('#following').moved); ok(parse('#following/teams').moved); ok(parse('#foryou/teams').moved); ok(parse('#foryou/games').moved); ok(!parse('#foryou/popular').moved); ok(!parse('#league/nba').moved);
   ok(!parse('#league/nba/stats/pts').tab); ok(!parse('#game/nba/1').tab); ok(!parse('#settings').tab);
   eq(TABS.join(), 'today,leagues,foryou,watch');
 });

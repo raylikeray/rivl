@@ -199,6 +199,9 @@
     --fy-c-shade: linear-gradient(180deg, rgb(0 0 0 / 0) 35%, rgb(0 0 0 / .78) 100%); --fy-c-ink: #FFFFFF;
     --fy-c-ink2: rgb(255 255 255 / .86); --fy-c-play: 36px; --fy-c-play-bg: rgb(0 0 0 / .5); --fy-c-bg: #23252A;
     --fy-s-w: 112px; --fy-s-h: 76px;
+    /* round 11 F: For you's endless feed (ui/feed.css): the follows row, the cards, the clip row, the skeletons */
+    --fd-ft-w: 72px; --fd-ft-m: 56px; --fd-rc-logo: 48px; --fd-cl-w: 128px; --fd-cl-h: 200px; --fd-sk-a: 208px; --fd-sk-b: 148px;
+    --fd-ln-cell: 56px; --fd-st-ratio: 16 / 9; --fd-mv-ar: 32px;
     /* deep red for the top band and the accent */
     --gsw-on: #F2F2F4;
     --gsw-on-ink: #1B1D21; --gsw-off-ink: #FFFFFF;
