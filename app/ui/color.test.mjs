@@ -133,7 +133,7 @@ test('sheet and ground constants match tokens.css', () => {
   const dark = tok.slice(tok.indexOf('[data-theme="dark"] {'));
   const get = (block, name) => block.match(new RegExp(`--${name}:\\s*(#[0-9A-Fa-f]{6})`))[1].toUpperCase();
   assert.equal(get(light, 'card'), SHEET.light); assert.equal(get(dark, 'card'), SHEET.dark);
-  assert.equal(get(light, 'ground'), GROUND.light); assert.equal(get(dark, 'ground'), GROUND.dark);
+  assert.equal(get(light, 'page'), GROUND.light); assert.equal(get(dark, 'page'), GROUND.dark);
 });
 
 test('missing colour gives the neutral tokens, never a raw guess', () => {
@@ -160,14 +160,14 @@ function labOf(hex) { return rgbToOklab(parseHex(hex)); }
 
 import { rowTint, tintsApart } from './color.js';
 test('round 11: a standings row tint keeps the row ink at 4.5:1 in both themes, and two near colours put the away team on grey', () => {
-  for (const c of ['#c8102e', '#5c2f83', '#000000', '#ffffff', '#fdb927', '#007ac1', '#ce1141', '#86cebc']) {
+  for (const c of ['#c8102e', '#5c2f83', '#000000', '#ffffff', '#fdb927', '#007ac1', '#ce1141', '#86cebc']) { // lint-allow colour
     const t = rowTint({ color: c });
-    assert.ok(contrast(t.light, '#1B1C20') >= 4.5, c + ' light ' + t.light);
-    assert.ok(contrast(t.dark, '#FFFFFF') >= 4.5, c + ' dark ' + t.dark);
+    assert.ok(contrast(t.light, '#1B1C20') >= 4.5, c + ' light ' + t.light); // lint-allow colour
+    assert.ok(contrast(t.dark, '#FFFFFF') >= 4.5, c + ' dark ' + t.dark); // lint-allow colour
   }
   assert.equal(rowTint({ color: null }), null);
-  const near = tintsApart({ color: '#ce1141' }, { color: '#c8102e' });
+  const near = tintsApart({ color: '#ce1141' }, { color: '#c8102e' }); // lint-allow colour
   assert.ok(near.home && near.away === null, 'Rockets and Hawks reds: the away team falls back to grey');
-  const apart = tintsApart({ color: '#5c2f83' }, { color: '#c8102e' });
+  const apart = tintsApart({ color: '#5c2f83' }, { color: '#c8102e' }); // lint-allow colour
   assert.ok(apart.home && apart.away && apart.home.light !== apart.away.light, 'two different colours each keep their own tint');
 });
