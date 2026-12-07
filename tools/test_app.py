@@ -5899,6 +5899,54 @@ def r10_fixes(browser):
         errors_clear(log, t)
         ctx.close()
 
+R11Q_GEO = """(() => { const c = document.querySelector('.qc-cut'), b = document.querySelector('.qc-box'), q = document.querySelector('.qc');
+  if (!c || !b || getComputedStyle(c).display === 'none') return null; const C = c.getBoundingClientRect(), B = b.getBoundingClientRect(), Q = q.getBoundingClientRect();
+  return { l: C.left - B.left, r: B.right - C.right, tuck: C.bottom - B.top, inSheet: C.right <= Q.right && C.left >= Q.left,
+    zCut: +getComputedStyle(c).zIndex, zBox: +getComputedStyle(b).zIndex }; })()"""
+R11Q_INJ = "(() => { const e = document.querySelector('.qc .qc-inj'); return e ? [e.querySelector('.badge').className, e.textContent.trim()] : null; })()"
+
+
+def r11_q(browser):
+    """Round 11, stream Q: the quick card photo sits on the season box (inside its left and right edges, right-aligned,
+    the bottom tucked a few px behind the box, never cut by the sheet); every injury row (team Details, league Injuries)
+    opens the quick card in place (44 px touch, pressed state); the quick card and the player page header show the
+    injury badge (Day to day amber, Out red) and the short line only for a player on the report."""
+    for theme in ['light', 'dark']:
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        t = '[r11 q %s]' % theme
+        page.goto(BASE + '#team/nba/13'); settle(page)
+        rows = page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) a.ij')].map((e) => [e.hasAttribute('data-qc'), Math.round(e.getBoundingClientRect().height)])")
+        check(rows and all(a and h >= 44 for a, h in rows), t + ' team Injuries: every row is a 44 px link marked for the quick card (%s)' % rows)
+        press = page.evaluate("(() => { const sels = []; const walk = (rules) => [...rules].forEach((r) => { if (r.selectorText) sels.push(r.selectorText); if (r.cssRules) walk(r.cssRules); }); [...document.styleSheets].forEach((x) => { try { walk(x.cssRules); } catch (e) { /* other origin */ } }); return ['a.ij:active', 'a.lz-ir:active'].every((k) => sels.some((t) => t.includes(k))); })()")
+        check(press, t + ' injury rows have a pressed state')
+        page.click('[data-child]:not([hidden]) a.ij'); page.wait_for_selector('.ov--qc .qc'); page.wait_for_timeout(500)
+        inj = page.evaluate(R11Q_INJ)
+        check(state(page)['hash'] == '#team/nba/13' and inj and 'badge--dtd' in inj[0] and 'Illness' in inj[1], t + ' team Injuries: a tap opens the quick card in place, with the Day to day badge and line (%s)' % inj)
+        page.keyboard.press('Escape'); page.wait_for_timeout(500)
+        for pid, hurt in [('4278104', 'Ankle'), ('3945274', None), ('3934672', None)]:
+            page.evaluate("(id) => import('./ui/components/quickcard.js').then((m) => m.openPlayerCard('nba', id))", pid)
+            page.wait_for_selector('.ov--qc .qc-box:not(.qc-box--sk)'); page.wait_for_timeout(400)
+            g = page.evaluate(R11Q_GEO); inj = page.evaluate(R11Q_INJ)
+            check(g and g['l'] >= -0.5 and g['r'] >= -0.5 and g['r'] <= 0.5 and 0 < g['tuck'] <= 12 and g['inSheet'] and g['zCut'] < g['zBox'],
+                  t + ' quick card %s: the photo is right-aligned inside the season box and tucks behind its top edge (%s)' % (pid, g))
+            check((inj is not None and hurt in inj[1] and 'until' not in inj[1].lower().split(hurt.lower())[0]) if hurt else inj is None, t + ' quick card %s: injury line only for a player on the report (%s)' % (pid, inj))
+            page.keyboard.press('Escape'); page.wait_for_timeout(500)
+        go(page, '#league/nba/injuries'); page.wait_for_timeout(500)
+        page.locator('a.lz-ir:visible').first.click(); page.wait_for_selector('.ov--qc .qc'); page.wait_for_timeout(300)
+        check(state(page)['hash'] == '#league/nba/injuries', t + ' league Injuries: a tap opens the quick card in place (%s)' % state(page)['hash'])
+        page.keyboard.press('Escape'); page.wait_for_timeout(500)
+        go(page, '#player/nba/4278104'); page.wait_for_timeout(500)
+        h = page.evaluate("(() => { const e = document.querySelector('[data-child]:not([hidden]) .eh .eh-inj'); return e ? [e.querySelector('.badge').className, e.textContent.trim()] : null; })()")
+        check(h and 'badge--dtd' in h[0] and 'Ankle' in h[1], t + ' player header: the injury badge and line (%s)' % h)
+        go(page, '#player/nba/3945274'); page.wait_for_timeout(500)
+        check(page.evaluate("document.querySelectorAll('[data-child]:not([hidden]) .eh .eh-inj').length") == 0, t + ' player header: no injury line for a healthy player')
+        errors_clear(log, t)
+        ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -5977,6 +6025,7 @@ def main():
         r10_headers(b)
         r10_controls(b)
         r10_fixes(b)
+        r11_q(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')
