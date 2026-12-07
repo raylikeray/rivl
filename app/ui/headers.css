@@ -19,9 +19,14 @@
 /* the league strip sits in the red band: bigger logos, no white discs, the live mark a white dot */
 .rh .rh-strip { background: var(--brand); }
 :root .rh .ls { height: var(--rh-strip-h); padding: var(--s0) var(--s1); }
-:root .rh .ls-i { border-radius: var(--rh-sel-r); color: var(--tb-ink); gap: var(--s1); }
-:root .rh .ls-i[aria-selected="true"] { background: var(--rh-sel); }
-:root .rh .ls-m, :root .rh .ls-m .lm, :root .rh .ls-ball { width: var(--rh-mark); height: var(--rh-mark); }
+:root .rh .ls-i { border-radius: var(--s0); color: var(--ls-off); gap: var(--s1); background: none; }
+/* round 11: no darker tab behind the selected league; it is full white with a short white bar under it at the band's
+   bottom edge (Sofascore's sport strip), the others white at reduced strength. Colour only, so the live dot stays white */
+:root .rh .ls-i[aria-selected="true"] { background: none; color: var(--tb-ink); }
+:root .rh .ls-i[aria-selected="true"]::after { content: ""; position: absolute; left: 50%; bottom: var(--s0); width: var(--ls-ul-w); height: var(--ls-ul-h);
+  border-radius: var(--ls-ul-r); background: var(--tb-ink); transform: translateX(-50%); }
+:root .rh .ls-m { width: var(--rh-mark); height: var(--rh-mark); }
+:root .rh .ls-g { width: var(--ls-g); height: var(--ls-g); color: currentColor; }
 :root .rh .ls-m .lm { padding: var(--s0); background: none; box-shadow: none; border-radius: var(--s0); }
 :root .rh .ls-m .lm img { filter: none; }
 /* a logo that cannot load: its letters on a faint square, never a white disc */
@@ -48,9 +53,9 @@
 :root .rh .dsw-a, :root .rh .dsw-a:first-child, :root .rh .dsw-a:last-child { background: none; box-shadow: none; }
 :root .rh .dsw-l { font-weight: var(--w-bold); }
 
-/* Following: the tab row on the band under the search row stays with it */
+/* For you (round 11: Following's lists are its views): the league pills under its view pills slide away */
 :root .rh .fw-bar { position: static; }
-.rh.fw-head .fw-pills { background: var(--page); }
+.rh .fw-pills { background: var(--page); }
 /* For you: its pills are its tab row and stay */
 .rh.fy-head .rv-pin { background: var(--page); }
 

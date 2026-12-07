@@ -3,7 +3,7 @@
    one day pill with arrows (any day; the label opens the calendar; a swipe moves a day); the leagues sit in the top
    band as Sofascore's sport strip (round 5, stream X), then one card per league: followed teams' games first, and in a college card My
    teams, Top 25 and the big conferences open with everything else behind one "More games" row. My teams and My players
-   live on the Following tab. Every string comes from app/models (today). */
+   live on For you (round 11). Every string comes from app/models (today). */
 import { html, key, nothing } from '../core/html.js';
 import { query, refresh, prefetch } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
@@ -12,23 +12,14 @@ import { openCalendar } from './calendar.js';
 import * as follows from '../core/follows.js';
 import { addDays, basketballDay, pillOf } from '../models/util.js';
 import * as prefs from '../core/prefs.js';
-import { leagueSide, leagueList, hsRecruits } from './league.js';
 
-/* Round 10: the header is the root band (ui/components/headers.js rootHead): the search row pinned, the league strip and
-   GAMES / LEAGUES on the page under it slide away on a scroll down and come back on a scroll up, the Live pill and the
-   day float under the search row with no bar behind them.
-   Round 6, stream AA (Ray, Dec 6): no Leagues tab. Under the blue band a GAMES / LEAGUES switch (Sofascore's home: two
-   halves, the selected one a near-black capsule). GAMES is this screen's day of games; LEAGUES (#league/<lk>[/<section>],
-   #leagues) shows the league picked in the band's strip directly: Standings, Leaders, Injuries, News, Bracket, Recruits
-   (screens/league.js leagueSide); with All picked, a short list of the leagues. The strip's choice is one shared
-   preference (prefs.league, also Settings' "Open Games on"): the address's league wins and is remembered. */
-const SIDES = [{ key: 'games', label: 'Games' }, { key: 'leagues', label: 'Leagues' }];
-function sideSwitch(sel, onPick) {
-  return html`<div class="gsw" role="tablist" aria-label="Games or leagues">${SIDES.map((x) => key(x.key, html`<button type="button" role="tab" class="gsw-i" data-side=${x.key}
-    aria-selected=${x.key === sel ? 'true' : 'false'} @click=${() => { if (x.key !== sel) onPick(x.key); }}>${x.label}</button>`))}</div>`;
-}
-
-export const title = (route) => (route && route.params.view === 'leagues' ? 'Leagues' : 'Games');
+/* Round 10: the header is the root band (ui/components/headers.js rootHead): the search row pinned, the league strip
+   under it slides away on a scroll down and comes back on a scroll up, the Live pill and the day float under the search
+   row with no bar behind them.
+   Round 11 (Ray, Dec 7): no GAMES / LEAGUES switch. The league sections are the Leagues tab (screens/leagues.js); the
+   strip is the one league picker and its choice is shared with Leagues (prefs.league, also Settings' "Open Games on"):
+   the address's league wins and is remembered. */
+export const title = 'Games';
 
 /* screen state, kept across tab switches: the day shown, the Live pill, which league cards are closed, which "More games" rows are open */
 const S = { ymd: null, live: false, closed: new Set(), allClosed: false, touch: null, flipped: new Set(), more: new Set() };   // flipped: sections closed by hand ('<league>:<section key>')
@@ -65,26 +56,11 @@ function noLive(v) {
 export function view(route, app) {
   const ref = basketballDay();
   const sel = S.ymd || ref;
-  const side = route.params.view === 'leagues' ? 'leagues' : 'games';
-  /* round 6 AA: the address's league, else the shared choice; an address's league becomes the shared choice */
+  /* the address's league, else the shared choice; an address's league becomes the shared choice */
   if (route.params.league && pillOf(route.params.league) !== pillOf(prefs.get('league'))) prefs.remember('league', pillOf(route.params.league));
   const league = pillOf(route.params.league || prefs.get('league') || 'all');   // round 5: Unrivaled sits under the WNBA pill
-  const sideHref = (to, lk) => (to === 'leagues' ? app.href('today', { view: 'leagues', league: lk }) : lk === 'all' ? '#today' : '#today/' + lk);
-  const pickLeague = (k) => { prefs.remember('league', k); app.navigate(side === 'leagues' ? app.href('today', { view: 'leagues', league: k }) : sideHref('games', k), { replace: true }); };
-  const strip = (live) => ui.leagueStrip({ selected: league, live, mark: (k) => ui.leagueMark(k, 'strip'), onPick: pickLeague });
-  const switcher = sideSwitch(side, (to) => app.navigate(sideHref(to, league), { replace: true }));
-  if (side === 'leagues') {
-    const tq = query('today', league === 'all' ? {} : { league });   // the strip's live dots (today's answer, shared with GAMES)
-    const tm = tq.data ? todayModel(tq.data, { league }) : null;
-    const lv = tm ? gamesView(tm, {}).pills.filter((p) => p.hasLive).map((p) => p.key) : [];
-    const sec = route.params.section;
-    const hs = sec === 'recruits' && !/^ncaa/.test(league);
-    const body = hs ? hsRecruits(app) : league === 'all' ? leagueList(app, sec)
-      : leagueSide(league, sec, app, (k) => app.navigate(app.href('today', { view: 'leagues', league, section: k }), { replace: true }));
-    return html`<div class="games games--leagues">
-      ${ui.rootHead({ title: 'Leagues', cls: 'games-top', slide: [{ cls: 'rh-strip', body: strip(lv) }, { cls: 'rh-sw', body: switcher }] })}
-      <div class="stack">${body}</div></div>`;
-  }
+  const pickLeague = (k) => { prefs.remember('league', k); app.navigate(k === 'all' ? '#today' : '#today/' + k, { replace: true }); };
+  const strip = (live) => ui.leagueStrip({ selected: league, live, onPick: pickLeague });
   const dayArgs = (ymd) => (ymd === ref ? (league === 'all' ? {} : { league }) : Object.assign({ date: ymd }, league === 'all' ? {} : { league }));
   const q = query('today', dayArgs(sel));
   /* round 11: once this day is here, the day before and after load (and their logos) while the browser is idle, so a
@@ -112,7 +88,7 @@ export function view(route, app) {
   const liveOn = () => { S.live = !S.live; if (S.live) S.ymd = null; app.update(); };
 
   return html`<div class=${'games' + (S.live ? ' is-liveonly' : '')} @touchstart=${onTouchStart} @touchend=${swipe(app, sel)}>
-    ${ui.rootHead({ title: 'Games', cls: 'games-top', slide: [{ cls: 'rh-strip', body: strip(v.pills.filter((p) => p.hasLive).map((p) => p.key)) }, { cls: 'rh-sw', body: switcher }],
+    ${ui.rootHead({ title: 'Games', cls: 'games-top', slide: [{ cls: 'rh-strip', body: strip(v.pills.filter((p) => p.hasLive).map((p) => p.key)) }],
       keep: ui.dayRow({ live: { on: S.live, count: v.liveCount, onToggle: liveOn }, prev: dayOfPill(addDays(sel, -1)), day: dayOfPill(sel), next: dayOfPill(addDays(sel, 1)), onPick: (k) => pick(app, k), onCalendar: cal }) })}
     <div class="stack">
       ${!m ? ui.card({ body: ui.skeleton('match', 4) }) : nothing}

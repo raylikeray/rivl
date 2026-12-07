@@ -59,8 +59,8 @@ export function view(route, app) {
       ${ui.setRow({ icon: 'bell', tone: 'red', title: 'Game alerts', sub: g.notifications.available ? (g.notifications.on ? 'On' : 'Off') : g.notifications.note, value: g.notifications.available ? null : 'Off' })}`, 'set-alerts')}
 
     ${ui.setGroup('Following', html`
-      ${ui.setRow({ icon: 'shield', tone: 'accent', title: 'My teams', value: g.following.teamsText, href: '#following/teams', id: 'set-teams' })}
-      ${ui.setRow({ icon: 'user', tone: 'purple', title: 'My players', value: g.following.playersText, href: '#following/players', id: 'set-players' })}`, 'set-following')}
+      ${ui.setRow({ icon: 'shield', tone: 'accent', title: 'My teams', value: g.following.teamsText, href: '#foryou/teams', id: 'set-teams' })}
+      ${ui.setRow({ icon: 'user', tone: 'purple', title: 'My players', value: g.following.playersText, href: '#foryou/players', id: 'set-players' })}`, 'set-following')}
 
     ${ui.setGroup('About', html`
       <div id="set-design">${ui.setRow({ icon: 'undo', tone: 'grey', title: 'Use the old RIVL', sub: 'Your follows and theme come along', onClick: () => design.useOld() })}</div>

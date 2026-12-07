@@ -5,8 +5,10 @@
    Never ads, never betting. Ranking and mixing: models/foryou.js.
    Data: RV.today() (and yesterday's, for followed teams' recent finals), the news feed (models/news.js), the Watch feed
    (models/watch.js, the same For you answer Watch uses, so a tapped clip is already loaded there).
-   My leagues shows the league picked in the Games tab's league strip (localStorage 'rivl:leagues:last', else the
-   'league' pref), All by default. */
+   Round 11 (Ray, Dec 7): For you is the personal tab. The Following tab is gone and its lists are views here, beside
+   For you and Popular: My teams, My players, My games (the followed teams' season by day) and My leagues, each with its
+   Edit and Add and the league pills that filter it (screens/following.js). #foryou/<view> opens one; the old
+   #following addresses move to them. The old My leagues feed (the strip's league) left: Games and Leagues show it. */
 import { html, key, nothing } from '../core/html.js';
 import { query } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
@@ -15,19 +17,20 @@ import { today as todayModel } from '../models/today.js';
 import { news as newsModel, forYou as forYouStories } from '../models/news.js';
 import { watch as watchModel } from '../models/watch.js';
 import { forYouFeed } from '../models/foryou.js';
-import { addDays, basketballDay, pillOf, PILL_LABEL } from '../models/util.js';
+import { addDays, basketballDay, pillOf } from '../models/util.js';
 import { clipHref } from '../core/cliplink.js';   // round 10: a clip tile opens the clip that was tapped (#watch/<id>)
 import { hides } from '../core/spoiler.js';   // round 10: Hide scores, as on Games
 import { installReveal } from '../core/reveal.js';
+import { followView, enter as enterFollow, FOLLOW_VIEWS } from './following.js';
 
 installReveal();
 
 export const title = 'For you';
 
-const VIEWS = [{ key: 'foryou', label: 'For you' }, { key: 'popular', label: 'Popular' }, { key: 'leagues', label: 'My leagues' }];
-const S = { view: 'foryou' };
+const VIEWS = [{ key: 'foryou', label: 'For you' }, { key: 'teams', label: 'My teams' }, { key: 'players', label: 'My players' },
+  { key: 'games', label: 'My games' }, { key: 'leagues', label: 'My leagues' }, { key: 'popular', label: 'Popular' }];
+const S = { view: 'foryou', route: null };
 const LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw', 'unrivaled'];
-const LEAGUE_NAME = { all: 'All leagues', nba: 'NBA', wnba: 'WNBA', ncaam: "Men's college", ncaaw: "Women's college" };
 
 /** the league picked in the Games strip: 'rivl:leagues:last' (raw or JSON), else the league pref, else all */
 export function pickedLeague() {
@@ -86,7 +89,35 @@ function storyCard(c) {
 }
 
 /* ---------- page ---------- */
+/* the view pills are the page's tab row: a sideways swipe on the page moves to the next or previous view (core/swipe.js),
+   as Following's tab row did */
+const viewPills = (pick) => html`<div class="pills pills--lg fy-pills" role="tablist" aria-label="For you views" data-swipe>${VIEWS.map((v) => key(v.key, html`
+    <button type="button" role="tab" class="pill" data-view=${v.key} aria-selected=${v.key === S.view ? 'true' : 'false'} @click=${() => pick(v.key)}>${v.label}</button>`))}</div>`;
+
 export function view(route, app) {
+  /* the address's view (#foryou/<view>, an old #following address) is taken once per route; a pill moves the address */
+  if (route !== S.route) {
+    S.route = route;
+    const want = VIEWS.some((v) => v.key === route.params.view) ? route.params.view : 'foryou';
+    if (want !== S.view) { S.view = want; if (FOLLOW_VIEWS.includes(want)) enterFollow(want); }
+  }
+  const pick = (k) => {
+    if (k === S.view) return;
+    S.view = k;
+    if (FOLLOW_VIEWS.includes(k)) enterFollow(k);
+    if (scrollY > 0 && k !== 'games') window.scrollTo({ top: 0, behavior: 'instant' });
+    app.navigate(app.href('foryou', { view: k === 'foryou' ? undefined : k }), { replace: true });
+  };
+  if (FOLLOW_VIEWS.includes(S.view)) {
+    const fv = followView(S.view, app);
+    return html`<div class="fy fw" data-fy-view=${S.view} data-fw-tab=${S.view}>
+      ${ui.rootHead({ title: 'For you', cls: 'fy-head', pin: viewPills(pick), slide: [{ cls: 'fw-pills', body: fv.pills }] })}
+      <div class="fw-body">${fv.body}</div></div>`;
+  }
+  return feedView(app, pick);
+}
+
+function feedView(app, pick) {
   const f = allFollows();
   const anyFollow = !!((f.teams || []).length || (f.players || []).length || (f.clubs || []).length);
   const ref = basketballDay();
@@ -104,17 +135,12 @@ export function view(route, app) {
   const feed = tm ? forYouFeed({ today: tm, yesterday: ym, news: nm ? { latest: nm.latest, forYouStories: fy ? fy.stories : null } : null,
     clips: wm ? wm.items : [], follows: f, view: S.view, league, followedGames }) : null;
 
-  const pick = (k) => { if (k === S.view) return; S.view = k; if (scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' }); app.update(); };
-  const pills = html`<div class="pills pills--lg fy-pills" role="tablist" aria-label="For you views">${VIEWS.map((v) => key(v.key, html`
-    <button type="button" role="tab" class="pill" data-view=${v.key} aria-selected=${v.key === S.view ? 'true' : 'false'} @click=${() => pick(v.key)}>${v.label}</button>`))}</div>`;
+  const pills = viewPills(pick);
 
   let lead = nothing;
   if (S.view === 'foryou' && !anyFollow) {
     lead = html`<div class="card fy-note"><p class="fy-note-t">Follow teams and players and their games come first here.</p>
       <button type="button" class="btn btn--brand fy-btn" @click=${() => search('teams')}>Find teams</button></div>`;
-  } else if (S.view === 'leagues') {
-    lead = html`<div class="fy-lg">${league === 'all' ? nothing : ui.leagueMark(league, 'fym')}<span class="fy-lg-t">${LEAGUE_NAME[league] || PILL_LABEL[league]}</span>
-      <a class="fy-lg-a" href=${league === 'all' ? '#today' : '#today/' + league}>Change on Games</a></div>`;
   }
 
   let body;

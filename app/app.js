@@ -19,7 +19,7 @@ installPlayerCards();   // a tap on a player in a list opens the quick card (Gam
 const screens = {
   today: () => import('./screens/today.js'),
   article: () => import('./screens/article.js'),
-  following: () => import('./screens/following.js'),
+  leagues: () => import('./screens/leagues.js'),   // round 11: the Leagues tab (the old LEAGUES side of Games)
   foryou: () => import('./screens/foryou.js'),   // round 6: the For you tab (stream AB)
   watch: () => import('./screens/watch.js'),
   search: () => import('./screens/search.js'),

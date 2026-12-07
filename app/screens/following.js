@@ -1,6 +1,7 @@
-/* Following tab (#following), round 5 stream H, round 6 AD: Sofascore's Favorites. The blue band with Search and
-   Settings, then the tab row Games, Teams, Leagues, Players (swipe between them: core/swipe.js, as every in-page tab row), then the league
-   pills (All, NBA, WNBA, NCAAM, NCAAW; Unrivaled under WNBA) that filter the tab in view.
+/* Following lists, round 5 stream H, round 6 AD: Sofascore's Favorites. Round 11 (Ray, Dec 7): the Following tab is gone;
+   its four lists are views of the For you tab (screens/foryou.js: #foryou/games, /teams, /players, /leagues; the old
+   #following addresses move there). This module draws a view's body and the league pills (All, NBA, WNBA, NCAAM, NCAAW;
+   Unrivaled under WNBA) that filter it; For you draws the header.
      Games:   one list of the followed teams' games by day, this season, past above and coming
               below; it opens at today (else the next day with a game) and a floating Today pill brings it back.
      Teams:   the followed teams in a two-column grid (filled star unfollows), the Add cell (Search on Teams), then
@@ -15,17 +16,13 @@ import { query } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
 import * as follows from '../core/follows.js';
 import { following as followingModel, moved } from '../models/following.js';
-import { TABS as BAR_TABS } from '../core/router.js';
 import { holdBar } from '../core/barshrink.js';
 import { installReveal, holdReveal } from '../core/reveal.js';
 
 installReveal();   // round 10: the league pills slide away on the way down and come back on a clear scroll up
 
-export const title = 'Following';
-
-/* round 6 AD: Sofascore's Favorites order (Events, Teams, Competitions, Athletes). News left: stories about follows are
-   on the For you tab (#foryou), and #following/news goes there. */
-const TABS = [{ key: 'games', label: 'Games' }, { key: 'teams', label: 'Teams' }, { key: 'leagues', label: 'Leagues' }, { key: 'players', label: 'Players' }];
+/** the For you views this module draws */
+export const FOLLOW_VIEWS = ['teams', 'players', 'games', 'leagues'];
 const MAX_TEAMS = 16;   // schedules asked for at most (each is one cached team answer)
 /* kept while the app is open: the tab, the pill, the grid in Edit, whether the Games list still has to open at today,
    and the Today pill (shown, and which way today lies) */
@@ -48,7 +45,7 @@ function modelOf(input) {
 /* ---------- Games: open at today, and the Today pill ---------- */
 function dayEl(m) { return m && m.games.anchor ? document.querySelector(V + `.fw-day[data-day="${m.games.anchor}"]`) : null; }
 /* where the header ends on screen (round 5 X: the whole header sticks, and is out of view while hidden) */
-function barBottom() { const b = document.querySelector(V + '.fw-head'); return b ? Math.max(0, b.getBoundingClientRect().bottom) : 0; }
+function barBottom() { const b = document.querySelector(V + '.rh'); return b ? Math.max(0, b.getBoundingClientRect().bottom) : 0; }
 const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return true; } };
 function toToday(m, smooth) {
   const el = dayEl(m); if (!el) return false;
@@ -61,7 +58,7 @@ function toToday(m, smooth) {
 let lastModel = null;
 function checkPill() {
   const m = lastModel;
-  const on = document.documentElement.dataset.page === 'following' && S.tab === 'games' && m && !m.empty;
+  const on = document.documentElement.dataset.page === 'foryou' && S.tab === 'games' && m && !m.empty;
   let show = false, up = true;
   if (on) {
     const el = dayEl(m);
@@ -81,7 +78,7 @@ function wire() {
 /* after a paint: open the list at today once its games are in (and again after a pill or a tab pick) */
 function afterPaint(m) {
   requestAnimationFrame(() => setTimeout(() => {
-    if (document.documentElement.dataset.page !== 'following' || S.tab !== 'games') return;
+    if (document.documentElement.dataset.page !== 'foryou' || S.tab !== 'games') return;
     /* held: still where it was put (content that loaded above pushed today down), so it is put back; a scroll since lets go */
     if (S.hold && Math.abs(scrollY - S.at) > 2) S.hold = false;
     if ((S.anchor || S.hold) && !m.games.loading && toToday(m, false)) { S.anchor = false; S.hold = true; S.at = scrollY; }
@@ -139,15 +136,19 @@ function gamesTab(app, m) {
     <div class="fw-today-w" ?hidden=${!S.pill.show}>${ui.followTodayPill({ up: S.pill.up, onClick: () => { toToday(m, true); } })}</div>`;
 }
 
-export function view(route, app) {
+/** enter(view): For you moved to one of these views (a pill, an address). A new view starts at its top; Games opens at
+    today again. Returns true when the view changed. */
+export function enter(k) {
+  if (k === S.tab) return false;
+  S.tab = k; S.edit = null; S.hold = false; S.pill = { show: false, up: true };
+  if (k === 'games') S.anchor = true;
+  return true;
+}
+
+/** followView(view, app) -> {body, pills}: one of For you's Following views and the league pills that filter it. */
+export function followView(tab, app) {
   APP = app; wire();
-  /* round 5 K: #following/<tab> (and the old #news, #news/foryou) opens that tab */
-  if (route !== S.lastRoute) {
-    S.lastRoute = route;
-    if (TABS.some((t) => t.key === route.params.tab)) S.tab = route.params.tab;
-    /* round 6 AD: the old News tab (#following/news, #news, #news/foryou) opens For you once that tab is on the bar */
-    if (route.params.tab === 'news' && BAR_TABS.includes('foryou')) { queueMicrotask(() => app.navigate('#foryou', { replace: true })); }
-  }
+  S.tab = tab;
   const f = allFollows();
   const lfol = follows.followedLeagues();
   const tq = query('today', {});
@@ -164,13 +165,6 @@ export function view(route, app) {
   lastModel = m;
   m.teams.popular.forEach((it) => { if (!known[it.key]) known[it.key] = it.team; });
 
-  /* a new tab starts at its top; Games opens at today again */
-  const pick = (k) => {
-    if (k === S.tab) return; S.tab = k; S.edit = null; S.hold = false; S.pill = { show: false, up: true };
-    if (k === 'games') S.anchor = true;
-    else if (scrollY > 0) { holdReveal(300); window.scrollTo({ top: 0, behavior: 'instant' }); }
-    app.update();
-  };
   const pills = ui.leaguePills(m.pills, m.league, (k) => { S.league = k; S.anchor = true; app.update(); });
 
   let body;
@@ -187,9 +181,5 @@ export function view(route, app) {
     body = gamesTab(app, m);
     afterPaint(m);
   }
-  /* round 10: the search row and the tab row stay; the league pills under them slide away on a scroll down (core/reveal.js) */
-  return html`<div class="fw" data-fw-tab=${S.tab}>${ui.rootHead({ title: 'Following', cls: 'fw-head',
-      pin: html`<div class="fw-bar">${ui.bandTabs(TABS, S.tab, { onPick: pick, label: 'Following sections' })}</div>`, slide: [{ cls: 'fw-pills', body: pills }] })}
-    <div class="fw-body">${body}</div>
-  </div>`;
+  return { body, pills };
 }

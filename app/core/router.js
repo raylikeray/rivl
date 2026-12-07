@@ -3,13 +3,13 @@
    Routes keep the old app's grammar, so bookmarks, shared links, push links and the manifest shortcuts keep working:
      #today  (also '', #home, #scores, #daily, #daily/<x>)       Today tab root
      #nba | #wnba | #ncaam | #ncaaw  and  #today/<lk>            Today with that league pill
-     #league/<lk>[/<section>]  #leagues[/<section>]              round 6 AA: Games tab, LEAGUES side (the league from the address,
-                                                                  else the strip's shared choice, prefs.league); section: standings,
+     #league/<lk>[/<section>]  #leagues[/<section>]              round 11: the Leagues tab root (the league from the address, else
+                                                                  the strip's shared choice, prefs.league); section: standings,
                                                                   stats, injuries, news, bracket, recruits
      #stats  #stats/<lk>  #stats/<news|injuries|standings|recruits|leaders>  #standings  #record[/<lk>]
-                                                                  moved to the LEAGUES side (#leagues, #league/<lk>/<section>)
-     #following                                                   Following tab root
-     #foryou                                                      For you tab root (round 6)
+                                                                  moved to the Leagues tab (#leagues, #league/<lk>/<section>)
+     #foryou[/<view>]                                             For you tab root; view: popular, teams, players, games, leagues
+     #following[/<tab>]                                           round 11: the Following tab is gone; moved to For you's views
      #watch                                                       Watch tab root
      #search                                                      Search as a page (in the app it opens as a sheet)
      #game/<lk>/<id>[/p/<pid>|/<section>]                         child pages: they belong to the tab they were opened from
@@ -39,13 +39,14 @@ import * as data from './data.js';
 
 /* Round 4: Games, Stats, Following, Watch, News. Search left the bar: it opens as a sheet over the page (screens/search.js
    openSearch) and #search stays an address of its own, a child page. */
-/* Round 6 (Ray, Dec 6): Games, Following, For you, Watch. No Leagues tab: the Games tab's LEAGUES side holds the league
-   sections (screens/today.js); #stats and the other old Leagues addresses move there. */
-export const TABS = ['today', 'following', 'foryou', 'watch'];
+/* Round 11 (Ray, Dec 7): Games, Leagues, For you, Watch. The GAMES / LEAGUES switch is gone: the LEAGUES side is its own
+   tab (screens/leagues.js), on the league picked in the top strip (prefs.league, shared with Games). The Following tab is
+   gone: followed teams, players, games and leagues are For you's views (screens/foryou.js), and its addresses move there. */
+export const TABS = ['today', 'leagues', 'foryou', 'watch'];
 export const CHILDREN = ['game', 'team', 'player', 'recruit', 'unrivaled', 'article', 'settings', 'search', 'compare', 'league', 'bracket', 'compareTeams'];
 const LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw', 'unrivaled'];
 /* round 5 K: the old News addresses and where each now lives (Following's News tab; Stats' News, Injuries, Recruits) */
-const LG = (section, league) => ['today', { view: 'leagues', league, section }];
+const LG = (section, league) => ['leagues', { league, section }];
 const NEWS_HOME = { '': ['foryou', {}], foryou: ['foryou', {}], latest: LG('news'),
   injuries: LG('injuries'), recruiting: LG('recruits') };
 const STATS_VIEWS = ['leaders', 'news', 'injuries', 'recruits', 'standings'];   // the old #stats/<view> addresses
@@ -53,9 +54,11 @@ const STATS_VIEWS = ['leaders', 'news', 'injuries', 'recruits', 'standings'];   
 export const LEAGUE_SECTIONS = ['standings', 'stats', 'injuries', 'news', 'bracket', 'recruits'];
 const SECTION_ALIAS = { leaders: 'stats', media: 'news', table: 'standings' };
 const sectionOf = (x) => { const k = SECTION_ALIAS[x] || x; return LEAGUE_SECTIONS.includes(k) ? k : undefined; };
-const leaguesSide = (league, section) => R('today', { view: 'leagues', league, section: sectionOf(section) });
+const leaguesSide = (league, section) => R('leagues', { league, section: sectionOf(section) });
 const moved = (r) => Object.assign(r, { moved: true });
 const FOLLOW_TABS = ['games', 'teams', 'players', 'leagues', 'news'];
+/* round 11: For you's views (models/foryou.js and screens/foryou.js); the old Following tabs are four of them */
+export const FORYOU_VIEWS = ['popular', 'teams', 'players', 'games', 'leagues'];
 
 /* ---------- grammar ---------- */
 
@@ -67,7 +70,7 @@ export function parse(hash) {
   if (h === '' || h === 'home' || h === 'scores' || h === 'today' || /^daily(\/[a-z]+)?$/.test(h)) return R('today');
   if (LEAGUES.includes(h)) return R('today', { league: h });
   if ((m = h.match(/^today\/([a-z]+)$/)) && LEAGUES.includes(m[1])) return R('today', { league: m[1] });
-  /* round 6 AA: the Leagues tab is gone; its addresses open the Games tab's LEAGUES side (rewritten in place) */
+  /* round 11: the Leagues tab is back as a tab of its own; the old Stats addresses open it (rewritten in place) */
   if (h === 'stats') return moved(leaguesSide());
   if (h === 'leagues') return leaguesSide();
   if ((m = h.match(/^leagues\/([a-z]+)$/)) && sectionOf(m[1])) return leaguesSide(undefined, m[1]);
@@ -77,12 +80,13 @@ export function parse(hash) {
   if ((m = h.match(/^record(?:\/([a-z]+))?$/))) return m[1] && LEAGUES.includes(m[1]) ? moved(m[1] === 'unrivaled' ? R('unrivaled') : leaguesSide(m[1], 'standings')) : moved(leaguesSide(undefined, 'standings'));
   if ((m = h.match(/^news(?:\/([a-z]+))?$/))) { const to = NEWS_HOME[m[1] || ''] || NEWS_HOME['']; return Object.assign(R(to[0], to[1]), { moved: true }); }
   if ((m = h.match(/^stats\/([a-z]+)$/)) && STATS_VIEWS.includes(m[1])) return moved(leaguesSide(undefined, m[1]));
-  if (h === 'following/news') return Object.assign(R('foryou'), { moved: true });   // round 6: stories about follows live on For you
-  if ((m = h.match(/^following\/([a-z]+)$/)) && FOLLOW_TABS.includes(m[1])) return R('following', { tab: m[1] });
+  /* round 11: no Following tab; #following and #following/<tab> open the same list on For you (rewritten in place) */
+  if (h === 'following/news') return moved(R('foryou'));   // round 6: stories about follows live on For you
+  if (h === 'following') return moved(R('foryou', { view: 'games' }));
+  if ((m = h.match(/^following\/([a-z]+)$/)) && FOLLOW_TABS.includes(m[1])) return moved(R('foryou', { view: m[1] }));
+  if ((m = h.match(/^foryou\/([a-z]+)$/)) && FORYOU_VIEWS.includes(m[1])) return R('foryou', { view: m[1] });
   if ((m = h.match(/^article\/([a-z]+)\/([A-Za-z0-9-]+)$/))) return R('article', { league: m[1], id: m[2] });
   if (h === 'watch') return R('watch');
-  if (h === 'foryou') return R('foryou');
-  if (h === 'following') return R('following');
   if (h === 'foryou') return R('foryou');
   if (h === 'search') return R('search');
   if ((m = h.match(/^game\/([a-z]+)\/([A-Za-z0-9]+)(?:\/p\/(\d+)|\/([a-z0-9-]+))?$/))) return R('game', { league: m[1], id: m[2], player: m[3], section: m[4] });
@@ -98,7 +102,7 @@ export function parse(hash) {
   if (h === 'league/unrivaled') return R('unrivaled');
   /* round 6 AA: a full leader list stays a child page; a league with a section is the LEAGUES side; its Games section is the GAMES side */
   if ((m = h.match(/^league\/(nba|wnba|ncaam|ncaaw)\/stats\/([a-zA-Z]+)$/))) return R('league', { league: m[1], section: 'stats', cat: m[2] });
-  if ((m = h.match(/^league\/(nba|wnba|ncaam|ncaaw)\/games$/))) return moved(R('today', { league: m[1] }));
+  if ((m = h.match(/^league\/(nba|wnba|ncaam|ncaaw)\/games$/))) return moved(R('today', { league: m[1] }));   // its games are on Games
   if ((m = h.match(/^league\/(nba|wnba|ncaam|ncaaw)(?:\/([a-z]+))?$/))) { const r = leaguesSide(m[1], m[2]); return m[2] && r.params.section !== m[2] ? moved(r) : r; }   // an old name (overview, media) is rewritten
   if ((m = h.match(/^bracket\/(nba|nbacup|ncaam|ncaaw)(?:\/(\d{4}))?$/))) return R('bracket', { event: m[1], season: m[2] });
   /* the old app's other addresses (bookmarks, shared links, the design switch carrying the hash across): its team and
@@ -117,7 +121,8 @@ const clean = (parts) => parts.filter((x) => x != null && x !== '').join('/');
 export function ownerTab(route) {
   if (!route) return 'today';
   if (route.tab) return route.name;
-  return 'today';   // round 6 AA: league news, recruits, full leader lists and brackets live on the Games tab's LEAGUES side
+  if (route.name === 'league' || route.name === 'bracket' || route.name === 'recruit') return 'leagues';   // round 11: full leader lists, brackets, recruits
+  return 'today';
 }
 
 /** href(route) or href(name, params): the canonical hash for a route. */
@@ -126,14 +131,14 @@ export function href(route, params) {
   const p = route.params || {};
   switch (route.name) {
     case 'today':
-      if (p.view === 'leagues') return p.league && p.league !== 'all' ? '#' + clean(['league', p.league, p.section]) : '#' + clean(['leagues', p.section]);
+      if (p.view === 'leagues') return href('leagues', p);   // round 6 AA's LEAGUES side: the Leagues tab now
       return '#' + (p.league ? p.league : 'today');
-    case 'stats': return '#leagues';   // round 6 AA: the old Leagues tab
-    case 'foryou': return '#foryou';
+    case 'leagues': return p.league && p.league !== 'all' ? '#' + clean(['league', p.league, sectionOf(p.section)]) : '#' + clean(['leagues', sectionOf(p.section)]);
+    case 'stats': return '#leagues';   // the old Stats tab
     case 'article': return '#' + clean(['article', p.league, p.id]);
     case 'watch': return '#' + clean(['watch', p.clip]);
-    case 'foryou': return '#foryou';
-    case 'following': return '#' + clean(['following', p.tab]);
+    case 'foryou': return '#' + clean(['foryou', FORYOU_VIEWS.includes(p.view) ? p.view : null]);
+    case 'following': return '#' + clean(['foryou', p.tab === 'news' ? null : p.tab || 'games']);   // round 11: Following's lists are For you's views
     case 'search': return '#search';
     case 'game': return '#' + clean(['game', p.league, p.id, p.player ? 'p/' + p.player : p.section]);
     case 'team': case 'player': return '#' + clean([route.name, p.league, p.id, p.section]);
@@ -179,7 +184,7 @@ function saveScroll() {
 }
 /* a tab root keeps one place per tab (a tab returns to where you left it); a full list opened from it (See all,
    #stats/<lk>/<stat>) and every child page keep theirs per history entry, so Back lands exactly where you were */
-const scrollKey = (route, n) => (route.tab && !route.params.cat ? 'tab:' + route.name + (route.params.view === 'leagues' ? ':leagues' : '') : 'entry:' + n);   // round 6 AA: GAMES and LEAGUES keep a place each
+const scrollKey = (route, n) => (route.tab && !route.params.cat ? 'tab:' + route.name : 'entry:' + n);
 
 function ensureScreen(name) {
   if (st.screens[name]) return Promise.resolve(st.screens[name]);
@@ -429,13 +434,17 @@ function onBarClick(e) {
   const tab = a.dataset.tab;
   e.preventDefault();
   if (tab === st.tab) {
-    if (st.route && st.route.tab && st.route.name === tab && ((!st.route.params.league && !st.route.params.view) || tab === 'today')) {   // round 6 AA: Games keeps its league and side (one shared choice)
+    if (st.route && st.route.tab && st.route.name === tab && ((!st.route.params.league && !st.route.params.view) || tab === 'today' || tab === 'leagues' || tab === 'foryou')) {   // Games and Leagues keep the strip's league (one shared choice), For you its view
       window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       document.dispatchEvent(new CustomEvent('rivl:retap', { detail: { tab } }));
     } else barGo(tab, '#' + tab);   // a child page of this tab: back to its root, no new entry
     return;
   }
-  barGo(tab, st.tabLast[tab] || '#' + tab);
+  /* round 11: Games and Leagues share the strip's league (prefs.league). Back on either root, the shared choice wins over
+     the league in the address it was left at (its section is remembered by screens/league.js); a child page left open
+     there comes back as it was */
+  const last = st.tabLast[tab];
+  barGo(tab, last && (tab === 'today' || tab === 'leagues') && parse(last).tab ? '#' + tab : last || '#' + tab);
 }
 
 /* Round 10 (quality finding 7): bottom-tab taps never pile up in Back. Leaving Games adds one entry over it; every other

@@ -12,29 +12,36 @@ const CASES = [
   ['#nba', 'today', { league: 'nba' }, '#nba'],
   ['#ncaaw', 'today', { league: 'ncaaw' }, '#ncaaw'],
   ['#today/wnba', 'today', { league: 'wnba' }, '#wnba'],
-  /* round 6 AA: no Leagues tab. The old Leagues addresses open the Games tab's LEAGUES side (view: 'leagues'), with the
-     league from the address or else the strip's shared choice; a full leader list stays a child page */
-  ['#stats', 'today', { view: 'leagues' }, '#leagues'],
-  ['#leagues', 'today', { view: 'leagues' }, '#leagues'],
-  ['#stats/ncaam', 'today', { view: 'leagues', league: 'ncaam', section: 'stats' }, '#league/ncaam/stats'],
+  /* round 11: the Leagues tab is back (the old LEAGUES side of Games). The old Stats addresses open it, with the league
+     from the address or else the strip's shared choice; a full leader list stays a child page */
+  ['#stats', 'leagues', {}, '#leagues'],
+  ['#leagues', 'leagues', {}, '#leagues'],
+  ['#leagues/injuries', 'leagues', { section: 'injuries' }, '#leagues/injuries'],
+  ['#stats/ncaam', 'leagues', { league: 'ncaam', section: 'stats' }, '#league/ncaam/stats'],
   ['#stats/nba/reb', 'league', { league: 'nba', section: 'stats', cat: 'reb' }, '#league/nba/stats/reb'],
   ['#stats/unrivaled', 'unrivaled', {}, '#unr'],
-  ['#stats/injuries', 'today', { view: 'leagues', section: 'injuries' }, '#leagues/injuries'],
-  ['#stats/recruits', 'today', { view: 'leagues', section: 'recruits' }, '#leagues/recruits'],
-  ['#stats/news', 'today', { view: 'leagues', section: 'news' }, '#leagues/news'],
-  ['#stats/leaders', 'today', { view: 'leagues', section: 'stats' }, '#leagues/stats'],
-  ['#standings', 'today', { view: 'leagues', section: 'standings' }, '#leagues/standings'],
-  ['#record', 'today', { view: 'leagues', section: 'standings' }, '#leagues/standings'],
-  ['#record/wnba', 'today', { view: 'leagues', league: 'wnba', section: 'standings' }, '#league/wnba/standings'],
-  ['#league/nba', 'today', { view: 'leagues', league: 'nba' }, '#league/nba'],
-  ['#league/nba/overview', 'today', { view: 'leagues', league: 'nba' }, '#league/nba'],
-  ['#league/nba/media', 'today', { view: 'leagues', league: 'nba', section: 'news' }, '#league/nba/news'],
+  ['#stats/injuries', 'leagues', { section: 'injuries' }, '#leagues/injuries'],
+  ['#stats/recruits', 'leagues', { section: 'recruits' }, '#leagues/recruits'],
+  ['#stats/news', 'leagues', { section: 'news' }, '#leagues/news'],
+  ['#stats/leaders', 'leagues', { section: 'stats' }, '#leagues/stats'],
+  ['#standings', 'leagues', { section: 'standings' }, '#leagues/standings'],
+  ['#record', 'leagues', { section: 'standings' }, '#leagues/standings'],
+  ['#record/wnba', 'leagues', { league: 'wnba', section: 'standings' }, '#league/wnba/standings'],
+  ['#league/nba', 'leagues', { league: 'nba' }, '#league/nba'],
+  ['#league/nba/overview', 'leagues', { league: 'nba' }, '#league/nba'],
+  ['#league/nba/media', 'leagues', { league: 'nba', section: 'news' }, '#league/nba/news'],
   ['#league/wnba/games', 'today', { league: 'wnba' }, '#wnba'],
-  ['#league/ncaaw/recruits', 'today', { view: 'leagues', league: 'ncaaw', section: 'recruits' }, '#league/ncaaw/recruits'],
-  ['#news/latest', 'today', { view: 'leagues', section: 'news' }, '#leagues/news'],
+  ['#league/ncaaw/recruits', 'leagues', { league: 'ncaaw', section: 'recruits' }, '#league/ncaaw/recruits'],
+  ['#news/latest', 'leagues', { section: 'news' }, '#leagues/news'],
+  /* round 11: no Following tab; its addresses open the same list on For you */
+  ['#following', 'foryou', { view: 'games' }, '#foryou/games'],
+  ['#following/teams', 'foryou', { view: 'teams' }, '#foryou/teams'],
+  ['#following/players', 'foryou', { view: 'players' }, '#foryou/players'],
+  ['#following/leagues', 'foryou', { view: 'leagues' }, '#foryou/leagues'],
+  ['#following/news', 'foryou', {}, '#foryou'],
+  ['#foryou/popular', 'foryou', { view: 'popular' }, '#foryou/popular'],
   ['#foryou', 'foryou', {}, '#foryou'],
   ['#watch', 'watch', {}, '#watch'],
-  ['#following', 'following', {}, '#following'],
   ['#search', 'search', {}, '#search'],
   ['#game/nba/401910201', 'game', { league: 'nba', id: '401910201' }, '#game/nba/401910201'],
   ['#game/nba/401910201/p/3945274', 'game', { league: 'nba', id: '401910201', player: '3945274' }, '#game/nba/401910201/p/3945274'],
@@ -64,9 +71,9 @@ test('parse and href round-trip every route', () => {
 });
 
 test('tab roots are marked', () => {
-  ok(parse('#stats').tab); ok(parse('#stats').moved); ok(parse('#nba').tab); ok(parse('#stats/nba').moved); ok(parse('#league/nba').tab); ok(parse('#foryou').tab);
+  ok(parse('#stats').tab); ok(parse('#stats').moved); ok(parse('#nba').tab); ok(parse('#stats/nba').moved); ok(parse('#league/nba').tab); ok(parse('#foryou').tab); ok(parse('#following').moved); ok(parse('#following/teams').moved); ok(!parse('#league/nba').moved);
   ok(!parse('#league/nba/stats/pts').tab); ok(!parse('#game/nba/1').tab); ok(!parse('#settings').tab);
-  eq(TABS.join(), 'today,following,foryou,watch');
+  eq(TABS.join(), 'today,leagues,foryou,watch');
 });
 
 test('href accepts a name and params', () => {
