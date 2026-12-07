@@ -513,10 +513,10 @@
 
 /* ---------- round 11: Details in the order a fan who cannot watch needs (screens/game.js details) ---------- */
 .gwp-wc { font-size: var(--fs-body); color: var(--ink2); white-space: nowrap; } .gwp-wc b { color: var(--ink); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
-.gwp-q { padding-right: calc(var(--wp-y-w) + var(--s2)); margin-top: var(--s1); }
-.gwp-qs { display: block; width: var(--full); height: auto; overflow: visible; }
-.gwp-qt { font-size: var(--fs-label); font-weight: var(--w-semi); fill: var(--ink2); text-anchor: middle; font-variant-numeric: tabular-nums; }
-.gwp-qt.is-now { fill: var(--live); }
+.gwp-q { display: flex; padding-right: calc(var(--wp-y-w) + var(--s2)); margin-top: var(--s1); }
+.gwp-qt { flex: 12 1 0; min-width: 0; text-align: center; white-space: nowrap; font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); color: var(--ink2); font-variant-numeric: tabular-nums; }
+.gwp-qt.is-ot { flex-grow: 5; }
+.gwp-qt.is-now { color: var(--live); }
 .qt .ls .is-live { color: var(--live); }
 .rn { display: grid; gap: var(--s3); padding: var(--s0) var(--pad) var(--s3); }
 .rn-g { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); margin: var(--s0); }
@@ -536,7 +536,7 @@
 .tpf-v b { font-size: var(--fs-row); font-weight: var(--w-bold); }
 .lpl { list-style: none; margin: var(--s0); padding: var(--s0) var(--pad) var(--s3); display: grid; gap: var(--s2); }
 .lpl-r { display: grid; grid-template-columns: var(--lpl-clock) minmax(0, 1fr) auto; gap: var(--s2); align-items: baseline; font-size: var(--fs-body); line-height: var(--line-body); color: var(--ink2); }
-.lpl-c { font-variant-numeric: tabular-nums; }
+.lpl-c { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lpl-r.is-score .lpl-x { color: var(--ink); font-weight: var(--w-semi); }
 .lpl-s { color: var(--ink); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tcm { display: grid; gap: var(--s3); padding: var(--s0) var(--pad) var(--s4); }

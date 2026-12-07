@@ -708,10 +708,12 @@ function leadChartOf(g, h, flow) {
   const base = winProbOf(g, h, flow, true); if (!base) return null;
   const total = flow.totalMinutes || 48;
   const ab = (t) => (t && (t.abbr || t.short)) || '';
-  const clock = h.isLive && h.clockText ? String(h.clockText).replace(/^\S+\s+/, '') : null;
+  /* the live band is the period the header names ("Q4 9:08"), not where the play log ends (a log can lag or be partial) */
+  const cm = h.isLive && h.clockText ? /^(\S+)\s+(.+)$/.exec(String(h.clockText)) : null;
+  const clock = cm ? cm[2] : null;
   const now = h.isLive ? flow.end.t : null;
   const bands = (flow.bands || []).filter((b) => b.to <= total + 1e-9).map((b) => {
-    const label = BAND_SHORT[b.label] || b.label; const cur = now != null && now >= b.from && now < b.to;
+    const label = BAND_SHORT[b.label] || b.label; const cur = cm ? cm[1] === label : now != null && now >= b.from && now < b.to;
     return { label: cur && clock ? label + ' \u00b7 ' + clock : label, from: b.from / total, to: b.to / total, now: cur };
   });
   return Object.assign(base, { label: 'Game flow', top: ab(h.away) + ' +' + base.top, mid: '0', bottom: ab(h.home) + ' +' + base.bottom, bands });
