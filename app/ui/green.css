@@ -63,9 +63,9 @@
 .lc-pin.is-on { color: var(--accent); }
 .lc-pin:active { opacity: var(--press); }
 
-/* rows: 66 px, a 70 px time column in the lighter grey, 26 px logos with depth, scores 16/700 */
+/* rows: 66 px at least (76 with two 26 px logo lines, as B draws them; a row not drawn yet keeps that size), a 70 px time column in the lighter grey, 26 px logos with depth, scores 16/700 */
 :root .games .lc--one .gr { grid-template-columns: var(--g12-when) minmax(0, 1fr); column-gap: var(--g12-col); min-height: var(--g12-row); padding: var(--g12-pad-y) var(--pad);
-  box-shadow: inset 0 var(--hair) var(--hairline); contain-intrinsic-size: auto calc(var(--g12-row) - 2 * var(--g12-pad-y)); }
+  box-shadow: inset 0 var(--hair) var(--hairline); contain-intrinsic-size: auto calc(2 * var(--g12-logo) + var(--g12-lg)); }
 :root .games .lc--one .gr-when { gap: var(--g12-when-gap); }
 :root .games .lc--one :is(.gr-t, .gr-st) { color: var(--gt-time); line-height: var(--g12-when-line); }
 :root .games .lc--one .gr-st.is-live { color: var(--live); font-weight: var(--w-bold); }
@@ -79,7 +79,7 @@
 :root .games .lc--one .gr-v { height: var(--g12-logo); font-weight: var(--w-bold); }
 :root .games .lc--one .gr-v.is-lost { font-weight: var(--w-bold); }
 /* the night's featured game: 84 px, 30 px logos, names 600, each team's record after its name */
-:root .games .lc--one .gr.gr--big { min-height: var(--g12-row-big); contain-intrinsic-size: auto calc(var(--g12-row-big) - 2 * var(--g12-pad-y)); }
+:root .games .lc--one .gr.gr--big { min-height: var(--g12-row-big); contain-intrinsic-size: auto calc(2 * var(--g12-logo-big) + var(--g12-lg-big)); }
 :root .games .lc--one .gr--big :is(.gr-ts, .gr-scs) { gap: var(--g12-lg-big); }
 :root .games .lc--one .gr--big .gr-tm, :root .games .lc--one .gr--big .gr-v { height: var(--g12-logo-big); }
 :root .games .lc--one .gr--big .gr-tm .logo { width: var(--g12-logo-big); height: var(--g12-logo-big); }
@@ -100,6 +100,8 @@
 :root .games .lc--one.is-pinned { transition: transform var(--d-state) var(--ease-out); }
 :root .games .lc--one.is-lifted { position: relative; z-index: 2; transition: none; box-shadow: var(--card-lift), var(--pin-lift); }
 :root .games .lc--one .lc-h--link { -webkit-touch-callout: none; }
+/* the head's link and logo are never picked up as a native drag (that cancels the long press) */
+:root .games .lc--one .lc-h--link :is(a, img) { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
 
 /* ---------- 4. the accent on the near-black headers ---------- */
 :root .eh .sh-tabs .tab[aria-selected="true"]::after, :root .gh-tabs .tab[aria-selected="true"]::after { background: var(--band-bar); }

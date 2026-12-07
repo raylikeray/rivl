@@ -33,6 +33,7 @@ export function installPinDrag(root, onDrop) {
   const clear = () => { if (!st) return; clearTimeout(st.t); if (st.card) { st.card.classList.remove('is-lifted'); st.card.style.transform = ''; } // lint-allow style: clears the finger's offset
     cards().forEach((c) => { c.style.transform = ''; }); // lint-allow style: clears the finger's offset
     root.classList.remove('is-dragging'); st = null; };
+  root.addEventListener('pointerdown', () => root.classList.remove('was-dragged'), true);   // a new press is a new tap
   root.addEventListener('pointerdown', (e) => {
     const head = e.target.closest('.lc-h--link'); const card = head && head.closest('.lc--one.is-pinned');
     if (!card || e.target.closest('.lc-pin, .lc-tog')) return;
@@ -44,21 +45,21 @@ export function installPinDrag(root, onDrop) {
       try { navigator.vibrate && navigator.vibrate(10); } catch (err) { /* no vibration */ }
     }, HOLD) };
   });
-  root.addEventListener('pointermove', (e) => {
+  const move = (x, y, e) => {
     if (!st) return;
-    const dy = e.clientY - st.y;
-    if (!st.card) { if (Math.abs(dy) > SLOP || Math.abs(e.clientX - st.x) > SLOP) clear(); return; }
-    e.preventDefault();
+    const dy = y - st.y;
+    if (!st.card) { if (Math.abs(dy) > SLOP || Math.abs(x - st.x) > SLOP) clear(); return; }
+    if (e && e.cancelable) e.preventDefault();
     st.card.style.transform = `translateY(${dy}px)`; // lint-allow style: the distance under the finger, not a design value
-    const mid = st.rects[st.from].top + st.rects[st.from].height / 2 + dy;
+    /* the finger decides: 24 px into a card above (or below) and the lifted card takes its place, so a long college card
+       swaps without its far end having to come into view */
+    const IN = 24;
     let to = st.from;
-    st.rects.forEach((r, i) => { if (i < st.from && mid < r.top + r.height / 2) to = Math.min(to, i); if (i > st.from && mid > r.top + r.height / 2) to = Math.max(to, i); });
+    st.rects.forEach((r, i) => { if (i < st.from && y < r.bottom - IN) to = Math.min(to, i); if (i > st.from && y > r.top + IN) to = Math.max(to, i); });
     st.to = to;
     const h = st.rects[st.from].height + (st.rects[1] ? Math.abs(st.rects[1].top - st.rects[0].bottom) : 0);
     st.list.forEach((c, i) => { if (c === st.card) return; c.style.transform = i > st.from && i <= to ? `translateY(${-h}px)` : i < st.from && i >= to ? `translateY(${h}px)` : ''; }); // lint-allow style: the lifted card's measured height
-  });
-  /* a lifted card holds the page still: the touch's own scroll is stopped while it moves */
-  root.addEventListener('touchmove', (e) => { if (st && st.card) e.preventDefault(); }, { passive: false });
+  };
   const end = () => {
     if (!st) return;
     if (st.card && st.to !== st.from) {
@@ -67,8 +68,15 @@ export function installPinDrag(root, onDrop) {
     }
     clear();
   };
-  root.addEventListener('pointerup', end);
-  root.addEventListener('pointercancel', end);
+  /* a touch: the phone may hand the gesture to scrolling (pointercancel) before the hold ends, which is a scroll and
+     drops the press; once a card is lifted its touch is followed through the touch events, whose scrolling is stopped */
+  root.addEventListener('pointermove', (e) => { if (st && !st.touch) move(e.clientX, e.clientY, e); });
+  root.addEventListener('touchstart', () => { if (st) st.touch = true; }, { passive: true });
+  root.addEventListener('touchmove', (e) => { const t = e.touches[0]; if (st && t) move(t.clientX, t.clientY, e); }, { passive: false });
+  root.addEventListener('touchend', end);
+  root.addEventListener('touchcancel', end);
+  root.addEventListener('pointerup', (e) => { if (st && !st.touch) end(e); });
+  root.addEventListener('pointercancel', () => { if (st && !st.card && !st.touch) clear(); });
   /* after a lift, the head's own click (the league link) is not followed */
   root.addEventListener('click', (e) => { if (root.classList.contains('was-dragged')) { e.preventDefault(); e.stopPropagation(); root.classList.remove('was-dragged'); } }, true);
   root.addEventListener('pointerup', () => { if (!root.classList.contains('is-dragging')) return; root.classList.add('was-dragged'); setTimeout(() => root.classList.remove('was-dragged'), 400); }, true);

@@ -212,7 +212,7 @@ export function leagueCard({ title, mark = null, games, open = true, onToggle = 
 /** leagueMark(league, size): the league's own logo (NBA, WNBA, the NCAA men's and women's marks, Unrivaled), never a
     team's. size 'league' is the Games card header's. Round 12: the same files as the strip (chrome.js LEAGUE_ART), with no
     disc or plate behind them and a soft shadow (ui/green.css); a logo that cannot load leaves its letters. */
-const LEAGUE_TX = { nba: 'NBA', wnba: 'WNBA', ncaam: 'M', ncaaw: 'W' };
+const LEAGUE_TX = { nba: 'N', wnba: 'W', ncaam: 'M', ncaaw: 'W' };   // one letter fits the smallest box uncut
 export function leagueMark(lk, size = 'flag') {
   if (lk === 'following') return html`<span class=${'logo logo--' + size + ' lm lm--star'} aria-hidden="true">${glyph('star', { cls: 'gly lm-g' })}</span>`;
   const src = LEAGUE_ART[lk];

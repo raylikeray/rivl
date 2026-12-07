@@ -122,7 +122,7 @@ export function topBand({ title, strip = nothing }) {
    files; NCAA men's and women's are the two NCAA basketball marks Ray chose from the mockup, a men's and a women's player
    on the navy shield, kept in app/img) on a soft shadow, and All is a filled basketball pictogram (a white ball with its
    seams cut in the colour behind it). The selected league sits on a darker rounded-top block of the band's green with
-   the neon bar along its bottom edge (ui/green.css). A logo that cannot load leaves its letters on a faint square. */
+   the neon bar along its bottom edge (ui/green.css). A logo that cannot load leaves its first letter on a faint square (the name is under it). */
 export const LEAGUE_ART = { nba: 'https://a.espncdn.com/i/teamlogos/leagues/500/nba.png', wnba: 'https://a.espncdn.com/i/teamlogos/leagues/500/wnba.png',
   ncaam: 'img/ncaam.png', ncaaw: 'img/ncaaw.png' };
 const STRIP = [['all', 'All'], ['nba', 'NBA'], ['wnba', 'WNBA'], ['ncaam', 'NCAAM'], ['ncaaw', 'NCAAW']];
@@ -130,7 +130,7 @@ const STRIP = [['all', 'All'], ['nba', 'NBA'], ['wnba', 'WNBA'], ['ncaam', 'NCAA
     with its seams cut out in --ball-seam (the colour behind it). */
 export const ballMark = (cls = 'ls-ball') => html`<svg class=${'gly ' + cls} viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="currentColor"></circle><path class="ball-seam" d="M12 1.5v21M1.5 12h21M4.6 4.6c3.3 3.6 3.3 11.2 0 14.8M19.4 4.6c-3.3 3.6-3.3 11.2 0 14.8"></path></svg>`;
 /** stripLogo(lk, label): the league's own logo for the strip; its letters on a faint square if it cannot load */
-const stripLogo = (lk, label) => html`<span class="ls-lg"><img src=${LEAGUE_ART[lk]} alt="" decoding="async" @error=${(e) => { e.currentTarget.hidden = true; }}><span class="ls-tx">${label}</span></span>`;
+const stripLogo = (lk, label) => html`<span class="ls-lg"><img src=${LEAGUE_ART[lk]} alt="" decoding="async" @error=${(e) => { e.currentTarget.hidden = true; }}><span class="ls-tx">${label.slice(0, 1)}</span></span>`;
 /** leagueStrip({selected, live, onPick}): All, NBA, WNBA, NCAAM, NCAAW inside the top band (Unrivaled sits under WNBA),
     each with its logo (All: the ball) and short name, no counts. live: the keys with a live game (a small dot). */
 export function leagueStrip({ selected = 'all', live = [], onPick = null }) {
