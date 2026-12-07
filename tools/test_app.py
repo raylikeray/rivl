@@ -7042,20 +7042,25 @@ def r12_s(browser):
         txt = page.evaluate("(document.querySelector('main > section:not([hidden]) .lgs-b') || document.body).textContent")
         check('no official injury report' in txt, '%s college says plainly it has no injury report' % t)
         ctx.close()
-        # 10. game Details: no layout shift while the team answers land 2.2 s late
-        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
-        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme); ctx.add_init_script(R12S_SLOW)
-        for gid, state in [('401910203', 'pre-game'), ('401910201', 'live'), ('401910205', 'final')]:
-            for sc in [0, 500]:
-                page = new_page(ctx, [])
-                page.goto(BASE + '#game/nba/' + gid); page.wait_for_timeout(1200)
-                if sc:
-                    page.mouse.move(192, 500); page.mouse.wheel(0, sc)
-                page.wait_for_timeout(3200)
-                cls = page.evaluate('window.__ls.reduce((a, b) => a + b, 0)')
-                check(cls < 0.001, '%s %s Details%s: no layout shift while late cards land (%.4f)' % (t, state, ' scrolled' if sc else '', cls))
-                page.close()
-        ctx.close()
+        # 10. game Details: no layout shift while the team answers land 2.2 s late (round 12 audit m4: the final is a real
+        # fixture final, 401909952, and 412 wide too, scrolled down to the court card, waiting until both teams landed)
+        for w, hh in [(384, 832), (412, 915)]:
+            ctx = browser.new_context(viewport={'width': w, 'height': hh}, is_mobile=True, has_touch=True)
+            ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme); ctx.add_init_script(R12S_SLOW)
+            for gid, state in [('401910203', 'pre-game'), ('401910201', 'live'), ('401909952', 'final')]:
+                for sc in [0, 1200]:
+                    page = new_page(ctx, [])
+                    page.goto(BASE + '#game/nba/' + gid); page.wait_for_timeout(1200)
+                    if state == 'final':
+                        check('could not be found' not in page.evaluate('document.body.innerText'), '%s the final fixture game %s exists' % (t, gid))
+                    if sc:
+                        page.mouse.move(w // 2, 500)
+                        for _ in range(sc // 200 or 1): page.mouse.wheel(0, min(sc, 200)); page.wait_for_timeout(100)
+                    page.wait_for_timeout(6500)
+                    cls = page.evaluate('window.__ls.reduce((a, b) => a + b, 0)')
+                    check(cls < 0.001, '%s %s %d Details%s: no layout shift while late cards land (%.4f)' % (t, state, w, ' scrolled %d' % sc if sc else '', cls))
+                    page.close()
+            ctx.close()
 
 
 R12H_REC = r"""(() => { window.__rec = []; const tok = window.__recTok = (window.__recTok || 0) + 1;

@@ -76,17 +76,21 @@ function lastFinals(tm, m, n) {
 }
 
 /* ---------- Details ---------- */
+const WAITED = new Set();   // games whose court card was first drawn while the team answers loaded
 function slides(m, T) {
   const h = m.header, A = h.away, H = h.home, on = m.isLive || m.isFinal;
   const out = [];
   /* round 12 audit m4: while the team answers load (T.pending) the slides that wait on them are drawn with their rows
      empty ("-"), so the court card keeps its slides and each panel its size when the numbers land (no layout shift) */
-  const wait = !!T.pending;
+  /* a game whose slides were drawn waiting keeps them (empty) if the answers then come back with nothing, so nothing
+     is taken away under the finger either */
+  if (T.pending) WAITED.add(m.id);
+  const keep = WAITED.has(m.id);
   /* round 11: no Game summary slide (it repeated the header: league, date, clock, score) */
   /* Current form: last 10 and the streak */
   const f = { away: lastFinals(T.away, m, 10), home: lastFinals(T.home, m, 10) };
   const streak = (T.away && T.away.record.streakText) || (T.home && T.home.record.streakText);
-  if (f.away.length || f.home.length || streak || wait) {
+  if (f.away.length || f.home.length || streak || keep) {
     const rec = (l) => (l.length ? l.filter((x) => x.won).length + '-' + l.filter((x) => !x.won).length : null);
     const five = (l) => l.slice(0, 5).reverse();
     out.push({ key: 'form', title: 'Current form', body: html`${gp.ctTeams(A, H)}${gp.ctRow(rec(f.away), 'Last ' + (Math.max(f.away.length, f.home.length) || 10), rec(f.home))}
@@ -96,12 +100,12 @@ function slides(m, T) {
   /* Standings */
   const st = (tm) => (tm && tm.standing ? tm.standing.positionText + ' ' + String(tm.standing.group || '').replace(/ Conference$/, '') : null);
   out.push({ key: 'standings', title: 'Standings', body: html`${gp.ctTeams(A, H)}${gp.ctRow(A.record, 'Record', H.record)}
-    ${st(T.away) || st(T.home) || wait ? gp.ctRow(st(T.away), 'Conference', st(T.home)) : nothing}
-    ${T.away || T.home || wait ? gp.ctRow(T.away && (A.id === H.id ? null : T.away.record.roadText), 'Away / Home', T.home && T.home.record.homeText) : nothing}` });
+    ${st(T.away) || st(T.home) || keep ? gp.ctRow(st(T.away), 'Conference', st(T.home)) : nothing}
+    ${T.away || T.home || keep ? gp.ctRow(T.away && (A.id === H.id ? null : T.away.record.roadText), 'Away / Home', T.home && T.home.record.homeText) : nothing}` });
   /* Offense / Defense: the season's points scored and allowed per game */
   const pf = [perGame(T.away, 'pointsFor'), perGame(T.home, 'pointsFor')], pa = [perGame(T.away, 'pointsAgainst'), perGame(T.home, 'pointsAgainst')];
-  if (pf.some(Boolean) || pa.some(Boolean) || wait) {
-    const bar = (a, b) => (wait ? gp.ctBarWait() : gp.ctBar(num(a), num(b), A, H));
+  if (pf.some(Boolean) || pa.some(Boolean) || keep) {
+    const bar = (a, b) => (num(a) == null && num(b) == null ? (keep ? gp.ctBarWait() : nothing) : gp.ctBar(num(a), num(b), A, H));
     out.push({ key: 'offdef', title: 'Offense / Defense', body: html`${gp.ctTeams(A, H)}${gp.ctRow(pf[0], 'Points scored per game', pf[1], better(pf[0], pf[1]))}${bar(pf[0], pf[1])}
       ${gp.ctRow(pa[0], 'Points allowed per game', pa[1], better(pa[0], pa[1], true))}${bar(pa[0], pa[1])}` });
   }
