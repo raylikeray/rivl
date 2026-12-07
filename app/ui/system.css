@@ -22,6 +22,10 @@
 .pill .lm, .pill .logo { flex: none; }
 /* a row of pills that scrolls sideways clips what spills out of it: it keeps room above and below for the 44 px touch */
 .spl { padding-block: calc((var(--tap) - var(--pill-h)) / 2); }
+/* Watch is always a dark page over the clip, whatever the theme: unselected pills are a faint white glass with white
+   text, the selected one is solid white with dark text (the dark-theme pill), so the pick reads the same in both themes */
+.wt-pills .pill { background: var(--wv-pill); color: var(--white); box-shadow: none; }
+.wt-pills .pill:is([aria-selected="true"], [aria-pressed="true"], .is-on) { background: var(--wv-pill-on); color: var(--wv-pill-on-ink); }
 
 /* ---------- 2. Segmented control ---------- */
 .seg { display: flex; align-items: center; gap: var(--s0); height: var(--seg-h); padding: var(--seg-in); border-radius: var(--r-round); background: var(--track); box-shadow: none; }
