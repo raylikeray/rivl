@@ -61,7 +61,7 @@ const FOLLOW_TABS = ['games', 'teams', 'players', 'leagues', 'news'];
    the pills (the follows row and the Edit sheet hold them); their old view words still open For you */
 export const FORYOU_VIEWS = ['popular'];
 const OLD_VIEWS = ['teams', 'players', 'games', 'leagues'];
-const EDITS = ['teams', 'players'];
+const EDITS = ['teams', 'players', 'leagues'];
 
 /* ---------- grammar ---------- */
 
@@ -86,7 +86,7 @@ export function parse(hash) {
   /* round 11: no Following tab; #following and #following/<tab> open the same list on For you (rewritten in place) */
   if (h === 'following/news') return moved(R('foryou'));   // round 6: stories about follows live on For you
   /* round 11 F (Ray): no Following pill either; For you opens on the feed with the follows row at the top. The old
-     lists' addresses open #foryou; My teams and My players open the Edit sheet on that list (params.edit) */
+     lists' addresses open #foryou; My teams, My players and My leagues open the Edit sheet on that list (params.edit) */
   if (h === 'following') return moved(R('foryou'));
   if ((m = h.match(/^following\/([a-z]+)$/)) && FOLLOW_TABS.includes(m[1])) return moved(R('foryou', EDITS.includes(m[1]) ? { edit: m[1] } : {}));
   if ((m = h.match(/^foryou\/([a-z]+)$/)) && OLD_VIEWS.includes(m[1])) return moved(R('foryou', EDITS.includes(m[1]) ? { edit: m[1] } : {}));

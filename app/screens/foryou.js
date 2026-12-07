@@ -12,7 +12,7 @@
      the season's first day, where a quiet note ends the feed. A day's cards are kept once drawn, so nothing above moves.
    Ray chose (Dec 7): the follows row at the top, then the feed, which puts their games and stats first; no separate
    Following pill. #following and the old #foryou/<teams|players|games|leagues> addresses open #foryou (Settings' My teams
-   and My players open the Edit sheet on that list).
+   and My players, and the old list addresses, open the Edit sheet on that list).
    Data: RV.today() (today, tomorrow for lineups, each earlier day), RV.game() for the finals worth a stat line and the
    upcoming games worth a lineup, the news feed (models/news.js), the Watch feed (models/watch.js), RV.injuries() (the
    report's own log), RV.standings() and RV.recruits() (read against an earlier reading this phone kept, so a move or a
@@ -90,6 +90,12 @@ function followItems() {
     if (!team) { items.push({ key: 't:' + t.league + ':' + t.id, kind: 'team', team: null, name: '', href: '#team/' + t.league + '/' + t.id }); return; }
     items.push({ key: 't:' + t.league + ':' + t.id, kind: 'team', team: Object.assign({ league: t.league }, team), name: team.short || team.name, href: '#team/' + t.league + '/' + t.id });
   });
+  if ((f.clubs || []).length) {
+    const uq = query('unrivaled'); const idx = {};
+    ((uq.data && uq.data.clubs) || []).forEach((c) => { if (c && c.team) idx[c.team.name] = c.team; });
+    f.clubs.forEach((name) => { const t = idx[name] || null;
+      items.push({ key: 'c:' + name, kind: 'team', team: t ? Object.assign({ league: 'unrivaled' }, t) : null, name: (t && t.short) || name, href: '#unr' }); });
+  }
   (f.players || []).forEach((p) => {
     const lk = p.league || p.lk; const nm = p.short || p.name || '';
     items.push({ key: 'p:' + lk + ':' + p.id, kind: 'player', player: { id: p.id, name: p.name, photo: p.photo || p.img || null }, team: null, name: nm.replace(/^\w\. /, '') || nm, href: '#player/' + lk + '/' + p.id });
@@ -97,9 +103,10 @@ function followItems() {
   return items;
 }
 let offFollow = null;
-/** openEdit(app, tab): the Edit sheet: My teams and My players (the followed grid with stars, Edit order, Add, Trending) */
+/** openEdit(app, tab): the Edit sheet: My teams, My players and My leagues (the followed grid with stars, Edit order, Add,
+    Trending; screens/following.js draws each) */
 export function openEdit(app, tab = 'teams') {
-  S.sheetTab = tab === 'players' ? 'players' : 'teams';
+  S.sheetTab = tab === 'players' || tab === 'leagues' ? tab : 'teams';
   if (S.sheet && !S.sheet.closed) { S.sheet.update(); return S.sheet; }
   const proxy = Object.assign({}, app, { update: () => { if (S.sheet) S.sheet.update(); app.update(); } });
   const paint = () => {
@@ -108,8 +115,9 @@ export function openEdit(app, tab = 'teams') {
     return html`<div class="sheet fy-ed" role="dialog" aria-modal="true" aria-label="Edit following">
       <span class="sheet-grab" aria-hidden="true"></span>
       <div class="sheet-h"><button type="button" class="sheet-done" @click=${() => S.sheet && S.sheet.close()}>Done</button><h2 class="sheet-t">Following</h2><span></span></div>
-      <div class="pills fy-ed-p" role="tablist" aria-label="Following lists">${[['teams', 'My teams'], ['players', 'My players']].map(([k, label]) => html`
-        <button type="button" role="tab" class="pill" data-view=${k} aria-selected=${S.sheetTab === k ? 'true' : 'false'} @click=${() => { S.sheetTab = k; S.sheet.update(); }}>${label}</button>`)}</div>
+      <div class="segrow fy-ed-p"><div class="seg" role="tablist" aria-label="Following lists">${[['teams', 'My teams'], ['players', 'My players'], ['leagues', 'My leagues']].map(([k, label]) => html`
+        <button type="button" role="tab" class="seg-i" data-view=${k} aria-selected=${S.sheetTab === k ? 'true' : 'false'} aria-checked=${S.sheetTab === k ? 'true' : 'false'} @click=${() => { S.sheetTab = k; S.sheet.update(); }}>${label}</button>`)}</div></div>
+      ${S.sheetTab !== 'leagues' ? html`<div class="fy-ed-l">${fv.pills}</div>` : nothing}
       <div class="fy-ed-b fw">${fv.body}</div></div>`;
   };
   S.sheet = openSheet(paint, { label: 'Edit following', onClose: () => { S.sheet = null; if (offFollow) { offFollow(); offFollow = null; } app.update(); } });
@@ -261,7 +269,7 @@ export function view(route, app) {
     const want = route.params.view === 'popular' ? 'popular' : 'foryou';
     if (want !== S.view) { S.view = want; S.depth = 0; }
     /* Settings' My teams and My players (and the old addresses of those lists) open the Edit sheet on that list */
-    if (route.params.edit === 'teams' || route.params.edit === 'players') { const t = route.params.edit; requestAnimationFrame(() => openEdit(app, t)); }
+    if (['teams', 'players', 'leagues'].includes(route.params.edit)) { const t = route.params.edit; requestAnimationFrame(() => openEdit(app, t)); }
   }
   const pick = (k) => {
     if (k === S.view) return;
@@ -315,7 +323,7 @@ export function view(route, app) {
     ${ui.rootHead({ title: 'For you', cls: 'fy-head', pin: viewPills(pick) })}
     <div class="fy-body">${lead}${row}
       ${tiles}
-      <div class="fd-feed" aria-label="Feed">${shown.map((b, i) => key(b.ymd, html`<section class="fd-dayb" data-day=${b.ymd}>${b.cards.length ? head(b.ymd, i) : nothing}${b.cards.map((c) => key(c.key, card(c)))}</section>`))}</div>
+      <div class="fd-feed" aria-label="Feed">${shown.map((b, i) => key(b.ymd, html`<section class="fd-dayb" data-day=${b.ymd}>${b.cards.length ? head(b.ymd, i) : nothing}${b.cards.map((c) => key(c.key, html`<div class="fd-w" data-kind=${c.kind} data-mine=${c.mine ? '1' : '0'}>${card(c)}</div>`))}</section>`))}</div>
       ${tail}<span class="fd-sent" aria-hidden="true"></span>
     </div>
   </div>`;

@@ -6,7 +6,7 @@
 .fd-fol { display: flex; flex-direction: column; gap: var(--s1); }
 .fd-fol-h { display: flex; align-items: center; justify-content: space-between; padding: var(--s0) var(--margin) var(--s0) var(--pad); }
 .fd-fol-t { font-size: var(--fs-section); line-height: var(--line-section); font-weight: var(--w-bold); color: var(--ink); }
-.fd-fol-e { display: inline-flex; align-items: center; min-height: var(--tap); padding: var(--s0) var(--s2); border: 0; background: none; color: var(--ink);
+.fd-fol-e { display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap); min-width: var(--tap); padding: var(--s0) var(--s2); border: 0; background: none; color: var(--ink);
   font: inherit; font-size: var(--fs-body); font-weight: var(--w-semi); cursor: pointer; }
 .fd-fol-s { display: flex; gap: var(--s1); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: var(--s0) var(--margin); }
 .fd-fol-s::-webkit-scrollbar { display: none; }
@@ -30,6 +30,7 @@
 .fd-feed { display: flex; flex-direction: column; gap: var(--fy-gap); overflow-anchor: auto; }
 .fd-dayb { display: flex; flex-direction: column; gap: var(--fy-gap); }
 .fd-dayb:empty { display: none; }
+.fd-w { display: contents; }
 .fd-day { padding: var(--s3) var(--pad) var(--s0); font-size: var(--fs-section); line-height: var(--line-section); font-weight: var(--w-bold); color: var(--ink); }
 .fd { display: flex; flex-direction: column; gap: var(--s3); margin: var(--s0) var(--margin); padding: var(--pad); color: var(--ink); text-decoration: none; }
 a.fd:active { background: var(--sunk); }
@@ -134,5 +135,6 @@ a.fd:active { background: var(--sunk); }
 
 /* the Edit sheet (My teams and My players) */
 .fy-ed { display: flex; flex-direction: column; }
-.fy-ed-p { padding: var(--s2) var(--margin); }
+.fy-ed-p { padding: var(--s1) var(--pad) var(--s3); }
+.fy-ed-l { padding-bottom: var(--s1); }
 .fy-ed-b { padding-bottom: var(--s5); }

@@ -297,12 +297,12 @@ export function dayCards({ ymd, ref = null, view = 'foryou', rows = [], boxes = 
 
 /** mix(cards) -> the same cards for show: best first, but never two of the same kind back to back while another kind is
     left. The next best of another kind steps up; and a kind that holds more than half of what is left goes now (when it
-    may), so the cards of a common kind spread out instead of piling up at the end. */
-export function mix(cards) {
+    may), so the cards of a common kind spread out instead of piling up at the end. before: the kind shown just before. */
+export function mix(cards, before = null) {
   const left = (cards || []).slice();
   const out = [];
   while (left.length) {
-    const prev = out.length ? out[out.length - 1].kind : null;
+    const prev = out.length ? out[out.length - 1].kind : before;
     const count = {}; left.forEach((c) => { count[c.kind] = (count[c.kind] || 0) + 1; });
     const most = Object.keys(count).sort((a, b) => count[b] - count[a])[0];
     let i = most !== prev && count[most] > left.length - count[most] ? left.findIndex((c) => c.kind === most) : left.findIndex((c) => c.kind !== prev);
@@ -312,11 +312,16 @@ export function mix(cards) {
   return out;
 }
 
-/** feed(days [{ymd, cards}], seen?) -> [{ymd, cards}] with every card shown once across the days (the first day that has
-    it keeps it), each day mixed. */
+/** feed(days [{ymd, cards}]) -> [{ymd, cards}] with every card shown once across the days (the first day that has it
+    keeps it). Each day: the follows' cards first (For you), then the rest, each part mixed (mix), the seam too. */
 export function feed(days) {
   const seen = new Set();
-  return (days || []).map((d) => ({ ymd: d.ymd, cards: mix((d.cards || []).filter((c) => !seen.has(c.key) && seen.add(c.key))) }));
+  return (days || []).map((d) => {
+    const cards = (d.cards || []).filter((c) => !seen.has(c.key) && seen.add(c.key)).sort((a, b) => (b.score || 0) - (a.score || 0));
+    const mine = mix(cards.filter((c) => c.mine));
+    const rest = mix(cards.filter((c) => !c.mine), mine.length ? mine[mine.length - 1].kind : null);
+    return { ymd: d.ymd, cards: mine.concat(rest) };
+  });
 }
 
 /** byDay(items, ymdOf(item)) -> {ymd: [item]}: news, clips and the like split by their own day */

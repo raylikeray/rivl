@@ -36,11 +36,9 @@ const CASES = [
   /* round 11: no Following tab; round 11 F (Ray): no Following pill either. Its addresses open For you (the follows row
      on top of the feed); My teams and My players open the Edit sheet on that list */
   ['#following', 'foryou', {}, '#foryou'],
-  ['#following/leagues', 'foryou', {}, '#foryou'],
   ['#following/games', 'foryou', {}, '#foryou'],
   ['#following/news', 'foryou', {}, '#foryou'],
   ['#foryou/games', 'foryou', {}, '#foryou'],
-  ['#foryou/leagues', 'foryou', {}, '#foryou'],
   ['#foryou/popular', 'foryou', { view: 'popular' }, '#foryou/popular'],
   ['#foryou', 'foryou', {}, '#foryou'],
   ['#watch', 'watch', {}, '#watch'],
@@ -72,8 +70,8 @@ test('parse and href round-trip every route', () => {
   }
 });
 
-test('round 11 F: the old My teams and My players addresses open For you with the Edit sheet on that list', () => {
-  for (const [h, edit] of [['#following/teams', 'teams'], ['#following/players', 'players'], ['#foryou/teams', 'teams'], ['#foryou/players', 'players']]) {
+test('round 11 F: the old My teams, My players and My leagues addresses open For you with the Edit sheet on that list', () => {
+  for (const [h, edit] of [['#following/teams', 'teams'], ['#following/players', 'players'], ['#following/leagues', 'leagues'], ['#foryou/teams', 'teams'], ['#foryou/players', 'players'], ['#foryou/leagues', 'leagues']]) {
     const r = parse(h); eq(r.name, 'foryou', h); eq(r.params.edit, edit, h); ok(r.moved, h + ' is rewritten in place'); eq(href(r), '#foryou', h);
   }
 });

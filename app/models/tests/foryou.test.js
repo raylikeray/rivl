@@ -164,6 +164,8 @@ test('feed: a card shows once across days; each day mixed; byDay splits by the i
   const d = byDay([{ d: '2026-12-01' }, { d: '2026-12-01' }, { d: null }, { d: '2026-12-02' }], (x) => x.d);
   eq(Object.keys(d).length, 2); eq(d['2026-12-01'].length, 2);
   eq(addDays('2026-12-01', -1), '2026-11-30');
+  const m = feed([{ ymd: 'd', cards: [{ kind: 'recap', key: 'a', mine: false, score: 9 }, { kind: 'story', key: 'b', mine: true, score: 1 }, { kind: 'story', key: 'c', mine: false, score: 5 }, { kind: 'line', key: 'd', mine: true, score: 2 }] }])[0].cards;
+  eq(m.map((x) => x.key).join(), 'd,b,a,c', 'the follows\' cards first, each part mixed, the seam too (no story after story)');
 });
 
 run();
