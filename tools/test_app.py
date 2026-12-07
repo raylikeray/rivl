@@ -460,7 +460,7 @@ def profiles(browser, motion):
     check('27 years' in facts and '1999' in facts, '%s age with birth date (%s)' % (tag, facts.replace(chr(10), ' ')))
 
     # B2: the sticky Game column and the Top players text stay under the bottom bar while they scroll past it
-    for h, sel in [('#player/nba/3945274/games', '[data-child] .pgl-r:nth-child(4)'), ('#team/ncaam/150/top', '[data-child] .rr:nth-of-type(3)')]:
+    for h, sel in [('#player/nba/3945274/games', '[data-child] .pgl .gr:nth-of-type(4)'), ('#team/ncaam/150/top', '[data-child] .rr:nth-of-type(3)')]:
         page.goto(BASE + h)
         settle(page)
         page.evaluate("(s) => { const el = document.querySelector(s); const bar = document.getElementById('tabbar').getBoundingClientRect(); window.scrollBy(0, el.getBoundingClientRect().top - bar.top + 30); }", sel)
@@ -588,8 +588,8 @@ def profiles_r2(browser):
             settle(page)
             hit = page.evaluate("(() => document.querySelector('[data-child] .sh .sh-star').getBoundingClientRect().height)()")
             check(hit >= 44, '%s Follow star: 44 px hit area (%s)' % (tag, hit))
-            href = page.evaluate("document.querySelector('[data-child] .pgl-r a[href]').getAttribute('href')")
-            page.locator('[data-child] .pgl-r').first.locator('.pgl-v').tap()
+            href = page.evaluate("document.querySelector('[data-child] .pgl a.gr[href]').getAttribute('href')")
+            page.locator('[data-child] .pgl a.gr').first.locator('.gr-x').tap()
             settle(page)
             check(page.evaluate('location.hash') == href, '%s a tap on a game log number opens the game (%s, %s)' % (tag, href, page.evaluate('location.hash')))
 
@@ -1822,6 +1822,7 @@ def game_minors(browser):
 HIT = r"""(() => { const out = []; const sel = '.pill, .seg-i, .seg-menu, .fb, .sheet-done, .wt-tab, .lc-sh, a.lr, .ib, .tab, .hide-p, a.gr, .mh-team';
   for (const el of document.querySelectorAll(sel)) { const r = el.getBoundingClientRect(); if (!r.width || !r.height || r.top < 60 || r.bottom > innerHeight - 60 || r.left < 0 || r.right > innerWidth) continue;
     if (el.closest('[hidden]')) continue; const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    { const top = document.elementFromPoint(cx, cy); if (top && !el.contains(top) && top !== el && top.closest('[data-reveal], .eh, .fw-head, .fy-head, .games-top, .rh')) continue; }   /* round 10: a row passing under a pinned header is not a small target */
     const hit = (y) => { const e = document.elementFromPoint(cx, y); return !!e && (e === el || el.contains(e)); };
     let up = 0, dn = 0; while (up < 30 && hit(cy - up - 1)) up++; while (dn < 30 && hit(cy + dn + 1)) dn++;
     const h = up + dn + 1; if (h < 43.5) out.push((typeof el.className === 'string' ? el.className : el.tagName).slice(0, 30) + ' ' + Math.round(h) + ' "' + (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 16) + '"'); }
@@ -4333,10 +4334,10 @@ def r5_player_team(browser):
         page.click('[data-child]:not([hidden]) .sh [role=tab]:has-text("Games")'); page.wait_for_timeout(500)
         g = page.evaluate("""(() => { const c = document.querySelector('[data-child]:not([hidden])');
           return { hash: location.hash, pills: [...c.querySelectorAll('.spl-i')].map((x) => x.textContent), rows: c.querySelectorAll('.pgl .gr').length, cmp: c.querySelectorAll('.pgl .gr--s').length,
-            vals: c.querySelectorAll('.pgl-r .rbx').length, head: (c.querySelector('.pgl-h') || {}).textContent }; })()""")
+            vals: c.querySelectorAll('.pgl .gr .gr-x .rbx').length, head: (c.querySelector('.pgl-h') || {}).textContent }; })()""")
         check(g['hash'].endswith('/games') and g['pills'][:4] == ['Rating', 'Points', 'Rebounds', 'Assists'] and g['rows'] >= 5 and g['vals'] == g['rows'] and 'NBA' in (g['head'] or ''), where + ' Games: pills, rows under the NBA header, a rating box per game (%s)' % g)
         page.click('[data-child]:not([hidden]) .spl-i:has-text("Points")'); page.wait_for_timeout(200)
-        check(page.locator('[data-child]:not([hidden]) .pgl-r .vbx').count() == g['rows'], where + ' Points: a plain value per game')
+        check(page.locator('[data-child]:not([hidden]) .pgl .gr .gr-x .vbx').count() == g['rows'], where + ' Points: a plain value per game')
         for tab, sel in [('Career', '#pf-legend'), ('Info', '.fg, .inf')]:
             page.click('[data-child]:not([hidden]) .sh [role=tab]:has-text("%s")' % tab); page.wait_for_timeout(400)
             check(page.locator('[data-child]:not([hidden]) ' + sel.split(',')[0]).count() >= 1 or page.locator('[data-child]:not([hidden]) ' + sel.split(',')[-1].strip()).count() >= 1, where + ' %s tab shows its content' % tab)
