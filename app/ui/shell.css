@@ -198,7 +198,9 @@ html[data-pager] main > section:not([hidden]) { overflow-x: clip; }
 .logo--league { width: var(--lc-mark); height: var(--lc-mark); }
 .lm { position: relative; }
 .lm-tx { display: none; }
-.lm img[hidden] + .lm-tx { display: grid; place-items: center; position: absolute; inset: var(--s0); border-radius: var(--r-round); background: var(--lm-plate); color: var(--lm-plate-ink); font-size: var(--lm-tx); font-weight: var(--w-heavy); letter-spacing: var(--track-0); }
+.lm img[hidden] + .lm-tx { display: grid; place-items: center; position: absolute; inset: var(--s0); border-radius: var(--r-round); background: var(--lm-plate); color: var(--lm-plate-ink); font-size: var(--lm-tx); font-weight: var(--w-heavy); letter-spacing: var(--track-0); white-space: nowrap; overflow: hidden; }
+/* the letters never wrap: the four-letter WNBA sits a step smaller so it fits the disc */
+.lm--wnba img[hidden] + .lm-tx { font-size: calc(var(--lm-tx) * .8); }
 .logo--league { --lm-tx: var(--lm-tx-l); }
 /* the NCAA mark: on a white disc with room around it, the same in dark and light */
 .lm--ncaa { background: var(--lm-plate); border-radius: var(--r-round); overflow: hidden; }
