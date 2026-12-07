@@ -338,7 +338,7 @@
 .gwp-m { stroke: var(--ink2); stroke-width: var(--hair); vector-effect: non-scaling-stroke; }
 .gwp-now { stroke: var(--live); stroke-width: var(--ring); vector-effect: non-scaling-stroke; }
 .gwp-a { fill: var(--team-chart); opacity: var(--wp-fill); }
-.gwp-y { flex: none; width: var(--wp-y-w); display: flex; flex-direction: column; justify-content: space-between; font-size: var(--fs-label); line-height: var(--line-label); color: var(--ink2); text-align: right; font-variant-numeric: tabular-nums; }
+.gwp-y { flex: none; width: var(--wp-y-w); display: flex; flex-direction: column; justify-content: space-between; font-size: var(--fs-label); line-height: var(--line-label); color: var(--ink2); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .gwp-x { display: flex; justify-content: space-between; padding-right: calc(var(--wp-y-w) + var(--s2)); margin-top: var(--s1); font-size: var(--fs-label); line-height: var(--line-label); color: var(--ink2); }
 .gwpp { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s1) var(--pad) var(--s3); font-size: var(--t-lead); }
 .gwpp-t { display: inline-flex; align-items: center; gap: var(--s2); font-variant-numeric: tabular-nums; }
