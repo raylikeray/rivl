@@ -24,16 +24,18 @@ const NATIONAL = /\b(ESPN2?|ABC|TNT|truTV|NBC|Peacock|Prime Video|Amazon|NBA TV|
 const mineOf = (r) => !!(r.followed || (r.home && r.home.followed) || (r.away && r.away.followed));
 const n = (v) => (typeof v === 'number' && isFinite(v) ? v : null);
 
-/** how big a game is (higher is bigger): a live game close late 70, any other live game 40; both teams ranked 45 plus the
-    better the ranks the more, one ranked 20; national TV 25; NBA 12, WNBA 8; featured 10; a final -25; postponed and
-    cancelled are left out (-Infinity). */
+/** how big a game is (higher is bigger): a live game close late 140, any other live game 110 (round 11 F2: the live floor,
+    above anything a game that has not started can reach, so a live game always ranks over an upcoming one, as Sofascore's
+    Popular does); both teams ranked 45 plus the better the ranks the more, one ranked 20; national TV 25; NBA 12, WNBA 8;
+    featured 10; a final -25; postponed and cancelled are left out (-Infinity). */
+export const LIVE_FLOOR = 110;
 export function bigness(r) {
   if (!r || r.isOff) return -Infinity;
   let s = 0;
   if (r.isLive) {
     const a = n(r.away && r.away.scoreValue), h = n(r.home && r.home.scoreValue);
     const late = /(^|\s)(Q4|4th|2H|2nd half|OT)/i.test(r.statusText || '') || /OT/.test(r.clockText || '');
-    s += a != null && h != null && Math.abs(a - h) <= 8 && late ? 70 : 40;
+    s += a != null && h != null && Math.abs(a - h) <= 8 && late ? LIVE_FLOOR + 30 : LIVE_FLOOR;
   }
   const ra = r.away && r.away.rank, rh = r.home && r.home.rank;
   if (ra && rh) s += 45 + Math.max(0, 50 - ra - rh) / 2;
@@ -220,30 +222,47 @@ export function commitsOf(rows, before, ymd) {
 /* base weights: higher shows earlier inside a day (before the mix rule) */
 const W = { milestone: 420, recap: 380, lineup: 360, line: 330, move: 320, injury: 310, clips: 300, story: 290, recruit: 260 };
 const MINE = 1000;
-const CAP = { recap: 6, line: 6, story: 4, milestone: 3, lineup: 3 };
+/* round 11 F2: more per day, so an older day is as mixed as a recent one (each final's own summary adds its recap story,
+   its highlights and a top performer from each side) */
+const CAP = { recap: 6, line: 8, story: 4, milestone: 3, lineup: 3, clips: 12 };
 
-/** dayCards({ymd, ref, view, rows, boxes, lineups, stories, clips, injuries, moves, commits, follows, followedGames})
+/** gameClips(gm, row) -> the final's own highlights (its game summary, models/game.js highlights) as clip row items
+    {id, title, poster, clip, gameId} */
+export function gameClips(gm) {
+  return ((gm && gm.highlights) || []).filter((h) => h && h.id && h.title).map((h) => ({ id: String(h.id), title: h.title, poster: h.poster || null, clip: h.clip || h, gameId: gm.id }));
+}
+
+/** dayCards({ymd, ref, view, rows, boxes, lineups, stories, clips, injuries, moves, commits, follows, followedGames, tiles})
     -> [card] for one day, best first (mix() orders them for show).
-      rows: that day's game rows (util.gameRow); boxes: {league:id -> game model} of finals read; lineups: [game model]
-      of upcoming games with starters (today's block only); stories: news articles of that day (models/news.js
-      latest); clips: Watch items of that day; injuries: injuryUpdates() of that day; moves: standingsMoves() of that day;
-      commits: commitsOf().commits of that day.
-    card: {kind, key, score, mine, ...}: recap {game, dayText}; line {player, team, game, min, pts, reb, ast, rating, href};
-      lineup {game, gm}; story {story}; clips {clips}; injury {items}; move {move}; milestone {player, team, game, text,
-      lineText, rating}; recruit {commit}. */
-export function dayCards({ ymd, ref = null, view = 'foryou', rows = [], boxes = {}, lineups = [], stories = [], clips = [], injuries = [], moves = [], commits = [], follows = null, followedGames = [] } = {}) {
+      rows: that day's game rows (util.gameRow); boxes: {league:id -> game model} of the finals whose game summary was
+      read (round 11 F2: each one adds its recap story (gm.recap), its highlights (gm.highlights) and its top performers);
+      lineups: [game model] of upcoming games with starters (today's block only); stories: news articles of that day
+      (models/news.js latest); clips: Watch items of that day; injuries: injuryUpdates() of that day; moves:
+      standingsMoves() of that day; commits: commitsOf().commits of that day; tiles: game keys (league:id) already shown
+      as today's tiles (their recap is left out: the tile shows the final, round 11 F2 m6).
+    Records on a recap: today's games the row's own; an earlier day's the record its game summary stamped at the time
+      (header recordThen), else none (round 11 F2 m3: never today's record on an old game).
+    card: {kind, key, score, mine, ...}: recap {game, dayText, records:{away, home} or null}; line {player, team, game, min,
+      pts, reb, ast, rating, href}; lineup {game, gm}; story {story}; clips {clips}; injury {items}; move {move};
+      milestone {player, team, game, text, lineText, rating}; recruit {commit}. */
+export function dayCards({ ymd, ref = null, view = 'foryou', rows = [], boxes = {}, lineups = [], stories = [], clips = [], injuries = [], moves = [], commits = [], follows = null, followedGames = [], tiles = [] } = {}) {
   const personal = view === 'foryou';
   const fg = new Set(followedGames);
+  const shown = new Set(tiles || []);
   const isMine = (r) => personal && (mineOf(r) || fg.has(gKey(r)));
+  const past = !!ref && ymd < ref;
   const cards = [];
   const day = dayOf(ymd, ref);
-  /* recaps: every final of a follow, then the best of the rest */
+  /* recaps: every final of a follow, then the best of the rest; a final already on today's tiles is left out */
   const finals = (rows || []).filter((r) => r && r.isFinal && r.away && r.home && r.away.score != null && r.home.score != null);
-  const mineF = finals.filter(isMine);
-  const others = finals.filter((r) => !mineF.includes(r)).sort((a, b) => finalScore(b) - finalScore(a));
-  mineF.concat(others.slice(0, Math.max(0, CAP.recap - mineF.length))).forEach((r, i) => {
-    const mine = isMine(r);
-    cards.push({ kind: 'recap', key: 'rc:' + gKey(r), mine, score: W.recap + (mine ? MINE : 0) - i * 6, game: r, dayText: day ? day.day : null });
+  const ranked = finals.filter(isMine).concat(finals.filter((r) => !isMine(r)).sort((a, b) => finalScore(b) - finalScore(a)));
+  const mineN = finals.filter(isMine).length;
+  ranked.filter((r) => !shown.has(gKey(r))).slice(0, Math.max(CAP.recap, mineN)).forEach((r, i) => {
+    const mine = isMine(r); const gm = boxes[gKey(r)];
+    const then = (s) => (gm && gm.header && gm.header[s] ? gm.header[s].recordThen || null : null);
+    const records = past ? (then('away') || then('home') ? { away: then('away'), home: then('home') } : null)
+      : (r.away.record || r.home.record ? { away: r.away.record || null, home: r.home.record || null } : null);
+    cards.push({ kind: 'recap', key: 'rc:' + gKey(r), mine, score: W.recap + (mine ? MINE : 0) - i * 6, game: r, dayText: day ? day.day : null, records });
   });
   /* stat lines and big lines from the box scores read */
   const lines = [];
@@ -254,14 +273,18 @@ export function dayCards({ ymd, ref = null, view = 'foryou', rows = [], boxes = 
     player: l.player, team: l.team, game: l.game, text, lineText: lineText(l), rating: l.rating }));
   const byGame = new Map();
   lines.filter((l) => !bigKeys.has(l.key)).forEach((l) => { const k = gKey(l.game); if (!byGame.has(k)) byGame.set(k, []); byGame.get(k).push(l); });
-  /* per game: a followed player's line, else the game's best; then the day's best lines across games */
+  /* per game: every followed player's line, then the top performer of each side (best rating first), so every final with a
+     box gives at least one line; then the day's lines best first across games, the follows' first */
   const picked = [];
   byGame.forEach((ls) => {
-    const fav = personal ? ls.filter((l) => l.playerMine) : [];
-    const team = personal ? ls.find((l) => l.mine) : null;   // a followed team's best, before the other side's
-    if (fav.length) picked.push(...fav); else if (team && team.rating) picked.push(team); else if (ls[0] && ls[0].rating) picked.push(ls[0]);
+    const keep = new Set();
+    if (personal) ls.filter((l) => l.playerMine).forEach((l) => keep.add(l));
+    ['away', 'home'].forEach((side) => { const top = ls.find((l) => l.side === side && l.rating); if (top) keep.add(top); });
+    if (!keep.size && ls[0]) keep.add(ls[0]);
+    picked.push(...keep);
   });
-  picked.sort((a, b) => (personal ? (b.mine - a.mine) : 0) || ((b.rating ? b.rating.value : 0) - (a.rating ? a.rating.value : 0)));
+  const val = (l) => (l.rating ? l.rating.value : 0);
+  picked.sort((a, b) => (personal ? (b.playerMine - a.playerMine) || (b.mine - a.mine) : 0) || (val(b) - val(a)));
   picked.slice(0, CAP.line).forEach((l, i) => {
     const mine = personal && l.mine;
     cards.push({ kind: 'line', key: 'ln:' + l.key, mine, score: W.line + (mine ? MINE : 0) - i * 6, player: l.player, team: l.team, game: l.game,
@@ -272,20 +295,26 @@ export function dayCards({ ymd, ref = null, view = 'foryou', rows = [], boxes = 
     const r = gm.row || null; const mine = personal && !!(r ? isMine(r) : gm.header && ((gm.header.away && gm.header.away.followed) || (gm.header.home && gm.header.home.followed)));
     cards.push({ kind: 'lineup', key: 'lu:' + gm.league + ':' + gm.id, mine, score: W.lineup + (mine ? MINE : 0) - i * 6, gm, game: r });
   });
-  /* news */
-  const st = (stories || []).filter((a) => a && a.id && a.headline);
+  /* news: the day's stories, and each final's own recap story (its game summary); the follows' first, each story once */
+  const recaps = [];
+  ranked.forEach((r) => { const gm = boxes[gKey(r)]; if (gm && gm.recap && gm.recap.id && gm.recap.headline) recaps.push(Object.assign({}, gm.recap, { followRank: isMine(r) ? 0 : null, gameRow: r })); });
+  const seenS = new Set();
+  const st = (stories || []).concat(recaps).filter((a) => a && a.id && a.headline && !seenS.has(String(a.id)) && seenS.add(String(a.id)));
   const mineS = personal ? st.filter((a) => a.followRank != null) : [];
-  const restS = st.filter((a) => !mineS.includes(a) && a.image);
+  const restS = st.filter((a) => !mineS.includes(a) && (a.image || a.recap));
   mineS.concat(restS).slice(0, CAP.story).forEach((a, i) => {
     const mine = mineS.includes(a);
     cards.push({ kind: 'story', key: 'st:' + a.id, mine, score: W.story + (mine ? MINE : 0) - i * 6, story: a });
   });
-  /* clips: one sideways row; followed first on For you */
-  const cl = (clips || []).filter((c) => c && c.id);
+  /* clips: one sideways row; the day's Watch clips and each final's own highlights; followed first on For you */
+  const seenC = new Set();
+  const own = [];
+  ranked.forEach((r) => { const gm = boxes[gKey(r)]; if (gm) gameClips(gm).forEach((c) => own.push(Object.assign(c, { followed: isMine(r), big: true }))); });
+  const cl = (clips || []).concat(own).filter((c) => c && c.id && !seenC.has(String(c.id)) && seenC.add(String(c.id)));
   if (cl.length) {
     const ordered = personal ? cl.filter((c) => c.followed).concat(cl.filter((c) => !c.followed)) : cl.filter((c) => c.big).concat(cl.filter((c) => !c.big));
     const mine = personal && ordered[0] && !!ordered[0].followed;
-    cards.push({ kind: 'clips', key: 'cl:' + ymd, mine, score: W.clips + (mine ? MINE : 0), clips: ordered.slice(0, 10) });
+    cards.push({ kind: 'clips', key: 'cl:' + ymd, mine, score: W.clips + (mine ? MINE : 0), clips: ordered.slice(0, CAP.clips) });
   }
   /* injury updates: one card for the day */
   if ((injuries || []).length) cards.push({ kind: 'injury', key: 'in:' + ymd, mine: personal, score: W.injury + (personal ? MINE : 0), items: injuries.slice(0, 6) });
@@ -312,14 +341,29 @@ export function mix(cards, before = null) {
   return out;
 }
 
+/* round 11 F2: the kinds that can lead a day as its one large card (Sofascore's one big story, then small rows) */
+export const LEADS = ['recap', 'milestone', 'story', 'line', 'lineup'];
+/** lead(cards) -> the same cards with the best card of a leading kind first, marked lead: true (a copy), the rest mixed
+    again behind it. With no card of a leading kind the order is kept and nothing leads. */
+function lead(cards) {
+  const i = cards.findIndex((c) => LEADS.includes(c.kind));
+  if (i < 0) return cards;
+  const top = Object.assign({}, cards[i], { lead: true });
+  return [top].concat(mix(cards.filter((c, j) => j !== i), top.kind));
+}
+
 /** feed(days [{ymd, cards}]) -> [{ymd, cards}] with every card shown once across the days (the first day that has it
-    keeps it). Each day: the follows' cards first (For you), then the rest, each part mixed (mix), the seam too. */
+    keeps it). Each day: the follows' cards first (For you), then the rest, each part mixed (mix), the seam too. Round 11
+    F2: the day's first card is its one large lead card (lead: true; the best of a leading kind in the first part), the
+    rest are compact rows. */
 export function feed(days) {
   const seen = new Set();
   return (days || []).map((d) => {
     const cards = (d.cards || []).filter((c) => !seen.has(c.key) && seen.add(c.key)).sort((a, b) => (b.score || 0) - (a.score || 0));
-    const mine = mix(cards.filter((c) => c.mine));
-    const rest = mix(cards.filter((c) => !c.mine), mine.length ? mine[mine.length - 1].kind : null);
+    let mine = mix(cards.filter((c) => c.mine));
+    if (mine.length) mine = lead(mine);
+    let rest = mix(cards.filter((c) => !c.mine), mine.length ? mine[mine.length - 1].kind : null);
+    if (!mine.length) rest = lead(rest);
     return { ymd: d.ymd, cards: mine.concat(rest) };
   });
 }

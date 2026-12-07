@@ -2,7 +2,7 @@
    its box, today's slate, the injury report and its log, standings, recruits); small hand-made rows where a case needs a
    number the fixtures lack (a 40-point line, a zone change). */
 import { test, eq, ok, run } from '../../tests/harness.js';
-import { forYouFeed, MAX_TILES, bigness, finalScore, seasonStart, feedDays, boxLines, milestone, lineText, injuryUpdates, zonesOf, standingsMoves, commitsOf, dayCards, mix, feed, byDay } from '../foryou.js';
+import { forYouFeed, MAX_TILES, LIVE_FLOOR, LEADS, gameClips, bigness, finalScore, seasonStart, feedDays, boxLines, milestone, lineText, injuryUpdates, zonesOf, standingsMoves, commitsOf, dayCards, mix, feed, byDay } from '../foryou.js';
 import { game as gameModel } from '../game.js';
 import { today as todayModel } from '../today.js';
 import { addDays } from '../util.js';
@@ -166,6 +166,39 @@ test('feed: a card shows once across days; each day mixed; byDay splits by the i
   eq(addDays('2026-12-01', -1), '2026-11-30');
   const m = feed([{ ymd: 'd', cards: [{ kind: 'recap', key: 'a', mine: false, score: 9 }, { kind: 'story', key: 'b', mine: true, score: 1 }, { kind: 'story', key: 'c', mine: false, score: 5 }, { kind: 'line', key: 'd', mine: true, score: 2 }] }])[0].cards;
   eq(m.map((x) => x.key).join(), 'd,b,a,c', 'the follows\' cards first, each part mixed, the seam too (no story after story)');
+});
+
+test('round 11 F2 M4: an older day draws from each final\'s own summary: recap, its recap story, its highlights, a top performer each side', () => {
+  const fin = { id: final.id, league: 'nba', href: final.href, isFinal: true, statusText: 'Final', away: final.header.away, home: final.header.home };
+  const cards = dayCards({ ymd: '2026-11-09', ref: '2026-12-07', view: 'popular', rows: [fin], boxes: { ['nba:' + final.id]: final } });
+  const kinds = new Set(cards.map((c) => c.kind));
+  ['recap', 'line', 'clips', 'story'].forEach((k) => ok(kinds.has(k), 'a past day holds a ' + k + ' card (' + [...kinds].join() + ')'));
+  const st = cards.find((c) => c.kind === 'story'); eq(st.story.id, final.recap.id, 'the recap story is the summary\'s own'); ok(/^#article\/nba\//.test(st.story.href), 'it opens the article');
+  ok(![...(st.story.headline + (st.story.description || ''))].some((ch) => ch.charCodeAt(0) === 0x2014), 'no em dash in the recap text');
+  const cl = cards.find((c) => c.kind === 'clips'); eq(cl.clips.length, gameClips(final).length, 'the final\'s highlights'); ok(gameClips(final).length > 0, 'the capture has highlights');
+  const sides = new Set(cards.filter((c) => c.kind === 'line').map((c) => c.team && c.team.id)); eq(sides.size, 2, 'a top performer from each side');
+});
+
+test('round 11 F2 m3: records on a past recap are the ones at the time of the game, never today\'s; none when not known', () => {
+  const fin = { id: final.id, league: 'nba', href: final.href, isFinal: true, statusText: 'Final', away: Object.assign({}, final.header.away, { record: '99-0' }), home: Object.assign({}, final.header.home, { record: '0-99' }) };
+  const withBox = dayCards({ ymd: '2026-11-09', ref: '2026-12-07', rows: [fin], boxes: { ['nba:' + final.id]: final } }).find((c) => c.kind === 'recap');
+  eq(withBox.records.away, final.header.away.recordThen, 'the summary\'s record at game time'); ok(withBox.records.away !== '99-0', 'not today\'s');
+  const noBox = dayCards({ ymd: '2026-11-09', ref: '2026-12-07', rows: [fin] }).find((c) => c.kind === 'recap');
+  eq(noBox.records, null, 'no summary: no record');
+  const today = dayCards({ ymd: '2026-12-07', ref: '2026-12-07', rows: [fin] }).find((c) => c.kind === 'recap');
+  eq(today.records.away, '99-0', 'today\'s game: the row\'s own record');
+});
+
+test('round 11 F2 m6, m5 and the lead: a final on today\'s tiles has no recap; live ranks over upcoming; each day leads with one big card', () => {
+  const fin = row({ id: 't1' });
+  eq(dayCards({ ymd: '2026-12-07', ref: '2026-12-07', rows: [fin], tiles: ['nba:t1'] }).filter((c) => c.kind === 'recap').length, 0, 'tile final: no recap');
+  eq(dayCards({ ymd: '2026-12-07', ref: '2026-12-07', rows: [fin] }).filter((c) => c.kind === 'recap').length, 1, 'not a tile: its recap');
+  const live = { isLive: true, statusText: 'Q1 9:00', league: 'ncaam', away: { scoreValue: 2 }, home: { scoreValue: 30 } };
+  const pre = { isPre: true, league: 'ncaam', tvText: 'ESPN', featured: true, away: { rank: 1 }, home: { rank: 2 } };
+  ok(bigness(live) >= LIVE_FLOOR && bigness(live) > bigness(pre), 'a live blowout over a top-two upcoming game on TV');
+  const f = feed([{ ymd: 'd', cards: [{ kind: 'clips', key: 'c', score: 9 }, { kind: 'recap', key: 'r', score: 5 }, { kind: 'story', key: 's', score: 4 }] }])[0].cards;
+  eq(f[0].key, 'r', 'the best card of a leading kind leads'); ok(f[0].lead && !f.slice(1).some((c) => c.lead), 'one lead a day'); ok(LEADS.includes(f[0].kind));
+  ok(feed([{ ymd: 'd', cards: [{ kind: 'clips', key: 'c', score: 9 }] }])[0].cards.every((c) => !c.lead), 'no leading kind: nothing leads');
 });
 
 run();
