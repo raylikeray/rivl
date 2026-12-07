@@ -6842,7 +6842,7 @@ def r11_f(browser):
             sysr = page.evaluate("""((blue) => { const R = document.querySelector('main > section[data-tab=foryou] .fd-feed'); const out = { blue: [], small: [], eager: [], box: [] };
               R.querySelectorAll('*').forEach((e) => { const cs = getComputedStyle(e); [cs.color, cs.backgroundColor, cs.borderTopColor].forEach((c) => { if (blue.includes(c)) out.blue.push(e.className); }); });
               R.querySelectorAll('a, button').forEach((e) => { const r = e.getBoundingClientRect(); if (!r.width || e.closest('.lu') || e.matches('.sc-show')) return; if (Math.min(r.width, r.height) < 43.5) out.small.push(e.className + ' ' + Math.round(r.width) + 'x' + Math.round(r.height)); });
-              R.querySelectorAll('img').forEach((i) => { if (i.loading !== 'lazy' && !i.closest('.lm')) out.eager.push(i.className); const p = i.parentElement; const ps = getComputedStyle(p);
+              R.querySelectorAll('img').forEach((i) => { if (i.loading !== 'lazy' && !i.closest('.lm') && !(i.closest('.logo') && i.complete)) out.eager.push(i.className);   /* round 12: a logo the app already holds (warmLogos) draws at once */ const p = i.parentElement; const ps = getComputedStyle(p);
                 if (!(p.classList.contains('fd-st-im') ? ps.aspectRatio !== 'auto' : true)) out.box.push(p.className); });
               out.words = /\\b(odds|spread|moneyline|parlay|sponsored|vote|votes|poll)\\b/i.test(R.textContent); return out; })""", BLUE)
             check(not sysr['blue'] and not sysr['words'], '%s no blue, no betting or vote words (%s)' % (tag, sysr['blue'][:3]))
@@ -6931,7 +6931,7 @@ def r12_r(browser):
         check(row and row['tag'] == 'BUTTON' and row['h'] >= 44 and 'JJ Redick' in row['text'], '%s the roster coach card is a 44 px button (%s)' % (tag, row))
         page.click('[data-child]:not([hidden]) .rr-coach .co-row'); page.wait_for_timeout(900)
         card = page.evaluate("(() => { const c = document.querySelector('.ov .co'); if (!c) return null; return { stats: [...c.querySelectorAll('.qc-qs > div')].map(d => [d.querySelector('dt').textContent.trim(), d.querySelector('dd').textContent.trim()]), about: [...c.querySelectorAll('.qc-bio dt')].map(d => d.textContent.trim()), img: !!c.querySelector('.qc-disc img'), ini: (c.querySelector('.qc-disc .face-num') || {}).textContent || null, name: c.querySelector('.qc-ln').textContent.trim() }; })()")
-        check(card and card['name'] == 'Redick' and card['stats'] == [['This season', '18-5'], ['Career', '121-66'], ['Playoffs', '5-10'], ['Seasons here', '3']], '%s coach sheet: this season, career, playoffs, seasons here from ESPN (%s)' % (tag, card and card['stats']))
+        check(card and card['name'] == 'Redick' and card['stats'] == [['This season', '17-5'], ['Career', '121-66'], ['Playoffs', '5-10'], ['Seasons here', '3']], '%s coach sheet: this season (the header record when the two ESPN answers are a game apart, audit m2), career, playoffs, seasons here from ESPN (%s)' % (tag, card and card['stats']))
         check(card and card['about'] == ['Age', 'Born in'] and not card['img'] and card['ini'] == 'JR', '%s coach sheet: age and birthplace; no ESPN photo for Redick, so initials (%s)' % (tag, card))
         page.keyboard.press('Escape'); page.wait_for_timeout(400)
         rv = page.evaluate("""(async () => { await new Promise(r => { const s = document.createElement('script'); s.src = '../next/people.js'; s.onload = r; document.head.append(s); });
