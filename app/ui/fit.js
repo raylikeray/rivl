@@ -1,12 +1,11 @@
-/* r3 item 9: a team name that is one long word ("Mercyhurst") cannot wrap, so before it is cut its cell takes the next
-   size down (15 to 13, class is-small). Run after each paint and on resize; only cells marked is-word are measured. */
+/* r3 item 9, round 10: a game row's team name never wraps (ui/r7.css .gr-n), so a name too long for its line takes the
+   next sizes down (16, 14, 12) before the ellipsis, which is the last resort. Run after each paint and on resize. */
 export function fitWords(root) {
   if (!root || !root.querySelectorAll) return;
-  const cells = root.querySelectorAll('.mr-n.is-word, .sr--h .sr-n');   // round 5 X: the one-line game row's names step down before the ellipsis
+  const cells = root.querySelectorAll('.gr-n');
   cells.forEach((e) => e.classList.remove('is-small', 'is-xsmall', 'is-tight'));
-  const over = [...cells].filter((e) => e.scrollWidth > e.clientWidth);
+  const over = [...cells].filter((e) => e.clientWidth && e.scrollWidth > e.clientWidth);
   over.forEach((e) => e.classList.add('is-small'));
-  /* round 5: Games rows are 17 px, so a long word may need a second step (17, 15, 13) before it is cut */
   over.filter((e) => e.scrollWidth > e.clientWidth).forEach((e) => e.classList.add('is-xsmall'));
   /* round 5 F: a twelve letter word at 13 px on a 360 px phone ("Northwestern") can still be a few pixels over: it closes
      its letter spacing a little rather than be cut (no third size step) */

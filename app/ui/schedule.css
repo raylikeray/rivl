@@ -10,33 +10,10 @@
   .sch-f-g, .cl-m-g { position: absolute; right: var(--s3); pointer-events: none; color: var(--ink2); }
   .sch-empty { margin: var(--s0); padding: var(--s5) var(--pad); color: var(--ink2); text-align: center; font-size: var(--fs-body); }
 
-  /* the compact row (.sr--c: Stats, Search and Settings rows share the .sr name in lists.css, so every rule here is scoped) */
+  /* the season list: the one game row (r7.css .gr) under a competition head where it changes */
   .sch-l { padding: var(--s1) var(--s0); }
-  .sr--c { display: grid; grid-template-columns: var(--sr-when) minmax(0, 1fr) auto var(--sr-wl); grid-template-rows: auto auto; align-content: center; align-items: center; column-gap: var(--sr-gap); row-gap: var(--s1); min-height: var(--sr-h); padding: var(--s2) var(--s3) var(--s2) var(--s1); color: var(--ink); text-decoration: none; }
-  .sr--c + .sr--c { box-shadow: inset 0 var(--hair) var(--hairline); }
-  /* a busy night: rows off screen skip layout and paint and keep their place by size, as the old match row did */
-  .lc .sr--c { content-visibility: auto; contain-intrinsic-size: auto var(--sr-h); }
-  .sr-when { grid-column: 1; grid-row: 1 / 3; display: flex; flex-direction: column; align-items: center; gap: var(--s1); color: var(--ink2); font-size: var(--fs-body); line-height: var(--line-body); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .sr-s { display: inline-flex; align-items: center; gap: var(--s1); }
-  .sr-s.is-live { color: var(--live); font-weight: var(--w-bold); }
-  /* the two team lines and the two scores share the row's grid (display: contents), so a long name that wraps keeps its score beside it */
-  .sr-ts, .sr-sc { display: contents; }
-  .sr-t:first-child, .sr--c .sr-v:first-child { grid-row: 1; }
-  .sr-t:last-child, .sr--c .sr-v:last-child { grid-row: 2; }
-  .sr-t { grid-column: 2; }
-  .sr--c .sr-v { grid-column: 3; justify-self: end; min-width: var(--sr-sc-w); text-align: right; }
-  .sr-t { display: flex; align-items: center; gap: var(--s2); min-width: 0; min-height: var(--sr-line); }
-  .sr-t .logo { width: var(--sr-logo); height: var(--sr-logo); flex: none; }
-  .sr-n { min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-row); line-height: var(--lh-sr); font-weight: var(--w-med); }
-  .sr-t.is-lost .sr-n { color: var(--ink2); }
-  .sr--c .sr-v { font-size: var(--fs-row); line-height: var(--lh-sr); font-variant-numeric: tabular-nums; font-weight: var(--w-med); }
-  .sr--c .sr-v.is-win { font-weight: var(--w-heavy); }
-  .sr--c .sr-v.is-lost { color: var(--ink2); }
-  .sr-sc.is-live .sr-v { color: var(--ink); }
-  .sr-end { grid-column: 4; grid-row: 1 / 3; display: flex; justify-content: center; }
-  .sr-wl { display: inline-grid; place-items: center; width: var(--sr-wl); height: var(--sr-wl); border-radius: var(--r-round); color: var(--on-chip); font-size: var(--t-sm); font-weight: var(--w-heavy); }
-  .sr-wl--W, .sr-pill--W, .cl-r--W { background: var(--win); }
-  .sr-wl--L, .sr-pill--L, .cl-r--L { background: var(--loss); color: var(--on-loss); }
+  .cl-r--W { background: var(--win); }
+  .cl-r--L { background: var(--loss); color: var(--on-loss); }
   .sr-h { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--pad) var(--s2); background: var(--sunk); color: var(--ink); font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-bold); }
   .sr-h:not(:first-child) { margin-top: var(--s2); }
 
@@ -45,10 +22,7 @@
   .sch-today.is-up .sch-today-g { transform: rotate(180deg); }
   .sch[data-view="calendar"] .sch-today { display: none; }
 
-  /* player game log, the same row: date and FT, opponent, result pill, PTS REB AST */
 
-  .sr-pill { padding: var(--pg-pill-y) var(--pg-pill-pad); border-radius: var(--r-chip); color: var(--on-chip); font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .sr-pill--none { background: none; color: var(--ink2); }
 
   /* calendar */
   .sch-cal { margin-inline: var(--s0); border-radius: var(--r-0); padding: var(--s3) var(--cl-edge) var(--s4); }
@@ -107,7 +81,6 @@
 .lc-star .gly { width: var(--lc-star); height: var(--lc-star); padding: var(--s2); border-radius: var(--r-round); box-shadow: inset 0 0 0 var(--hair) var(--hairline); fill: none; stroke: currentColor; stroke-width: var(--live5-ring-w); }
 .lc-star.is-on { color: var(--brand); }
 .lc-star.is-on .gly { fill: currentColor; stroke: none; }
-.sr-n .sr-rank { margin-right: var(--s1); color: var(--ink2); font-size: var(--fs-label); font-weight: var(--w-semi); }
 
 /* ---------- Round 5, stream J: Games as Sofascore (light grey page, white cards, no league colours, no dividers) ----------
    Unlayered, each under :root so they win over shell.css (loaded last). The same row and card on the team schedule and Following's Games. */
@@ -134,34 +107,6 @@
 :root .lc-sh--s .lc-st, :root .lc--one .lc-sh--s .lc-st { flex: none; font-size: var(--fs-body); line-height: var(--lh-sm); font-weight: var(--w-semi); color: var(--ink2); text-transform: none; letter-spacing: var(--track-0); }
 :root .lc--one .lc-more { justify-content: flex-start; height: var(--tap); padding: var(--s0) var(--pad) var(--s0) calc(var(--g5-in) + var(--g5-when) + var(--g5-colgap)); box-shadow: none; color: var(--ink); font-size: var(--fs-body); }
 
-/* the row (round 5 V, Ray: back to our row): away name and logo at the left, the centre column (state over the score,
-   or the tip time), home logo and name at the right, a record under each name; no dividers inside the white card */
-:root .sr--c.sr--h { grid-template-columns: minmax(0, 1fr) var(--sr-mid-w) minmax(0, 1fr); grid-template-rows: auto; column-gap: var(--s1); row-gap: var(--s0);
-  align-items: center; min-height: var(--mr-row); padding: var(--s2) var(--mr-pad); }
-:root .sr--c.sr--h + .sr--c.sr--h, :root .lc--one .sr--c.sr--h { box-shadow: none; }
-:root .lc .sr--c.sr--h { contain-intrinsic-size: auto var(--mr-row); }
-:root .sr--h .sr-t { grid-row: 1; display: flex; align-items: center; gap: var(--s2); min-width: var(--s0); min-height: var(--s0); }
-:root .sr--h .sr-t--away { grid-column: 1; justify-content: flex-end; text-align: right; }
-:root .sr--h .sr-t--home { grid-column: 3; justify-content: flex-start; }
-:root .sr--h .sr-t .logo { width: var(--mr-logo); height: var(--mr-logo); flex: none; }
-:root .sr--h .sr-tx { display: flex; flex-direction: column; min-width: var(--s0); }
-:root .sr--h .sr-t--away .sr-tx { align-items: flex-end; }
-:root .sr--h .sr-n { font-size: var(--fs-row); line-height: var(--line-row); font-weight: var(--w-semi); color: var(--ink); overflow-wrap: break-word; white-space: normal; }
-:root .sr--h .sr-t.is-lost .sr-n { font-weight: var(--w-reg); color: var(--ink2); }
-:root .sr--h .sr-rank { margin-right: var(--s1); font-size: var(--fs-label); font-weight: var(--w-semi); color: var(--ink2); }
-:root .sr--h .sr-rec { font-size: var(--fs-label); line-height: var(--line-label); color: var(--ink2); white-space: nowrap; }
-:root .sr--h .sr-mid { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-half); min-width: var(--s0); text-align: center; }
-:root .sr--h .sr-s { gap: var(--s1); font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); color: var(--ink2); white-space: nowrap; }
-:root .sr--h .sr-s.is-live { color: var(--live); font-weight: var(--w-bold); }
-:root .sr--h .sr-sc { display: inline-flex; align-items: center; gap: var(--s1); font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
-:root .sr--h .sr-v, :root .sr--h .sr-dash { font-size: var(--fs-row); line-height: var(--line-row); font-weight: var(--w-heavy); color: var(--ink); min-width: var(--s0); padding: var(--s0); background: none; }
-:root .sr--h .sr-v.is-lost { font-weight: var(--w-heavy); color: var(--ink2); }
-:root .sr--h .sr-sc.is-live .sr-v, :root .sr--h .sr-sc.is-live .sr-dash { color: var(--ink); }
-:root .sr--h .sr-sc.sr-pill--W, :root .sr--h .sr-sc.sr-pill--L { padding: var(--s-half) var(--s2); border-radius: var(--r-chip); }
-:root .sr--h .sr-pill--W .sr-v, :root .sr--h .sr-pill--W .sr-dash { color: var(--on-chip); }
-:root .sr--h .sr-pill--L .sr-v, :root .sr--h .sr-pill--L .sr-dash { color: var(--on-loss); }
-:root .sr--h .sr-tip { font-size: var(--fs-body); line-height: var(--line-row); font-weight: var(--w-bold); color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
-:root .sr--h .sc-show { white-space: normal; text-align: center; }
 
 /* the day row: Live, then a white pill with its arrows in boxes */
 :root .dsw { background: var(--sunk); box-shadow: var(--g5-pill-shadow); }

@@ -135,7 +135,7 @@ function dayGames(lk, ymd) {
   const g = v ? v.groups.find((x) => x.key === lk) : null;
   return { q, games: g ? g.games : [], note: g ? g.note : null };
 }
-const gameCard = (lk, title, games, more) => ui.leagueCard({ one: true, compact: true, sofa: true, tone: lk, title, mark: ui.leagueMark(lk, 'league'), games, body: more || null });
+const gameCard = (lk, title, games, more) => ui.leagueCard({ one: true, sofa: true, tone: lk, title, mark: ui.leagueMark(lk, 'league'), games, body: more || null });
 
 function featured(lk, app) {
   const ref = basketballDay();

@@ -7,7 +7,7 @@ import { html, nothing, key } from '../../core/html.js';
 import { hides } from '../../core/spoiler.js';
 import { glyph } from './glyphs.js';
 import { logo } from './util.js';
-import { leagueMark, rowView } from './games.js';
+import { leagueMark, schedRowView } from './games.js';
 
 /** schedSwitch({view, onPick}): Sofascore's two-part switch, List first. */
 export function schedSwitch({ view = 'list', onPick }) {
@@ -24,8 +24,9 @@ export function schedFilter({ competitions = [], filter = 'all', onPick }) {
     </select>${glyph('chevronDown', { cls: 'gly gly--s sch-f-g' })}</label>`;
 }
 
-/** schedRow(row, {anchor}): one compact row from models/team.js schedRow(); drawn by the shared row (games.js rowView). */
-export const schedRow = (r, { anchor = false } = {}) => rowView(Object.assign({}, r, { anchor }));
+/** schedRow(row, {anchor}): one row from models/team.js schedRow(), drawn as the one game row (games.js schedRowView):
+    the date over Final, the tip time or the live clock; a W or L chip for the team's final. */
+export const schedRow = (r, { anchor = false } = {}) => schedRowView(r, { anchor });
 
 /** schedHead(league, label): Sofascore's competition header, only where the competition changes. */
 export const schedHead = (lk, label) => html`<div class="sr-h">${leagueMark(lk, 'flag')}<span>${label}</span></div>`;
@@ -106,7 +107,7 @@ function stuckBottom(sch) {
 function targetY(anchor) {
   const sch = anchor.closest('.sch');
   const prev = anchor.previousElementSibling;
-  const el = prev && prev.classList.contains('sr') ? prev : anchor;
+  const el = prev && prev.classList.contains('gr') ? prev : anchor;
   return Math.max(0, Math.round(window.scrollY + el.getBoundingClientRect().top - stuckBottom(sch)));
 }
 function toToday(pill) {

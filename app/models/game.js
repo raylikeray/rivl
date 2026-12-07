@@ -45,7 +45,7 @@
      matchup, lineups, onFloor, officialsText, highlights, sections, updatedText, empty, error, missing,
      round 5, stream T (Sofascore's Details cards; null hides the card):
      missingPlayers: null or {away, home: [{player, statusText, kind (out | doubt), reason}]},
-     h2hRows: null or {games:[game row for compactRow] (this season's other meetings, oldest first), awayWins, homeWins, played},
+     h2hRows: null or {games:[game row for gameRow] (this season's other meetings, oldest first), awayWins, homeWins, played},
      potg: null or {side, team, player, rating:{value, text, band}, line, posTag}   (a final only: the top game rating),
      eventInfo: {competitionText, dateText, timeText, venueName, cityText, capacityText, attendanceText, broadcastText,
                  officialsText, ics: null or {uid, startIso, minutes, title, location, description} (a game still to come)}
@@ -621,7 +621,7 @@ function missingOf(inj, box, lk) {
   });
   return out.away.length || out.home.length ? out : null;
 }
-/* Head to head: this season's other meetings (this game is the page itself), as game rows the shared compactRow draws */
+/* Head to head: this season's other meetings (this game is the page itself), as game rows the one game row (gameRow) draws */
 function h2hOf(ss, h, ref) {
   if (!ss || !Array.isArray(ss.games)) return null;
   const side = (t, score, won) => (t ? Object.assign({}, teamOf(t), { score: isNum(score) ? score : null, winner: !!won }) : null);

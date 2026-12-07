@@ -9,7 +9,7 @@ import { html, key, nothing } from '../../core/html.js';
 import { logo, shortName } from './util.js';
 import { avatar } from './avatar.js';
 import { card } from './blocks.js';
-import { compactRow } from './games.js';
+import { gameRow } from './games.js';
 import { ratingBadge, tapPlayer } from './lineup.js';
 
 /** formCard({away, home, form:{away, home}}): rows with no results are left out; nothing when neither has any. */
@@ -28,7 +28,7 @@ export function h2hCard({ h2h, away, home }) {
   if (!h2h || !h2h.games.length) return nothing;
   const top = h2h.played ? html`<div class="gxh-top" aria-label=${`${away.short} ${h2h.awayWins} wins, ${home.short} ${h2h.homeWins} wins`}>
     <span class="gxh-s">${logo(away, 's')}<b>${h2h.awayWins}</b></span><span class="gxh-m">Wins</span><span class="gxh-s hh-s--h"><b>${h2h.homeWins}</b>${logo(home, 's')}</span></div>` : nothing;
-  return card({ title: 'Head to head', aside: 'This season', flush: true, body: html`${top}<div class="gxh-l">${h2h.games.map((g) => key(g.id, compactRow(g, { href: g.href, date: g.dayText })))}</div>` });
+  return card({ title: 'Head to head', aside: 'This season', flush: true, body: html`${top}<div class="gxh-l">${h2h.games.map((g) => key(g.id, gameRow(g, { href: g.href, date: g.dayText })))}</div>` });
 }
 
 const CROSS = html`<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 1.5h3v3h3v3h-3v3h-3v-3h-3v-3h3z"></path></svg>`;

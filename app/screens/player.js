@@ -68,7 +68,7 @@ const injuryCard = (inj) => ui.card({ title: 'Injury', body: ui.injuryRow({ stat
 function gameCard(m) {
   const g = m.live || m.next;
   if (!g) return nothing;
-  return ui.card({ title: m.live ? 'Live now' : 'Next game', aside: m.live ? null : g.dayText, href: g.href, body: ui.nextCard({ game: g, href: g.href }) });
+  return ui.card({ title: m.live ? 'Live now' : 'Next game', href: g.href, body: ui.nextCard({ game: g, href: g.href }) });   /* round 10: the day is the row's date line */
 }
 
 /* ---------- the season numbers, for All games or for Home or Away only (worked out from the game log) ---------- */
@@ -183,7 +183,7 @@ function season(m, ctx, lk, id) {
   </div>`;
 }
 
-/* ---------- Games: a stat pill row, then the log as the shared compact rows under the league, the value at the right ---------- */
+/* ---------- Games: a stat pill row, then the log as the compact game rows under the league, the value at the right ---------- */
 const GSTATS = [['rating', 'Rating'], ['pts', 'Points'], ['reb', 'Rebounds'], ['ast', 'Assists'], ['blk', 'Blocks'], ['stl', 'Steals'], ['min', 'Minutes']];
 function asGame(m, r) {
   const us = m.identity.team || { name: m.identity.name, short: m.identity.name };
@@ -203,7 +203,7 @@ function games(m, ctx) {
     ${so.pills(have.map(([k, label]) => ({ key: k, label })), sel, (k) => { ctx.setState({ pfStat: k }); ctx.update(); }, 'Stat')}
     <div class="stack"><section class="card pgl" aria-label="Game log">
       <div class="pgl-h">${ui.leagueMark(m.league)}<span class="pgl-ht"><b>${LEAGUE_SHORT[m.league] || ''}</b>${m.league === 'nba' || m.league === 'wnba' ? html`<span>USA</span>` : nothing}</span></div>
-      ${rows.map((r) => key(r.gameId, html`<div class="pgl-r" @click=${(e) => { if (r.href && !e.target.closest('a')) location.hash = r.href.replace(/^#/, ''); }}>${ui.compactRow(asGame(m, r), { href: r.href, date: shortDate(r.ymd) || r.dayText })}<span class="pgl-v">${val(r)}</span></div>`))}
+      ${rows.map((r) => key(r.gameId, ui.gameRow(asGame(m, r), { href: r.href, date: shortDate(r.ymd) || r.dayText, size: 'compact', trail: val(r) })))}
     </section></div>`;
 }
 

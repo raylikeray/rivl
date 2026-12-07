@@ -4,7 +4,7 @@ import { html, nothing } from '../../core/html.js';
 import { logo, logoOnTeam } from './util.js';
 import { glyph } from './glyphs.js';
 import { followButton } from './chrome.js';
-import { matchRow, leagueMark } from './games.js';
+import { gameRow, leagueMark } from './games.js';
 import { secTitle } from './blocks.js';
 import { avatar } from './avatar.js';
 import { teamStyle } from '../../ui/color.js';
@@ -32,7 +32,7 @@ export const listArticle = (a) => html`<a class=${'na-row' + (a.image || (a.team
 
 /** gameEmbed({game, kicker, label, href}): the article's game card ("Today", league label, match row). */
 export const gameEmbed = ({ game, day, label, href = null }) => html`<div class="card ge"><div class="ge-h"><span>${day}</span>${label ? html`<span class="ge-k">${label}</span>` : nothing}</div>
-  ${matchRow(game, { href })}</div>`;
+  ${gameRow(game, { href, size: 'compact' })}</div>`;
 
 /** clipEmbed({image, title, duration, href}): a highlight card, title over the picture, duration bottom right. */
 export const clipEmbed = ({ image, title, duration = null, href = null, onClick = null }) => {

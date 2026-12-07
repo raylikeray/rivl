@@ -21,35 +21,63 @@
 /* ---------- 4. the league strip: logos larger, no white disc ---------- */
 :root .ls-m .lm { padding: var(--s0); background: none; border-radius: var(--s0); }
 
-/* ---------- 5. Sofascore's stacked game row (ui/components/games.js stackRow) ---------- */
-.gr { display: grid; grid-template-columns: var(--gr-when) minmax(0, 1fr) auto; align-items: center; column-gap: var(--gr-gap);
-  min-height: var(--gr-row); padding: var(--s2) var(--pad) var(--s2) var(--s3); color: var(--ink); text-decoration: none; }
-.gr:active { background: var(--sunk); }
+/* ---------- 5. round 10: ONE game row family (ui/components/games.js gameRow; Main.dc.html "One game row family") ----------
+   A 72 px left column (the tip time or the date over the state), the two teams stacked (20 px logo, 16 px name on one
+   line), the scores stacked at the right; then, in one team's own list, a W or L chip, or a trail (the player's stat).
+   Sizes: standard (.gr), compact (.gr--s, inside other cards), featured (.gr--f, the next or live game card). */
+.gr { display: grid; grid-template-columns: var(--gr-when) minmax(0, 1fr); grid-auto-flow: column; grid-auto-columns: auto; align-items: center;
+  column-gap: var(--gr-gap); min-height: var(--gr-row); padding: var(--gr-pad-y) var(--pad); color: var(--ink); text-decoration: none; }
+a.gr:active { background: var(--sunk); }
+.gr + .gr { box-shadow: inset 0 var(--hair) var(--hairline); }
 .lc .gr { content-visibility: auto; contain-intrinsic-size: auto var(--gr-row); }
 .gr-when, .gr-ts, .gr-scs { display: flex; flex-direction: column; min-width: var(--s0); }
-.gr-when > *, .gr-tm, .gr-v { height: var(--gr-line); display: flex; align-items: center; white-space: nowrap; }
-.gr-t { font-size: var(--t-sm); color: var(--ink2); font-variant-numeric: tabular-nums; }
-.gr-st { font-size: var(--t-sm); color: var(--ink2); font-variant-numeric: tabular-nums; }
-.gr-st.is-live { color: var(--live); }
-.gr-tm { gap: var(--s2); min-width: var(--s0); }
+.gr-when { gap: var(--s-half); }
+.gr-ts, .gr-scs { gap: var(--s1); }
+.gr-t, .gr-st { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body); line-height: var(--gr-when-line); color: var(--ink2); font-variant-numeric: tabular-nums lining-nums; }
+.gr-st.is-live { color: var(--live); font-weight: var(--w-semi); }
+.gr-tm { display: flex; align-items: center; gap: var(--s2); min-width: var(--s0); height: var(--gr-line); }
 .gr-tm .logo { flex: none; width: var(--gr-logo); height: var(--gr-logo); }
-.gr-n { min-width: var(--s0); overflow: hidden; text-overflow: ellipsis; font-size: var(--t-lead); color: var(--ink); }
+.gr-n { min-width: var(--s0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-row); line-height: var(--gr-line); color: var(--ink); }
+.gr-n.is-small { font-size: var(--fs-body); }
+.gr-n.is-xsmall { font-size: var(--fs-label); }
+.gr-n.is-tight { letter-spacing: var(--track-tight); }
+.gr-tm.is-won .gr-n { font-weight: var(--w-bold); }
 .gr-tm.is-lost .gr-n { color: var(--ink2); }
 .gr-rk { margin-right: var(--s1); font-size: var(--fs-label); color: var(--ink2); }
 .gr-scs { align-items: flex-end; }
-.gr-v { justify-content: flex-end; min-width: var(--s5); padding: var(--s0) var(--gr-hit-pad); border-radius: var(--gr-hit-r); font-size: var(--t-lead); color: var(--ink); font-variant-numeric: tabular-nums; }
-.gr--final .gr-v:not(.is-lost) { font-weight: var(--w-bold); }
+.gr-scs .sc-show { white-space: nowrap; }
+.gr-v { display: flex; align-items: center; justify-content: flex-end; height: var(--gr-line); min-width: var(--s5); padding: var(--s0) var(--gr-hit-pad);
+  border-radius: var(--gr-hit-r); font-size: var(--fs-row); line-height: var(--gr-line); color: var(--ink); font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+.gr--live .gr-v { font-weight: var(--w-semi); }
+.gr-v.is-won { font-weight: var(--w-bold); }
 .gr-v.is-lost { color: var(--ink2); }
+/* one team's own list: a W or L letter chip at the far right, never a coloured score */
+.gr-wl { display: inline-grid; place-items: center; min-width: var(--gr-chip); height: var(--gr-chip); padding: var(--s0) var(--s-6); border-radius: var(--gr-hit-r);
+  font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-bold); }
+.gr-wl--W { background: var(--win); color: var(--on-win); }
+.gr-wl--L { background: var(--loss); color: var(--on-loss); }
+.gr-wl--none { visibility: hidden; }
+.gr-x { display: flex; justify-content: flex-end; min-width: var(--gr-x); }
+/* compact: inside other cards (the player's game log, a story's game) */
+.gr--s { min-height: var(--gr-row-s); padding-block: var(--s2); }
+/* featured: the next or live game card on team and player pages */
+.gr--f { min-height: var(--gr-row-f); padding-block: var(--s3); }
+.gr--f .gr-tm, .gr--f .gr-v { height: var(--gr-line-f); }
+.gr--f .gr-tm .logo { width: var(--gr-logo-f); height: var(--gr-logo-f); }
+.gr--f .gr-n { font-weight: var(--w-semi); }
+.gr--f .gr-v { font-size: var(--fs-title); line-height: var(--line-title); }
+.gr--f .gr-tm.is-lost .gr-n, .gr--f .gr-v.is-lost { font-weight: var(--w-reg); }
+.card .gr--f:first-child { box-shadow: none; }
+.gr-meta { margin: var(--s0); padding: var(--s0) var(--pad) var(--s3) calc(var(--pad) + var(--gr-when) + var(--gr-gap)); font-size: var(--fs-body); line-height: var(--line-body); color: var(--ink2); }
 /* a team just scored: the row takes the live tint, the new score sits in a filled live box with white figures for about
-   1.2 s; both fade out by themselves (round 10) */
+   1.2 s; both fade out by themselves (round 10). Reduced motion: the same tint and box, held and then gone, no fade. */
 .gr.is-scored { animation: gr-flash var(--d-flash) ease-out forwards; }
 .gr-v.is-hit, .gh-n.is-hit { animation: gr-box var(--d-flash) ease-out forwards; }
 @keyframes gr-flash { 0%, 80% { background: var(--live-tint); } }
-@keyframes gr-box { 0%, 80% { background: var(--live-fill); color: var(--on-live); } }
+@keyframes gr-box { 0%, 80% { background: var(--live-fill); color: var(--on-live); font-weight: var(--w-bold); } }
 .gh-n.is-hit { padding: var(--s0) var(--s1); border-radius: var(--gr-hit-r); }
 @media (prefers-reduced-motion: reduce) {
-  .gr.is-scored { animation: none; background: var(--live-tint); }
-  .gr-v.is-hit, .gh-n.is-hit { animation: none; background: var(--live-fill); color: var(--on-live); }
+  .gr.is-scored, .gr-v.is-hit, .gh-n.is-hit { animation-timing-function: step-end; }
 }
 
 /* ---------- 6. the merged rating and traits card ---------- */

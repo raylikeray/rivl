@@ -8,6 +8,7 @@ import { logo, bandLogo } from './util.js';
 import { entityHead, starFollow } from './headers.js';
 import { openLayer, dragToClose } from '../overlay.js';
 import { ratingBand } from '../../models/game.js';
+import { gameRow, dayOf } from './games.js';   // round 10: the one game row family
 
 /* the small stroked marks Sofascore uses (info, close, trophy): drawn here, on the 24 grid */
 export const mark = (k, cls = 'gly') => {
@@ -119,15 +120,12 @@ export const collapse = ({ title, icon = nothing, open = false, onToggle, body }
   <button type="button" class="clp-h" aria-expanded=${open ? 'true' : 'false'} @click=${onToggle}>${icon}<span class="clp-t">${title}</span>${glyph(open ? 'chevronUp' : 'chevronDown', { cls: 'gly clp-c' })}</button>
   ${open ? html`<div class="clp-b">${body}</div>` : nothing}</section>`;
 
-/** bigGame({game, teamId, head, href}): the team's last, live or next game; the loser's score grey; no odds */
+/** bigGame({game, teamId, head, href}): the team's last, live or next game: the featured size of the one game row
+    (round 10, games.js gameRow): the day over the tip time or the state, the teams stacked, the scores at the right, a
+    W or L chip for the team's final; no odds */
 export function bigGame({ game: g, teamId, head, href }) {
-  const fin = g.status === 'final' || g.isFinal, live = g.status === 'live' || g.isLive;
-  const side = (t, home) => html`<span class="bg-t">${logo(t, 'head')}<span class="bg-n">${home ? '@ ' : ''}${t ? t.short || t.name : ''}</span></span>`;
-  const sc = (t, o) => html`<span class=${fin && t && o && +t.score < +o.score ? 'is-lost' : ''}>${t.score}</span>`;
-  const mid = fin || live ? html`<span class="bg-s">${sc(g.away, g.home)} - ${sc(g.home, g.away)}</span>${live ? html`<span class="bg-st is-live">${g.clockText || g.statusText || 'Live'}</span>` : nothing}`
-    : html`<span class="bg-s bg-s--t">${(g.start && g.start.time) || ''}</span><span class="bg-st">${(g.start && (g.start.day || g.start.relative)) || g.dayText || ''}</span>`;
   return html`<section class="card bg" aria-label=${head.text}><a class="bg-h" href=${href}>${head.mark}<span>${head.text}</span>${glyph('chevronRight', { cls: 'gly gly--s bg-chev' })}</a>
-    <a class="bg-row" href=${href} data-team=${teamId}>${side(g.away, false)}<span class="bg-m">${mid}</span>${side(g.home, true)}</a></section>`;
+    ${gameRow(g, { href, size: 'featured', teamId, date: dayOf(g), stream: 'team' })}</section>`;
 }
 
 /** recentForm(items): five score chips (green win, red loss) over the opponents' logos; a grey dot under the latest */
