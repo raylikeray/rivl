@@ -60,6 +60,10 @@
 .qc-chip { flex: none; display: grid; place-items: center; width: var(--qc-chip); height: var(--qc-chip); border-radius: var(--r-round); background: var(--white); }
 .qc-chip .logo { width: var(--qc-chip-l); height: var(--qc-chip-l); }
 .qc-name + .qc-meta { margin-top: var(--s2); }
+/* round 11: the injury badge (the team Injuries list's) and its short line, under the position line; same on the page header */
+.qc-inj, :root .eh .eh-inj { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s1) var(--s2); margin: var(--s2) var(--s0) var(--s0); }
+.qc-inj-l { font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-semi); }
+:root .eh .eh-inj-l { font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--eh-ink2); }
 .qc-meta { font-size: var(--t-tab); line-height: var(--line-title); font-weight: var(--w-semi); }
 /* block 1: the raised season box */
 .qc-box { position: relative; z-index: 3; margin: var(--qc-lift) var(--s3) var(--s0); padding: var(--s-10) var(--s0) var(--s3); border-radius: var(--qc-r-box); background: var(--card);

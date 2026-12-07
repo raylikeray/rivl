@@ -12,7 +12,8 @@ import { player as playerModel, traits as traitsModel, TRAIT_LEAGUES } from '../
 import { shortDate } from '../models/team.js';
 import * as so from '../ui/components/sofa.js';
 import { gameRating } from '../models/game.js';
-import { playerShots } from '../models/player.js';
+import { playerShots, quickInjury } from '../models/player.js';
+import { injuryLine } from '../ui/components/quickcard.js';
 import { traitsCard } from '../ui/components/traits.js';
 
 const ALIAS = { overview: 'season', bio: 'info', profile: 'info', stats: 'season', gamelog: 'games', log: 'games', schedule: 'games', videos: 'media', news: 'media' };
@@ -266,12 +267,13 @@ export function errorPage(back, text) {
 /* ---------- the header (round 10, Player Option A): "Lakers \u00B7 Guard \u00B7 #77", "6'6\" \u00B7 27 \u00B7 Slovenia", the RIVL rating
    badge beside the name (ink with a gold edge), then PTS with the league rank, REB, AST and FG% for the season ---------- */
 const DOT = ' \u00B7 ';
-function headLines(id) {
+function headLines(id, injury = null) {
+  const inj = quickInjury(injury);   // round 11: the injury badge and line, as on the quick card (only when on the report)
   const t = id.team;
   const rest = [id.position, id.number].filter(Boolean).join(DOT);
   const two = [id.heightText, id.ageText, id.countryText].filter(Boolean).join(DOT);
   return html`${t || rest ? html`<p class="sh-sub eh-l">${t ? html`<a class="sh-sub-a" href=${t.href || null}>${t.short || t.name}</a>` : nothing}${t && rest ? DOT : ''}${rest}</p>` : nothing}
-    ${two ? html`<p class="sh-sub eh-l is-dim">${two}</p>` : nothing}`;
+    ${two ? html`<p class="sh-sub eh-l is-dim">${two}</p>` : nothing}${inj ? injuryLine(inj, 'eh-inj') : nothing}`;
 }
 const headBadge = (m) => (m.rating && m.rating.overallText ? html`<span class="eh-badge" role="img" aria-label=${'RIVL rating ' + m.rating.overallText}>${m.rating.overallText}</span>` : nothing);
 function headCells(m) {
@@ -289,7 +291,7 @@ export function page(m, ctx) {
   const body = sel === 'games' ? games(m, ctx) : sel === 'career' ? career(m, ctx) : sel === 'media' ? media(m, ctx) : sel === 'info' ? info(m, ctx) : season(m, ctx, lk, pid);
   const name = (id.player && id.player.name) || id.name || '';
   return html`<div class="pf pf--so">
-    ${so.sofaHead({ back: ctx.back, name: typeof name === 'string' ? name : name.full, lead: so.headPhoto(face(id.player)), sub: headLines(id), badge: headBadge(m), strip: headCells(m), team: id.team, tabs: secs, selected: sel, onPick: ctx.onSection,
+    ${so.sofaHead({ back: ctx.back, name: typeof name === 'string' ? name : name.full, lead: so.headPhoto(face(id.player)), sub: headLines(id, m.injury), badge: headBadge(m), strip: headCells(m), team: id.team, tabs: secs, selected: sel, onPick: ctx.onSection,
       following: ctx.following, onFollow: ctx.onFollow, compareHref: ctx.compareHref || null })}
     <div class="pf-b" data-sec=${sel}>${body}</div></div>`;
 }

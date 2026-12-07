@@ -15,11 +15,12 @@ import * as follows from '../../core/follows.js';
 import { openSheet } from '../overlay.js';
 import { teamStyle, teamColors } from '../../ui/color.js';
 import { cutoutOk } from '../../ui/photo.js';
-import { player as playerModel, quickCard } from '../../models/player.js';
+import { player as playerModel, quickCard, quickInjury } from '../../models/player.js';
 import { logo } from './util.js';
 import { followButton } from './chrome.js';
 import { swipeDown } from '../swipedown.js';
 import { avatar } from './avatar.js';
+import { statusBadge } from './blocks.js';
 
 const CARD_PAGES = ['game', 'team', 'stats', 'search'];
 const LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw'];
@@ -33,13 +34,16 @@ export function seedCard(league, id, seed) {
   const first = n.first || (parts.length > 1 ? parts[0] : null), last = n.last || (parts.length > 1 ? parts.slice(1).join(' ') : full);
   return { id: String(id), league, href: `#player/${league}/${id}`, name: full, first, last, team: s.team || null,
     player: { name: { full, first, last, initials: n.initials }, photo: s.photo || null, jersey: s.number ? String(s.number).replace('#', '') : null },
-    metaText: [s.position, s.number ? '#' + String(s.number).replace('#', '') : null].filter(Boolean), bodyText: [], seasonText: null, stats: [], about: [], table: { columns: [], rows: [] } };
+    metaText: [s.position, s.number ? '#' + String(s.number).replace('#', '') : null].filter(Boolean), bodyText: [], injury: quickInjury(s.injury), seasonText: null, stats: [], about: [], table: { columns: [], rows: [] } };
 }
 const faceOf = (c) => (c.player && c.player.name && typeof c.player.name === 'object' ? c.player
   : { name: { full: c.name, first: c.first, last: c.last, initials: c.player && c.player.initials }, photo: c.player && c.player.photo, jersey: c.player && c.player.number ? c.player.number.replace('#', '') : null });
 
 /* the last name never clips: the size steps down with its longest word, and it may take two lines */
 const nameStep = (last) => { const w = Math.max(0, ...String(last || '').split(/[\s-]+/).map((x) => x.length)); return w > 11 ? ' is-xlong' : w > 8 ? ' is-long' : ''; };
+/** injuryLine({statusText, severe, line}, cls): round 11, the team Injuries list's badge (Out red with a cross, Day to day
+    amber) and the short line beside it. Only for a player on the injury report. Shared with the player page header. */
+export const injuryLine = (inj, cls) => html`<p class=${cls}>${statusBadge(inj.statusText, inj.severe, cls + '-b')}${inj.line ? html`<span class=${cls + '-l'}>${inj.line}</span>` : nothing}</p>`;
 const skel = (n, cls) => Array.from({ length: n }, () => html`<div class=${cls}><i class="sk-b qc-sk1"></i><i class="sk-b qc-sk2"></i></div>`);
 
 /** quickCardView({card, state, following, onFollow, onClose}): the sheet's body. state: 'loading' | 'ready' | 'error'.
@@ -57,6 +61,7 @@ export function quickCardView({ card: c, state = 'ready', following = false, onF
       <div class="qc-tx">
         <h2 class=${'qc-name' + nameStep(c.last || c.name)}>${c.first ? html`<span class="qc-fn">${c.first}</span>` : nothing}<span class="qc-ln">${c.last || c.name || ''}</span></h2>
         ${c.metaText.length || c.team ? html`<p class="qc-meta qc-meta--t">${c.team && c.team.logo ? html`<span class="qc-chip">${logo(c.team, 'xs')}</span>` : nothing}<span>${dot(c.metaText)}</span></p>` : nothing}
+        ${c.injury ? injuryLine(c.injury, 'qc-inj') : nothing}
         ${c.bodyText.length ? html`<p class="qc-meta">${dot(c.bodyText)}</p>` : nothing}
       </div>
     </div>
@@ -84,7 +89,9 @@ export function openPlayerCard(league, id, seed = null) {
   const st = { raw: null, state: 'loading' };
   const cached = peek('player', league, id);
   if (cached && cached.data && cached.data.header && cached.data.header.player) { st.raw = cached.data; st.state = 'ready'; }
-  const cardOf = () => { const m = st.raw ? playerModel(st.raw) : null; return (m && quickCard(m)) || seedCard(league, id, seed); };
+  const cardOf = () => { const m = st.raw ? playerModel(st.raw) : null; const c = m && quickCard(m); const s = seedCard(league, id, seed);
+    /* the injury the tapped report row showed stays when the player feed has none (round 11) */
+    return c ? (c.injury || !s.injury ? c : { ...c, injury: s.injury }) : s; };
   const follow = () => { if (!st.raw) return; follows.togglePlayer(follows.snapshot(league, st.raw.header.player, st.raw.header.team)); sheet.update(); };
   /* View profile is a plain link: the router closes the sheet and gives the page the sheet's history entry, so one Back
      returns to the list and the tab in use stays lit (core/router.js navigate) */
@@ -103,7 +110,7 @@ function seedOf(a) {
   const img = a.querySelector('img.shot'); const name = a.querySelector('.sr-name, .lr-title, .sq-n, .tp-row-n, .ldr-n, .ij-nm, .lz-nm, .ir-n, .fw-inj-n');
   const label = name ? name.textContent.trim() : null;
   const more = a.rvSeed || {};   // rows that know the team hand it over (.rvSeed on the link), so the card opens in its colour
-  return { name: label || null, photo: img ? img.getAttribute('src') : null, team: more.team || null, position: more.position || null, number: more.number || null };
+  return { name: label || null, photo: img ? img.getAttribute('src') : null, team: more.team || null, position: more.position || null, number: more.number || null, injury: more.injury || null };
 }
 
 let installed = false;

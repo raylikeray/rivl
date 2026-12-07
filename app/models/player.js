@@ -317,7 +317,8 @@ export const traits = memo(function traitsModel(L, opts) {
       bodyText ('6\'8", 228 lb, 25 yrs' parts), seasonText ('2026-27 season'), stats:[{key, label, text}] (PTS REB AST FG%),
       about:[{label, text}] (an even grid: four, else two, from College or Country, Birthplace, Draft, Experience,
       Born, Height and weight; college: Class, Hometown, High school, Conference first; only what the feed has), table:{columns:[label], rows:[{season, current, cells:[text]}]} (up to 5 seasons,
-      newest first: GP MIN PTS REB AST)}
+      newest first: GP MIN PTS REB AST), injury (round 11: null, or {statusText, severe (Out), line: 'Right Hand, until Sun, Dec 13'}
+      when the player is on the injury report)}
    Nothing is filled in: a fact or a number the feed lacks is left out. */
 const QC_STATS = ['pts', 'reb', 'ast', 'fgPct'];
 const QC_COLS = [['gp', 'GP'], ['min', 'MIN'], ['pts', 'PTS'], ['reb', 'REB'], ['ast', 'AST']];
@@ -350,6 +351,9 @@ export const quickCard = memo(function quickCardModel(m) {
     metaText: [pos, id.number, teamShort].filter(Boolean), bodyText: [[id.heightText, id.weightText].filter(Boolean).join(', '), college ? id.classText : id.ageText ? id.ageText + ' yrs' : null].filter(Boolean),
     seasonText: m.season.label ? m.season.label + ' season' : null,
     stats: QC_STATS.map((k) => { const x = m.season.main.find((s) => s.key === k); return x ? { key: k, label: QC_LABEL[k], text: String(x.text).replace(/%$/, '') } : null; }).filter(Boolean),
-    about, table: { columns: QC_COLS.map((c) => c[1]), rows: top },
+    about, table: { columns: QC_COLS.map((c) => c[1]), rows: top }, injury: quickInjury(m.injury),
   };
 });
+/* the badge already says Out or Day to day, so the line drops the word: "Right Hand, until Sun, Dec 13" */
+export const quickInjury = (inj) => (inj && inj.statusText ? { statusText: inj.statusText, severe: inj.severity >= 3,
+  line: inj.line ? inj.line.replace(/\bout until\b/i, (w) => (w[0] === 'O' ? 'Until' : 'until')) : null } : null);
