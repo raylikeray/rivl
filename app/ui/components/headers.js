@@ -1,83 +1,75 @@
-// Header bands, FotMob's: team and player pages (options A, B, C) and the match header.
-//   A  FotMob exactly: team colour band, nav row (back, bell, Follow), 50 logo or 52 photo circle, name 22 bold,
-//      subtitle or team chip, tab row in the band with a 3 px underline. Dark mode: neutral #1D1D1D band.
-//   B  The same band with the player's photo standing on the tab row's top edge at the right (FotMob's transfer
-//      cards use the same cut-out); a team shows its logo large in the same place. Only a clean league render stands
-//      free (photo.js cutoutOk); a college photo keeps option A's circle.
-//   C  FotMob's scrolled state as the resting state: name in the nav row with a small logo, tabs straight under it. Under
-//      the name sits the same second line as A and B (the team chip's logo and name, or the team's record line), so
-//      nothing A and B show above the fold is lost; a long name wraps to two lines and the row grows.
-//   Team B: the logo stands large and whole at the right, where a player's photo stands (no faint cropped watermark).
-// All three are in the markup; html.hdr-a / hdr-b / hdr-c picks one in CSS, so switching needs no repaint.
-import { html, nothing } from '../../core/html.js';
-import { teamStyle } from '../../ui/color.js';
-import { cutoutOk } from '../../ui/photo.js';
-import { logo, shortName, timeParts } from './util.js';
-import { navBar, tabRow, followButton } from './chrome.js';
-import { avatar } from './avatar.js';
+// Round 10: the one header family (audit r9 cohesion finding 2). Three kinds only:
+//   rootHead    the red band of a tab root (Games, Leagues, Following, For you): the search field and Settings pinned, the
+//               pieces under it that slide away with the finger (core/reveal.js), and the row that stays.
+//   entityHead  a game's, team's, player's, league's, bracket's or recruit's page: one near-black header with the team's
+//               colour as a faint glow from the top corners, the same Back and star places, the same tab row (48, 16/600,
+//               3 px underline). On scroll it pins as one compact bar (Back, the name, the star) with the tab row under
+//               it (core/entityhead.js). The game page draws its own (matchhead.js) on the same rules.
+//   plainHead   Settings and Search: one quiet bar with Back on the left and a left-aligned 20/700 title.
+import { html, nothing, key } from '../../core/html.js';
+import { headGlow, headGlowStyle } from '../../ui/color.js';
+import { tabRow, topBand } from './chrome.js';
 import { glyph } from './glyphs.js';
-import { hides } from '../../core/spoiler.js';
-import { showScore } from './games.js';
+import { installEntityHead } from '../../core/entityhead.js';
+import { installReveal } from '../../core/reveal.js';
 
-export function bandShell({ team, title, ident, side = nothing, small, cline = nothing, tabs, selected, onPick, following, onFollow, back, noFollow = false, noBell = true })   /* round 6 AD: no bell until alerts exist */ {
-  const bell = noBell ? [] : [{ icon: 'bell', label: 'Notifications', onClick: () => {} }];   /* round 5 U: a page whose bell does nothing yet leaves it out */
-  const fb = noFollow ? nothing : followButton({ following, onToggle: onFollow, name: title, kind: 'band' });
-  return html`<header class="band tc" style=${teamStyle(team)}>
-    <div class="band-c">${navBar({ back, title: html`${small}<span class="band-cn">${title}</span>`, actions: bell, trailing: fb })}${cline}</div>
-    <div class="band-ab">${navBar({ back, actions: bell, trailing: fb })}
-      <div class="band-id">${ident}</div>${side}</div>
-    ${tabRow(tabs, selected, { onPick, onBand: true })}
+installEntityHead();
+installReveal();
+
+/** rootHead({title, slide, keep, cls}): the tab root's header. slide: [{cls, body}] pieces that slide away on a scroll
+    down (Games' league strip and GAMES / LEAGUES); keep: the row that stays under the search row (the Live pill and the
+    day, a tab row), or nothing. */
+export function rootHead({ title, slide = [], keep = nothing, pin = nothing, cls = '' }) {
+  return html`<div class=${'rh' + (cls ? ' ' + cls : '')} data-reveal>
+    <div class="rv-pin">${topBand({ title })}${pin}</div>
+    <div class="rv-move">${slide.map((s) => html`<div class=${'rh-slide ' + (s.cls || '')} data-slide>${s.body}</div>`)}${keep}</div></div>`;
+}
+
+/** backButton(back): an address, or a function (the app's back(), so Back returns through history) */
+export const backButton = (back) => (typeof back === 'function'
+  ? html`<button type="button" class="ib nav-back back" aria-label="Back" @click=${back}>${glyph('back')}</button>`
+  : html`<a class="ib nav-back back" href=${back || '#today'} aria-label="Back">${glyph('back')}</a>`);
+
+/** starFollow({on, name, onToggle}): the Follow star (44 px to tap); brand red when on */
+export const starFollow = ({ on = false, name = '', onToggle }) => html`<button type="button" class=${'ib sh-star' + (on ? ' is-on' : '')} aria-pressed=${on ? 'true' : 'false'}
+  aria-label=${(on ? 'Following ' : 'Follow ') + name} @click=${onToggle}>${glyph('star')}</button>`;
+
+/** headStrip(cells): the 4-cell season strip under the name ({value, label}); a cell with no value is left out */
+export function headStrip(cells) {
+  const c = (cells || []).filter((x) => x && x.value != null && x.value !== '');
+  if (!c.length) return nothing;
+  return html`<dl class="eh-strip" data-n=${c.length}>${c.map((x) => key(x.label, html`<div class="eh-cell"><dt class="eh-k">${x.label}</dt><dd class="eh-v">${x.value}</dd></div>`))}</dl>`;
+}
+
+/** entityHead({kind, team, back, name, lead, mini, badge, sub, strip, tabs, selected, onPick, actions, star, label})
+    kind: player | team | league | bracket | recruit | compare. team: the glow's colours (none: the neutral near-black).
+    lead: the picture left of the name; mini: the small picture in the pinned bar (a logo; none for a player);
+    badge: beside the name (the RIVL rating); sub: the lines under the name; strip: headStrip cells; actions: icon
+    buttons right of Back's row before the star; star: {on, onToggle} or null. */
+export function entityHead({ kind = 'player', team = null, back, name = '', lead = nothing, mini = nothing, badge = nothing, sub = nothing, strip = null, tabs = [], selected = null, onPick = null,
+  actions = nothing, star = null, tabsLabel = 'Sections' }) {
+  const g = team ? headGlow(team) : null;
+  const size = name.length > 26 ? ' is-xlong' : name.length > 20 ? ' is-long' : '';
+  const live = tabs.filter((t) => t.available !== false);
+  return html`<header class=${'sh eh sh--' + kind + (g ? ' tc sh--tc' + g.cls : ' sh--plain') + (live.length ? '' : ' eh--notabs')} style=${headGlowStyle(team)} data-eh>
+    <div class="nav sh-nav eh-bar">${backButton(back)}
+      <span class="eh-mini" aria-hidden="true">${mini}<span class="eh-mini-n">${name}</span></span>
+      <span class="nav-act">${actions}${star ? starFollow({ on: star.on, name, onToggle: star.onToggle }) : nothing}</span></div>
+    <div class="sh-id">${lead}<div class="sh-tx"><div class="eh-nl"><h1 class=${'sh-name' + size}>${name}</h1>${badge}</div>${sub}</div></div>
+    ${strip ? headStrip(strip) : nothing}
+    ${live.length ? tabRow(live, selected, { onPick, onBand: true, cls: 'sh-tabs', label: tabsLabel }) : html`<span class="eh-end" aria-hidden="true"></span>`}
   </header>`;
 }
 
-function mhSide(t, role, g, teamHref, hid = false) {
-  return html`<a class=${'mh-team mh-team--' + role} href=${t && t.id && !t.tbd ? (teamHref ? teamHref(t) : `#team/${g.league}/${t.id}`) : null}>
-    ${logo(t && !t.tbd ? t : null, 'head')}
-    <span class="mh-name">${shortName(t)}</span>
-    ${t && !t.tbd && (t.gender || (t.record && !hid)) ? html`<span class="mh-rec">${[t.gender, hid ? null : t.record].filter(Boolean).join(', ')}</span>` : nothing}</a>`;
+/** subLine(text): one line under the name (14/400, white at 85 percent; dim: 65 percent) */
+export const subLine = (text, dim = false) => (text ? html`<p class=${'sh-sub eh-l' + (dim ? ' is-dim' : '')}>${text}</p>` : nothing);
+
+/** bandShell: the older band (bracket, recruit) now draws the entity header. ident and small are ignored: name, sub, lead. */
+export function bandShell({ team = null, title, lead = nothing, mini = nothing, sub = nothing, tabs = [], selected = null, onPick = null, following = false, onFollow = null, back, noFollow = false, kind = 'bracket' }) {
+  return entityHead({ kind, team, back, name: title, lead, mini, sub, tabs, selected, onPick, star: noFollow ? null : { on: following, onToggle: onFollow } });
 }
 
-const OFF_WORDS = { postponed: 'Postponed', cancelled: 'Canceled', suspended: 'Suspended', delayed: 'Delayed' };
-
-/** matchHeader({game, sections, selected, onPick, back, note, line, actions}): FotMob's calm match header. Basketball's
-    order: away left, home right, score "away - home". The status sits small above the score (the live clock in red with
-    the live mark, "Final", the day before tip), as in the score rows. teamHref(team): where a team's name leads (Unrivaled's
-    clubs have their own pages). note: the competition ("NBA Cup - Quarterfinals");
-    line: a playoff series only ("BOS leads series 2-1"). The top bar and the tab row are separate pieces that stay pinned
-    while the page scrolls (FotMob): when the big score has scrolled away the top bar shows a small one. Takes an RV game
-    header or the game model's header. */
-export function matchHeader({ game: g, sections = [], selected = null, onPick = null, back = '#today', note = null, line = null, actions = null, teamHref = null }) {
-  const live = g.status === 'live', final = g.status === 'final';
-  const hid = hides(g);
-  let mid, small;
-  if (hid) {
-    mid = html`<span class=${'mh-st' + (live ? ' is-live' : '')}>${live ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing}${live ? 'Live' : 'Final'}</span>
-      ${showScore(g.id)}`;
-    small = live ? 'Live' : 'Final';
-    line = null;
-  } else if (live || final) {
-    const st = live ? (g.clock && g.clock.text) || g.clockText || g.statusText || 'Live' : g.statusText || 'Final';
-    mid = html`<span class=${'mh-st' + (live ? ' is-live' : '')}>${live ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing}${st}</span>
-      <span class="mh-score">${g.away.score} - ${g.home.score}</span>`;
-    small = `${g.away.score} - ${g.home.score}`;
-  } else if (OFF_WORDS[g.status]) {
-    mid = html`<span class="mh-st">${(g.start && (g.start.day || g.start.relative)) || ''}</span><span class="mh-score mh-off">${OFF_WORDS[g.status]}</span>`;
-    small = OFF_WORDS[g.status];
-  } else {
-    const t = g.start && !g.start.timeTbd && !g.timeTbd ? timeParts(g.start.time || g.start.timeText) : null;
-    mid = html`<span class="mh-st">${(g.start && (g.start.day || g.start.relative)) || g.dayText || ''}</span>
-      <span class="mh-score mh-time">${t ? html`${t.digits}<span class="mh-unit">${t.unit}</span>` : 'TBD'}</span>`;
-    small = t ? `${t.digits} ${t.unit}` : 'TBD';
-  }
-  const mini = html`<span class="mh-mini" aria-hidden="true">${logo(g.away && !g.away.tbd ? g.away : null, 'xs')}<span class="mh-mini-s">${small}</span>${logo(g.home && !g.home.tbd ? g.home : null, 'xs')}</span>`;
-  return html`<div class="mh-top">${navBar({ back, title: mini, actions: actions || [{ icon: 'share', label: 'Share', onClick: () => {} }] })   /* round 6 AD: no bell until alerts exist */}</div>
-    <header class="mh">
-    ${note ? html`<p class="mh-note"><span>${note}</span></p>` : nothing}
-    <div class="mh-row">${mhSide(g.away, 'away', g, teamHref, hid)}<div class="mh-mid">${mid}</div>${mhSide(g.home, 'home', g, teamHref, hid)}</div>
-    ${line ? html`<p class="mh-line">${line}</p>` : nothing}
-  </header>
-  <span class="mh-anchor" aria-hidden="true"></span>
-  ${sections.length ? tabRow(sections, selected, { onPick, label: 'Game sections', cls: 'mh-tabs' }) : nothing}`;
+/** plainHead({title, back, trailing}): Settings and Search. */
+export function plainHead({ title, back, trailing = nothing, cls = '' }) {
+  return html`<header class=${'plh' + (cls ? ' ' + cls : '')}>${backButton(back)}<h1 class="plh-t">${title}</h1>${trailing}</header>`;
 }
-
-export { glyph };

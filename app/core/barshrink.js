@@ -1,12 +1,14 @@
 /* Round 5, stream K: the bottom bar shrinks while the page scrolls down and comes back on the way up (Sofascore).
    Sets html[data-bar="s"]; ui/frame.css draws the two states (transform and opacity only, none with reduced motion).
    Listens to the page's own scroll and to Watch's clip pager; scrolls inside sheets and sideways rows are ignored.
+   24 px of travel in one direction change it (round 10).
    Only the person's own scrolling moves it (a scroll soon after a wheel, touch, drag or key). A new page, a tab change,
    or reaching the top restores the full bar. */
-const STEP = 8;      // px of travel before the bar changes, so a small jitter does nothing
+const STEP = 24;     // px of travel in one direction before the bar changes (round 10: 8 made it pulse while reading)
 const TOP = 24;      // within this of the top the bar is always full
 const QUIET = 500;   // ms after a page change in which the page's own scrolls (a kept place, Following's jump to today) move nothing
 const last = new WeakMap();
+const run = new WeakMap();   // per scroller: {dir, travel} since the last change of direction
 let quietUntil = 0;
 const INPUT = 1000;  // ms: a scroll counts as the person's own only this soon after a wheel, touch, drag or key
 let lastInput = -1e9;
@@ -29,8 +31,14 @@ function onScroll(e) {
   /* the page's own scrolls (a kept place restored, a jump to today, content loading above) never change the bar */
   if (performance.now() < quietUntil || performance.now() - lastInput > INPUT) { last.set(o.key, o.y); return; }
   const was = last.has(o.key) ? last.get(o.key) : 0;
-  if (o.y <= TOP) { set(false); last.set(o.key, o.y); return; }
-  if (o.y > was + STEP) { set(true); last.set(o.key, o.y); } else if (o.y < was - STEP) { set(false); last.set(o.key, o.y); }
+  last.set(o.key, o.y);
+  if (o.y <= TOP) { set(false); run.delete(o.key); return; }
+  const dy = o.y - was; if (!dy) return;
+  /* the travel counts again from zero on every change of direction, so a finger that reverses for a moment flips nothing */
+  const d = dy > 0 ? 1 : -1; const r = run.get(o.key) || { dir: 0, travel: 0 };
+  if (r.dir !== d) { r.dir = d; r.travel = 0; }
+  r.travel += Math.abs(dy); run.set(o.key, r);
+  if (r.travel >= STEP) set(d > 0);
 }
 
 /** holdBar(): the page is about to scroll itself (Following's jump to today): that scroll leaves the bar as it is. */

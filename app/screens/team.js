@@ -122,7 +122,7 @@ function details(m, ctx) {
     { label: 'Conference', value: !USA.includes(m.league) ? scopeText(m) : null },
     { label: 'Standing', value: m.header.standingText },
     { label: 'Record', value: m.header.recordText },
-    { label: 'Streak', value: m.header.streakText },
+    { label: 'STREAK', value: m.header.streakText },
   ].filter((x) => x.value);
   const board = ctx.board;
   const mine = board ? groupsWith(board, [String(m.header.team.id)]) : [];
@@ -260,6 +260,26 @@ function media(m, ctx) {
   return html`${so.pills(have, sel, (k) => { ctx.setState({ tmMedia: k }); ctx.update(); }, 'News')}<div class="stack">${v}${n}</div>`;
 }
 
+/* ---------- the header (round 10): "NBA · Western Conference", then record, standing, streak and last 10 ---------- */
+const LEAGUE_ABBR = { nba: 'NBA', wnba: 'WNBA', ncaam: 'NCAA Men', ncaaw: 'NCAA Women', unrivaled: 'Unrivaled' };
+function confOf(m) {
+  const h = m.header;
+  return h.conferenceText || (h.standingText && / in (the )?/.test(h.standingText) ? h.standingText.replace(/^.* in (the )?/, '') : null);
+}
+function headLine(m) { const c = confOf(m); return [LEAGUE_ABBR[m.league] || m.header.leagueLabel, c && c !== 'Unrivaled' ? c : null].filter(Boolean).join(' \u00B7 '); }
+const confShort = (c) => String(c || '').replace(/\s+Conference$/i, '').replace(/^Western$/i, 'West').replace(/^Eastern$/i, 'East');
+function headCells(m) {
+  const h = m.header, r = m.record || {}, st = m.standing;
+  const sx = r.streakText || h.streakText || '', w = /^([WL])(\d+)$/.exec(sx), streak = w ? [sx, w[1], w[2]] : /^(Won|Lost)\s+(\d+)/i.exec(sx);
+  const conf = confShort(confOf(m));
+  return [
+    { label: 'RECORD', value: h.recordText },
+    { label: conf && conf !== 'Unrivaled' ? 'IN ' + conf.toUpperCase() : 'STANDING', value: st && st.positionText ? st.positionText : null },
+    { label: 'STREAK', value: streak ? streak[1][0].toUpperCase() + streak[2] : null },
+    { label: 'LAST 10', value: r.last10Text || null },
+  ];
+}
+
 /** page(model, ctx): ctx {section, onSection, sectionHref, back, following, onFollow, standings, board, videos, standingsLoading, getState, setState, update} */
 export function page(m, ctx) {
   const h = m.header;
@@ -269,7 +289,8 @@ export function page(m, ctx) {
     : sel === 'statistics' ? statistics(m) : sel === 'media' ? media(m, ctx) : details(m, ctx);
   const name = teamName(h.team);
   return html`<div class="pf pf--so">
-    ${so.sofaHead({ kind: 'team', team: h.team, back: ctx.back, name, lead: ui.bandLogo(h.team, 'band'), sub: so.scopeLine(scopeText(m), USA.includes(m.league) && m.league !== 'unrivaled', m.league === 'unrivaled' ? '#unr' : '#league/' + m.league, (LEAGUE_SHORT[m.league] || scopeText(m)) + ', open the league'), tabs: secs, selected: sel, onPick: ctx.onSection,
+    ${so.sofaHead({ kind: 'team', team: h.team, back: ctx.back, name, lead: ui.bandLogo(h.team, 'band'), mini: ui.bandLogo(h.team, 'xs'), strip: headCells(m),
+      sub: so.scopeLine(headLine(m), false, m.league === 'unrivaled' ? '#unr' : '#league/' + m.league, (LEAGUE_SHORT[m.league] || scopeText(m)) + ', open the league'), tabs: secs, selected: sel, onPick: ctx.onSection,
       following: ctx.following, onFollow: ctx.onFollow })}
     <div class="pf-b" data-sec=${sel}>${body}</div></div>`;
 }

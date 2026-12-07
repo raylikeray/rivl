@@ -1,0 +1,113 @@
+/* Round 10, stream B3: the one header family (ui/components/headers.js). Loaded last and outside the layers, so it wins
+   over the earlier rounds' header rules (frame.css, r5x.css, r6aa.css, r7.css, profile.css) without !important.
+   No raw values here (tools/lint.mjs): every value is a token in tokens.css.
+   1. Root band (Games, Leagues, Following, For you)
+   2. Entity header (team, player, league, bracket, recruit, Unrivaled hub) and its pinned compact bar
+   3. Plain header (Settings, Search)
+   4. The game header, Option A */
+
+/* ---------- 1. root band ---------- */
+/* the header is sticky; it has no paint of its own, so nothing (no bar) shows behind the pieces that float */
+:root .rh, :root .rh.games-top, :root .rh.fw-head, :root .rh.fy-head { position: sticky; top: var(--s0); z-index: var(--z-sticky); padding-top: var(--s0);
+  background: none; transform: none; transition: none; pointer-events: none; }
+.rh .rv-pin { position: relative; z-index: 2; pointer-events: auto; background: var(--page); }
+.rh .rv-move { position: relative; z-index: 1; pointer-events: none; }
+.rh .rv-move.is-snap { transition: transform var(--d-state) var(--ease-out); }
+.rh .rh-slide { pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .rh .rv-move.is-snap { transition: none; } }
+
+/* the league strip sits in the red band: bigger logos, no white discs, the live mark a white dot */
+.rh .rh-strip { background: var(--brand); }
+:root .rh .ls { height: var(--rh-strip-h); padding: var(--s0) var(--s1); }
+:root .rh .ls-i { border-radius: var(--rh-sel-r); color: var(--tb-ink); gap: var(--s1); }
+:root .rh .ls-i[aria-selected="true"] { background: var(--rh-sel); }
+:root .rh .ls-m, :root .rh .ls-m .lm, :root .rh .ls-ball { width: var(--rh-mark); height: var(--rh-mark); }
+:root .rh .ls-m .lm { padding: var(--s0); background: none; box-shadow: none; border-radius: var(--s0); }
+:root .rh .ls-m .lm img { filter: none; }
+/* a logo that cannot load: its letters on a faint square, never a white disc */
+:root .rh .ls-m .lm:has(img[hidden]) { display: grid; place-items: center; border-radius: var(--r-chip); background: var(--rh-mark-tx); }
+:root .rh .ls-m .lm:has(img[hidden]) .lm-tx { display: block; font-size: var(--fs-label); font-weight: var(--w-heavy); line-height: var(--line-label); color: var(--tb-ink); transform: scale(.75); }
+:root .rh .ls-live { top: calc(-1 * var(--rh-dot-ring)); right: calc(-1 * var(--rh-dot-ring)); width: var(--rh-dot); height: var(--rh-dot);
+  background: var(--white); box-shadow: 0 0 0 var(--rh-dot-ring) var(--brand); }
+
+/* GAMES / LEAGUES on the page under the band: light, an ink capsule on a light grey track; dark, a white capsule on a dark track */
+.rh .rh-sw { background: var(--page); padding: var(--s3) var(--margin) var(--s0); }
+:root .rh .gsw { margin: var(--s0); padding: var(--sw-pad); height: var(--sw-h); border-radius: var(--r-round); background: var(--sw-track); }
+:root .rh .gsw-i { min-height: var(--sw-cap); height: var(--sw-cap); border-radius: var(--r-round); font-size: var(--fs-body); line-height: var(--line-body);
+  font-weight: var(--w-bold); text-transform: uppercase; color: var(--ink2); background: none; }
+:root .rh .gsw-i[aria-selected="true"] { background: var(--sw-on); color: var(--sw-on-ink); }
+
+/* the Live pill and the day float under it with their own shadow: no strip, no bar behind them */
+:root .rh .dr5 { padding: var(--s-10) var(--margin); background: none; pointer-events: none; }
+:root .rh .dr5 > * { pointer-events: auto; }
+:root .rh .livep.livep--r5:not(.is-on) { background: var(--card); color: var(--live); box-shadow: var(--float), inset 0 0 0 var(--hair) var(--live-line); }
+:root .rh .livep-o { width: var(--live-dot-s); height: var(--live-dot-s); background: currentColor; box-shadow: none; order: -1; }
+:root .rh .dsw { grid-template-columns: var(--dr-arr) minmax(0, 1fr) var(--dr-arr); background: var(--card); overflow: visible;
+  box-shadow: var(--float), inset 0 0 0 var(--hair) var(--hairline); }
+:root .rh .dsw-a, :root .rh .dsw-a:first-child, :root .rh .dsw-a:last-child { background: none; box-shadow: none; }
+:root .rh .dsw-l { font-weight: var(--w-bold); }
+
+/* Following: the tab row on the band under the search row stays with it */
+:root .rh .fw-bar { position: static; }
+.rh.fw-head .fw-pills { background: var(--page); }
+/* For you: its pills are its tab row and stay */
+.rh.fy-head .rv-pin { background: var(--page); }
+
+/* ---------- 2. entity header ---------- */
+/* near-black in both themes; the team's colour a faint glow from the top left, its second colour fainter from the top right */
+:root .sh.eh { position: sticky; z-index: var(--z-sticky); padding-top: var(--s0); color: var(--eh-ink); --sh-ink: var(--eh-ink); --sh-ink2: var(--eh-tab-off);
+  background-color: var(--eh-base); background-image: none; }
+:root .sh.eh.sh--tc { --eh-g1: color-mix(in oklab, var(--team-l) var(--eh-glow-1), transparent); --eh-g2: color-mix(in oklab, var(--team-2nd-l) var(--eh-glow-2), transparent);
+  background-color: var(--eh-base);
+  background-image: radial-gradient(var(--eh-r1) at 0% 0%, var(--eh-g1), transparent var(--eh-fade-1)), radial-gradient(var(--eh-r2) at 100% 0%, var(--eh-g2), transparent var(--eh-fade-2)); }
+:root .sh.eh.sh--tc.is-bright { --eh-glow-1: var(--eh-glow-1-bright); }
+
+/* the bar: Back left, the star right; sticky inside the header so it stays when the header has pinned */
+:root .eh .eh-bar { position: sticky; top: var(--s0); z-index: 2; height: auto; min-height: var(--nav-h); padding: env(safe-area-inset-top) var(--s1) var(--s0);
+  background-color: transparent; transition: background-color var(--d-state) var(--ease-out); }
+:root .eh.is-stuck .eh-bar { background-color: var(--eh-base); }
+.eh .eh-bar .ib { color: var(--eh-ink); }
+.eh-mini { flex: 1; min-width: var(--s0); display: flex; align-items: center; gap: var(--s2); padding-left: var(--s1); opacity: 0; transition: opacity var(--d-state) var(--ease-out); }
+.eh.is-mini .eh-mini { opacity: 1; }
+.eh-mini > .logo, .eh-mini > .lm, .eh-mini > .lgp-mk { flex: none; width: var(--logo-list); height: var(--logo-list); }
+.eh-mini-n { min-width: var(--s0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-row); line-height: var(--line-row); font-weight: var(--w-bold); }
+:root .eh .sh-star.is-on { color: var(--brand); }
+:root .eh .sh-star:not(.is-on) svg path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+@media (prefers-reduced-motion: reduce) { :root .eh .eh-bar, .eh-mini { transition: none; } }
+
+/* who: the picture, the name 20/700 with the badge beside it, then one or two lines */
+:root .eh .sh-id { display: flex; align-items: center; gap: var(--s3); padding: var(--s1) var(--pad) var(--s1); }
+:root .eh .sh-tx { min-width: var(--s0); flex: 1; display: flex; flex-direction: column; gap: var(--s-half); padding: var(--s0); }
+.eh-nl { display: flex; align-items: center; gap: var(--s2); min-width: var(--s0); }
+:root .eh .sh-name { font-size: var(--fs-title); line-height: var(--line-title); font-weight: var(--w-bold); color: var(--eh-ink); }
+:root .eh .sh-name.is-long, :root .eh .sh-name.is-xlong { font-size: var(--fs-section); }
+:root .eh .sh-sub { margin: var(--s0); font-size: var(--fs-body); line-height: var(--line-body); color: var(--eh-ink2); }
+:root .eh .sh-sub.is-dim { color: var(--eh-ink3); }
+:root .eh .sh-sub .sh-sub-a { color: inherit; }
+:root .eh .sh-id > .logo, :root .eh .sh-id > .lm, :root .eh .sh-id > .lgp-mk { flex: none; width: var(--eh-lead); height: var(--eh-lead); }
+:root .eh .sh-id > .lgp-mk .lm, :root .eh .sh-id > .lgp-mk .logo { width: var(--full); height: var(--full); }
+:root .eh .sh-ph.sh-ph--c, :root .eh .sh-ph.sh-ph--c.is-ini { width: var(--eh-lead); height: var(--eh-lead); min-width: var(--eh-lead);
+  box-shadow: 0 0 0 var(--eh-photo-ring) color-mix(in oklab, var(--team-2nd-l, var(--white)) 80%, transparent); }
+:root .eh .sh-ph.sh-ph--c::after { inset: var(--s0); }
+.eh-badge { flex: none; display: inline-flex; align-items: center; justify-content: center; height: var(--eh-badge-h); min-width: var(--eh-badge-w); padding: var(--s0) var(--s-6);
+  border-radius: var(--r-chip); background: var(--eh-badge-bg); box-shadow: inset 0 0 0 var(--ring) var(--gold); color: var(--white);
+  font-size: var(--fs-body); line-height: var(--line-body); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
+
+/* the season strip: up to four cells, value 18/700 over a 12/600 label */
+.eh-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: var(--s-10) var(--s3) var(--s0); border-radius: var(--s3); background: var(--eh-strip-bg); font-variant-numeric: tabular-nums; }
+.eh-cell { display: flex; flex-direction: column-reverse; align-items: center; padding: var(--s2) var(--s1); min-width: var(--s0); text-align: center; }
+.eh-v { margin: var(--s0); font-size: var(--fs-section); line-height: var(--line-section); font-weight: var(--w-bold); color: var(--eh-ink); white-space: nowrap; }
+.eh-k { font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); color: var(--eh-strip-k); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: var(--full); }
+
+/* the tab row: 48 tall, 16/600, a 3 px white underline under the selected tab; it stays under the bar */
+:root .eh .sh-tabs.tabs { display: flex; gap: var(--eh-tab-gap); height: var(--eh-tab-h); margin-top: var(--s2); padding: var(--s0) var(--pad); background: transparent; box-shadow: none; }
+:root .eh .sh-tabs .tab { font-size: var(--fs-row); line-height: var(--line-row); font-weight: var(--w-semi); color: var(--eh-tab-off); }
+:root .eh .sh-tabs .tab[aria-selected="true"] { color: var(--eh-ink); font-weight: var(--w-bold); }
+:root .eh .sh-tabs .tab[aria-selected="true"]::after { background: var(--eh-ink); height: var(--ul); }
+.eh .eh-end { display: block; height: var(--s4); }
+
+/* ---------- 3. plain header ---------- */
+.plh { position: sticky; top: var(--s0); z-index: var(--z-sticky); display: flex; align-items: center; gap: var(--s1); min-height: var(--plh-h);
+  padding: env(safe-area-inset-top) var(--s2) var(--s0) var(--s1); background: var(--page); color: var(--ink); }
+.plh .ib { color: var(--ink); }
+.plh-t { flex: 1; min-width: var(--s0); margin: var(--s0); font-size: var(--fs-title); line-height: var(--line-title); font-weight: var(--w-bold); text-align: left; }

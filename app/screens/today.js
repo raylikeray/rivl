@@ -14,15 +14,18 @@ import { addDays, basketballDay, pillOf } from '../models/util.js';
 import * as prefs from '../core/prefs.js';
 import { leagueSide, leagueList, hsRecruits } from './league.js';
 
-/* Round 6, stream AA (Ray, Dec 6): no Leagues tab. Under the blue band a GAMES / LEAGUES switch (Sofascore's home: two
+/* Round 10: the header is the root band (ui/components/headers.js rootHead): the search row pinned, the league strip and
+   GAMES / LEAGUES on the page under it slide away on a scroll down and come back on a scroll up, the Live pill and the
+   day float under the search row with no bar behind them.
+   Round 6, stream AA (Ray, Dec 6): no Leagues tab. Under the blue band a GAMES / LEAGUES switch (Sofascore's home: two
    halves, the selected one a near-black capsule). GAMES is this screen's day of games; LEAGUES (#league/<lk>[/<section>],
    #leagues) shows the league picked in the band's strip directly: Standings, Leaders, Injuries, News, Bracket, Recruits
    (screens/league.js leagueSide); with All picked, a short list of the leagues. The strip's choice is one shared
    preference (prefs.league, also Settings' "Open Games on"): the address's league wins and is remembered. */
 const SIDES = [{ key: 'games', label: 'Games' }, { key: 'leagues', label: 'Leagues' }];
 function sideSwitch(sel, onPick) {
-  return html`<div class="gsw-band"><div class="gsw" role="tablist" aria-label="Games or leagues">${SIDES.map((x) => key(x.key, html`<button type="button" role="tab" class="gsw-i" data-side=${x.key}
-    aria-selected=${x.key === sel ? 'true' : 'false'} @click=${() => { if (x.key !== sel) onPick(x.key); }}>${x.label}</button>`))}</div></div>`;
+  return html`<div class="gsw" role="tablist" aria-label="Games or leagues">${SIDES.map((x) => key(x.key, html`<button type="button" role="tab" class="gsw-i" data-side=${x.key}
+    aria-selected=${x.key === sel ? 'true' : 'false'} @click=${() => { if (x.key !== sel) onPick(x.key); }}>${x.label}</button>`))}</div>`;
 }
 
 export const title = (route) => (route && route.params.view === 'leagues' ? 'Leagues' : 'Games');
@@ -77,7 +80,7 @@ export function view(route, app) {
     const body = hs ? hsRecruits(app) : league === 'all' ? leagueList(app, sec)
       : leagueSide(league, sec, app, (k) => app.navigate(app.href('today', { view: 'leagues', league, section: k }), { replace: true }));
     return html`<div class="games games--leagues">
-      <div class="games-top">${ui.topBand({ title: 'Leagues', strip: strip(lv) })}${switcher}</div>
+      ${ui.rootHead({ title: 'Leagues', cls: 'games-top', slide: [{ cls: 'rh-strip', body: strip(lv) }, { cls: 'rh-sw', body: switcher }] })}
       <div class="stack">${body}</div></div>`;
   }
   const q = query('today', sel === ref ? (league === 'all' ? {} : { league }) : Object.assign({ date: sel }, league === 'all' ? {} : { league }));
@@ -103,11 +106,8 @@ export function view(route, app) {
   const liveOn = () => { S.live = !S.live; if (S.live) S.ymd = null; app.update(); };
 
   return html`<div class=${'games' + (S.live ? ' is-liveonly' : '')} @touchstart=${onTouchStart} @touchend=${swipe(app, sel)}>
-    <div class="games-top">
-      ${ui.topBand({ title: 'Games', strip: strip(v.pills.filter((p) => p.hasLive).map((p) => p.key)) })}
-      ${switcher}
-      ${ui.dayRow({ live: { on: S.live, count: v.liveCount, onToggle: liveOn }, prev: dayOfPill(addDays(sel, -1)), day: dayOfPill(sel), next: dayOfPill(addDays(sel, 1)), onPick: (k) => pick(app, k), onCalendar: cal })}
-    </div>
+    ${ui.rootHead({ title: 'Games', cls: 'games-top', slide: [{ cls: 'rh-strip', body: strip(v.pills.filter((p) => p.hasLive).map((p) => p.key)) }, { cls: 'rh-sw', body: switcher }],
+      keep: ui.dayRow({ live: { on: S.live, count: v.liveCount, onToggle: liveOn }, prev: dayOfPill(addDays(sel, -1)), day: dayOfPill(sel), next: dayOfPill(addDays(sel, 1)), onPick: (k) => pick(app, k), onCalendar: cal }) })}
     <div class="stack">
       ${!m ? ui.card({ body: ui.skeleton('match', 4) }) : nothing}
       ${m && q.status === 'error' && !groups.length ? ui.card({ body: ui.failNote({ text: 'Could not load games', busy: !!q.promise, onRetry: retry }) }) : nothing}

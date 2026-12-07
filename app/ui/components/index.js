@@ -10,7 +10,7 @@ export { sourceLine, trending, heroArticle, listArticle, gameEmbed, clipEmbed, c
 export { lastGames, shotChart } from './charts.js';
 export { menuPill, choicePills, toolRow, face, statRow, schoolMark, commitLine, seeAll, footNote, toggle, chips, schoolPair, answerCard, compareCard } from './lists.js';
 export { nextCard, teamForm, seasonTable, injuryRow, commitCard, clipTile } from './profile.js';
-export { bandShell } from './headers.js';
+export { bandShell, rootHead, entityHead, plainHead, headStrip, subLine, backButton } from './headers.js';
 export { wglyph, watchSlide, watchTop, storyView } from './watch.js';
 export { h2h, lineScore, playRow } from './match.js';
 export { matchHeader } from './matchhead.js';

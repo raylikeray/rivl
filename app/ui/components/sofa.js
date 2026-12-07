@@ -4,9 +4,8 @@
 // the caller hides a piece the feed lacks.
 import { html, svg, nothing, key } from '../../core/html.js';
 import { glyph } from './glyphs.js';
-import { tabRow } from './chrome.js';
 import { logo, bandLogo } from './util.js';
-import { headGlow, headGlowStyle } from '../../ui/color.js';
+import { entityHead, starFollow } from './headers.js';
 import { openLayer, dragToClose } from '../overlay.js';
 import { ratingBand } from '../../models/game.js';
 
@@ -21,27 +20,17 @@ export const mark = (k, cls = 'gly') => {
 const usFlag = () => html`<svg class="sh-flag" viewBox="0 0 19 12" aria-hidden="true"><rect class="fl-w" width="19" height="12"></rect>
   ${[0, 2, 4, 6, 8, 10].map((y) => svg`<rect class="fl-r" y=${y} width="19" height="1"></rect>`)}<rect class="fl-b" width="8" height="6.5"></rect></svg>`;
 
-/** starFollow({on, name, onToggle}): the follow star in the header, filled when followed (44 px to tap) */
-export const starFollow = ({ on = false, name = '', onToggle }) => html`<button type="button" class=${'ib sh-star' + (on ? ' is-on' : '')} aria-pressed=${on ? 'true' : 'false'}
-  aria-label=${(on ? 'Following ' : 'Follow ') + name} @click=${onToggle}>${glyph('star')}</button>`;
+/** starFollow: the Follow star (now ui/components/headers.js, the one header family) */
+export { starFollow };
 
-/** sofaHead({back, name, lead, sub, tabs, selected, onPick, following, onFollow, compareHref, kind})
-    lead: the picture (player cut-out or initials block, team logo); sub: the line under the name. */
-export function sofaHead({ back, name, lead, sub = nothing, tabs = [], selected = null, onPick = null, following = false, onFollow = null, compareHref = null, kind = 'player', noFollow = false, team = null, noBell = true })   /* round 6 AD: no bell until alerts exist (it did nothing) */ {
-  const b = typeof back === 'function'
-    ? html`<button type="button" class="ib nav-back back" aria-label="Back" @click=${back}>${glyph('back')}</button>`
-    : html`<a class="ib nav-back back" href=${back || '#today'} aria-label="Back">${glyph('back')}</a>`;
-  const size = name.length > 22 ? ' is-xlong' : name.length > 16 ? ' is-long' : '';
-  /* round 5 Y: the team's colours as a soft glow on a deep dark band (Sofascore's team page, richer); slate when the team has none */
-  const g = team ? headGlow(team) : null;
-  return html`<header class=${'sh sh--' + kind + (g ? ' tc sh--tc' + g.cls : '')} style=${headGlowStyle(team)}>
-    <div class="nav sh-nav">${b}<span class="nav-fill"></span><span class="nav-act">
-      ${compareHref ? html`<a class="ib" href=${compareHref} aria-label="Compare">${mark('compare')}</a>` : nothing}
-      ${noBell ? nothing : html`<button class="ib" type="button" aria-label="Notifications">${glyph('bell')}</button>`}
-      ${noFollow ? nothing : starFollow({ on: following, name, onToggle: onFollow })}</span></div>
-    <div class="sh-id">${lead}<div class="sh-tx"><h1 class=${'sh-name' + size}>${name}</h1>${sub}</div></div>
-    ${tabs.length ? tabRow(tabs, selected, { onPick, onBand: true, cls: 'sh-tabs' }) : nothing}
-  </header>`;
+/** sofaHead({back, name, lead, sub, tabs, selected, onPick, following, onFollow, compareHref, kind, team, badge, strip, mini})
+    Round 10: the entity header (headers.js entityHead): near-black with the team's glow, Back and the star in the same
+    places on every page, the same tab row, and a compact pinned bar on scroll. lead: the picture; sub: the lines under
+    the name; badge: beside the name; strip: the 4-cell season strip; mini: the small picture in the pinned bar. */
+export function sofaHead({ back, name, lead, sub = nothing, tabs = [], selected = null, onPick = null, following = false, onFollow = null, compareHref = null, kind = 'player', noFollow = false, team = null, badge = nothing, strip = null, mini = nothing }) {
+  return entityHead({ kind, team, back, name, lead, mini, badge, sub, strip, tabs, selected, onPick,
+    actions: compareHref ? html`<a class="ib" href=${compareHref} aria-label="Compare">${mark('compare')}</a>` : nothing,
+    star: noFollow ? null : { on: following, onToggle: onFollow } });
 }
 
 /** the player's picture on the header (round 5 V, as Sofascore): a 40 px round headshot on a white circle at the left of

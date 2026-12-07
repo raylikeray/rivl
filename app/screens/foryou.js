@@ -121,7 +121,7 @@ export function view(route, app) {
     body = html`<div class="fy-grid">${feed.cells.map((c) => key(c.key, c.kind === 'game' ? gameTile(c) : c.kind === 'clip' ? clipTile(c, app) : storyCard(c)))}</div>`;
   }
   return html`<div class="fy" data-fy-view=${S.view}>
-    <div class="fy-head" data-reveal>${ui.topBand({ title: 'For you' })}${pills}</div>
+    ${ui.rootHead({ title: 'For you', cls: 'fy-head', pin: pills })}
     <div class="fy-body">${lead}${body}</div>
   </div>`;
 }

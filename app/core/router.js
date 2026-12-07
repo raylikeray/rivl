@@ -432,10 +432,31 @@ function onBarClick(e) {
     if (st.route && st.route.tab && st.route.name === tab && ((!st.route.params.league && !st.route.params.view) || tab === 'today')) {   // round 6 AA: Games keeps its league and side (one shared choice)
       window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       document.dispatchEvent(new CustomEvent('rivl:retap', { detail: { tab } }));
-    } else navigate('#' + tab);
+    } else barGo(tab, '#' + tab);   // a child page of this tab: back to its root, no new entry
     return;
   }
-  navigate(st.tabLast[tab] || '#' + tab, { tab });
+  barGo(tab, st.tabLast[tab] || '#' + tab);
+}
+
+/* Round 10 (quality finding 7): bottom-tab taps never pile up in Back. Leaving Games adds one entry over it; every other
+   tab switch rewrites that entry (going back to it first when pages were opened on top), and Games itself is the entry
+   under it, so Back from any tab root goes to Games, and Back on Games leaves the app. gamesN: the history n of the
+   Games entry the other tabs sit on (null when the app was opened on another tab: then each switch only rewrites). */
+let gamesN = null;
+function backTo(n, then) {
+  if (n <= 0) { then(); return; }
+  skipPops += 1; afterPop.push(then); history.go(-n);
+}
+function barGo(tab, hash) {
+  if (gamesN != null && gamesN > st.n) gamesN = null;   // Back has already gone below it
+  if (tab === 'today') {
+    if (gamesN != null && st.n > gamesN) { const n = st.n - gamesN; backTo(n, () => navigate(hash, { replace: true, tab })); return; }
+    navigate(hash, { replace: true, tab });
+    return;
+  }
+  if (st.tab === 'today') { gamesN = st.n; navigate(hash, { tab }); return; }
+  if (gamesN != null && st.n > gamesN + 1) { backTo(st.n - gamesN - 1, () => navigate(hash, { replace: true, tab })); return; }
+  navigate(hash, { replace: true, tab });
 }
 
 /** Start the router. screens: {name: () => import('...')} for every tab and child name. */

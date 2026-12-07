@@ -19,7 +19,7 @@ import { TABS as BAR_TABS } from '../core/router.js';
 import { holdBar } from '../core/barshrink.js';
 import { installReveal, holdReveal } from '../core/reveal.js';
 
-installReveal();   // round 5 X: the header (band, tabs, pills) hides on the way down and comes back on any scroll up
+installReveal();   // round 10: the league pills slide away on the way down and come back on a clear scroll up
 
 export const title = 'Following';
 
@@ -164,7 +164,6 @@ export function view(route, app) {
   lastModel = m;
   m.teams.popular.forEach((it) => { if (!known[it.key]) known[it.key] = it.team; });
 
-  const top = ui.topBand({ title: 'Following' });   // round 5 K: Sofascore's band
   /* a new tab starts at its top; Games opens at today again */
   const pick = (k) => {
     if (k === S.tab) return; S.tab = k; S.edit = null; S.hold = false; S.pill = { show: false, up: true };
@@ -188,9 +187,9 @@ export function view(route, app) {
     body = gamesTab(app, m);
     afterPaint(m);
   }
-  return html`<div class="fw" data-fw-tab=${S.tab}><div class="fw-head" data-reveal>${top}
-    <div class="fw-bar">${ui.bandTabs(TABS, S.tab, { onPick: pick, label: 'Following sections' })}</div>
-    <div class="fw-pills">${pills}</div></div>
+  /* round 10: the search row and the tab row stay; the league pills under them slide away on a scroll down (core/reveal.js) */
+  return html`<div class="fw" data-fw-tab=${S.tab}>${ui.rootHead({ title: 'Following', cls: 'fw-head',
+      pin: html`<div class="fw-bar">${ui.bandTabs(TABS, S.tab, { onPick: pick, label: 'Following sections' })}</div>`, slide: [{ cls: 'fw-pills', body: pills }] })}
     <div class="fw-body">${body}</div>
   </div>`;
 }

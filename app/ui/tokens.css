@@ -301,6 +301,28 @@
     /* deep red for the top band and the accent */
   }
 
+  /* Round 10, stream B3: the one header family (root band, entity header, plain header) and how the bars move */
+  :root {
+    --rh-strip-h: 56px; --rh-mark: 28px; --rh-sel: rgb(0 0 0 / .22); --rh-sel-r: 12px 10px 0 0; --rh-dot: 8px; --rh-dot-ring: 2px;
+    --rh-mark-tx: rgb(255 255 255 / .16); --sw-h: 36px; --sw-cap: 30px; --sw-pad: 3px; --sw-track-l: #E1E4E9; --sw-track-d: #23262B;
+    --dr-arr: 44px; --live-dot-s: 7px;
+    --eh-base: #0D0E11; --eh-ink: #FFFFFF; --eh-ink2: rgb(255 255 255 / .85); --eh-ink3: rgb(255 255 255 / .65); --eh-tab-off: rgb(255 255 255 / .7);
+    --eh-glow-1: 75%; --eh-glow-1-bright: 40%; --eh-glow-2: 18%; --eh-r1: 110% 100%; --eh-r2: 80% 90%; --eh-fade-1: 65%; --eh-fade-2: 60%;
+    --eh-strip-bg: rgb(255 255 255 / .08); --eh-strip-k: rgb(255 255 255 / .75); --eh-lead: 64px; --eh-photo-ring: 2px;
+    --eh-tab-h: 48px; --eh-tab-gap: 20px; --eh-badge-h: 24px; --eh-badge-w: 34px; --eh-badge-bg: #1B1C20;
+    --gh-glow-a: 32%; --gh-glow-h: 28%; --gh-r: 120% 90%; --gh-fade: 60%; --to-w: 12px; --to-h: 4px; --to-on: #2FBF7F;
+    --to-off: rgb(255 255 255 / .22); --gh-ink2: rgb(255 255 255 / .72); --gh-dash: rgb(255 255 255 / .5);
+    --bonus-bg: rgb(255 255 255 / .14); --plh-h: 56px;
+  }
+  :root, [data-theme="light"] {
+    --sw-track: var(--sw-track-l); --sw-on: #1B1C20; --sw-on-ink: #FFFFFF; --float: 0 4px 14px rgb(20 24 32 / .12);
+    --live-line: rgb(217 45 32 / .45);
+  }
+  [data-theme="dark"] {
+    --sw-track: var(--sw-track-d); --sw-on: #FFFFFF; --sw-on-ink: #1B1C20; --float: 0 4px 14px rgb(0 0 0 / .45);
+    --live-line: rgb(255 90 77 / .45);
+  }
+
   .tab { --t-tab: var(--fs-row); --lh-tab: var(--line-row); }
   .sb-r, .sb-pill { --t-lead: var(--fs-body); --lh-lead: var(--line-body); }
 

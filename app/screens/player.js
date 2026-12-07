@@ -263,6 +263,23 @@ export function errorPage(back, text) {
     <div class="stack">${ui.card({ body: ui.empty(text) })}</div></div>`;
 }
 
+/* ---------- the header (round 10, Player Option A): "Lakers \u00B7 Guard \u00B7 #77", "6'6\" \u00B7 27 \u00B7 Slovenia", the RIVL rating
+   badge beside the name (ink with a gold edge), then PTS with the league rank, REB, AST and FG% for the season ---------- */
+const DOT = ' \u00B7 ';
+function headLines(id) {
+  const t = id.team;
+  const rest = [id.position, id.number].filter(Boolean).join(DOT);
+  const two = [id.heightText, id.ageText, id.countryText].filter(Boolean).join(DOT);
+  return html`${t || rest ? html`<p class="sh-sub eh-l">${t ? html`<a class="sh-sub-a" href=${t.href || null}>${t.short || t.name}</a>` : nothing}${t && rest ? DOT : ''}${rest}</p>` : nothing}
+    ${two ? html`<p class="sh-sub eh-l is-dim">${two}</p>` : nothing}`;
+}
+const headBadge = (m) => (m.rating && m.rating.overallText ? html`<span class="eh-badge" role="img" aria-label=${'RIVL rating ' + m.rating.overallText}>${m.rating.overallText}</span>` : nothing);
+function headCells(m) {
+  const by = {}; ((m.season && m.season.main) || []).forEach((x) => { by[x.key] = x; });
+  const cell = (k, label) => ({ label: by[k] && by[k].rankText && k === 'pts' ? label + DOT + by[k].rankText : label, value: by[k] ? by[k].text : null });
+  return [cell('pts', 'PTS'), cell('reb', 'REB'), cell('ast', 'AST'), cell('fgPct', 'FG%')];
+}
+
 /** page(model, ctx): ctx {section, onSection(key), sectionHref(key), back, following, onFollow, getState, setState, update} */
 export function page(m, ctx) {
   const id = m.identity;
@@ -272,7 +289,7 @@ export function page(m, ctx) {
   const body = sel === 'games' ? games(m, ctx) : sel === 'career' ? career(m, ctx) : sel === 'media' ? media(m, ctx) : sel === 'info' ? info(m, ctx) : season(m, ctx, lk, pid);
   const name = (id.player && id.player.name) || id.name || '';
   return html`<div class="pf pf--so">
-    ${so.sofaHead({ back: ctx.back, name: typeof name === 'string' ? name : name.full, lead: so.headPhoto(face(id.player)), sub: so.teamLine(id.team), team: id.team, tabs: secs, selected: sel, onPick: ctx.onSection,
+    ${so.sofaHead({ back: ctx.back, name: typeof name === 'string' ? name : name.full, lead: so.headPhoto(face(id.player)), sub: headLines(id), badge: headBadge(m), strip: headCells(m), team: id.team, tabs: secs, selected: sel, onPick: ctx.onSection,
       following: ctx.following, onFollow: ctx.onFollow, compareHref: ctx.compareHref || null })}
     <div class="pf-b" data-sec=${sel}>${body}</div></div>`;
 }
