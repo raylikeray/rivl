@@ -9,7 +9,7 @@
   :root {
     /* The system (round 10): brand red only on the top band, the primary button, the selected bottom tab and the Follow
        star when on; live has its own red; a loss is grey; ratings on the RIVL scale; no blue anywhere */
-    --brand: #C8102E; --brand-2: #A50D26; --live-fill: #C4261B; --on-live: #FFFFFF; --on-brand: #FFFFFF; --on-danger: #FFFFFF; --on-win: #FFFFFF;
+    --brand: #C8102E; --live-fill: #C4261B; --on-live: #FFFFFF; --on-brand: #FFFFFF; --on-danger: #FFFFFF; --on-win: #FFFFFF;
     --live-on-dark: #FF5A4D; --win: #12874F; --danger: #B3261E; --dtd: #B86E00;
     --gold: #D4A72C; --rt-low: #B3261E; --rt-low-ink: #FFFFFF; --rt-mid: #A85A0E; --rt-mid-ink: #FFFFFF;
     --rt-fair: #E8C547; --rt-fair-ink: #1B1C20; --rt-good: #1A7A33; --rt-good-ink: #FFFFFF; --rt-great: #0E7C86;
@@ -42,7 +42,7 @@
     --top-peek: 56px; --top-block: 129px; --band-b-h: 211px; --hero-h: 216px; --list-img-w: 130px;
     --list-img-h: 83px; --art-img: 300px; --news-ico: 19px; --src-logo: 12px; --src-logo-l: 20px; --check: 24px;
     --grabber-w: 36px; --grabber-h: 5px; --wc-bar: 6px; --wc-gap: 2px;
-    --h2-n: 44px; --h2-n-h: 32px; --srow-v: 44px; --zone-pct: 52px; --chart-h: 120px;
+    --h2-n: 44px; --h2-n-h: 32px; --zone-pct: 52px; --chart-h: 120px;
     --hl-w: 264px; --court-w: 1px; --hoop-w: 1.5px; --shot-dot: 10px; --bar-h: 76px; --live-dot: 6px;
     --skel-w1: 40%; --skel-w2: 64%; --full: 100%; --face-num: 0.42; --dim: 0.45; --press: 0.6;
     --d-state: 200ms; --d-pulse: 1.6s; --d-skel: 1.2s; --ease-out: cubic-bezier(.22, 1, .36, 1); --z-sticky: 10;
@@ -141,8 +141,7 @@
     --sb-r: 16px; --sb-pill-h: 32px; --sb-pill-x: 12px; --sb-gap: 8px; --sb-row: 40px; --sb-head: 40px; --sb-rk: 26px;
     --sb-col: 44px; --sb-col-w: 56px; --sb-line: 2px; --sb-tick: 6px; --sb-dot: 8px; --sb-ico: 20px;
     /* Sofascore's player and team pages */
-    --sh-ink: #FFFFFF; --sh-ul: #FFFFFF; --sh-ph-h: 120px; --sh-ph-w: 140px; --sh-logo: 64px;
-    --sh-tab-h: 48px;
+    --sh-ink: #FFFFFF; --sh-ph-h: 120px; --sh-ph-w: 140px; --sh-logo: 64px;
     --fch-h: 40px; --fch-box: 24px; --r-so: 16px;
     --r-so-in: 14px; --rbx-w: 34px; --rbx-h: 24px; --rbx-l: 22px;
     --rtc-leg-w: 6px; --rtc-leg-h: 96px; --sbx-h: 54px; --rf-chip-h: 26px;
@@ -171,7 +170,6 @@
     --pg-badge: 18px; --pg-badge-off: -2px; --mp-x-ink: #FFFFFF;
     /* the game row's centre column */
     /* the quiet ink */
-    --sh-tc-ink2: rgb(255 255 255 / .8);
     /* the player header's round photo and its full-screen viewer */
     --sh-ph-c: 40px; --sh-ph-c-bg: #FFFFFF; --sh-ph-c-ink: #23232A; --pv-dim: rgb(0 0 0 / .88); --pv-in: 180ms;
     /* the shared Season Shotmap */
@@ -183,10 +181,9 @@
     --x-head: 48px; --x-mark: 24px; --x-chev: 20px; --d-cap: 220ms; --cap-stretch: 1.35;
     --d-reveal: 220ms; --d-barhide: 240ms;
     /* the team and player header glow */
-    --sh-base: #0B0C0F; --sh-lift: #17191E; --sh-p1: 80%; --sh-p1-bright: 34%; --sh-p2: 62%; --sh-p2-bright: 38%;
-    --sh-p2-mono: 46%; --sh-r1: 120% 150%; --sh-at1: 2% 40%; --sh-r2: 75% 115%; --sh-at2: 100% 0%;
+    --sh-base: #0B0C0F;
     /* the Leagues tab */
-    --lg-mix: 62%; --lg-mix-end: 18%; --lz-row: 56px; --lz-n: 20px;
+    --lz-row: 56px; --lz-n: 20px;
     /* Sofascore's game page */
     --ct-wood: #C77A44; --ct-wood-2: #B86A37; --ct-panel: #4A3424; --ct-ink: #FFFFFF; --ct-ink2: rgb(255 255 255 / .72);
     --ct-best: rgb(255 255 255 / .22); --ct-h: 236px; --ct-pw: 82%; --ct-dot: 6px; --ct-dot-on: 18px; --ct-bar-h: 4px;
@@ -244,7 +241,7 @@
     --sb-strip-shadow: 0 2px 4px rgb(0 0 0 / .06);
     --sb-z-playoff: #2E9E4A; --sb-z-playin: #5CCB6E; --sb-hi-away: #C6EDCF; --sb-hi-home: #E6E8EC;
     /* Sofascore's player and team pages */
-    --sh-bg: #2B3039; --sh-ink2: #C3C8D0; --sh-ini-bg: #454C57;
+    --sh-ini-bg: #454C57;
     /* Sofascore's player compare */
     --cmp-fld: #2A2D33; --cmp-fld-ink: #FFFFFF; --cmp-fld-edge: rgb(255 255 255 / .16); --shm-floor: #F7D395; --shm-line: #242234;
         /* the shared Season Shotmap */
@@ -289,7 +286,7 @@
     --sb-strip-shadow: 0 2px 4px rgb(0 0 0 / .5);
     --sb-z-playoff: #3FBF62; --sb-z-playin: #7ADB8A; --sb-hi-away: #1E3A28; --sb-hi-home: #2B2E34;
     /* Sofascore's player and team pages */
-    --sh-bg: #22272F; --sh-ink2: #B5BBC4; --sh-ini-bg: #3A414C;
+    --sh-ini-bg: #3A414C;
     /* Sofascore's player compare */
     --cmp-fld: #2A2D33; --cmp-fld-ink: #FFFFFF; --cmp-fld-edge: rgb(255 255 255 / .16); --shm-floor: #E9C98C; --shm-line: #2A2630;
         /* the shared Season Shotmap */

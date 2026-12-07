@@ -138,18 +138,8 @@ a.sq:active, a.lr:active, a.ij:active { background: var(--sunk); }
 .pf--so { min-height: 100dvh; background: var(--page); }
 .pf--so .card { background: var(--card); border-radius: var(--r-so); }
 .pf--so .stack { padding-top: var(--gap); }
-.sh { background: var(--sh-bg); color: var(--sh-ink); padding-top: env(safe-area-inset-top); }
-.sh .ib { color: var(--sh-ink); }
-.sh-star.is-on { color: var(--sh-ink); }
-.sh-star:not(.is-on) svg path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 .sm-info, .sm-close, .sm-compare, .sm-trophy, .sm-court { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.sh-id { display: flex; align-items: flex-end; gap: var(--s4); padding: var(--s1) var(--pad) var(--s3); }
-.sh--team .sh-id { align-items: center; padding-block: var(--s2) var(--s4); }
-.sh-tx { min-width: var(--s0); flex: 1; padding-bottom: var(--s3); }
-.sh--team .sh-tx { padding-bottom: var(--s0); }
-.sh-name { font-size: var(--fs-title); line-height: var(--line-section); font-weight: var(--w-bold); overflow-wrap: anywhere; }
-.sh-name.is-long { font-size: var(--fs-row); }
-.sh-name.is-xlong { font-size: var(--fs-body); }
+.sh-name { overflow-wrap: anywhere; }   /* size and colour: ui/headers.css (the entity header) */
 .sh-sub { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s1); font-size: var(--fs-body); line-height: var(--lh-lead); color: var(--sh-ink); }
 .sh-sub .logo { flex: none; }
 /* round 6 AD: a team's scope line links to its league: same look, 44 px to tap without growing the header */
@@ -165,10 +155,6 @@ a.sq:active, a.lr:active, a.ij:active { background: var(--sunk); }
 .sh-ph.is-ini { width: var(--sh-ph-h); margin-bottom: var(--s0); place-items: center; border-radius: var(--r-so-in); background: var(--sh-ini-bg); }
 .sh-ph.is-ini .sh-ini { display: block; font-size: var(--fs-score); font-weight: var(--w-bold); color: var(--sh-ink); }
 .sh--team .logo--band { width: var(--sh-logo); height: var(--sh-logo); }
-.sh-tabs.tabs { gap: var(--s5); height: var(--sh-tab-h); background: transparent; box-shadow: none; }
-.sh-tabs .tab { font-size: var(--fs-row); color: var(--sh-ink2); }
-.sh-tabs .tab[aria-selected="true"] { color: var(--sh-ink); }
-.sh-tabs .tab[aria-selected="true"]::after { background: var(--sh-ul); }
 
 /* dropdown chips on a white strip */
 .fch-row { display: flex; gap: var(--s2); padding: var(--s3) var(--pad); overflow-x: auto; scrollbar-width: none; background: var(--card); }
@@ -309,44 +295,9 @@ a.sq:active, a.lr:active, a.ij:active { background: var(--sunk); }
 .pf--so .fw-star { flex: none; }
 }
 
-/* Round 5, stream V: the team and player page header in the team's own colour (Ray: the grey slate read bland). The
-   same muted, darkened team colour as the game header (game.css .gh-c): the team colour mixed into --gh-mute, a light
-   identity colour mixed less; white text at 4.5:1. One paint on one element, the tabs on it, so no seam. */
-@layer components {
-  .sh.sh--tc { --sh-m: var(--gh-band); background: color-mix(in oklab, var(--team) var(--sh-m), var(--gh-mute)); --sh-ink: var(--white); --sh-ink2: var(--sh-tc-ink2); }
-  .sh.sh--tc.is-bright { --sh-m: var(--gh-band-bright); }
-}
-
-/* Round 5, stream Y: Ray found the flat band static. Now a glow, as Sofascore's team page but richer: on a deep dark base
-   the team colour glows from the upper left behind the logo and fades to near black at the lower right; the second colour
-   (color.js headGlow: the alternate, or the team colour again) glows softly at the upper right. Many stops on an eased
-   fade so the dark ramp shows no bands. One paint on the header element, the tabs on it, so no seam. */
-@layer components {
-  .sh.sh--tc { --sh-2nd: var(--team-2nd-l); --sh-q1: var(--sh-p1); --sh-q2: var(--sh-p2);
-    --sh-g1: color-mix(in oklab, var(--team) var(--sh-q1), var(--sh-base)); --sh-g2: color-mix(in oklab, var(--sh-2nd) var(--sh-q2), var(--sh-base));
-    background-color: var(--sh-base);
-    background-image:
-      radial-gradient(ellipse var(--sh-r1) at var(--sh-at1), var(--sh-g1) 0%, color-mix(in oklab, var(--sh-g1) 93%, transparent) 10%,
-        color-mix(in oklab, var(--sh-g1) 80%, transparent) 21%, color-mix(in oklab, var(--sh-g1) 64%, transparent) 32%,
-        color-mix(in oklab, var(--sh-g1) 47%, transparent) 43%, color-mix(in oklab, var(--sh-g1) 31%, transparent) 54%,
-        color-mix(in oklab, var(--sh-g1) 18%, transparent) 65%, color-mix(in oklab, var(--sh-g1) 8%, transparent) 77%,
-        color-mix(in oklab, var(--sh-g1) 2%, transparent) 89%, transparent 100%),
-      radial-gradient(ellipse var(--sh-r2) at var(--sh-at2), color-mix(in oklab, var(--sh-g2) 70%, transparent) 0%,
-        color-mix(in oklab, var(--sh-g2) 58%, transparent) 14%, color-mix(in oklab, var(--sh-g2) 42%, transparent) 30%,
-        color-mix(in oklab, var(--sh-g2) 26%, transparent) 46%, color-mix(in oklab, var(--sh-g2) 13%, transparent) 62%,
-        color-mix(in oklab, var(--sh-g2) 4%, transparent) 80%, transparent 100%),
-      linear-gradient(160deg, var(--sh-lift), var(--sh-base) 70%); }
-  [data-theme="dark"] .sh.sh--tc { --sh-2nd: var(--team-2nd-d); }
-  .sh.sh--tc.is-bright { --sh-q1: var(--sh-p1-bright); }
-  .sh.sh--tc.is-mono { --sh-q2: var(--sh-p2-mono); }
-  .sh.sh--tc.is-2nd-bright { --sh-q2: var(--sh-p2-bright); }
-}
-
 /* Round 5, stream V: the player's photo as Sofascore draws it: a 40 px round headshot on a white circle, the name and
    team to its right; a tap opens the photo full screen (.pv), dimmed backdrop, X at the top right. */
 @layer components {
-  .sh--player .sh-id { align-items: center; gap: var(--s3); padding-block: var(--s2) var(--s4); }
-  .sh--player .sh-tx { padding-bottom: var(--s0); }
   .sh-ph.sh-ph--c { display: grid; place-items: center; width: var(--sh-ph-c); height: var(--sh-ph-c); min-width: var(--sh-ph-c); margin: var(--s0); padding: var(--s0); border: 0; border-radius: var(--r-round); overflow: hidden; background: var(--sh-ph-c-bg); color: var(--sh-ph-c-ink); cursor: pointer; }
   .sh-ph.sh-ph--c::after { content: ""; position: absolute; inset: calc((var(--tap) - var(--sh-ph-c)) / -2); }   /* 44 px to tap */
   .sh-ph.sh-ph--c img { width: var(--full); height: var(--full); object-fit: cover; object-position: top center; }

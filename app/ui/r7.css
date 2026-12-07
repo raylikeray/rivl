@@ -1,7 +1,6 @@
 /* Round 7 (Ray, Dec 6): values in tokens.css, "Round 7". */
 
 /* ---------- 1. the GAMES / LEAGUES switch sits in the band, on its darker strip (Sofascore's home) ---------- */
-.gsw-band { background: var(--brand-2); padding: var(--s2) var(--margin); }
 :root .gsw { margin: var(--s0); padding: var(--gsw-pad); background: var(--gsw-track); }
 :root .gsw-i { min-height: var(--gsw-h); font-size: var(--fs-body); line-height: var(--lh-lead); color: var(--gsw-off-ink); }
 :root .gsw-i[aria-selected="true"] { background: var(--gsw-on); color: var(--gsw-on-ink); }

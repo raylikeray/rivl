@@ -441,14 +441,6 @@
 .h2-s { font-size: var(--t-lead); font-weight: var(--w-bold); white-space: nowrap; min-width: var(--mr-mid); text-align: center; font-variant-numeric: tabular-nums; }
 
 /* ---------- team stats ---------- */
-.srows { display: flex; flex-direction: column; padding: var(--s1) var(--pad) var(--pad); }
-.srow { display: grid; grid-template-columns: 1fr minmax(max-content, auto) 1fr; align-items: center; min-height: var(--row-mini); column-gap: var(--s2); }
-.srow-l { text-align: center; font-size: var(--t-tab); line-height: var(--lh-tab); white-space: nowrap; padding: var(--s0) var(--s1); }
-.srow-v { justify-self: start; min-width: var(--srow-v); padding: var(--s-half) var(--s2); border-radius: var(--r-pill-s); font-size: var(--t-tab); line-height: var(--lh-tab); font-variant-numeric: tabular-nums; text-align: left; }
-.srow-v--home { text-align: right; }
-.srow-v--home { justify-self: end; }
-.srow-v { padding-inline: var(--s0); }
-.srow-v.is-best { font-weight: var(--w-bold); }   /* the leader: weight 700 only */
 
 /* ---------- leaders ---------- */
 

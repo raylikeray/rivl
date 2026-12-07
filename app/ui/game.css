@@ -501,7 +501,6 @@
 .h2r-t--h { flex-direction: row-reverse; }
 
 /* the header's timeouts */
-.mh-to { display: flex; justify-content: center; margin-top: var(--s1); }
 .to { display: inline-flex; gap: var(--s-half); }
 .to-b { width: var(--to-w); height: var(--to-h); border-radius: var(--r-chip); background: var(--to-off); }
 .to-b.is-on { background: var(--to-on); }

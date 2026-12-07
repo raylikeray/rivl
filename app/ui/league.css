@@ -56,10 +56,6 @@
 .lgp[data-league="wnba"] { --lg-c: var(--lg-wnba); }
 .lgp[data-league="ncaam"] { --lg-c: var(--lg-ncaam); }
 .lgp[data-league="ncaaw"] { --lg-c: var(--lg-ncaaw); }
-.lgp .sh--league { background: linear-gradient(180deg, color-mix(in oklab, var(--lg-c) var(--lg-mix), var(--gh-mute)), color-mix(in oklab, var(--lg-c) var(--lg-mix-end), var(--gh-mute)));
-  --sh-ink: var(--white); --sh-ink2: var(--white-3); --sh-ul: var(--white); }
-.sh--league .sh-id { align-items: center; padding-block: var(--s2) var(--s4); }
-.sh--league .sh-tx { padding-bottom: var(--s0); }
 .lgp .stack > .fch-row { background: none; padding: var(--s0); }
 .lgp .stack > .spl { padding: var(--s0); }
 
