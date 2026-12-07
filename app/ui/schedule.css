@@ -70,6 +70,7 @@
 .dsw { flex: 1; min-width: var(--s0); display: grid; grid-template-columns: var(--dsw-arr) minmax(0, 1fr) var(--dsw-arr); height: var(--dsw-h); border-radius: var(--r-round); background: var(--card); box-shadow: inset 0 0 0 var(--hair) var(--hairline); overflow: hidden; }
 .dsw-a { display: grid; place-items: center; border: 0; background: var(--sunk); color: var(--ink); cursor: pointer; }
 .dsw-g--prev { transform: scaleX(-1); }
+.dsw-t[data-date]::after { content: ", " attr(data-date); }   /* round 12 audit 2 m9: "Today, Mon Dec 7" as in B */
 .dsw-l { min-width: var(--s0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: none; color: var(--ink); font: var(--w-semi) var(--fs-label) / var(--line-body) var(--font-text); cursor: pointer; }
 .lc-hw { display: flex; align-items: stretch; background: var(--lc-band, var(--sunk)); }
 .lc-hw .lc-h { flex: 1; min-width: var(--s0); }

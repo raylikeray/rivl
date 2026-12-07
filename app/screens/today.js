@@ -28,7 +28,8 @@ const S = { ymd: null, live: false, closed: new Set(), allClosed: false, touch: 
 const SCOPE = { nba: 'USA', wnba: 'USA', unrivaled: 'USA', ncaam: 'NCAA', ncaaw: 'NCAA' };   // round 12: short, so the name keeps its room beside the pin
 /* the day pill's label: Yesterday, Today, Tomorrow, else "Tue Dec 8" */
 const dayLabel = (ymd) => { const d = dateItem(ymd); return /^(Today|Tomorrow|Yesterday)$/.test(d.day) ? d.day : d.weekday + ' ' + d.short; };
-const dayOfPill = (ymd) => ({ key: ymd, label: dayLabel(ymd), long: dateItem(ymd).long });
+/* round 12 audit 2 m9 (B): a relative day carries its date too, "Today, Mon Dec 7" (the date is drawn after the word) */
+const dayOfPill = (ymd) => { const d = dateItem(ymd), l = dayLabel(ymd); return { key: ymd, label: l, date: l === d.day && /^(Today|Tomorrow|Yesterday)$/.test(l) ? d.weekday + ' ' + d.short : null, long: d.long }; };
 const LEAGUE_NAMES = { following: 'Following', nba: 'NBA', wnba: 'WNBA', ncaam: "Men's college", ncaaw: "Women's college", unrivaled: 'Unrivaled' };
 
 /* another day is never "live only": picking a day turns the Live pill off */
