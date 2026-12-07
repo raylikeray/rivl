@@ -7,7 +7,9 @@
    scroll down, down on a scroll up), clamped between 0 and the height of its [data-slide] pieces, so the strip and the
    row under it travel together, never in steps, and never faster than the page. At the top it is always all there (the
    offset never passes the page's own scroll). Only when the finger has lifted and the scroll has stopped does a part
-   left half way finish to the nearer end (180 ms, the one easing; none with reduced motion).
+   left half way finish to the nearer end (180 ms, the one easing; none with reduced motion). It always rests fully open
+   or fully closed: a page too short to scroll the whole sliding height keeps the header still and open (round 11 audit 2
+   M1), and a part left half way while the page is nearer the top than that height opens (closing would pass the scroll).
    Only the person's own scrolling moves it: a scroll soon after a wheel, touch, drag or key, or one that carries on a
    scroll of theirs without a pause (the glide after a flick). The page's own jumps (Following's Today pill) call
    holdReveal() first. */
@@ -28,6 +30,15 @@ function capOf(el) { let h = 0; el.querySelectorAll('.rv-move [data-slide]').for
 export function clampOff(o, dy, cap, y) { return Math.max(0, Math.min(cap, Math.max(0, y), o + dy)); }
 /** snapTo(off, cap) -> where a part left half way finishes: the nearer end (a tie closes). */
 export const snapTo = (o, cap) => (o <= 0 || o >= cap ? o : o * 2 >= cap ? cap : 0);
+/** restTo(off, full, y, maxY) -> where the header rests once the scroll stops: always 0 (open) or full (closed). Closed
+    only when the page can scroll the whole sliding height (maxY) and is scrolled at least that far (y). Pure, for tests. */
+export function restTo(o, full, y, maxY) {
+  if (full <= 0 || maxY < full) return 0;
+  const to = o >= full ? full : snapTo(Math.max(0, o), full);
+  return to === full && y < full ? 0 : to;
+}
+/* how far the page can scroll at all */
+const maxScroll = () => Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
 
 function put(el, v, snap) {
   const mv = el.querySelector('.rv-move'); if (!mv) return;
@@ -49,8 +60,7 @@ function shown(el) {
 function settle() {
   idleT = 0;
   const el = head(); if (!el || el !== cur || touching) return;
-  const cap = Math.min(capOf(el), Math.max(0, window.scrollY));
-  const to = snapTo(Math.min(off, cap), cap);
+  const to = restTo(off, capOf(el), Math.max(0, window.scrollY), maxScroll());
   if (to !== off) put(el, to, true);
 }
 
@@ -59,14 +69,17 @@ function onScroll() {
   const y = window.scrollY;
   if (!el) { lastY = y; return; }
   if (el !== cur) { cur = el; off = Number(el.dataset.rvOff) || 0; }
-  const cap = Math.min(capOf(el), Math.max(0, y));
+  const full = capOf(el);
   const dy = y - lastY; lastY = y;
+  /* a page that cannot scroll the whole sliding height: the header stays open and still (never cut in half) */
+  if (maxScroll() < full) { if (off) put(el, 0); return; }
   const now = performance.now();
   const own = now >= quietUntil && (now - lastInput <= INPUT || now - lastOwn <= CHAIN);
-  if (!own) { if (off > cap) put(el, cap); return; }
+  /* the page's own jump: never left half way (open if the page is now too near the top to stay closed) */
+  if (!own) { if (off > Math.max(0, y)) put(el, 0); else if (off > full) put(el, full); return; }
   lastOwn = now;
   if (!dy) return;
-  const v = clampOff(shown(el), dy, capOf(el), y);
+  const v = clampOff(shown(el), dy, full, y);
   if (v !== off || el.querySelector('.rv-move.is-snap')) put(el, v);
   if (idleT) clearTimeout(idleT);
   idleT = setTimeout(settle, IDLE);
