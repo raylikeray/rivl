@@ -7454,6 +7454,166 @@ def r12_g(browser):
     ctx.close()
 
 
+R12X_HEAD = r"""(() => { window.__hx = []; const tok = window.__hxTok = (window.__hxTok || 0) + 1;
+  const h = document.querySelector('[data-child]:not([hidden]) [data-eh]'); const nl = h.querySelector('.eh-nl'), bar = h.querySelector(':scope > .eh-bar');
+  const subs = [...h.querySelectorAll('.sh-tx > :not(.eh-nl)')];
+  const R = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; };
+  const loop = () => { if (window.__hxTok !== tok) return;
+    window.__hx.push({ y: scrollY, t: +(h.dataset.ehT || 0), nl: R(nl), bar: R(bar), subs: subs.map((e) => ({ r: R(e), op: +getComputedStyle(e).opacity })) });
+    if (window.__hx.length < 2000) requestAnimationFrame(loop); };
+  requestAnimationFrame(loop); return subs.length; })()"""
+
+
+def r12_x(browser):
+    """Round 12 fix round (audits r12/audit.md and r12/audit2.md). M1: on team and player headers the lines under the name
+    move and shrink with the name as one block (their offset from the name scales with it) and fade out under it, gone by
+    half way, so no line is ever cut by the bar; m6: the same touch drag rests the same way with and without reduced
+    motion. M2: no disc or ring behind team marks in the For you Following row. M3: faces on the lineup card sit on the
+    white disc in dark. M4: team Games opens with no competition head under the clear pinned bar. M5: the widest live
+    clocks fit the time column at 384 and 412. m2 the coach card's season record, m3 log scores without W/L, m5 the dark
+    logo lift has no outline, m7 Watch never dates a clip Tomorrow, m8 a pro team sent by id has its logo. Audit 2: one
+    Did you mean; UConn women carry the AP rank; one Back size and place on every page; a win chance for two teams that
+    meet today is that game's own; steph finds Stephen Curry under ?fx=1; the Unrivaled row lines up; the day pill reads
+    Today, <date>; the round 11 strip tokens are gone; a game not found has no skeleton."""
+    t = '[r12 x]'
+    V = '[data-child]:not([hidden]) '
+    # M1: the header block, frame by frame
+    for theme in ['light', 'dark']:
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832})
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        log = []; page = new_page(ctx, log)
+        for rt in ['#player/nba/3945274', '#team/nba/13']:
+            page.goto(BASE + rt); settle(page); page.wait_for_timeout(500); page.mouse.move(190, 500)
+            n = page.evaluate(R12X_HEAD)
+            check(n >= 1, '%s %s %s: the header has lines under the name (%d)' % (t, theme, rt, n))
+            for d in [3] * 60 + [-3] * 60:
+                page.mouse.wheel(0, d); page.wait_for_timeout(16)
+            page.wait_for_timeout(300)
+            fr = page.evaluate('window.__hx'); bad = []
+            r0 = fr[0]
+            for f in fr:
+                k = f['nl'][2] / r0['nl'][2] if r0['nl'][2] else 1
+                for i, s in enumerate(f['subs']):
+                    if s['op'] <= 0.02: continue
+                    gap0 = r0['subs'][i]['r'][1] - r0['nl'][1]; gap = s['r'][1] - f['nl'][1]
+                    if abs(gap - gap0 * k) > 1.5: bad.append('y=%s line %d moved apart from the name (%.1f, want %.1f)' % (f['y'], i, gap, gap0 * k))
+                    if f['t'] >= 0.5: bad.append('y=%s line %d still shows at t=%.2f' % (f['y'], i, f['t']))
+                    if s['r'][1] < f['bar'][1] + f['bar'][3] and s['r'][1] + s['r'][3] > f['bar'][1] + f['bar'][3] and f['t'] == 0 and f['y'] > 0: bad.append('y=%s line %d cut by the bar edge' % (f['y'], i))
+            check(len(fr) > 60 and not bad, '%s %s %s: the lines move with the name as one block and fade out by half way, never cut (%d frames) %s' % (t, theme, rt, len(fr), bad[:3]))
+            g = page.evaluate("""(() => { const h = document.querySelector(%r); scrollTo(0, 2000); return new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() =>
+              ok([...h.querySelectorAll('.sh-tx > :not(.eh-nl)')].map((e) => +getComputedStyle(e).opacity))))); })()""" % (V + '[data-eh]'))
+            check(all(o == 0 for o in g), '%s %s %s compact: the lines are gone (%s)' % (t, theme, rt, g))
+        errors_clear(log, '%s %s header' % (t, theme))
+        ctx.close()
+    # m6: the same touch drag rests the same way with and without reduced motion
+    rests = {}
+    for motion in ['no-preference', 'reduce']:
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True, reduced_motion=motion)
+        log = []; page = new_page(ctx, log)
+        for rt in ['#player/nba/3945274/games', '#team/nba/13/roster']:
+            page.goto(BASE + rt); settle(page); page.wait_for_timeout(600)
+            cdp = ctx.new_cdp_session(page); out = []
+            for dist in [40, 110]:
+                page.evaluate('scrollTo(0, 0)'); page.wait_for_timeout(300)
+                cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': 192, 'y': 650}]})
+                for i in range(1, 9): cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': 192, 'y': 650 - dist * i / 8}]}); page.wait_for_timeout(16)
+                cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); page.wait_for_timeout(1800)
+                out.append(page.evaluate('scrollY'))
+            rests[(motion, rt)] = out
+        ctx.close()
+    for rt in ['#player/nba/3945274/games', '#team/nba/13/roster']:
+        a, b = rests[('no-preference', rt)], rests[('reduce', rt)]
+        check([x > 0 for x in a] == [x > 0 for x in b] == [False, True], '%s %s: a short drag rests open and a long one compact, the same with reduced motion (%s, %s)' % (t, rt, a, b))
+    for theme in ['light', 'dark']:
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        log = []; page = new_page(ctx, log)
+        # M2, M3
+        page.goto(BASE + '#foryou'); settle(page); page.wait_for_timeout(800)
+        fy = page.evaluate("""(() => { const s = document.querySelector('main > section:not([hidden])') || document;
+          const marks = [...s.querySelectorAll('.fd-ft-m')].filter((m) => m.querySelector('.logo')).map((m) => { const c = getComputedStyle(m); return [c.backgroundColor, c.boxShadow]; });
+          const faces = [...s.querySelectorAll('.fd-lc-av .av')].map((e) => getComputedStyle(e).backgroundColor);
+          const lg = [...s.querySelectorAll('.fd-ft-m .logo')].map((e) => Math.round(e.getBoundingClientRect().width)); return { marks, faces, lg }; })()""")
+        check(fy['marks'] and all(b == 'rgba(0, 0, 0, 0)' and s == 'none' for b, s in fy['marks']) and min(fy['lg']) >= 48, '%s %s For you Following: team marks with no disc or ring, 48 px (%s)' % (t, theme, fy['marks'][:2] + fy['lg'][:2]))
+        check(fy['faces'] and all(f == 'rgb(255, 255, 255)' for f in fy['faces']), '%s %s lineup card faces on the white disc (%s)' % (t, theme, sorted(set(fy['faces']))))
+        # m5
+        lift = page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--logo-lift')")
+        check('255 255 255' not in lift and '255, 255, 255' not in lift, '%s %s the logo lift is a soft shadow, no white outline (%s)' % (t, theme, lift.strip()))
+        # M4
+        page.goto(BASE + '#team/nba/13/games'); settle(page); page.wait_for_timeout(900)
+        tg = page.evaluate("""(() => { const s = document.querySelector('[data-child]:not([hidden])'); const bar = s.querySelector('.sch-bar').getBoundingClientRect(); const h = s.querySelector('[data-eh]');
+          const pin = h.querySelector(':scope > .eh-bar').offsetHeight + h.querySelector(':scope > .sh-tabs').offsetHeight;
+          return { pin, bar: [bar.top, bar.bottom], heads: [...s.querySelectorAll('.sch-l .sr-h')].map((e) => { const r = e.getBoundingClientRect(); return [r.top, r.bottom]; }), y: scrollY }; })()""")
+        under = [h for h in tg['heads'] if h[0] < tg['bar'][1] - 0.5 and h[1] > tg['pin'] + 0.5]
+        check(tg['heads'] and not under, '%s %s team Games opens with no competition head under the pinned bar (%s)' % (t, theme, tg))
+        # m7
+        page.goto(BASE + '#watch'); settle(page); page.wait_for_timeout(1200)
+        meta = page.evaluate("[...document.querySelectorAll('.wv-meta, .sv-when')].map((e) => e.textContent)")
+        check(meta and not any('Tomorrow' in m for m in meta), '%s %s Watch dates no clip Tomorrow (%s)' % (t, theme, meta[:3]))
+        errors_clear(log, '%s %s screens' % (t, theme))
+        ctx.close()
+    # M5: the widest live clocks fit at both sizes
+    for w, hh in [(384, 832), (412, 915)]:
+        ctx = browser.new_context(viewport={'width': w, 'height': hh}, is_mobile=True, has_touch=True)
+        log = []; page = new_page(ctx, log)
+        page.goto(BASE + '#today'); settle(page); page.wait_for_timeout(800)
+        cut = page.evaluate("""(() => { const st = document.querySelector('[data-tab=today] .gr-st.is-live'); if (!st) return null; const d = st.querySelector('.live-dot'); const keep = st.innerHTML; const out = [];
+          for (const s of ['10:28 Q4', '12:00 Q1', '19:59 2H', '4:59 OT2', 'OT2 33.9', 'End OT2']) { st.innerHTML = (d ? d.outerHTML : '') + s; if (st.scrollWidth > st.clientWidth + 0.5) out.push(s); }
+          st.innerHTML = keep; return out; })()""")
+        check(cut == [], '%s %d: the widest live clocks fit the time column whole (cut: %s)' % (t, w, cut))
+        ctx.close()
+    # pure helpers in the page: m2, m3, m7, m8
+    ctx = browser.new_context(viewport={'width': 384, 'height': 832})
+    log = []; page = new_page(ctx, log)
+    page.goto(BASE + '#today'); settle(page)
+    u = page.evaluate("""(async () => { const ppl = await import('./ui/components/people.js'), pl = await import('./screens/player.js'), wa = await import('./models/watch.js');
+      const s = (w, l) => ({ label: 'This season', text: w + '-' + l, wins: w, losses: l });
+      const now = Date.parse('2026-12-05T22:00:00-06:00');
+      return { co: [ppl.seasonText(s(18, 5), '17-5'), ppl.seasonText(s(10, 5), '17-5'), ppl.seasonText(s(17, 5), '17-5'), ppl.seasonText(Object.assign(s(30, 20), { label: 'Last season' }), '17-5')],
+        sc: [pl.sideScores({ resultText: null, isHome: true, homeScore: 145, awayScore: 151 }, { hi: 151, lo: 145 }), pl.sideScores({ resultText: 'W 151-145', won: true }, { hi: 151, lo: 145 }), pl.sideScores({ resultText: null, homeScore: null, awayScore: null }, { hi: 151, lo: 145 })],
+        fa: [ppl.sideWord('Signed'), ppl.sideWord('Roster change')],
+        pub: [wa.pubDay({ ms: now + 2 * 36e5, day: 'Tomorrow' }, '2026-12-05', now), wa.pubDay({ ms: now - 36e5, day: 'Today' }, '2026-12-05', now)],
+        logo: RV._util.teamModel(HW.LEAGUES.nba, { id: '1', name: 'Atlanta Hawks' }, null).logo }; })()""")
+    check(u['co'] == ['17-5', '10-5', '17-5', '30-20'], '%s m2: the coach card follows the header record when one or two games apart, else keeps its own (%s)' % (t, u['co']))
+    check(u['sc'] == [[145, 151, False], [151, 145, True], [None, None, None]], '%s m3: a log score with no W or L takes each side from home and away, never guessed (%s)' % (t, u['sc']))
+    check(u['fa'] == ['FA', 'Unknown'], '%s m9: an unknown side reads FA for a signing, else Unknown (%s)' % (t, u['fa']))
+    check(u['pub'] == ['Today', 'Today'], '%s m7: a clip stamped ahead of the clock reads Today, never Tomorrow (%s)' % (t, u['pub']))
+    check(u['logo'] and u['logo'].endswith('/nba/500/atl.png'), '%s m8: a pro team sent by id alone has its logo (%s)' % (t, u['logo']))
+    errors_clear(log, t + ' helpers')
+    # audit 2: search, Back, Leagues, the day pill, tokens, a game not found
+    log = []; page = new_page(ctx, log)
+    def ask(q):
+        page.goto(BASE + '#search'); settle(page); page.wait_for_timeout(300)
+        page.locator(V + '.ss-in').type(q, delay=20); page.wait_for_timeout(3500)
+        return page.evaluate("""(() => { const b = document.querySelector('[data-child]:not([hidden]) .ss-body') || document.body; const p = b.querySelector('[data-pair]');
+          return { dym: [...b.querySelectorAll('h3')].filter((h) => /did you mean/i.test(h.textContent)).length, pair: p ? [...p.querySelectorAll('.spx-c')].map((c) => c.innerText) : null,
+            names: [...b.querySelectorAll('[data-group=local] .sr-name, [data-group=local] .lr-title')].map((e) => e.textContent.trim()), ans: (b.querySelector('[data-answer]') || {}).innerText || '' }; })()""")
+    for q in ['stefen cury', 'zzqx', 'jamse']:
+        r = ask(q); check(r['dym'] <= 1, '%s search "%s": at most one Did you mean heading (%d)' % (t, q, r['dym']))
+    r = ask('ucon'); check(r['pair'] and 'No. 1' in r['pair'][1] and 'No. 15 Coaches' in r['pair'][0], '%s "ucon": the women carry their AP rank from the game rows, the men the named Coaches rank (%s)' % (t, r['pair']))
+    r = ask('steph'); check(r['names'][:1] == ['Stephen Curry'], '%s "steph" gives Stephen Curry first under ?fx=1 (%s)' % (t, r['names'][:3]))
+    r = ask('who will win lakers hawks'); check('77%' in r['ans'] and 'neutral floor' not in r['ans'], '%s "who will win lakers hawks" answers with the live game, its own chance (%s)' % (t, r['ans'][:120]))
+    pos = {}
+    for rt in ['#game/nba/401909952', '#team/nba/13', '#player/nba/3945274', '#search', '#compare/nba/3945274/4278073', '#compare-teams/nba/13/1', '#settings']:
+        page.goto(BASE + rt); settle(page); page.wait_for_timeout(400)
+        pos[rt] = page.evaluate("""(() => { const s = document.querySelector('[data-child]:not([hidden])'); const b = [...s.querySelectorAll('.nav-back, .pcx-back')].find((e) => e.getClientRects().length);
+          const r = b.getBoundingClientRect(), g = b.querySelector('svg').getBoundingClientRect(); return [r.left, r.top, g.width].map(Math.round); })()""")
+    check(len(set(map(tuple, pos.values()))) == 1, '%s Back is one size and place on every page (%s)' % (t, pos))
+    page.goto(BASE + '#leagues'); settle(page); page.wait_for_timeout(500)
+    xs = page.evaluate("[...document.querySelectorAll('main > section:not([hidden]) .lgl-r')].map((a) => Math.round(a.querySelector('.lgl-mk').nextElementSibling.getBoundingClientRect().left))")
+    check(len(set(xs)) == 1, '%s Leagues: every row title lines up, Unrivaled included (%s)' % (t, xs))
+    page.goto(BASE + '#today'); settle(page); page.wait_for_timeout(400)
+    day = page.evaluate("(() => { const e = document.querySelector('[data-tab=today] .dsw-t'); return e.textContent.trim() + getComputedStyle(e, '::after').content.replace(/^\"|\"$/g, ''); })()")
+    check(re.match(r'^Today, [A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}$', day) is not None, '%s the day pill reads Today with the date (%s)' % (t, day))
+    toks = open(os.path.join(ROOT, 'app/ui/tokens.css')).read()
+    check(not re.search(r'--ls-(ul-w|ul-h|ul-r|off|g):', toks), '%s the round 11 strip tokens are gone' % t)
+    page.goto(BASE + '#game/nba/401910205'); settle(page); page.wait_for_timeout(600)
+    nf = page.evaluate("[document.body.innerText.includes('could not be found'), document.querySelectorAll('[data-child]:not([hidden]) .mh-row--sk').length]")
+    check(nf == [True, 0], '%s a game not found shows the message and no header skeleton (%s)' % (t, nf))
+    errors_clear(log, t + ' audit 2')
+    ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -7545,6 +7705,7 @@ def main():
         r12_h(b)
         r12_q(b)
         r12_g(b)
+        r12_x(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')
