@@ -393,8 +393,10 @@ function keepPlace() {
   });
 }
 
-function headerSkeleton(app) {
-  return html`<header class="mh">${ui.navBar({ back: () => app.back() })}<div class="mh-row mh-row--sk">${ui.skeleton('match', 1)}</div></header>`;
+/* while loading: Back and the match skeleton; a game that could not be found (round 12 audit 2 m11): Back alone, no
+   skeleton under the message */
+function headerSkeleton(app, loading = true) {
+  return html`<header class="mh">${ui.navBar({ back: () => app.back() })}${loading ? html`<div class="mh-row mh-row--sk">${ui.skeleton('match', 1)}</div>` : nothing}</header>`;
 }
 
 /* Sofascore's collapse, tied to the scroll position: over the header's own height the logos and the score shrink and rise
@@ -488,7 +490,7 @@ export function view(route, app) {
   const q = query('game', league, id);
   const m = q.data && !q.data.empty ? gameModel(q.data) : null;
   if (!m || !m.header) {
-    return html`<div class="gp">${headerSkeleton(app)}<div class="stack">${q.status === 'loading' ? ui.card({ body: ui.skeleton('list', 4) })
+    return html`<div class="gp">${headerSkeleton(app, q.status === 'loading')}<div class="stack">${q.status === 'loading' ? ui.card({ body: ui.skeleton('list', 4) })
       : ui.card({ body: ui.empty('This game could not be found') })}</div></div>`;
   }
   const tabs = tabsFor(m);
