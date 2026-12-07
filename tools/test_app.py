@@ -6137,7 +6137,11 @@ def r11_i(browser):
         # before tip
         go(page, '#game/nba/401910203'); page.wait_for_timeout(500)
         P = page.evaluate("""(() => { const r = document.querySelector('[data-child]:not([hidden]) .stack'); return { cards: [...r.children].map(e => e.getAttribute('aria-label')).filter(Boolean),
-          slides: [...r.querySelectorAll('.ct-s')].map(e => e.dataset.slide), chart: !!r.querySelector('.gwp'), tip: /\\bTip\\b/.test(r.innerText), leaders: r.querySelectorAll('.gld-r').length }; })()""")
+          slides: [...r.querySelectorAll('.ct-s')].map(e => e.dataset.slide), chart: !!r.querySelector('.gwp'), tip: /\\bTip\\b/.test(r.innerText), leaders: r.querySelectorAll('.gld-r').length,
+          ldVals: [...r.querySelectorAll('.gld-p b')].map(e => e.textContent.trim()), ldAside: (() => { const c = r.querySelector('section[aria-label="Season leaders"]'); return c ? c.textContent : ''; })() }; })()""")
+        # m6: pre-game leaders are season averages per game: one decimal on both sides and labelled so
+        check(P['ldVals'] and all(re.match(r'^\d+\.\d$', v) for v in P['ldVals']) and 'Per game averages' in P['ldAside'], t + ' m6: Season leaders read as per game averages, one decimal both sides (%s)' % P['ldVals'])
+        check(not ('Team form' in P['cards'] and 'form' in P['slides']), t + ' m6: before tip the form shows once: the Team form card, else the form slide (%s %s)' % (P['cards'], P['slides']))
         lead = [x for x in P['cards'] if x in ('Head to head', 'Team form', 'Missing players', 'Season leaders')]
         check(lead and P['cards'][:len(lead)] == lead and 'Season leaders' in lead and P['leaders'] >= 3 and P['cards'].index('Season leaders') < P['cards'].index('Event info'), t + ' before tip: head to head, form, missing, leaders first (%s)' % P['cards'])
         check(not P['chart'] and 'summary' not in P['slides'] and not P['tip'], t + ' before tip: no chart, no court card repeating the tip time (%s)' % P['slides'])

@@ -253,6 +253,6 @@ export function teamComparison({ rows, away, home, href = null }) {
 export function leadersCard({ leaders, away, home }) {
   if (!leaders || !leaders.rows || !leaders.rows.length) return nothing;
   const side = (x, t, h) => (x ? html`<a class=${'gld-p' + (h ? ' gld-p--h' : '')} href=${x.player.href || null} @click=${tapPlayer(x.player, t)}><b>${x.valueText}</b><span>${x.player.short || x.player.name}</span></a>` : html`<span class="gld-p">-</span>`);
-  return card({ title: leaders.label || 'Leaders', body: html`<div class="gld"><div class="gld-tm">${logo(away, 'xs')}<span>${away.abbr || shortName(away)}</span><span class="gld-sp"></span><span>${home.abbr || shortName(home)}</span>${logo(home, 'xs')}</div>
+  return card({ title: leaders.label || 'Leaders', aside: leaders.aside || null, body: html`<div class="gld"><div class="gld-tm">${logo(away, 'xs')}<span>${away.abbr || shortName(away)}</span><span class="gld-sp"></span><span>${home.abbr || shortName(home)}</span>${logo(home, 'xs')}</div>
     ${leaders.rows.map((r) => key(r.key, html`<div class="gld-r">${side(r.away, away, false)}<span class="gld-l">${r.label}</span>${side(r.home, home, true)}</div>`))}</div>` });
 }
