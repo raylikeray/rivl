@@ -5842,6 +5842,63 @@ def r10_controls(browser):
         errors_clear(log, t)
         ctx.close()
 
+R10C_COL = "(n) => { const e = document.createElement('i'); e.style.color = 'var(' + n + ')'; document.body.append(e); const v = getComputedStyle(e).color; e.remove(); return v; }"
+
+
+def r10_fixes(browser):
+    """Round 10 (stream C, the final audit's list): the selected bottom tab a brand red capsule with white icon and label
+    (light, dark, Watch); Watch pills read unselected in both themes; the court card keeps its wood; the box score switch
+    has a visible track; only the head-to-head leader is win green; leaders marked by weight, no filled box; play-by-play
+    opens on a period with plays; Team Games' List / Calendar bar sticks under the pinned tab row; Compare fields radius 12
+    with the compact title; no lone dash on a bracket matchup; Recent form has no stray dot; Settings tiles neutral."""
+    for theme in ['light', 'dark']:
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        t = '[r10 fixes %s]' % theme
+        page.goto(BASE + '#today'); settle(page)
+        col = lambda n: page.evaluate(R10C_COL, n)
+        brand, white, ink2, card = col('--brand'), 'rgb(255, 255, 255)', col('--ink2'), col('--card')
+        BAR = "(() => { const a = document.querySelector('#tabbar a[aria-current=page]'); return [getComputedStyle(a, '::before').backgroundColor, getComputedStyle(a).color, getComputedStyle(a.querySelector('.tab-label')).color]; })()"
+        check(page.evaluate(BAR) == [brand, white, white], t + ' Games: the selected tab is a brand capsule, white icon and label (%s)' % page.evaluate(BAR))
+        go(page, '#watch'); page.wait_for_timeout(600)
+        check(page.evaluate(BAR)[0] == brand, t + ' Watch: the selected tab capsule is brand red (%s)' % page.evaluate(BAR))
+        wp = page.evaluate("[...document.querySelectorAll('.wt-pills .pill')].map((e) => [e.getAttribute('aria-selected') === 'true', getComputedStyle(e).backgroundColor])")
+        check(wp and all((bg == white) == on for on, bg in wp), t + ' Watch: only the selected league pill is solid white (%s)' % wp[:3])
+        go(page, '#game/nba/401909952'); page.wait_for_timeout(500)
+        wood = page.evaluate("getComputedStyle(document.querySelector('[data-child]:not([hidden]) .ct')).backgroundImage")
+        check('gradient' in wood and '199, 122, 68' in wood, t + ' the court card keeps its wood (%s)' % wood[:60])
+        go(page, '#game/nba/401909952/box'); page.wait_for_timeout(400)
+        tg = page.evaluate("(() => { const e = document.querySelector('[data-child]:not([hidden]) .bx-tg'); return [getComputedStyle(e).backgroundColor, Math.round(e.getBoundingClientRect().height)]; })()")
+        check(tg[0] != card and tg[1] >= 30, t + ' box score: the Detailed view switch has a visible track (%s on %s)' % (tg, card))
+        go(page, '#game/nba/401909952/meetings'); page.wait_for_timeout(500)
+        h2 = page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .h2r-t b')].map((e) => [e.textContent.trim(), e.className, getComputedStyle(e).color])")
+        lead = [x for x in h2 if 'is-lead' in x[1]]; trail = [x for x in h2 if 'is-trail' in x[1]]
+        check(len(lead) <= 1 and all(x[2] == ink2 for x in trail) and (not trail or len(lead) == 1), t + ' head to head: the leader alone in the win colour, the other ink2 (%s)' % h2)
+        names = page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .stk-r')].filter((r) => /Average points scored/.test(r.textContent)).map((r) => (r.querySelector('.stk-tn') || {}).textContent)")
+        check(names and all(names) and len(set(names)) == len(names), t + ' streaks: each points row names its team (%s)' % names)
+        go(page, '#game/nba/401909952/stats'); page.wait_for_timeout(500)
+        best = page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .cb-v.is-best')].map((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).fontWeight])")
+        check(best and all(b[0] in ('rgba(0, 0, 0, 0)', 'transparent') and b[1] == '700' for b in best), t + ' Statistics: the leader is weight 700, no filled box (%s)' % best[:2])
+        go(page, '#team/nba/13/games'); page.wait_for_timeout(600)
+        page.evaluate("scrollTo(0, 600)"); page.wait_for_timeout(300)
+        pin = page.evaluate("(() => { const c = document.querySelector('[data-child]:not([hidden])'); const h = c.querySelector('[data-eh] > .sh-tabs').getBoundingClientRect(); const b = c.querySelector('.sch-bar').getBoundingClientRect(); return [Math.round(h.bottom), Math.round(b.top)]; })()")
+        check(abs(pin[0] - pin[1]) <= 1, t + ' Team Games: the List / Calendar bar sticks right under the pinned tab row (%s)' % pin)
+        go(page, '#team/nba/13'); page.wait_for_timeout(500)
+        check(page.evaluate("document.querySelectorAll('[data-child]:not([hidden]) .rf-dot').length") == 0, t + ' Recent form: no stray carousel dot')
+        go(page, '#compare/nba/3945274'); page.wait_for_timeout(600)
+        rad = page.evaluate("[...new Set([...document.querySelectorAll('[data-child]:not([hidden]) .pcx-fld')].map((e) => getComputedStyle(e).borderTopLeftRadius))]")
+        check(rad == ['12px'], t + ' Compare: every field radius 12 (%s)' % rad)
+        rs = page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .pcx-rs')].map((e) => getComputedStyle(e).color + getComputedStyle(e).backgroundColor)")
+        check(len(rs) == 2 and rs[0] == rs[1], t + ' Compare: both Regular season fields alike (%s)' % rs)
+        check(page.evaluate("(document.querySelector('[data-child]:not([hidden]) .eh-mini-n') || {}).textContent || ''") != '', t + ' Compare: the compact bar has a title')
+        go(page, '#settings'); page.wait_for_timeout(300)
+        tiles = page.evaluate("[...new Set([...document.querySelectorAll('[data-child]:not([hidden]) .sr2-ic')].map((e) => getComputedStyle(e).backgroundColor))]")
+        check(tiles == [col('--sunk')], t + ' Settings: one neutral sunk icon tile (%s)' % tiles)
+        errors_clear(log, t)
+        ctx.close()
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -5919,6 +5976,7 @@ def main():
         r10_rows(b)
         r10_headers(b)
         r10_controls(b)
+        r10_fixes(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')
