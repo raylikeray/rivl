@@ -42,6 +42,8 @@ const VIEWS = [{ key: 'foryou', label: 'For you' }, { key: 'popular', label: 'Po
 /* kept while the app is open: the view, the route last read, how many days back the feed reaches, the days already
    drawn (kept as drawn), the Edit sheet */
 const S = { view: 'foryou', route: null, depth: 0, kept: {}, sheet: null, sheetTab: 'teams', busy: false };
+/* a follow or an unfollow ranks the days again (the kept days were ranked for the old follows) */
+if (typeof document !== 'undefined') document.addEventListener('rivl:follow', () => { S.kept = {}; });
 const BOX_OTHERS = 3;     // finals read for a stat line besides the follows' (per day)
 const LINEUP_GAMES = 3;   // upcoming games read for a lineup (today and tomorrow)
 const STATS_LEAGUES = ['nba', 'wnba'];   // the leagues with playoff and play-in places
