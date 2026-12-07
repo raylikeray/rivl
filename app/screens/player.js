@@ -202,12 +202,25 @@ function season(m, ctx, lk, id) {
 
 /* ---------- Games: a stat pill row, then the log as the compact game rows under the league, the value at the right ---------- */
 const GSTATS = [['rating', 'Rating'], ['pts', 'Points'], ['reb', 'Rebounds'], ['ast', 'Assists'], ['blk', 'Blocks'], ['stl', 'Steals'], ['min', 'Minutes']];
+/** sideScores(row, sc) -> [the player's team's score, the opponent's, won (true, false or null)]. With a W or L the
+    result says which score is whose; with none (round 12 audit m3), the log's own home and away scores with isHome do;
+    with neither, the scores stay unknown rather than guessed. Pure, for tests. */
+export function sideScores(r, sc) {
+  if (!sc) return [null, null, null];
+  const res = /^[WL]\b/.exec(String(r.resultText || ''));
+  if (res) return r.won ? [sc.hi, sc.lo, true] : [sc.lo, sc.hi, false];
+  if (r.homeScore != null && r.awayScore != null) {
+    const mine = r.isHome ? r.homeScore : r.awayScore, theirs = r.isHome ? r.awayScore : r.homeScore;
+    return [mine, theirs, mine === theirs ? null : mine > theirs];
+  }
+  return [null, null, null];
+}
 function asGame(m, r) {
   const us = m.identity.team || { name: m.identity.name, short: m.identity.name };
   /* round 12: an overtime final ("151-145 OT") is a final with its score and Final/OT, never TBD */
   const sc = logScore(r); const fin = !!sc || !!r.played;
-  const mine = sc ? (r.won ? sc.hi : sc.lo) : null, theirs = sc ? (r.won ? sc.lo : sc.hi) : null;
-  const a = Object.assign({}, us, { score: mine, winner: fin && !!r.won }), b = Object.assign({}, r.opponent || { name: r.opponentText }, { score: theirs, winner: fin ? !r.won : false });
+  const [mine, theirs, won] = sideScores(r, sc);
+  const a = Object.assign({}, us, { score: mine, winner: fin && won === true }), b = Object.assign({}, r.opponent || { name: r.opponentText }, { score: theirs, winner: fin && won === false });
   return { id: r.gameId, league: m.league, href: r.href, status: fin ? 'final' : 'pre', statusText: sc && sc.ot ? 'Final/' + sc.ot : 'Final', away: r.isHome ? b : a, home: r.isHome ? a : b, start: null };
 }
 function games(m, ctx) {
