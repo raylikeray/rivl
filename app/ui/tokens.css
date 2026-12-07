@@ -7,9 +7,12 @@
 @layer tokens {
   /* Both themes */
   :root {
-    /* The system (round 10): brand red only on the top band, the primary button, the selected bottom tab and the Follow
-       star when on; live has its own red; a loss is grey; ratings on the RIVL scale; no blue anywhere */
-    --brand: #C8102E; --live-fill: #C4261B; --on-live: #FFFFFF; --on-brand: #FFFFFF; --on-danger: #FFFFFF; --on-win: #FFFFFF;
+    /* The system (round 12, Ray picked B, Deep green): the brand is green. The band and its darker selected block, the
+       neon bar under the selected league, and one accent (the selected bottom tab, pins, the Follow star when on, the
+       primary button); per theme below. Red stays only for live (with a dot or the word) and injury Out. A loss is grey;
+       ratings on the RIVL scale; no blue anywhere */
+    --band-bar: #2EF27A; --on-band: #FFFFFF; --accent-on-dark: #4ADE80;
+    --live-fill: #C4261B; --on-live: #FFFFFF; --on-danger: #FFFFFF; --on-win: #FFFFFF;
     --live-on-dark: #FF5A4D; --win: #12874F; --danger: #B3261E; --dtd: #B86E00;
     --gold: #D4A72C; --rt-low: #B3261E; --rt-low-ink: #FFFFFF; --rt-mid: #A85A0E; --rt-mid-ink: #FFFFFF;
     --rt-fair: #E8C547; --rt-fair-ink: #1B1C20; --rt-good: #1A7A33; --rt-good-ink: #FFFFFF; --rt-great: #0E7C86;
@@ -95,7 +98,7 @@
     /* one seamless header band with a soft pool of each team's colour, bigger logos, s */
     --z-gh: 9; --gh-lap: 2px; --gh-hold: 12%; --gh-calm-veil: rgb(18 18 18 / .22);
     --gh-logo-sh: 0 3px 10px rgb(0 0 0 / .35);
-    --gh-mute: #24262C; --gh-over: rgb(0 0 0 / .22); --gh-star: #FFC53D;
+    --gh-mute: #24262C; --gh-over: rgb(0 0 0 / .22); --gh-star: var(--accent-on-dark);
     --gh-lo-ink: rgb(255 255 255 / .6); --gh-ico: 24px; --gh-mini-logo: 28px;
     --gh-band: 46%; --gh-band-bright: 26%; --gh-band-alt: 38%; --pn-w5: 98px; --pn-w5-in: 128px; --pn-w5-pg: 160px;
     --pn-sv: 24px; --pn-pos: rgb(0 0 0 / .42); --av-court: clamp(52px, 15.4vw, 62px); --av-bench: 48px; --av-out: 44px;
@@ -125,11 +128,11 @@
     --dsw-h: 32px; --dsw-arr: 40px; --live5-ring: 8px; --live5-ring-w: 2px; --live5-pad: 12px;
     --lc-star: 40px;
     /* Sofascore's frame */
-    --tb-ink: #FFFFFF; --tb-ink-off: rgb(255 255 255 / .94); --tb-row: 48px; --tb-field-h: 32px;
-    --tb-field-pad: 14px; --tb-mag-s: 20px; --tb-tabs-h: 44px; --tb-gear: 22px; --tb-gap: 12px; --bb-h: 60px;
-    --bb-in: 9px; --bb-low: 8px; --bb-r: 30px; --bb-cap-in: 2px; --bb-max: 480px; --bb-ico: 20px;
-    --bb-gap: 4px; --bb-sx: .76; --bb-sy: .8; --bb-ico-dy: 14px; --d-fb: 200ms; --bb-bg-w: #1D1D1D;
-    --bb-line-w: rgb(255 255 255 / .12); --bb-cap-w: var(--brand); --bb-on-w: #FFFFFF; --bb-off-w: #B0B0B0;
+    --tb-ink: #FFFFFF; --tb-ink-off: rgb(255 255 255 / .94); --tb-row: 48px; --tb-field-h: 38px;
+    --tb-field-pad: 14px; --tb-mag-s: 20px; --tb-tabs-h: 44px; --tb-gear: 22px; --tb-gap: 10px; --bb-h: 64px;
+    --bb-in: 10px; --bb-low: 18px; --bb-r: 32px; --bb-cap-in: 5px; --bb-max: 480px; --bb-ico: 24px;
+    --bb-gap: 4px; --bb-sx: .76; --bb-sy: .8; --bb-ico-dy: 14px; --d-fb: 200ms; --bb-bg-w: #17191C;
+    --bb-line-w: rgb(255 255 255 / .12); --bb-cap-w: #2E3238; --bb-on-w: var(--accent-on-dark); --bb-off-w: #A3A7AE;
     /* Games copied from Sofascore */
     --g5-r: 16px; --g5-gap: 8px; --g5-row: 59px; --g5-when: 64px; --g5-mark: 32px; --g5-head: 64px; --g5-colgap: 8px;
     --g5-in: 2px; --g5-arr-blur: 4px; --g5-sub-pad: 12px;
@@ -207,7 +210,6 @@
     --fd-tc-edge: rgb(255 255 255 / .08); --fd-wm: 152px; --fd-wm-c: 104px; --fd-wm-op: .12; --fd-cell-on: rgb(255 255 255 / .08);
     --fd-rr-logo: 24px; --fd-st-th-w: 104px; --fd-ic: 16px; --fd-ln-cell-c: 40px; --fd-lc-h: 136px; --fd-lc-av: 32px;
     --fd-lc-n-w: 76px; --fd-lc-line: rgb(127 127 127 / .35); --fd-lc-x: 14px;
-    /* deep red for the top band and the accent */
     --gsw-on: #F2F2F4;
     --gsw-on-ink: #1B1D21; --gsw-off-ink: #FFFFFF;
     /* the one game row family (round 10): standard, compact and featured */
@@ -225,7 +227,7 @@
     --page: #EEF0F4; --card: #FFFFFF; --sunk: #F3F4F7; --hairline: #E6E8EC; --card-edge: #E1E4EA; --ink: #1B1C20;
     --ink2: #62646B; --pill-line: #D5D9E0; --live: #C4261B; --live-tint: #FDECEC; --win-ink: #12874F; --loss: #E3E6EB;
     --on-loss: #4A4C52; --danger-ink: #B3261E; --danger-tint: #FBE9E7; --dtd-ink: #8A5200; --dtd-tint: #FFF2DD;
-    --badge-top: #1B1C20; --bar-sel: var(--on-brand); --selection: #D5D9E0; --shadow-card: 0 0 0 var(--hair) var(--card-edge);
+    --badge-top: #1B1C20; --bar-sel: var(--accent); --selection: #D5D9E0; --shadow-card: 0 0 0 var(--hair) var(--card-edge);
     --track: #E3E6EB;
 
 
@@ -240,8 +242,8 @@
         /* the team schedule */
     --cl-home-bg: #FFFFFF; --cl-home-line: #D6D6DA; --cl-away-bg: #222126;
         /* Sofascore's frame */
-    --tb-field: #FFFFFF; --tb-field-ink: #5F6470; --tb-mag: #262626; --bb-line: rgb(0 0 0 / .06);
-    --bb-shadow: 0 6px 22px rgb(0 0 0 / .16); --bb-cap: var(--brand);
+    --tb-field: #FFFFFF; --tb-field-ink: #62646B; --tb-mag: var(--tb-field-ink); --bb-line: rgb(20 24 32 / .05);
+    --bb-shadow: 0 8px 24px rgb(20 24 32 / .16); --bb-cap: #E6E9EE; --bb-bg: #FFFFFF;
     /* Games copied from Sofascore */
     --g5-pill-shadow: 0 1px 4px rgb(0 0 0 / .12); --g5-arr-shadow: rgb(0 0 0 / .08);
         /* Sofascore's standings board */
@@ -261,7 +263,10 @@
     --ls-sel: rgb(0 0 0 / .24);
         /* the For you tab */
     --fy-mk-bg: #F3F4F8;
-    /* deep red for the top band and the accent */
+    /* round 12 (B, Deep green): the band, its selected block, the accent and the primary button */
+    --band: #0E5A3E; --band-sel: #0A4430; --accent: #0E5A3E; --btn-brand: #0E5A3E; --on-btn-brand: #FFFFFF;
+    --lc-head-bg: #F5F6F9; --gt-time: #6E7178;
+    --card-lift: 0 0 0 1px #E1E4EA, 0 1px 2px rgb(20 24 32 / .05), 0 6px 16px rgb(20 24 32 / .07);
   }
 
   [data-theme="dark"] {
@@ -270,7 +275,7 @@
     --page: #0E0F12; --card: #1A1C20; --sunk: #23262B; --hairline: #2B2E34; --card-edge: transparent; --ink: #FFFFFF;
     --ink2: #A3A7AE; --pill-line: #3A3D44; --live: #FF5A4D; --live-tint: #3A1716; --win-ink: #2FBF7F; --loss: #34373E;
     --on-loss: #D5D8DE; --danger-ink: #FF8A80; --danger-tint: #3A1A18; --dtd-ink: #FFB347; --dtd-tint: #3A2A10;
-    --badge-top: #33363D; --bar-sel: #FFFFFF; --selection: #3A3D44; --shadow-card: none;
+    --badge-top: #33363D; --bar-sel: var(--accent); --selection: #3A3D44; --shadow-card: none;
     --track: #2B2E34;
 
 
@@ -285,8 +290,8 @@
         /* the team schedule */
     --cl-home-bg: #3A3A3E; --cl-home-line: #55555B; --cl-away-bg: #0A0B0D;
         /* Sofascore's frame */
-    --tb-field: rgb(0 0 0 / .24); --tb-field-ink: rgb(255 255 255 / .82); --tb-mag: #FFFFFF;
-    --bb-line: rgb(255 255 255 / .1); --bb-shadow: 0 6px 22px rgb(0 0 0 / .6); --bb-cap: var(--brand);
+    --tb-field: rgb(0 0 0 / .24); --tb-field-ink: rgb(255 255 255 / .86); --tb-mag: var(--tb-field-ink);
+    --bb-line: #2B2E34; --bb-shadow: 0 8px 24px rgb(0 0 0 / .55); --bb-cap: #2E3238; --bb-bg: #17191C;
     /* Games copied from Sofascore */
     --g5-pill-shadow: 0 0 0 1px #333333; --g5-arr-shadow: rgb(0 0 0 / .5);
         /* Sofascore's standings board */
@@ -305,16 +310,32 @@
     --ls-sel: rgb(255 255 255 / .12);
         /* the For you tab */
     --fy-mk-bg: #FFFFFF;
-    /* deep red for the top band and the accent */
+    /* round 12 (B, Deep green): the band, its selected block, the accent and the primary button */
+    --band: #0B4A33; --band-sel: #07301F; --accent: #4ADE80; --btn-brand: #4ADE80; --on-btn-brand: #0E0F12;
+    --lc-head-bg: #202328; --gt-time: #8E9299;
+    --card-lift: 0 0 0 1px #24272C, 0 8px 20px rgb(0 0 0 / .35);
   }
 
   /* Round 10, stream B3: the one header family (root band, entity header, plain header) and how the bars move */
   :root {
     /* round 11: the roster: headshots on a white disc (dark initials on it), the depth chart, the round flag */
     --tx-logo: 20px; --tx-none: .55; --rr-disc: #FFFFFF; --rr-disc-ink: #4A4D55; --rr-flag: 16px; --dc-av: 44px; --dc-ring: 2px; --dc-x: 16px; --dc-x-ico: 12px; --dc-p: 32px;
-    --rh-strip-h: 56px; --rh-mark: 28px; --rh-sel: rgb(0 0 0 / .22); --rh-sel-r: 12px 10px 0 0; --rh-dot: 8px; --rh-dot-ring: 2px;
+    --rh-strip-h: 62px; --rh-mark: 28px; --rh-sel: rgb(0 0 0 / .22); --rh-sel-r: 12px 10px 0 0; --rh-dot: 8px; --rh-dot-ring: 2px;
     --rh-mark-tx: rgb(255 255 255 / .16); --sw-h: 36px; --sw-cap: 30px; --sw-pad: 3px; --sw-track-l: #E1E4E9; --sw-track-d: #23262B;
     --dr-arr: 44px; --live-dot-s: 7px;
+    /* round 12 (B, Deep green): the root band (a 62 px search row, a 62 px strip of real league logos on soft shadows, the
+       selected league on a darker rounded-top block with the neon bar along its bottom edge), the Games cards (soft
+       shadow, 14 px apart, a 48 px tinted head with a pin), rows 66 px (the night's featured game 84 px with records),
+       26 px logos with depth (30 px featured), the lighter time column, live games on the near-black glow */
+    --rh-row: 62px; --rh-row-t: 10px; --rh-row-b: 8px; --ls-x: 6px; --ls-mk: 28px; --ls-gap5: 5px; --ls-lh: 14px; --ls-bar-h: 3px;
+    --ls-bar-r: 3px 3px 0 0; --ls-blk-r: 12px 12px 0 0; --ls-tx-r: 6px;
+    --lg-lift: drop-shadow(0 1px 1.5px rgb(0 0 0 / .28)) drop-shadow(0 2px 5px rgb(0 0 0 / .12));
+    --ls-ball-lift: drop-shadow(0 1px 2px rgb(0 0 0 / .35));
+    --g12-gap: 14px; --g12-head: 48px; --g12-head-l: 16px; --g12-head-r: 2px; --g12-mk: 24px; --g12-btn: 40px; --g12-chev: 14px; --g12-pin: 20px;
+    --g12-row: 66px; --g12-row-big: 84px; --g12-when: 70px; --g12-col: 10px; --g12-pad-y: 10px; --g12-logo: 26px; --g12-logo-big: 30px;
+    --g12-lg: 4px; --g12-lg-big: 6px; --g12-tm-gap: 8px; --g12-line: 21px; --g12-when-line: 19px; --g12-when-gap: 3px; --g12-dot: 6px;
+    --glow-base: #0D0E11; --glow-r: 70% 140%; --glow-fade: 70%; --glow-ink: #FFFFFF; --glow-ink2: #A3A7AE;
+    --pin-lift: 0 12px 28px rgb(0 0 0 / .22); --pin-hold: 450ms;
     /* round 11: the strip's marks are white line drawings; the selected one full white with Sofascore's short white bar
        under it at the band's bottom edge, the others white at reduced strength */
     --ls-g: 24px; --ls-off: rgb(255 255 255 / .72); --ls-ul-w: 28px; --ls-ul-h: 3px; --ls-ul-r: 3px 3px 0 0;

@@ -24,7 +24,7 @@ main > section:focus { outline: none; }
 .tabbar .gly-solid { fill: currentColor; stroke: none; }
 .tabbar a[aria-current="page"] .gly { color: var(--ink); }
 .tabbar a { font-weight: var(--w-semi); min-width: var(--s0); }
-[data-page="watch"] .tabbar a[aria-current="page"] .gly { color: var(--brand); }
+[data-page="watch"] .tabbar a[aria-current="page"] .gly { color: var(--bar-sel); }
 
 /* ---- Games top bar ---- */
 .games-top { background: var(--page); }

@@ -118,7 +118,7 @@
 .fb.fb--band.is-on { padding-left: var(--s2); }
 .fb.fb--list, .fb.fb--cat, .fb.fb--card { height: var(--fb-h); min-width: var(--fb-w); padding: var(--s0) var(--s3); background: transparent; color: var(--ink); font-size: var(--t-tab); font-weight: var(--w-bold);
   box-shadow: inset 0 0 0 var(--out) var(--ink); }
-.fb.fb--list.is-on, .fb.fb--cat.is-on, .fb.fb--card.is-on { background: var(--brand); color: var(--white); box-shadow: none; }
+.fb.fb--list.is-on, .fb.fb--cat.is-on, .fb.fb--card.is-on { background: var(--btn-brand); color: var(--on-btn-brand); box-shadow: none; }
 .fb.fb--card { height: auto; }
 .band .fb.fb--band::before { inset: calc((var(--fb-h) - var(--tap)) / 2) calc(-1 * var(--s1)); }
 

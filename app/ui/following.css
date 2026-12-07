@@ -99,7 +99,7 @@ button.sr2:active, a.sr2:active { background: var(--sunk); }
   .fw-add-i .gly { width: var(--fw-add-g); height: var(--fw-add-g); }
 
   .fw-star { display: grid; place-items: center; width: var(--tap); height: var(--tap); color: var(--ink2); }
-  .fw-star.is-on { color: var(--brand); }
+  .fw-star.is-on { color: var(--accent); }
   .fw-star-g { width: var(--fw-star); height: var(--fw-star); }
   .fw-star:active { opacity: var(--press); }
 
