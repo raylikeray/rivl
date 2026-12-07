@@ -5677,11 +5677,13 @@ def r10_headers(browser):
           return { off: +(h.dataset.rvOff || 0), cap: slides.reduce((a, e) => a + e.offsetHeight, 0), pinTop: Math.round(pin.top), pinBottom: Math.round(pin.bottom),
             drTop: dr ? Math.round(dr.top) : null, liveVis: dr ? dr.bottom > pin.bottom : null, slidHidden: slides.every((e) => rc(e).bottom <= pin.bottom + 1),
             mv: cs(h.querySelector('.rv-move')).transform, bg: [h, h.querySelector('.rv-move'), h.querySelector('.dr5')].filter(Boolean).map((e) => cs(e).backgroundColor),
+            blur: h.querySelector('.dr5') ? getComputedStyle(h.querySelector('.dr5'), '::before').backdropFilter : null,
             y: Math.round(scrollY), bar: document.documentElement.dataset.bar || '' }; })()"""
         top = page.evaluate(G)
-        # round 11 (Ray): the pinned Live / day row has the page colour behind it, so no card text shows through it
-        check(top['off'] == 0 and top['pinTop'] == 0 and top['bg'][:2] == ['rgba(0, 0, 0, 0)'] * 2 and top['bg'][2] == ('rgb(238, 240, 244)' if theme == 'light' else 'rgb(14, 15, 18)'),
-              t + ' Games at the top: the whole header, the page colour behind Live and the day %s' % top)
+        # round 11 (Ray): no card text may read through the pinned Live / day row; round 12 (Ray): not as a grey bar either,
+        # so the row is clear and the list blurs behind it
+        check(top['off'] == 0 and top['pinTop'] == 0 and top['bg'] == ['rgba(0, 0, 0, 0)'] * 3 and 'blur' in (top['blur'] or ''),
+              t + ' Games at the top: the whole header, no bar behind Live and the day, the list blurred under them %s' % top)
         page.mouse.move(192, 600)
         for _ in range(5):
             page.mouse.wheel(0, 140); page.wait_for_timeout(90)
@@ -6062,8 +6064,8 @@ def r11_m(browser):
             else:   # back to NBA, the league the day swipe below expects
                 page.click('main > section:not([hidden]) .ls-i[data-lk=nba]'); settle(page); page.wait_for_timeout(300)
         page.goto(BASE.replace('fx=1', 'fx=' + fx) + '#today'); settle(page); page.wait_for_timeout(300)
-        bg = page.evaluate("(() => { const d = document.querySelector('[data-tab=today] .dr5'); return [getComputedStyle(d).backgroundColor, getComputedStyle(document.body).backgroundColor]; })()")
-        check(bg[0] == bg[1] and bg[0] != 'rgba(0, 0, 0, 0)', '%s the pinned Live / day row is opaque, the page colour (%s)' % (tag, bg))
+        bg = page.evaluate("(() => { const d = document.querySelector('[data-tab=today] .dr5'); return [getComputedStyle(d).backgroundColor, getComputedStyle(d, '::before').backdropFilter]; })()")
+        check(bg[0] == 'rgba(0, 0, 0, 0)' and 'blur' in bg[1], '%s the pinned Live / day row has no bar; the list blurs behind it (round 12) (%s)' % (tag, bg))
         # 2. the day swipe, after the neighbours have loaded
         page.wait_for_timeout(2500)
         pre = page.evaluate("""async () => { const D = await import('./core/data.js'); return D._entries().filter((e) => e.fn === 'today' && e.args[0] && e.args[0].date && e.data).map((e) => e.args[0].date); }""")

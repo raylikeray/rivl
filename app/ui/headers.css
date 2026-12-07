@@ -44,7 +44,11 @@
 
 /* the Live pill and the day: a row with the page colour behind it (round 11, Ray: no card text may show through the
    pinned row); the pills keep their own shadow */
-:root .rh .dr5 { position: relative; padding: var(--s-10) var(--margin); background: var(--page); pointer-events: auto; }
+/* round 12 (Ray): no grey bar under the two controls; the backing is clear and the list blurs behind them (a layer under
+   the pills, its blur fading out at the bottom edge so no hard line shows), so they float over the list */
+:root .rh .dr5 { position: relative; isolation: isolate; padding: var(--s-10) var(--margin); background: var(--dr-veil); pointer-events: auto; }
+:root .rh .dr5::before { content: ""; position: absolute; inset: var(--s0); z-index: -1; pointer-events: none;
+  -webkit-backdrop-filter: var(--dr-blur); backdrop-filter: var(--dr-blur); -webkit-mask-image: var(--dr-fade); mask-image: var(--dr-fade); }
 :root .rh .dr5 > * { pointer-events: auto; }
 :root .rh .livep.livep--r5:not(.is-on) { background: var(--card); color: var(--live); box-shadow: var(--float), inset 0 0 0 var(--hair) var(--live-line); }
 :root .rh .livep-o { width: var(--live-dot-s); height: var(--live-dot-s); background: currentColor; box-shadow: none; order: -1; }

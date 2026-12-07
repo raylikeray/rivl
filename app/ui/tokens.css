@@ -310,6 +310,8 @@
     --rh-strip-h: 56px; --rh-mark: 28px; --rh-sel: rgb(0 0 0 / .22); --rh-sel-r: 12px 10px 0 0; --rh-dot: 8px; --rh-dot-ring: 2px;
     --rh-mark-tx: rgb(255 255 255 / .16); --sw-h: 36px; --sw-cap: 30px; --sw-pad: 3px; --sw-track-l: #E1E4E9; --sw-track-d: #23262B;
     --dr-arr: 44px; --live-dot-s: 7px;
+    /* round 12: no bar behind the Live pill and the day; the list blurs under them, the blur fading out at the bottom edge */
+    --dr-veil: transparent; --dr-blur: blur(14px) saturate(1.3); --dr-fade: linear-gradient(to bottom, #000 0, #000 82%, transparent 100%);
     /* round 11: the strip's marks are white line drawings; the selected one full white with Sofascore's short white bar
        under it at the band's bottom edge, the others white at reduced strength */
     --ls-g: 24px; --ls-off: rgb(255 255 255 / .72); --ls-ul-w: 28px; --ls-ul-h: 3px; --ls-ul-r: 3px 3px 0 0;
