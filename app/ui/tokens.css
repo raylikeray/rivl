@@ -213,7 +213,7 @@
     --gsw-on: #F2F2F4;
     --gsw-on-ink: #1B1D21; --gsw-off-ink: #FFFFFF;
     /* the one game row family (round 10): standard, compact and featured */
-    --gr-row: 64px; --gr-row-s: 56px; --gr-row-f: 80px; --gr-pad-y: 10px; --gr-line: 20px; --gr-line-f: 32px; --gr-when: 72px; --gr-when-line: 19px;
+    --gr-row: 64px; --gr-row-s: 56px; --gr-row-f: 80px; --gr-pad-y: 10px; --gr-line: 20px; --gr-line-f: 32px; --gr-when: 78px; --gr-when-line: 19px;
     --gr-logo: 20px; --gr-logo-f: 28px; --gr-gap: 12px; --gr-hit-r: 6px; --gr-hit-pad: 5px; --gr-chip: 24px; --gr-x: 40px; --d-flash: 1.5s;
     /* Round 10 B1: one pill, one segmented control, one badge set, one button set, one card, three list rows (ui/system.css) */
     --pill-x: 14px; --seg-i-h: 30px; --badge-h: 24px; --r-badge: 6px; --badge-x: 8px; --badge-x-s: 6px; --badge-ico: 12px;
@@ -337,7 +337,7 @@
     --lg-lift: drop-shadow(0 1px 1.5px rgb(0 0 0 / .28)) drop-shadow(0 2px 5px rgb(0 0 0 / .12));
     --ls-ball-lift: drop-shadow(0 1px 2px rgb(0 0 0 / .35));
     --g12-gap: 14px; --g12-head: 48px; --g12-head-l: 16px; --g12-head-r: 2px; --g12-mk: 24px; --g12-btn: 40px; --g12-chev: 14px; --g12-pin: 20px;
-    --g12-row: 66px; --g12-row-big: 84px; --g12-when: 70px; --g12-col: 10px; --g12-pad-y: 10px; --g12-logo: 26px; --g12-logo-big: 30px;
+    --g12-row: 66px; --g12-row-big: 84px; --g12-when: 78px; --g12-col: 10px; --g12-pad-y: 10px; --g12-logo: 26px; --g12-logo-big: 30px;
     --g12-lg: 4px; --g12-lg-big: 6px; --g12-tm-gap: 8px; --g12-line: 21px; --g12-when-line: 19px; --g12-when-gap: 3px; --g12-dot: 6px;
     --glow-base: #0D0E11; --glow-r: 70% 140%; --glow-fade: 70%; --glow-ink: #FFFFFF; --glow-ink2: #A3A7AE;
     --pin-lift: 0 12px 28px rgb(0 0 0 / .22); --pin-hold: 450ms;
