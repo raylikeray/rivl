@@ -70,8 +70,8 @@ function slot(s, i, ctx) {
 }
 
 function header(a, b, ctx) {
-  return html`<header class="pcx-h">
-    <div class="pcx-top">
+  return html`<header class="pcx-h eh" data-eh>
+    <div class="pcx-top eh-bar">
       <button type="button" class="ib pcx-back" aria-label="Back" @click=${ctx.back}>${ui.glyph('back')}</button>
       ${b && !b.loading ? html`<button type="button" class="pcx-add" data-add @click=${() => ctx.pick(1)}>${ui.icon('plus', { size: 's' })}<span>Add player</span></button>` : nothing}
     </div>

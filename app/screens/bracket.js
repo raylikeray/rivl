@@ -62,9 +62,8 @@ function projectedView(app) {
 export function view(route, app) {
   const ev = route.params.event; const E = EVENTS[ev];
   const back = () => app.back();
-  const band = (sub) => ui.bandShell({ team: null, title: E ? E.label : 'Bracket', back, noFollow: true, noBell: true, tabs: [], selected: null,
-    small: E ? html`<span class="lgp-mk lgp-mk--s">${ui.leagueMark(E.league, 'league')}</span>` : nothing, cline: sub ? html`<span class="band-cl">${sub}</span>` : nothing,
-    ident: html`${E ? html`<span class="lgp-mk">${ui.leagueMark(E.league, 'league')}</span>` : nothing}<div class="band-t"><h1 class="band-name">${E ? E.label : 'Bracket'}</h1>${sub ? html`<p class="band-sub">${sub}</p>` : nothing}</div>` });
+  const band = (sub) => ui.entityHead({ kind: 'bracket', back, name: E ? E.label : 'Bracket',
+    lead: E ? html`<span class="lgp-mk">${ui.leagueMark(E.league, 'league')}</span>` : nothing, mini: E ? ui.leagueMark(E.league, 'xs') : nothing, sub: ui.subLine(sub) });
   if (!E) return html`<div class="pf bk-page">${band(null)}<div class="stack">${ui.card({ body: ui.empty('No such bracket') })}</div></div>`;
   const q = route.params.season ? query('bracket', ev, route.params.season) : query('bracket', ev);
   const m = q.data ? bracketModel(q.data) : null;

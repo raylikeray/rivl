@@ -405,7 +405,7 @@ export function view(route, app) {
     : sel === 'stats' ? stats(lk, app) : sel === 'injuries' ? injuriesTab(lk) : sel === 'news' ? newsTab(lk) : sel === 'recruits' ? recruitsTab(lk, app) : overview(lk, app);
   return html`<div class="pf lgp" data-league=${lk}>
     ${so.sofaHead({ kind: 'league', back: () => app.back(), name: NAME[lk], noBell: true, following: on, onFollow: () => follows.toggleLeague(lk),
-      lead: html`<span class="lgp-mk">${ui.leagueMark(lk, 'league')}</span>`, sub: so.scopeLine(SCOPE[lk], !isCollege(lk)),
+      lead: html`<span class="lgp-mk">${ui.leagueMark(lk, 'league')}</span>`, mini: ui.leagueMark(lk, 'xs'), sub: so.scopeLine(SCOPE[lk], !isCollege(lk)),
       tabs: secs, selected: sel, onPick: (k) => app.navigate(app.href('league', { league: lk, section: k === 'overview' ? undefined : k }), { replace: true }) })}
     ${sel === 'overview' || sel === 'stats' ? seasonChip(lk, app) : nothing}
     <div class="stack">${body}</div></div>`;

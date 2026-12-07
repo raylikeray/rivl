@@ -61,6 +61,8 @@
   background-color: var(--eh-base);
   background-image: radial-gradient(var(--eh-r1) at 0% 0%, var(--eh-g1), transparent var(--eh-fade-1)), radial-gradient(var(--eh-r2) at 100% 0%, var(--eh-g2), transparent var(--eh-fade-2)); }
 :root .sh.eh.sh--tc.is-bright { --eh-glow-1: var(--eh-glow-1-bright); }
+/* a league page and the Unrivaled hub: the league's colour as the glow */
+:root .lgp .sh.eh { background-image: radial-gradient(var(--eh-r1) at 0% 0%, color-mix(in oklab, var(--lg-c) var(--eh-glow-lg), transparent), transparent var(--eh-fade-1)); }
 
 /* the bar: Back left, the star right; sticky inside the header so it stays when the header has pinned */
 :root .eh .eh-bar { position: sticky; top: var(--s0); z-index: 2; height: auto; min-height: var(--nav-h); padding: env(safe-area-inset-top) var(--s1) var(--s0);
@@ -106,8 +108,17 @@
 :root .eh .sh-tabs .tab[aria-selected="true"]::after { background: var(--eh-ink); height: var(--ul); }
 .eh .eh-end { display: block; height: var(--s4); }
 
+/* compare (players, teams): the same near-black header; its Back row pins */
+:root .pcx-h.eh { position: sticky; z-index: var(--z-sticky); padding-top: var(--s0); background: var(--eh-base); color: var(--eh-ink); }
+:root .pcx-h.eh .eh-bar { margin: var(--s0) calc(-1 * var(--s3)); padding: env(safe-area-inset-top) var(--s3) var(--s0); }
+
 /* ---------- 3. plain header ---------- */
 .plh { position: sticky; top: var(--s0); z-index: var(--z-sticky); display: flex; align-items: center; gap: var(--s1); min-height: var(--plh-h);
   padding: env(safe-area-inset-top) var(--s2) var(--s0) var(--s1); background: var(--page); color: var(--ink); }
 .plh .ib { color: var(--ink); }
 .plh-t { flex: 1; min-width: var(--s0); margin: var(--s0); font-size: var(--fs-title); line-height: var(--line-title); font-weight: var(--w-bold); text-align: left; }
+:root .plh.set2-nav { display: flex; grid-template-columns: none; min-height: var(--plh-h); padding: env(safe-area-inset-top) var(--s2) var(--s0) var(--s1); background: var(--page); }
+/* Search: the plain header on the sheet's own paint, the field under it as one rounded well */
+:root .plh.ss-plh { position: static; flex: none; background: none; }
+:root .ss-f { margin: var(--s0) var(--s3) var(--s2); height: var(--tap); padding: var(--s0) var(--s1) var(--s0) var(--s3); gap: var(--s2); border-radius: var(--r-round); background: var(--sunk); box-shadow: none; }
+.ss-f .ss-mag { flex: none; width: var(--ico-m); height: var(--ico-m); color: var(--ink2); }

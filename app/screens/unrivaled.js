@@ -153,7 +153,7 @@ function hub(app, gameId) {
   const on = follows.isLeagueFollowed('unrivaled');
   return html`<div class="pf pf--unr lgp" data-league="unrivaled">
     ${so.sofaHead({ kind: 'league', back, name: 'Unrivaled', following: on, onFollow: () => follows.toggleLeague('unrivaled'),
-      lead: html`<span class="lgp-mk">${ui.leagueMark('unrivaled', 'league')}</span>`, sub: so.scopeLine('USA', true),
+      lead: html`<span class="lgp-mk">${ui.leagueMark('unrivaled', 'league')}</span>`, mini: ui.leagueMark('unrivaled', 'xs'), sub: so.scopeLine('USA', true),
       tabs: HUB_TABS, selected: sel, onPick: (k) => { app.setState({ section: k }); app.update(); } })}
     <div class="stack">${body}</div></div>`;
 }

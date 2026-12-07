@@ -43,7 +43,7 @@ export function view(route, app) {
   const want = CAT[route.params.cat];
   if (want) requestAnimationFrame(() => { const el = document.getElementById('set-' + want); if (el && !el.dataset.seen) { el.dataset.seen = '1'; el.scrollIntoView({ block: 'center' }); } });
   return html`<div class="pg pg--set2">
-    <header class="set2-nav">${ui.iconButton({ icon: 'back', label: 'Back', onClick: () => app.back() })}<h1 class="set2-t">Settings</h1><span></span></header>
+    ${ui.plainHead({ title: 'Settings', back: () => app.back(), cls: 'set2-nav' })}
 
     ${ui.setGroup('Appearance', html`
       ${ui.setRow({ icon: 'moon', tone: 'indigo', title: 'Theme', sub: g.appearance.theme.label })}

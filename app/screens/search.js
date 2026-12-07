@@ -210,8 +210,9 @@ function panel(onBack) {
   const local = typed ? localSearch(index(), typed) : { items: [], near: [], expanded: null };
   const submit = (e) => { e.preventDefault(); const t = S.typed.trim(); if (t.length >= 2) { remember(t); setQuery(S.typed, { now: true }); } e.currentTarget.querySelector('input').blur(); };
   return html`
+    <header class="plh ss-plh"><button type="button" class="ib nav-back ss-back" aria-label="Close search" @click=${onBack}>${ui.glyph('back')}</button><h1 class="plh-t">Search</h1></header>
     <form class="ss-f" role="search" @submit=${submit}>
-      <button type="button" class="ib ss-back" aria-label="Close search" @click=${onBack}>${ui.glyph('arrowBack')}</button>
+      ${ui.glyph('search', { cls: 'gly ss-mag' })}
       <input class="ss-in" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search"
         placeholder="Search teams, players, games" .value=${S.typed} @input=${(e) => setQuery(e.target.value)}>
       ${S.typed ? html`<button type="button" class="ib ss-x" aria-label="Clear search" @click=${(e) => { const i = e.currentTarget.closest('form').querySelector('input'); setQuery('', { now: true }); if (i) i.focus(); }}>${ui.glyph('close')}</button>` : nothing}
@@ -260,5 +261,5 @@ export function openSearch({ chip = 'all' } = {}) {
 
 /** The same panel as a page (#search: a typed address, an old bookmark, the old app's pickers). */
 export function view(route, app) {
-  return html`<div class="pg ss-page"><h1 class="vh">Search</h1><div class="ss-sheet">${panel(() => app.back())}</div></div>`;
+  return html`<div class="pg ss-page"><div class="ss-sheet">${panel(() => app.back())}</div></div>`;
 }

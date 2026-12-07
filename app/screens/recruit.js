@@ -84,13 +84,12 @@ export function view(route, app) {
   const tabs = [{ key: 'profile', label: 'Profile' }, { key: 'rankings', label: 'Rankings' }];
   const c = r.commitment;
   const chipText = [r.rankText ? 'No. ' + r.rankText : null, `Class of ${m.cls}`].filter(Boolean).join(', ');
-  const header = ui.bandShell({
-    team: c && c.team ? c.team : null, title: r.name, back, tabs, selected: sel,
-    following: hasRecruit(r.id), onFollow: () => { toggleRecruit(r.id); app.update(); },
+  const header = ui.entityHead({
+    kind: 'recruit', team: c && c.team ? c.team : null, back, name: r.name, tabs, selected: sel,
+    star: { on: hasRecruit(r.id), onToggle: () => { toggleRecruit(r.id); app.update(); } },
     onPick: (k) => { app.setState({ section: k }); app.update(); },
-    small: ui.avatar(face(r), null, 'xs'),
-    ident: html`<span class="band-av">${ui.avatar(face(r), null, 'l', { ring: true })}</span><div class="band-t"><h1 class="band-name">${r.name}</h1>
-      <p class="band-chip">${c ? ui.logo(c.team || { logo: c.logo }, 'xs', { onTeam: true }) : nothing}<span>${chipText}</span></p></div>`,
+    lead: ui.avatar(face(r), null, 'l', { ring: true }),
+    sub: html`<p class="sh-sub eh-l band-chip">${c ? ui.logo(c.team || { logo: c.logo }, 'xs', { onTeam: true }) : nothing}<span>${chipText}</span></p>`,
   });
   return html`<div class="pf">${header}<div class="stack">${sel === 'rankings' ? rankings(m) : profile(m)}</div></div>`;
 }
