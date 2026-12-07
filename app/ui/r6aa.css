@@ -28,11 +28,13 @@
 .lgl { overflow: hidden; padding: var(--s1) var(--s0); }
 .lgl-r { display: flex; align-items: center; gap: var(--s3); min-height: var(--lgl-row); padding: var(--s0) var(--pad); color: var(--ink); }
 .lgl-r + .lgl-r { border-top: var(--hair) solid var(--hairline); }
-.lgl-r.is-sub { min-height: var(--lgl-sub); padding-left: calc(var(--pad) + var(--lgl-mark) + var(--s3)); }
+/* round 12 audit 2 m7: the Unrivaled row keeps its smaller mark inside the same mark slot, so its title lines up with
+   every other row */
+.lgl-r.is-sub { min-height: var(--lgl-sub); }
 .lgl-r:active { background: var(--card); }
 .lgl-mk { flex: none; display: grid; place-items: center; width: var(--lgl-mark); height: var(--lgl-mark); }
 .lgl-mk .logo, .lgl-mk .lm { width: var(--lgl-mark); height: var(--lgl-mark); }
-.lgl-r.is-sub .lgl-mk, .lgl-r.is-sub .lgl-mk .lm { width: var(--x-mark); height: var(--x-mark); }
+.lgl-r.is-sub .lgl-mk .lm, .lgl-r.is-sub .lgl-mk .logo { width: var(--x-mark); height: var(--x-mark); }
 .lgl-hs { display: grid; place-items: center; width: var(--lgl-mark); height: var(--lgl-mark); border-radius: var(--r-round); background: var(--card); color: var(--ink2); }
 .lgl-hs .gly, .lgl-hs svg { width: var(--x-chev); height: var(--x-chev); }
 .lgl-tx { flex: 1; min-width: var(--s0); display: flex; flex-direction: column; }
