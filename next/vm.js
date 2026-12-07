@@ -372,10 +372,18 @@ function teamDone(t) {
   if (!t.displayName) t.displayName = t.gender && t.short ? `${t.short} ${t.gender}` : (t.name || t.short || null);
   return t;
 }
+/* round 12 audit m8: ESPN's team ids for the pros never change, and some feeds (the injury report) send only the id and
+   the name. With the league's team list not loaded yet, the abbreviation (and so the logo address) comes from this map,
+   copied from ESPN's own team lists (next/fixtures/index.js). WNBA: only the ids those lists confirm. */
+const PRO_ABBR = {
+  nba: { 1: 'ATL', 2: 'BOS', 3: 'NO', 4: 'CHI', 5: 'CLE', 6: 'DAL', 7: 'DEN', 8: 'DET', 9: 'GS', 10: 'HOU', 11: 'IND', 12: 'LAC', 13: 'LAL', 14: 'MIA', 15: 'MIL',
+    16: 'MIN', 17: 'BKN', 18: 'NY', 19: 'ORL', 20: 'PHI', 21: 'PHX', 22: 'POR', 23: 'SAC', 24: 'SA', 25: 'OKC', 26: 'UTAH', 27: 'WSH', 28: 'TOR', 29: 'MEM', 30: 'CHA' },
+  wnba: { 9: 'NY', 17: 'LV' },
+};
 function teamModel(L, b, ctx) {
   if (!b || b.id == null || b.id === '') return null;
   const id = String(b.id); const ix = (ctx && ctx.idx && ctx.idx[L.key] && ctx.idx[L.key].byId[id]) || {};
-  const abbr = b.abbr || ix.abbr || null, college = /^ncaa/.test(L.key);
+  const abbr = b.abbr || ix.abbr || (PRO_ABBR[L.key] && PRO_ABBR[L.key][id]) || null, college = /^ncaa/.test(L.key);
   const name = b.name || ix.name || null, loc = b.loc || ix.loc || null;
   /* the roster and schedule feeds send no short name, only the nickname ("Trojans"): a college is known by its school */
   const short = b.short || ix.short || (college ? loc : (b.nick || ix.nick)) || name;
