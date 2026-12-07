@@ -122,3 +122,33 @@
 :root .plh.ss-plh { position: static; flex: none; background: none; }
 :root .ss-f { margin: var(--s0) var(--s3) var(--s2); height: var(--tap); padding: var(--s0) var(--s1) var(--s0) var(--s3); gap: var(--s2); border-radius: var(--r-round); background: var(--sunk); box-shadow: none; }
 .ss-f .ss-mag { flex: none; width: var(--ico-m); height: var(--ico-m); color: var(--ink2); }
+
+/* ---------- 4. the game header, Option A ---------- */
+/* near-black in both themes; each team's colour a faint glow from its own top corner (away left, home right). Every piece
+   (the pinned backing, the header, the tab row) is the flat base; only the header carries the glow, and its paint laps up
+   under the see-through bar so the glow starts at the top of the screen */
+:root .gh-p .gh-c, :root .gh-p .gh-bg { background: none; }
+:root .gh-p > .gh-bg { background-color: var(--eh-base); }
+:root .mh.gh-p > .gh-bg { top: calc(-1 * (var(--nav-h) + env(safe-area-inset-top))); bottom: calc(-1 * var(--gh-lap));
+  background-image: radial-gradient(var(--gh-r) at 0% 0%, color-mix(in oklab, var(--team-l, transparent) var(--gh-glow-a), transparent), transparent var(--gh-fade)); }
+:root .mh.gh-p > .gh-bg > .gh-c { background-image: radial-gradient(var(--gh-r) at 100% 0%, color-mix(in oklab, var(--team-l, transparent) var(--gh-glow-h), transparent), transparent var(--gh-fade)); }
+:root .gh-p .mh-score { font-size: var(--fs-score); line-height: var(--line-score); font-weight: var(--w-bold); }
+:root .gh-p .gh-dash { font-weight: var(--w-bold); color: var(--gh-dash); }
+:root .gh-p .mh-st.is-live { color: var(--live-on-dark); }
+:root .gh-p .mh-rec, :root .gh-p .mh-sub { color: var(--gh-ink2); font-weight: var(--w-reg); }
+:root .gh-tabs .tab { color: var(--eh-tab-off); }
+
+/* timeouts and fouls at the outer edges */
+.gh-court { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4); padding: var(--s3) var(--s3) var(--s1); }
+.gh-cs { display: flex; flex-direction: column; gap: var(--s-6); min-width: var(--s0); }
+.gh-cs--home { align-items: flex-end; text-align: right; }
+.gh-to { display: inline-flex; align-items: center; gap: var(--s-6); }
+.gh-to-l { font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-bold); color: var(--gh-ink2); }
+:root .gh-court .to { gap: var(--s1); }
+:root .gh-court .to-b { width: var(--to-w); height: var(--to-h); border-radius: var(--s-half); background: var(--to-off); }
+:root .gh-court .to-b.is-on { background: var(--to-on); }
+.gh-fl { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--s-6); font-size: var(--fs-label); line-height: var(--line-label); color: var(--gh-ink2); }
+.gh-cs--home .gh-fl { justify-content: flex-end; }
+.gh-fn { color: var(--white); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
+.gh-bonus { display: inline-flex; align-items: center; height: var(--line-label); padding: var(--s0) var(--s-6); border-radius: var(--r-chip); background: var(--bonus-bg);
+  color: var(--white); font-weight: var(--w-bold); }

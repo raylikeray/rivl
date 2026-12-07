@@ -54,7 +54,7 @@ function gameStar(g, A, H) {
     @click=${() => ts.forEach((t) => { if (hasTeam(g.league, t.id) === on) toggleTeam(g.league, t.id); })}>${on ? glyph('star', { cls: 'gly' }) : lineIcon('star', 'gly')}</button>`;
 }
 
-function side(t, role, g, teamHref, hid, tos = null) {
+function side(t, role, g, teamHref, hid) {
   const real = t && !t.tbd;
   const rec = real && !hid ? t.record : null;
   const sub = real ? [t.gender, rec].filter(Boolean).join(', ') : '';
@@ -62,7 +62,7 @@ function side(t, role, g, teamHref, hid, tos = null) {
   return html`<a class=${'mh-team mh-team--' + role} href=${real && t.id ? (teamHref ? teamHref(t) : `#team/${g.league}/${t.id}`) : null}>
     <span class="gh-lg mh-morph">${real ? bandLogo(t, 'head') : logo(null, 'head')}</span>
     <span class="mh-name mh-fade">${at}${shortName(t)}</span>
-    ${sub ? html`<span class="mh-sub mh-fade"><span class="mh-rec">${sub}</span></span>` : nothing}${tos && tos[role] ? html`<span class="mh-to mh-fade">${timeoutBars(tos[role])}</span>` : nothing}</a>`;
+    ${sub ? html`<span class="mh-sub mh-fade"><span class="mh-rec">${sub}</span></span>` : nothing}</a>`;
 }
 
 /* "12/04/2026 • 6:00 PM" from the game's start (its own calendar day, the time as the app shows it) */
@@ -74,6 +74,20 @@ export function dateText(g) {
   return `${m[2]}/${m[3]}/${m[1]}` + (t ? ' • ' + t : '');
 }
 
+/* round 10 (Game Option A): under the teams while live, at each outer edge: TO and always 7 bars (green left, grey used),
+   then the team fouls this quarter and the fouls to give in words, and a Bonus tag when the team is in the bonus */
+const BONUS = { BONUS: 'Bonus', DOUBLE_BONUS: 'Double bonus' };
+function courtSide(role, t, f) {
+  const to = t ? html`<span class="gh-to">${role === 'away' ? html`<span class="gh-to-l">TO</span>` : nothing}${timeoutBars(t)}${role === 'home' ? html`<span class="gh-to-l">TO</span>` : nothing}</span>` : nothing;
+  const words = f && f.current != null ? html`Fouls this quarter <b class="gh-fn">${f.current}</b>${f.toGive != null ? html` · ${f.toGive} to give` : nothing}` : nothing;
+  const bonus = f && f.bonus ? html`<span class="gh-bonus">${BONUS[f.bonus] || 'Bonus'}</span>` : nothing;
+  return html`<div class=${'gh-cs gh-cs--' + role}>${to}${words !== nothing || bonus !== nothing ? html`<span class="gh-fl">${role === 'home' ? bonus : nothing}<span>${words}</span>${role === 'away' ? bonus : nothing}</span>` : nothing}</div>`;
+}
+function courtRow(tos, fouls) {
+  if (!tos && !fouls) return nothing;
+  return html`<div class="gh-court mh-fade">${courtSide('away', tos && tos.away, fouls && fouls.away)}${courtSide('home', tos && tos.home, fouls && fouls.home)}</div>`;
+}
+
 const OFF_WORDS = { postponed: 'Postponed', cancelled: 'Canceled', suspended: 'Suspended', delayed: 'Delayed' };
 /* "Finished", "Finished, OT" for a final */
 const finished = (g) => { const ot = /\b(\d?OT)\b/i.exec(g.statusText || ''); return 'Finished' + (ot ? ', ' + ot[1].toUpperCase() : ''); };
@@ -82,7 +96,7 @@ const finished = (g) => { const ot = /\b(\d?OT)\b/i.exec(g.statusText || ''); re
     game: an RV game header or the game model's header. note: a small line under the date ("NBA Cup - Quarterfinals");
     line: a line under the teams (a playoff series). Scoring by period lives in the Summary tab (round 5 stream L). */
 const COMP = { nba: 'NBA', wnba: 'WNBA', ncaam: 'NCAA Men', ncaaw: 'NCAA Women', unrivaled: 'Unrivaled' };
-export function matchHeader({ game: g, sections = [], selected = null, onPick = null, back = '#today', note = null, line = null, actions = null, teamHref = null, timeouts = null }) {
+export function matchHeader({ game: g, sections = [], selected = null, onPick = null, back = '#today', note = null, line = null, actions = null, teamHref = null, timeouts = null, fouls = null }) {
   const live = g.status === 'live', final = g.status === 'final';
   const hid = hides(g);
   const state = live ? 'live' : final ? 'final' : 'pre';
@@ -127,7 +141,8 @@ export function matchHeader({ game: g, sections = [], selected = null, onPick = 
     <header class=${'mh gh-p gh--' + state}>${bg()}
     ${date && !live ? html`<p class="mh-date mh-fade"><span>${date}</span></p>` : nothing}
     ${live ? nothing : comp ? html`<p class="mh-note mh-fade"><a class="mh-comp" href=${comp.href} aria-label=${comp.text + ', open the league'}><span>${comp.text}</span></a></p>` : note ? html`<p class="mh-note mh-fade"><span>${note}</span></p>` : nothing}
-    <div class="mh-row">${teamStar(g, g.away)}${side(g.away, 'away', g, teamHref, hid, timeouts)}<div class="mh-mid mh-morph">${big}${st ? stEl(st, live && !hid) : nothing}</div>${side(g.home, 'home', g, teamHref, hid, timeouts)}${teamStar(g, g.home)}</div>
+    <div class="mh-row">${teamStar(g, g.away)}${side(g.away, 'away', g, teamHref, hid)}<div class="mh-mid mh-morph">${big}${st ? stEl(st, live && !hid) : nothing}</div>${side(g.home, 'home', g, teamHref, hid)}${teamStar(g, g.home)}</div>
+    ${live && !hid ? courtRow(timeouts, fouls) : nothing}
     ${line ? html`<p class="mh-line mh-fade">${line}</p>` : nothing}
   </header>
   <span class="mh-anchor" aria-hidden="true"></span>

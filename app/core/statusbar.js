@@ -34,8 +34,9 @@ const visibleTop = (el) => { const r = el.getBoundingClientRect(); return r.top 
 
 function topColour() {
   /* the game header paints itself on a backing the finger cannot hit (pointer-events: none), so it is looked for first */
-  const gh = [...document.querySelectorAll('.gh-back .gh-c--b')].find(visibleTop);
-  if (gh) { const c = flatten(getComputedStyle(gh).backgroundImage); if (c) return c; }
+  /* round 10 (Option A): the game header is the near-black base with faint glows; its backing's base colour is the bar's */
+  const gh = [...document.querySelectorAll('.gh-back > .gh-bg')].find(visibleTop);
+  if (gh) { const c = solid(getComputedStyle(gh).backgroundColor) || flatten(getComputedStyle(gh).backgroundImage); if (c) return c; }
   const x = Math.round(innerWidth / 2);
   const els = document.elementsFromPoint ? document.elementsFromPoint(x, 1) : [];
   for (const el of els) {

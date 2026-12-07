@@ -670,7 +670,11 @@ shape.game = function (L, id, d, x) {
   const header = shape.gameRow(L, g, ctx, null);
   /* round 6, stream AC: timeouts left per team (ESPN's summary header, live games), for the game page header */
   if (hc.timeoutsAvailable !== false && header.status === 'live') { const tq = s => { const c = (hc.competitors || []).find(x => x.homeAway === s); return c && c.timeoutsRemaining != null && isFinite(+c.timeoutsRemaining) ? { left: +c.timeoutsRemaining, used: +c.timeoutsUsed || 0 } : null; };
-    const ta = tq('away'), th = tq('home'); if (ta && th) { const total = Math.max(ta.left + ta.used, th.left + th.used); header.timeouts = { away: { left: ta.left, total }, home: { left: th.left, total } }; } }
+    const ta = tq('away'), th = tq('home'); if (ta && th) { const total = Math.max(7, ta.left, th.left); header.timeouts = { away: { left: ta.left, total }, home: { left: th.left, total } }; }   /* round 10: always 7 slots (left + used shrank as the game went on) */
+    /* round 10: team fouls this period, fouls to give and the bonus, from the same competitors */
+    const fo = s => { const c = (hc.competitors || []).find(x => x.homeAway === s), f = c && c.fouls; if (!f) return null; const n = v => (v != null && isFinite(+v) ? +v : null);
+      return { current: n(f.teamFoulsCurrent), toGive: n(f.foulsToGive), bonus: f.bonusState && f.bonusState !== 'NONE' ? String(f.bonusState) : null }; };
+    const fa = fo('away'), fh = fo('home'); if (fa && fh) header.fouls = { away: fa, home: fh }; }
   const lines = s => (s.lines || []).map(num); const hl = lines(g.home), al = lines(g.away);
   const lineScore = hl.length && hl.length === al.length ? { periods: hl.map((_, i) => perLabel(L, i + 1)), home: hl, away: al, homeTotal: header.home.score, awayTotal: header.away.score } : null;
   const leadOf = s => { const t = (d.leaders || []).find(q => q.team && String(q.team.id) === s.id); return ((t && t.leaders) || []).filter(c => LEAD_KEY[c.name] && c.leaders && c.leaders[0]).map(c => { const k = LEAD_KEY[c.name], top = c.leaders[0], v = num(top.value != null ? top.value : top.displayValue); return { key: k, label: STATS[k][1], player: playerMini(L, top.athlete, ctx), value: v, text: fmtStat(v, 'num') }; }); };

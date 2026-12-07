@@ -772,6 +772,13 @@ function timeoutsOf(g, h) {
   const a = one(t.away), b = one(t.home); return a && b ? { away: a, home: b } : null;
 }
 
+/* round 10: the header's team fouls (live only): {away, home: {current, toGive, bonus ('BONUS', 'DOUBLE_BONUS') or null}} */
+function foulsOf(g, h) {
+  const f = g.header && g.header.fouls; if (!h.isLive || !f) return null;
+  const one = (x) => (x && (isNum(x.current) || x.bonus) ? { current: isNum(x.current) ? x.current : null, toGive: isNum(x.toGive) ? x.toGive : null, bonus: x.bonus || null } : null);
+  const a = one(f.away), b = one(f.home); return a && b ? { away: a, home: b } : null;
+}
+
 function gameModel(g, opts) {
   opts = opts || {};
   const ref = basketballDay(opts.now);
@@ -820,6 +827,7 @@ function gameModel(g, opts) {
   out.scoringPlays = scoringPlaysOf(out.plays, h);
   out.periodStats = periodStatsOf(g, h, flow, out.teamStats);
   out.timeouts = timeoutsOf(g, h);
+  out.fouls = foulsOf(g, h);
   return out;
 }
 
