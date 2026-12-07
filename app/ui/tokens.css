@@ -156,7 +156,7 @@
     --slate-a: #2F363C; --slate-b: #29333C; --slate-c: #1E2C36;
     --slate-grad: linear-gradient(var(--slate-a), var(--slate-b) 45%, var(--slate-c));
     /* the Plays tab as Sofascore's play-by-play */
-    --pbp-col: 40px; --pbp-gap: 8px; --pbp-edge: 8px; --pbp-pad-y: 7px; --pbp-pad-x: 9px; --pbp-strip-y: 10px;
+    --pbp-col: 48px; --pbp-gap: 8px; --pbp-edge: 8px; --pbp-pad-y: 7px; --pbp-pad-x: 9px; --pbp-strip-y: 10px;
     --pbp-seg-h: 36px; --pbp-seg-in: 3px; --pbp-face: 36px; --pbp-badge: 16px; --pbp-badge-ring: 1.5px;
     --pbp-badge-x: -4px; --pbp-ico: 20px; --pbp-in-y: -12px; --d-pbp-in: 320ms;
     /* Sofascore's player compare */

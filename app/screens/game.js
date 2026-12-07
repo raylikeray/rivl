@@ -259,7 +259,8 @@ function plays(m, app, id) {
   const byN = new Map(P.periods.map((q) => [q.period, q]));
   ls.forEach((label, i) => { if (!byN.has(i + 1)) byN.set(i + 1, { period: i + 1, label, plays: [] }); });
   const pers = [...byN.values()].sort((a, b) => a.period - b.period);
-  const latest = pers[pers.length - 1];
+  /* open on the latest period that has plays, never on an empty one (a live game whose newest period has none in yet) */
+  const latest = [...pers].reverse().find((q) => q.plays.length) || pers[pers.length - 1];
   const pick = S.period[id] && pers.find((p) => String(p.period) === S.period[id]);
   const cur = pick || latest;
   const seen = seenPlays.get(id); const fresh = new Set();

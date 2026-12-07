@@ -4264,8 +4264,12 @@ def r5_plays(browser):
         page.wait_for_selector('[data-child]:not([hidden]) .pbp-seg', timeout=8000)
         X = page.evaluate(PBP_READ)
         none = page.evaluate("(document.querySelector('[data-child]:not([hidden]) .pbp-none') || {}).textContent || null")
-        check(X['labels'] == ['Q1', 'Q2', 'Q3', 'Q4'] and X['on'] == 'Q4', t + ' fx=real: every period played (live in Q4) is offered, Q4 picked (%s, %s)' % (X['labels'], X['on']))
-        check(X['rows'] or none == 'No plays in Q4 yet', t + ' fx=real: a period whose plays are not in yet says so (%s)' % none)   # the capture kept 11 Q1 plays
+        # round 10: it opens on the latest period that HAS plays (the capture kept 11 Q1 plays), never on an empty one
+        check(X['labels'] == ['Q1', 'Q2', 'Q3', 'Q4'] and X['on'] == 'Q1' and X['rows'], t + ' fx=real: every period played (live in Q4) is offered, the latest with plays (Q1) picked (%s, %s)' % (X['labels'], X['on']))
+        page.click('[data-child]:not([hidden]) .pbp-seg .seg-i:has-text("Q4")'); page.wait_for_timeout(150)
+        none = page.evaluate("""(() => { const e = document.querySelector('[data-child]:not([hidden]) .pbp-none'); if (!e) return null; const r = e.getBoundingClientRect(), p = e.parentElement.getBoundingClientRect();
+          return { text: e.textContent, mid: Math.abs((r.left + r.right) / 2 - (p.left + p.right) / 2) }; })()""")
+        check(none and none['text'] == 'No plays in Q4 yet' and none['mid'] <= 1, t + ' fx=real: a period whose plays are not in yet says so, centred (%s)' % none)
         page.click('[data-child]:not([hidden]) .pbp-seg .seg-i:has-text("Q1")'); page.wait_for_timeout(150)
         X = page.evaluate(PBP_READ)
         check(X['on'] == 'Q1' and X['rows'] and all(r['outside'] for r in X['rows']), t + ' fx=real: Q1 plays drawn (%d)' % len(X['rows']))
