@@ -1,5 +1,6 @@
 /* Watch tab root: full-screen highlights, one clip to a screen, swipe up for the next and down for the last (the page
-   snaps clip to clip). Upright clips fill the screen; wide clips are letterboxed so the whole picture shows. Each clip
+   snaps clip to clip). Every clip fills the whole screen, under the tabs and the floating bar: upright clips cover it; wide
+   clips show whole over a blurred copy of themselves (round 12 W2). Each clip
    carries its title, team and a link to the game. Tap to pause. Clips loop until you move on (the old app's v471 rule).
 
    Also the clip viewer an article opens for its highlights: openStory(groups, index, {app}). Each clip plays once and
@@ -56,7 +57,45 @@ function capture(v) {
   STILL.set(id, c);
   if (STILL.size > STILL_MAX) STILL.delete(STILL.keys().next().value);
   const slot = v.parentNode;
-  if (slot && slot.dataset && slot.dataset.id === id) showStill(slot, id, slot.classList.contains('sv-slot'));
+  if (slot && slot.dataset && slot.dataset.id === id) { showStill(slot, id, slot.classList.contains('sv-slot')); fill(slot.parentNode, c); }
+}
+/* Round 12 W2: Watch fills the whole screen. An upright or near-upright clip covers it; a wide one (wider than 3:4 once
+   the file's size is known, or wide or talk by its data before that) shows whole, centred, over .wv-fill: a tiny canvas
+   holding the same picture, blurred and darkened in CSS, so the space above and below is the clip, never black. The
+   playing clip repaints it about ten times a second (32 px wide, so it costs nothing); a waiting clip shows its first frame there,
+   or the thumbnail until it has one. */
+const WIDE = 0.75;
+function fill(slide, src) {
+  const c = slide && slide.querySelector && slide.querySelector('.wv-fill');
+  if (!c || !src || !slide.classList.contains('wv--whole')) return false;
+  const w = src.videoWidth || src.naturalWidth || src.width; const h = src.videoHeight || src.naturalHeight || src.height;
+  if (!w || !h) return false;
+  const ch = Math.max(1, Math.round(32 * h / w));
+  if (c.width !== 32 || c.height !== ch) { c.width = 32; c.height = ch; }
+  try { c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); } catch (e) { return false; }
+  slide.classList.add('has-fill');
+  return true;
+}
+/** shape(v): once the player knows its file's size, the slide it sits in covers or shows whole by the real picture. */
+function shape(v) {
+  const slide = v.parentNode && v.parentNode.parentNode;
+  if (!slide || !slide.classList || !slide.classList.contains('wv') || !v.videoWidth || v.parentNode.dataset.id !== v.dataset.id) return;
+  const it = W.items.find((x) => x.id === v.dataset.id);
+  const whole = v.videoWidth / v.videoHeight > WIDE || !!(it && it.fit === 'contain');
+  slide.classList.toggle('wv--whole', whole);
+  if (whole) fill(slide, v.readyState >= 2 ? v : STILL.get(v.dataset.id));
+}
+/** live(v): the playing clip repaints its slide's blurred fill with each frame it shows. */
+function live(v) {
+  if (v.dataset.fill === '1') return;
+  v.dataset.fill = '1';
+  let last = 0;
+  const go = (now) => {
+    if (v !== W.vd || v.paused || !v.parentNode) { v.dataset.fill = ''; return; }
+    if (!(now - last < 100)) { last = now; fill(v.parentNode.parentNode, v); }   // about ten times a second: the blur hides the rest
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(go); else requestAnimationFrame(go);
+  };
+  if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(go); else requestAnimationFrame(go);
 }
 /** showStill(slot, id, copy): put the clip's first-frame canvas at the back of its slot (a copy for the story viewer, so
     the Watch slide keeps its own). */
@@ -78,6 +117,8 @@ function makeVideo(loop) {
   v.setAttribute('playsinline', '');
   v.addEventListener('error', () => { const l = JSON.parse(v.dataset.list || '[]'); const k = Number(v.dataset.k || 0) + 1; if (k < l.length) { v.dataset.k = String(k); v.src = l[k]; if (v.dataset.want === '1') start(v); } });
   ['loadeddata', 'seeked', 'playing'].forEach((n) => v.addEventListener(n, () => capture(v)));
+  v.addEventListener('loadedmetadata', () => shape(v));
+  v.addEventListener('playing', () => { if (v.parentNode && v.parentNode.classList.contains('wv-slot')) live(v); });
   /* a small spinner only while the clip on screen is really waiting for data (a short grace first, so a quick stall
      never flashes it) */
   let waitT = 0;
@@ -144,6 +185,9 @@ function place(i, slides) {
     if (j === i) cur = v; else cue(v);
     showStill(slot, it.id);
     if (v.parentNode !== slot) slot.append(v);
+    shape(v);
+    const s = slides[j]; const p = s.querySelector('.wv-poster');
+    if (!s.classList.contains('has-fill')) fill(s, STILL.get(it.id)) || (p && p.complete && p.naturalWidth && fill(s, p));
   });
   free.forEach(stop);
   return cur;
