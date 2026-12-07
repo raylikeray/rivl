@@ -31,3 +31,17 @@ export function fitPillsSoon() {
   if (pillsQueued) return; pillsQueued = true;
   requestAnimationFrame(() => { pillsQueued = false; fitPills(); });
 }
+
+/* Round 11 audit 2 m3: a section pill row (.spl: the Leagues sections, the profile views) opens with its selected pill in
+   view (#league/ncaam/recruits had Recruits cut off at the right). Only when the selection is new to the row, so a row
+   the person has scrolled by hand is left where they put it on a repaint. Run after each paint. */
+export function fitSelected(root) {
+  if (!root || !root.querySelectorAll) return;
+  root.querySelectorAll('.spl').forEach((row) => {
+    if (!row.clientWidth || row.scrollWidth <= row.clientWidth) return;
+    const on = row.querySelector('[aria-selected="true"]'); if (!on) return;
+    const k = on.textContent.trim(); if (row.rvFit === k) return; row.rvFit = k;
+    const a = on.getBoundingClientRect(), b = row.getBoundingClientRect(), m = 8;
+    if (a.left < b.left + m) row.scrollLeft -= b.left + m - a.left; else if (a.right > b.right - m) row.scrollLeft += a.right - (b.right - m);
+  });
+}
