@@ -107,7 +107,7 @@ function stuckBottom(sch) {
 function targetY(anchor) {
   const sch = anchor.closest('.sch');
   const prev = anchor.previousElementSibling;
-  const el = prev && prev.classList.contains('sr') ? prev : anchor;
+  const el = prev && prev.classList.contains('gr') ? prev : anchor;
   return Math.max(0, Math.round(window.scrollY + el.getBoundingClientRect().top - stuckBottom(sch)));
 }
 function toToday(pill) {
