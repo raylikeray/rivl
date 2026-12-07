@@ -4,7 +4,7 @@
    the window is open, and the element keeps running the same animation between draws. The first sight of a game never
    flashes. */
 const seen = new Map();   // 'id:side' -> { score, at }
-const WINDOW = 9000;
+const WINDOW = 1500;   // round 10: about 1.2 s of mark, then the fade (--d-flash)
 
 /** scored(id, side, score): true while this side's score went up within the last few seconds. */
 export function scored(id, side, score) {

@@ -1,22 +1,22 @@
 /* Round 5, stream G: the team schedule, Sofascore's Games tab (components/schedule.js). Values from tokens.css only. */
 @layer components {
   /* the bar: List / Calendar and the competition filter, stuck under the team tabs */
-  .sch-bar { position: sticky; top: var(--s0); z-index: var(--z-sticky); display: grid; gap: var(--s2); margin-top: calc(-1 * var(--gap)); padding: calc(var(--s2) + env(safe-area-inset-top)) var(--margin) var(--s2); background: var(--ground); }
-  .sch-sw { display: grid; grid-template-columns: 1fr 1fr; padding: var(--sw-pad); border-radius: var(--r-round); background: var(--sw-bg); }
+  .sch-bar { position: sticky; top: var(--s0); z-index: var(--z-sticky); display: grid; gap: var(--s2); margin-top: calc(-1 * var(--gap)); padding: calc(var(--s2) + env(safe-area-inset-top)) var(--margin) var(--s2); background: var(--page); }
+  .sch-sw { display: grid; grid-template-columns: 1fr 1fr; padding: var(--sw-pad); border-radius: var(--r-round); background: var(--sunk); }
   .sch-sw-i { min-height: calc(var(--sw-h) - 2 * var(--sw-pad)); border: 0; border-radius: var(--r-round); background: none; color: var(--ink); font: var(--w-bold) var(--t-tab) / var(--lh-tab) var(--font-text); letter-spacing: var(--sw-track); text-transform: uppercase; cursor: pointer; }
-  .sch-sw-i[aria-checked="true"] { background: var(--sw-on); color: var(--sw-on-ink); }
+  .sch-sw-i[aria-checked="true"] { background: var(--ink); color: var(--card); }
   .sch-f { position: relative; justify-self: start; display: inline-flex; align-items: center; }
-  .sch-f-s, .cl-m-s { appearance: none; min-height: var(--tap); padding: var(--s0) calc(var(--s5) + var(--s3)) var(--s0) var(--s3); border: var(--hair) solid var(--line); border-radius: var(--r-img); background: var(--card); color: var(--ink); font: var(--w-med) var(--t-body) / var(--lh-body) var(--font-text); cursor: pointer; }
+  .sch-f-s, .cl-m-s { appearance: none; min-height: var(--tap); padding: var(--s0) calc(var(--s5) + var(--s3)) var(--s0) var(--s3); border: var(--hair) solid var(--hairline); border-radius: var(--r-img); background: var(--card); color: var(--ink); font: var(--w-med) var(--fs-body) / var(--line-body) var(--font-text); cursor: pointer; }
   .sch-f-g, .cl-m-g { position: absolute; right: var(--s3); pointer-events: none; color: var(--ink2); }
-  .sch-empty { margin: var(--s0); padding: var(--s5) var(--pad); color: var(--ink2); text-align: center; font-size: var(--t-body); }
+  .sch-empty { margin: var(--s0); padding: var(--s5) var(--pad); color: var(--ink2); text-align: center; font-size: var(--fs-body); }
 
   /* the compact row (.sr--c: Stats, Search and Settings rows share the .sr name in lists.css, so every rule here is scoped) */
   .sch-l { padding: var(--s1) var(--s0); }
   .sr--c { display: grid; grid-template-columns: var(--sr-when) minmax(0, 1fr) auto var(--sr-wl); grid-template-rows: auto auto; align-content: center; align-items: center; column-gap: var(--sr-gap); row-gap: var(--s1); min-height: var(--sr-h); padding: var(--s2) var(--s3) var(--s2) var(--s1); color: var(--ink); text-decoration: none; }
-  .sr--c + .sr--c { box-shadow: inset 0 var(--hair) var(--line); }
+  .sr--c + .sr--c { box-shadow: inset 0 var(--hair) var(--hairline); }
   /* a busy night: rows off screen skip layout and paint and keep their place by size, as the old match row did */
   .lc .sr--c { content-visibility: auto; contain-intrinsic-size: auto var(--sr-h); }
-  .sr-when { grid-column: 1; grid-row: 1 / 3; display: flex; flex-direction: column; align-items: center; gap: var(--s1); color: var(--ink2); font-size: var(--t-sr-d); line-height: var(--lh-sr-d); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sr-when { grid-column: 1; grid-row: 1 / 3; display: flex; flex-direction: column; align-items: center; gap: var(--s1); color: var(--ink2); font-size: var(--fs-body); line-height: var(--line-body); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .sr-s { display: inline-flex; align-items: center; gap: var(--s1); }
   .sr-s.is-live { color: var(--live); font-weight: var(--w-bold); }
   /* the two team lines and the two scores share the row's grid (display: contents), so a long name that wraps keeps its score beside it */
@@ -27,58 +27,58 @@
   .sr--c .sr-v { grid-column: 3; justify-self: end; min-width: var(--sr-sc-w); text-align: right; }
   .sr-t { display: flex; align-items: center; gap: var(--s2); min-width: 0; min-height: var(--sr-line); }
   .sr-t .logo { width: var(--sr-logo); height: var(--sr-logo); flex: none; }
-  .sr-n { min-width: 0; overflow-wrap: anywhere; font-size: var(--t-sr); line-height: var(--lh-sr); font-weight: var(--w-med); }
-  .sr-t.is-lost .sr-n { color: var(--sr-lost); }
-  .sr--c .sr-v { font-size: var(--t-sr); line-height: var(--lh-sr); font-variant-numeric: tabular-nums; font-weight: var(--w-med); }
+  .sr-n { min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-row); line-height: var(--lh-sr); font-weight: var(--w-med); }
+  .sr-t.is-lost .sr-n { color: var(--ink2); }
+  .sr--c .sr-v { font-size: var(--fs-row); line-height: var(--lh-sr); font-variant-numeric: tabular-nums; font-weight: var(--w-med); }
   .sr--c .sr-v.is-win { font-weight: var(--w-heavy); }
-  .sr--c .sr-v.is-lost { color: var(--sr-lost); }
-  .sr-sc.is-live .sr-v { color: var(--live); }
+  .sr--c .sr-v.is-lost { color: var(--ink2); }
+  .sr-sc.is-live .sr-v { color: var(--ink); }
   .sr-end { grid-column: 4; grid-row: 1 / 3; display: flex; justify-content: center; }
   .sr-wl { display: inline-grid; place-items: center; width: var(--sr-wl); height: var(--sr-wl); border-radius: var(--r-round); color: var(--on-chip); font-size: var(--t-sm); font-weight: var(--w-heavy); }
   .sr-wl--W, .sr-pill--W, .cl-r--W { background: var(--win); }
-  .sr-wl--L, .sr-pill--L, .cl-r--L { background: var(--loss); }
-  .sr-h { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--pad) var(--s2); background: var(--card-head); color: var(--ink); font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-bold); }
+  .sr-wl--L, .sr-pill--L, .cl-r--L { background: var(--loss); color: var(--on-loss); }
+  .sr-h { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--pad) var(--s2); background: var(--sunk); color: var(--ink); font-size: var(--t-sm); line-height: var(--lh-sm); font-weight: var(--w-bold); }
   .sr-h:not(:first-child) { margin-top: var(--s2); }
 
   /* the floating Today pill: bottom centre, above the bottom bar */
-  .sch-today { position: fixed; left: 50%; bottom: calc(var(--bar-h) + env(safe-area-inset-bottom) + var(--today-gap)); z-index: var(--z-bar); transform: translateX(-50%); display: inline-flex; align-items: center; gap: var(--s1); min-height: var(--today-h); padding: var(--s0) var(--today-pad); border: 0; border-radius: var(--r-round); background: var(--accent); color: var(--white); font: var(--w-bold) var(--t-tab) / var(--lh-tab) var(--font-text); box-shadow: var(--shadow-today); cursor: pointer; }
+  .sch-today { position: fixed; left: 50%; bottom: calc(var(--bar-h) + env(safe-area-inset-bottom) + var(--today-gap)); z-index: var(--z-bar); transform: translateX(-50%); display: inline-flex; align-items: center; gap: var(--s1); min-height: var(--today-h); padding: var(--s0) var(--today-pad); border: 0; border-radius: var(--r-round); background: var(--ink); color: var(--white); font: var(--w-bold) var(--t-tab) / var(--lh-tab) var(--font-text); box-shadow: var(--shadow-today); cursor: pointer; }
   .sch-today.is-up .sch-today-g { transform: rotate(180deg); }
   .sch[data-view="calendar"] .sch-today { display: none; }
 
   /* player game log, the same row: date and FT, opponent, result pill, PTS REB AST */
 
-  .sr-pill { padding: var(--pg-pill-y) var(--pg-pill-pad); border-radius: var(--r-chip); color: var(--on-chip); font-size: var(--t-xs); line-height: var(--lh-xs); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sr-pill { padding: var(--pg-pill-y) var(--pg-pill-pad); border-radius: var(--r-chip); color: var(--on-chip); font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .sr-pill--none { background: none; color: var(--ink2); }
 
   /* calendar */
   .sch-cal { margin-inline: var(--s0); border-radius: var(--r-0); padding: var(--s3) var(--cl-edge) var(--s4); }
   .cl-top { display: grid; grid-template-columns: var(--cl-arr) 1fr var(--cl-arr); align-items: center; gap: var(--s2); margin-bottom: var(--s3); }
-  .cl-arr { display: grid; place-items: center; width: var(--cl-arr); height: var(--cl-arr); border: 0; border-radius: var(--r-img); background: var(--cl-arr-bg); color: var(--accent); cursor: pointer; }
+  .cl-arr { display: grid; place-items: center; width: var(--cl-arr); height: var(--cl-arr); border: 0; border-radius: var(--r-img); background: var(--sunk); color: var(--ink); cursor: pointer; }
   .cl-arr:disabled { opacity: .4; cursor: default; }
   .cl-arr--prev .gly { transform: scaleX(-1); }
   .cl-m { position: relative; justify-self: center; display: inline-flex; align-items: center; }
   .cl-m-s { font-size: var(--t-lead); font-weight: var(--w-semi); }
   .cl-g { display: grid; gap: var(--cl-gap); }
   .cl-wk { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--cl-gap); }
-  .cl-wd { padding: var(--s1) var(--s0) var(--s2); color: var(--ink2); font-size: var(--t-xs); text-align: center; }
+  .cl-wd { padding: var(--s1) var(--s0) var(--s2); color: var(--ink2); font-size: var(--fs-label); text-align: center; }
   .cl-d { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: var(--s1); min-width: 0; height: var(--cl-h); padding: var(--cl-pad); border-radius: var(--r-img); overflow: hidden; color: inherit; text-decoration: none; }
   .cl-d--out { background: none; }
-  .cl-d--none { background: var(--cl-none); }
-  .cl-d--none .cl-n { color: var(--cl-none-ink); font-weight: var(--w-reg); }
+  .cl-d--none { background: var(--sunk); }
+  .cl-d--none .cl-n { color: var(--ink2); font-weight: var(--w-reg); }
   .cl-d--home { background: var(--cl-home-bg); box-shadow: inset 0 0 0 var(--hair) var(--cl-home-line); color: var(--ink); }
   .cl-d--away { background: var(--cl-away-bg); color: var(--cl-away-ink); }
-  .cl-d.is-today { box-shadow: inset 0 0 0 var(--ring) var(--accent); }
-  .cl-n { position: absolute; top: var(--cl-pad); left: var(--s1); font-size: var(--t-cl-n); line-height: var(--lh-xs); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
+  .cl-d.is-today { box-shadow: inset 0 0 0 var(--ring) var(--ink); }
+  .cl-n { position: absolute; top: var(--cl-pad); left: var(--s1); font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
   .cl-lg { position: absolute; top: var(--cl-pad); right: var(--cl-pad); overflow: hidden; }
   .cl-lg .logo { width: var(--cl-mark); height: var(--cl-mark); }
-  .cl-lo { display: grid; place-items: center; width: var(--cl-logo); height: var(--cl-logo); margin-bottom: auto; margin-top: calc(var(--lh-xs) + var(--cl-pad)); }
+  .cl-lo { display: grid; place-items: center; width: var(--cl-logo); height: var(--cl-logo); margin-bottom: auto; margin-top: calc(var(--line-label) + var(--cl-pad)); }
   .cl-lo img { width: 100%; height: 100%; object-fit: contain; }
-  .cl-ab { font-size: var(--t-cl-r); font-weight: var(--w-bold); }
+  .cl-ab { font-size: var(--fs-label); font-weight: var(--w-bold); }
   .cl-d--home .cl-di, .cl-d--away .cl-li { display: none; }
   [data-theme="dark"] .cl-d--home .cl-li { display: none; }
   [data-theme="dark"] .cl-d--home .cl-di { display: block; }
-  .cl-r { max-width: 100%; padding: var(--cl-pill-y) var(--cl-pill-x); border-radius: var(--r-round); color: var(--on-chip); font-size: var(--t-cl-r); line-height: var(--lh-xs); font-weight: var(--w-bold); letter-spacing: var(--cl-r-track); white-space: nowrap; }
-  .cl-tm { max-width: 100%; font-size: var(--t-cl-r); line-height: var(--lh-xs); font-weight: var(--w-bold); letter-spacing: var(--cl-r-track); white-space: nowrap; }
+  .cl-r { max-width: 100%; padding: var(--cl-pill-y) var(--cl-pill-x); border-radius: var(--r-round); color: var(--on-chip); font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-bold); letter-spacing: var(--cl-r-track); white-space: nowrap; }
+  .cl-tm { max-width: 100%; font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-bold); letter-spacing: var(--cl-r-track); white-space: nowrap; }
   .cl-tm.is-live { color: var(--live); }
   .cl-key { display: grid; gap: var(--s2); margin-top: var(--s4); padding-left: var(--s2); color: var(--ink2); font-size: var(--t-sm); }
   .cl-k { display: flex; align-items: center; gap: var(--s3); }
@@ -90,49 +90,49 @@
 /* Round 5, stream G: the Games day row (Live, then the day pill) and the league header star. Unlayered, as shell.css's
    Live pill and day tabs are, so these win over them. */
 .dr5 { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--margin) var(--s0); }
-.livep.livep--r5 { flex: none; height: var(--dsw-h); margin: var(--s0); padding: var(--s0) var(--live5-pad); gap: var(--s2); border-radius: var(--r-round); background: var(--live5-bg); color: var(--live); box-shadow: inset 0 0 0 var(--out) var(--live5-line); font-weight: var(--w-semi); font-size: var(--t-dsw); }
+.livep.livep--r5 { flex: none; height: var(--dsw-h); margin: var(--s0); padding: var(--s0) var(--live5-pad); gap: var(--s2); border-radius: var(--r-round); background: var(--live-tint); color: var(--live); box-shadow: inset 0 0 0 var(--out) var(--live); font-weight: var(--w-semi); font-size: var(--fs-label); }
 .livep.livep--r5::after { display: none; }
-.livep.livep--r5.is-on { background: var(--live); color: var(--white); box-shadow: none; }
+.livep.livep--r5.is-on { background: var(--live-fill); color: var(--on-live); box-shadow: none; }
 .livep-o { width: var(--live5-ring); height: var(--live5-ring); border-radius: var(--r-round); box-shadow: inset 0 0 0 var(--live5-ring-w) currentColor; }
-.dsw { flex: 1; min-width: var(--s0); display: grid; grid-template-columns: var(--dsw-arr) minmax(0, 1fr) var(--dsw-arr); height: var(--dsw-h); border-radius: var(--r-round); background: var(--dsw-bg); box-shadow: inset 0 0 0 var(--hair) var(--dsw-line); overflow: hidden; }
-.dsw-a { display: grid; place-items: center; border: 0; background: var(--dsw-arr-bg); color: var(--accent); cursor: pointer; }
+.dsw { flex: 1; min-width: var(--s0); display: grid; grid-template-columns: var(--dsw-arr) minmax(0, 1fr) var(--dsw-arr); height: var(--dsw-h); border-radius: var(--r-round); background: var(--card); box-shadow: inset 0 0 0 var(--hair) var(--hairline); overflow: hidden; }
+.dsw-a { display: grid; place-items: center; border: 0; background: var(--sunk); color: var(--ink); cursor: pointer; }
 .dsw-g--prev { transform: scaleX(-1); }
-.dsw-l { min-width: var(--s0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: none; color: var(--accent); font: var(--w-semi) var(--t-dsw) / var(--lh-body) var(--font-text); cursor: pointer; }
-.lc-hw { display: flex; align-items: stretch; background: var(--lc-band, var(--card-head)); }
+.dsw-l { min-width: var(--s0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: none; color: var(--ink); font: var(--w-semi) var(--fs-label) / var(--line-body) var(--font-text); cursor: pointer; }
+.lc-hw { display: flex; align-items: stretch; background: var(--lc-band, var(--sunk)); }
 .lc-hw .lc-h { flex: 1; min-width: var(--s0); }
 .lc-tt { flex: 1; display: flex; flex-direction: column; min-width: var(--s0); }
 .lc-tt .lc-t { flex: none; }
-.lc-sc { color: var(--ink-soft); font-size: var(--t-lc-sc); line-height: var(--lh-xs); }
-.lc-star { flex: none; display: grid; place-items: center; align-self: center; width: var(--tap); height: var(--tap); margin-right: var(--s2); border: 0; border-radius: var(--r-round); background: none; color: var(--ink3); cursor: pointer; }
-.lc-star .gly { width: var(--lc-star); height: var(--lc-star); padding: var(--s2); border-radius: var(--r-round); box-shadow: inset 0 0 0 var(--hair) var(--line); fill: none; stroke: currentColor; stroke-width: var(--live5-ring-w); }
-.lc-star.is-on { color: var(--accent); }
+.lc-sc { color: var(--ink); font-size: var(--fs-label); line-height: var(--line-label); }
+.lc-star { flex: none; display: grid; place-items: center; align-self: center; width: var(--tap); height: var(--tap); margin-right: var(--s2); border: 0; border-radius: var(--r-round); background: none; color: var(--ink2); cursor: pointer; }
+.lc-star .gly { width: var(--lc-star); height: var(--lc-star); padding: var(--s2); border-radius: var(--r-round); box-shadow: inset 0 0 0 var(--hair) var(--hairline); fill: none; stroke: currentColor; stroke-width: var(--live5-ring-w); }
+.lc-star.is-on { color: var(--brand); }
 .lc-star.is-on .gly { fill: currentColor; stroke: none; }
-.sr-n .sr-rank { margin-right: var(--s1); color: var(--ink2); font-size: var(--t-sr-rank); font-weight: var(--w-semi); }
+.sr-n .sr-rank { margin-right: var(--s1); color: var(--ink2); font-size: var(--fs-label); font-weight: var(--w-semi); }
 
 /* ---------- Round 5, stream J: Games as Sofascore (light grey page, white cards, no league colours, no dividers) ----------
    Unlayered, each under :root so they win over shell.css (loaded last). The same row and card on the team schedule and Following's Games. */
-:root section[data-tab="today"], :root .games, :root .games-top { background: var(--g5-ground); }
+:root section[data-tab="today"], :root .games, :root .games-top { background: var(--page); }
 :root .games { min-height: calc(100dvh - var(--nav-h)); }
 :root .games .stack { gap: var(--g5-gap); }
-:root .lc--one, :root .fw-lg { border-radius: var(--g5-r); background: var(--g5-card); box-shadow: none; }
-:root .lc--one .lc-h, :root .lc--one .lc-hw, :root .lc-h--s { background: var(--g5-card); box-shadow: none; }
+:root .lc--one, :root .fw-lg { border-radius: var(--g5-r); background: var(--card); box-shadow: var(--shadow-card); }
+:root .lc--one .lc-h, :root .lc--one .lc-hw, :root .lc-h--s { background: var(--card); box-shadow: none; }
 :root .lc-h.lc-h--s { display: flex; align-items: center; gap: var(--g5-colgap); width: var(--full); min-height: var(--g5-head); padding: var(--s2) var(--s1) var(--s0) var(--g5-in); text-align: left; }
 :root .lc-h--s .lc-mark { flex: none; display: flex; justify-content: center; width: var(--g5-when); }
 :root .lc-h--s .logo--league { width: var(--g5-mark); height: var(--g5-mark); }
 :root .lc-h--s .lc-tt { flex: 1; display: flex; flex-direction: column; min-width: var(--s0); }
-:root .lc-h--s .lc-t { font-size: var(--t-g5-t); line-height: var(--lh-body); font-weight: var(--w-bold); color: var(--ink); }
-:root .lc-h--s .lc-sc { font-size: var(--t-g5-sc); line-height: var(--lh-sm); color: var(--ink2); }
+:root .lc-h--s .lc-t { font-size: var(--fs-row); line-height: var(--line-body); font-weight: var(--w-bold); color: var(--ink); }
+:root .lc-h--s .lc-sc { font-size: var(--fs-row); line-height: var(--lh-sm); color: var(--ink2); }
 :root .lc-h--s .lc-star { margin: var(--s0); }
-:root .lc-h--s .lc-star .gly { box-shadow: inset 0 0 0 var(--hair) var(--g5-star-ring); color: var(--ink3); }
-:root .lc-h--s .lc-star.is-on .gly { color: var(--accent); }
-:root .lc--following .lm--star { color: var(--accent); }
+:root .lc-h--s .lc-star .gly { box-shadow: inset 0 0 0 var(--hair) var(--hairline); color: var(--ink2); }
+:root .lc-h--s .lc-star.is-on .gly { color: var(--brand); }
+:root .lc--following .lm--star { color: var(--ink); }
 :root .lc--following .lc-h--s .logo--league { width: var(--lc-mark); height: var(--lc-mark); }
 
 /* sections inside a college card: a plain grey label, no band, no count */
 :root .lc--one .lc-sec, :root .lc--one .lc-sh.lc-sh--s { box-shadow: none; background: none; border: 0; }
 :root .lc-sh.lc-sh--s { display: flex; align-items: center; gap: var(--s2); min-height: var(--s0); margin: var(--s0); padding: var(--g5-sub-pad) var(--pad) var(--s1) calc(var(--g5-in) + var(--g5-when) + var(--g5-colgap)); }
-:root .lc-sh--s .lc-st, :root .lc--one .lc-sh--s .lc-st { flex: none; font-size: var(--t-g5-sub); line-height: var(--lh-sm); font-weight: var(--w-semi); color: var(--ink2); text-transform: none; letter-spacing: var(--track-0); }
-:root .lc--one .lc-more { justify-content: flex-start; height: var(--tap); padding: var(--s0) var(--pad) var(--s0) calc(var(--g5-in) + var(--g5-when) + var(--g5-colgap)); box-shadow: none; color: var(--accent); font-size: var(--t-g5-sub); }
+:root .lc-sh--s .lc-st, :root .lc--one .lc-sh--s .lc-st { flex: none; font-size: var(--fs-body); line-height: var(--lh-sm); font-weight: var(--w-semi); color: var(--ink2); text-transform: none; letter-spacing: var(--track-0); }
+:root .lc--one .lc-more { justify-content: flex-start; height: var(--tap); padding: var(--s0) var(--pad) var(--s0) calc(var(--g5-in) + var(--g5-when) + var(--g5-colgap)); box-shadow: none; color: var(--ink); font-size: var(--fs-body); }
 
 /* the row (round 5 V, Ray: back to our row): away name and logo at the left, the centre column (state over the score,
    or the tip time), home logo and name at the right, a record under each name; no dividers inside the white card */
@@ -146,25 +146,26 @@
 :root .sr--h .sr-t .logo { width: var(--mr-logo); height: var(--mr-logo); flex: none; }
 :root .sr--h .sr-tx { display: flex; flex-direction: column; min-width: var(--s0); }
 :root .sr--h .sr-t--away .sr-tx { align-items: flex-end; }
-:root .sr--h .sr-n { font-size: var(--t-mr); line-height: var(--lh-mr); font-weight: var(--w-semi); color: var(--ink); overflow-wrap: break-word; white-space: normal; }
+:root .sr--h .sr-n { font-size: var(--fs-row); line-height: var(--line-row); font-weight: var(--w-semi); color: var(--ink); overflow-wrap: break-word; white-space: normal; }
 :root .sr--h .sr-t.is-lost .sr-n { font-weight: var(--w-reg); color: var(--ink2); }
-:root .sr--h .sr-rank { margin-right: var(--s1); font-size: var(--t-xs); font-weight: var(--w-semi); color: var(--ink2); }
-:root .sr--h .sr-rec { font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink2); white-space: nowrap; }
+:root .sr--h .sr-rank { margin-right: var(--s1); font-size: var(--fs-label); font-weight: var(--w-semi); color: var(--ink2); }
+:root .sr--h .sr-rec { font-size: var(--fs-label); line-height: var(--line-label); color: var(--ink2); white-space: nowrap; }
 :root .sr--h .sr-mid { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-half); min-width: var(--s0); text-align: center; }
-:root .sr--h .sr-s { gap: var(--s1); font-size: var(--t-xs); line-height: var(--lh-xs); font-weight: var(--w-semi); color: var(--ink2); white-space: nowrap; }
+:root .sr--h .sr-s { gap: var(--s1); font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); color: var(--ink2); white-space: nowrap; }
 :root .sr--h .sr-s.is-live { color: var(--live); font-weight: var(--w-bold); }
 :root .sr--h .sr-sc { display: inline-flex; align-items: center; gap: var(--s1); font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
-:root .sr--h .sr-v, :root .sr--h .sr-dash { font-size: var(--t-mr-score); line-height: var(--lh-mr-score); font-weight: var(--w-heavy); color: var(--ink); min-width: var(--s0); padding: var(--s0); background: none; }
+:root .sr--h .sr-v, :root .sr--h .sr-dash { font-size: var(--fs-row); line-height: var(--line-row); font-weight: var(--w-heavy); color: var(--ink); min-width: var(--s0); padding: var(--s0); background: none; }
 :root .sr--h .sr-v.is-lost { font-weight: var(--w-heavy); color: var(--ink2); }
-:root .sr--h .sr-sc.is-live .sr-v, :root .sr--h .sr-sc.is-live .sr-dash { color: var(--live); }
+:root .sr--h .sr-sc.is-live .sr-v, :root .sr--h .sr-sc.is-live .sr-dash { color: var(--ink); }
 :root .sr--h .sr-sc.sr-pill--W, :root .sr--h .sr-sc.sr-pill--L { padding: var(--s-half) var(--s2); border-radius: var(--r-chip); }
-:root .sr--h .sr-pill--W .sr-v, :root .sr--h .sr-pill--W .sr-dash, :root .sr--h .sr-pill--L .sr-v, :root .sr--h .sr-pill--L .sr-dash { color: var(--on-chip); }
-:root .sr--h .sr-tip { font-size: var(--t-mr-time); line-height: var(--lh-mr-score); font-weight: var(--w-bold); color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+:root .sr--h .sr-pill--W .sr-v, :root .sr--h .sr-pill--W .sr-dash { color: var(--on-chip); }
+:root .sr--h .sr-pill--L .sr-v, :root .sr--h .sr-pill--L .sr-dash { color: var(--on-loss); }
+:root .sr--h .sr-tip { font-size: var(--fs-body); line-height: var(--line-row); font-weight: var(--w-bold); color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
 :root .sr--h .sc-show { white-space: normal; text-align: center; }
 
 /* the day row: Live, then a white pill with its arrows in boxes */
-:root .dsw { background: var(--g5-pill-mid); box-shadow: var(--g5-pill-shadow); }
-:root .dsw-a { background: var(--g5-pill-bg); }
+:root .dsw { background: var(--sunk); box-shadow: var(--g5-pill-shadow); }
+:root .dsw-a { background: var(--card); }
 :root .dsw-a:first-child { box-shadow: var(--hair) 0 var(--g5-arr-blur) var(--g5-arr-shadow); }
 :root .dsw-a:last-child { box-shadow: calc(-1 * var(--hair)) 0 var(--g5-arr-blur) var(--g5-arr-shadow); }
 
@@ -176,33 +177,33 @@
 :root .ov--top .ov-sheet { transform: translateY(calc(-1 * var(--full))); }
 :root .ov--top.is-in .ov-sheet { transform: none; }
 :root .cal.cal--top { padding: var(--s0) var(--s0) var(--s3); border-radius: var(--r-0) var(--r-0) var(--cal5-r) var(--cal5-r); overflow: hidden; }
-:root .cal-band { padding-top: env(safe-area-inset-top); background: var(--accent); color: var(--cal-sel-ink); }
+:root .cal-band { padding-top: env(safe-area-inset-top); background: var(--ink); color: var(--card); }
 :root .cal-bar { display: flex; align-items: center; min-height: var(--cal5-bar); padding: var(--s0) var(--s1) var(--s0) var(--pad); }
-:root .cal-bt { flex: 1; margin: var(--s0); font-size: var(--t-cal5); line-height: var(--lh-cal); font-weight: var(--w-bold); }
+:root .cal-bt { flex: 1; margin: var(--s0); font-size: var(--fs-title); line-height: var(--line-section); font-weight: var(--w-bold); }
 :root .cal-x { display: grid; place-items: center; width: var(--tap); height: var(--tap); color: inherit; }
 :root .cal--top .cal-h { padding: var(--s0) var(--s1) var(--s1); }
-:root .cal--top .cal-t { flex: 1; margin: var(--s0); text-align: center; font-size: var(--t-cal5-m); line-height: var(--lh-cal); font-weight: var(--w-bold); }
+:root .cal--top .cal-t { flex: 1; margin: var(--s0); text-align: center; font-size: var(--fs-section); line-height: var(--line-section); font-weight: var(--w-bold); }
 :root .cal--top .cal-nav { color: inherit; }
 :root .cal--top .cal-nav::before { display: none; }
 :root .cal--top .cal-g { padding: var(--s0) var(--s2); }
-:root .cal--top .cal-w { margin: var(--s0) calc(-1 * var(--s2)) var(--s1); padding: var(--s2) var(--s0); background: var(--cal5-head-bg); color: var(--ink2); font-size: var(--t-cal5-w); font-weight: var(--w-med); }
+:root .cal--top .cal-w { margin: var(--s0) calc(-1 * var(--s2)) var(--s1); padding: var(--s2) var(--s0); background: var(--sunk); color: var(--ink2); font-size: var(--fs-body); font-weight: var(--w-med); }
 :root .cal--top .cal-d { font-weight: var(--w-semi); }
-:root .cal--top .cal-d.is-today .cal-n { background: var(--accent); color: var(--cal-sel-ink); box-shadow: none; font-weight: var(--w-bold); }
-:root .cal--top .cal-d.is-sel .cal-n { background: none; color: var(--ink); box-shadow: inset 0 0 0 var(--out) var(--accent); font-weight: var(--w-bold); }
-:root .cal--top .cal-d.is-today.is-sel .cal-n { background: var(--accent); color: var(--cal-sel-ink); }
-:root .cal--top .cal-dot--my { width: var(--cal5-dash-w); height: var(--cal5-dash-h); background: var(--accent); }
+:root .cal--top .cal-d.is-today .cal-n { background: var(--ink); color: var(--card); box-shadow: none; font-weight: var(--w-bold); }
+:root .cal--top .cal-d.is-sel .cal-n { background: none; color: var(--ink); box-shadow: inset 0 0 0 var(--out) var(--ink); font-weight: var(--w-bold); }
+:root .cal--top .cal-d.is-today.is-sel .cal-n { background: var(--ink); color: var(--card); }
+:root .cal--top .cal-dot--my { width: var(--cal5-dash-w); height: var(--cal5-dash-h); background: var(--ink); }
 :root .cal--top .cal-key { padding: var(--s3) var(--pad) var(--s0); }
 :root .cal-foot { display: flex; justify-content: center; padding: var(--s2) var(--pad) var(--s0); }
-:root .cal--top .cal-today { margin: var(--s0); padding: var(--s0) var(--pad); border-radius: var(--r-card); background: var(--accent); color: var(--cal-sel-ink); }
+:root .cal--top .cal-today { margin: var(--s0); padding: var(--s0) var(--pad); border-radius: var(--r-card); background: var(--ink); color: var(--card); }
 :root .ov.ov--tip { justify-content: center; align-items: center; }
 :root .ov--tip .ov-sheet { width: var(--tip5-w); max-width: calc(var(--full) - 2 * var(--pad)); transform: scale(.96); opacity: 0; transition: transform var(--d-sheet) var(--ease-out), opacity var(--d-sheet) var(--ease-out); }
 :root .ov--tip.is-in .ov-sheet { transform: none; opacity: 1; }
 :root .tip5 { display: flex; flex-direction: column; align-items: center; gap: var(--s4); padding: var(--s5) var(--pad) var(--s2); border-radius: var(--tip5-r); background: var(--card); color: var(--ink); text-align: center; }
-:root .tip5-i { position: relative; display: grid; place-items: center; width: var(--tip5-i); height: var(--tip5-i); background: var(--accent); color: var(--cal-sel-ink); }
+:root .tip5-i { position: relative; display: grid; place-items: center; width: var(--tip5-i); height: var(--tip5-i); background: var(--ink); color: var(--card); }
 :root .tip5-i svg { position: absolute; inset: var(--s3); fill: none; stroke: currentColor; stroke-width: var(--tip5-stroke); }
-:root .tip5-n { position: relative; margin-top: var(--s2); font-size: var(--t-tip5-n); font-weight: var(--w-heavy); }
-:root .tip5-t { margin: var(--s0); font-size: var(--t-body); line-height: var(--lh-body); }
-:root .tip5-b { align-self: flex-end; min-height: var(--tap); padding: var(--s0) var(--s3); color: var(--accent); font-size: var(--t-body); font-weight: var(--w-bold); }
+:root .tip5-n { position: relative; margin-top: var(--s2); font-size: var(--fs-title); font-weight: var(--w-heavy); }
+:root .tip5-t { margin: var(--s0); font-size: var(--fs-body); line-height: var(--line-body); }
+:root .tip5-b { align-self: flex-end; min-height: var(--tap); padding: var(--s0) var(--s3); color: var(--ink); font-size: var(--fs-body); font-weight: var(--w-bold); }
 @media (prefers-reduced-motion: reduce) { :root .ov--tip .ov-sheet { transition: none; } }
 /* the team schedule: room after the last row so today can still reach the top with the shorter 60 px rows */
-:root .card.sch-l { border-radius: var(--g5-r); box-shadow: none; margin-bottom: var(--g5-row); }
+:root .card.sch-l { border-radius: var(--g5-r); box-shadow: var(--shadow-card); margin-bottom: var(--g5-row); }

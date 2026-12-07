@@ -15,7 +15,7 @@
 
 @layer base {
   html {
-    background: var(--ground);
+    background: var(--page);
     color: var(--ink);
     font-family: var(--font-text);
     font-size: 100%;
@@ -25,13 +25,13 @@
     -moz-osx-font-smoothing: grayscale;
     overflow-x: clip;
   }
-  body { min-height: 100dvh; background: var(--ground); font-size: var(--t-body); line-height: var(--lh-body); }
+  body { min-height: 100dvh; background: var(--page); font-size: var(--fs-body); line-height: var(--line-body); }
 
   ::selection { background: var(--selection); color: var(--ink); }
-  :focus-visible { outline: var(--focus-w) solid var(--accent); outline-offset: var(--focus-gap); border-radius: var(--r-chip); }
+  :focus-visible { outline: var(--focus-w) solid var(--ink); outline-offset: var(--focus-gap); border-radius: var(--r-chip); }
   :focus:not(:focus-visible) { outline: none; }
-  input { caret-color: var(--accent); }
-  input::placeholder { color: var(--ink3); opacity: 1; }
+  input { caret-color: var(--ink); }
+  input::placeholder { color: var(--ink2); opacity: 1; }
   input[type="search"]::-webkit-search-cancel-button { display: none; }
 
   /* Every number that is data lines up. */
