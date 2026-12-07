@@ -25,12 +25,11 @@
 .topb-tabs .tabs--band .tab { color: var(--tb-ink-off); font-weight: var(--w-semi); }
 .topb-tabs .tabs--band .tab[aria-selected="true"] { color: var(--tb-ink); font-weight: var(--w-bold); }
 .topb-tabs .tabs--band .tab[aria-selected="true"]::after { background: var(--tb-ink); }
-.pg--stats > .topb-tabs { position: sticky; top: var(--s0); z-index: var(--z-sticky); }
+
 .fw-bar .topb-tabs { box-shadow: none; }
 
 /* News sections drawn inside Stats and Following: on the page's own ground, no page height of their own */
 .nw.nw--in { min-height: var(--s0); background: none; }
-.pg--stats .nw--in .nw-body { padding-top: var(--s0); }
 
 /* Watch: the band over the clips, the pager under it */
 .wp-wrap > .topb { position: absolute; z-index: var(--z-sticky); inset: var(--s0) var(--s0) auto; }

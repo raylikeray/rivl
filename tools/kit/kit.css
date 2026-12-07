@@ -1,4 +1,5 @@
-/* Kit page layout only (app/kit.html). Tokens through var(), nothing raw. */
+/* Kit page layout only (tools/kit/kit.html, a dev page outside the shipped app). */
+:root { --kit-w: 390px; }
 @layer components {
   .kit body { background: var(--ground); }
   .kit-cols { display: flex; align-items: flex-start; gap: var(--s6); padding: var(--s6); overflow-x: auto; }

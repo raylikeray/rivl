@@ -23,7 +23,7 @@ const LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw'];
 
 /* Round 5: one optimistic path for every follow and unfollow. The pick is stored and `rivl:follow` goes out in the
    tap's own task, so the button (and every list that shows the pick) is redrawn before anything else happens. The slow
-   parts wait until that frame is on screen: the iOS cookie carry here, and the Games and stories refresh in
+   parts wait until that frame is on screen: the iOS cookie carry here, and the Games refresh in
    core/data.js. Reads are kept in memory between writes (a list asks hasTeam for every row). */
 let memo = {};
 const forget = () => { memo = {}; };

@@ -1,19 +1,19 @@
 // Every component, one import for screens: import * as ui from '../ui/components/index.js'
 export { icon, logo, tc, timeParts, perGame, pct, ordinal, teamName, rowName, shortName } from './util.js';
 export { glyph, calendarGlyph } from './glyphs.js';
-export { avatar, playerCircle, initialsOf } from './avatar.js';
+export { avatar, initialsOf } from './avatar.js';
 export { iconButton, navBar, gamesBar, pageHeader, tabRow, dateRow, leaguePills, segmented, hideAll, followButton, bottomBar, searchField } from './chrome.js';
 export { teamHeader, playerHeader } from './headers.js';
 export { matchRow, showScore, describe, liveMark, leagueCard, leagueMark, clockParts, formChips, whoWillWin, compactRow, rowView } from './games.js';
-export { card, secTitle, strip, listRow, followRow, factsGrid, statCard, topPlayers, storyCircle, empty, failNote, skeleton } from './blocks.js';
+export { card, secTitle, strip, listRow, followRow, factsGrid, statCard, topPlayers, empty, failNote, skeleton } from './blocks.js';
 export { standings, legend, statTable, formFromStreak } from './table.js';
 export { sourceLine, trending, heroArticle, listArticle, gameEmbed, clipEmbed, categoryRow, articlePage, filterSheet, injuryRow as newsInjuryRow, recruitCard } from './news.js';
 export { lastGames, gameFlow, shotChart } from './charts.js';
-export { g as glyph2, menuPill, choicePills, toolRow, face, statRow, schoolMark, commitLine, seeAll, footNote, setCard, checkRow, linkRow, toggle, chips, schoolPair, answerCard, compareCard } from './lists.js';
+export { menuPill, choicePills, toolRow, face, statRow, schoolMark, commitLine, seeAll, footNote, setCard, checkRow, linkRow, toggle, chips, schoolPair, answerCard, compareCard } from './lists.js';
 export { dayHead, nextCard, teamForm, logTable, seasonTable, squadRow, injuryRow, schoolRow, commitCard, clipTile } from './profile.js';
 export { bandShell } from './headers.js';
 export { wglyph, watchSlide, watchTop, storyView } from './watch.js';
-export { teamTile, h2h, statRows, leaderRows, lineScore, infoRows, playRow, injuryRow as matchInjuryRow, sideToggle } from './match.js';
+export { teamTile, h2h, statRows, leaderRows, lineScore, infoRows, playRow, sideToggle } from './match.js';
 export { matchHeader } from './matchhead.js';
 export { lineupTab, court, bench, outList, lineupKey, ratingBadge, tapPlayer } from './lineup.js';
 export { lineIcon, followingTitle, followingSection, followStory, followInjury, setGroup, setRow, setToggle, setSegment, choiceSheet } from './following.js';

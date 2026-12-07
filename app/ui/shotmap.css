@@ -40,8 +40,6 @@
 .shm .shc-fn { text-align: center; }
 
 /* the game page's Shots tab: team pills on top, then the player picker */
-.shm-pick { display: flex; justify-content: center; padding: var(--s0) var(--s0) var(--s3); }
-.shm-sel { min-height: var(--tap); padding: var(--s0) var(--s4); border: var(--hair) solid var(--spl-line); border-radius: var(--r-round); background: var(--card-so); color: var(--ink); font-size: var(--t-tab); font-weight: var(--w-semi); }
 
 @media (prefers-reduced-motion: reduce) { .shm * { transition: none; } }
 }

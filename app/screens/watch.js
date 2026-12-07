@@ -2,9 +2,9 @@
    snaps clip to clip). Upright clips fill the screen; wide clips are letterboxed so the whole picture shows. Each clip
    carries its title, team and a link to the game. Tap to pause. Clips loop until you move on (the old app's v471 rule).
 
-   Also the story viewer opened from the Games story circles: openStory(circles, index, {app}). Each clip plays once and
+   Also the clip viewer an article opens for its highlights: openStory(groups, index, {app}). Each clip plays once and
    moves on; progress bars on top; tap the right side for the next clip, the left for the last; hold to pause; swipe down
-   to close. Watched clips are written to hw:v5:storyseen ({circle key: [clip ids]}), the map RV.stories() reads.
+   to close. Watched clips are written to hw:v5:storyseen ({group key: [clip ids]}). Round 10: no story circles anywhere.
 
    Playback is the old app's (views.js storyOpen, js/v27.js watchTab): two <video> elements, one playing and one holding
    the next clip loaded and waiting; the source is RV.fmt.clipSource(clip) (the sharp upright file on Wi-Fi, the upright
@@ -163,8 +163,8 @@ function markSeen(k, id) {
   const H = window.HW; if (H && H.store) H.store.set(SEEN, m); else { try { localStorage.setItem('hw:' + SEEN, JSON.stringify(m)); } catch (e) { /* not kept */ } }
 }
 
-/** openStory(circles, index, {app, onClose}): circles from models/watch.js storyCircles() (or any [{key, kind, label,
-    image, href, items:[clip item], firstUnseen}]). Starts at the circle's first unseen clip. */
+/** openStory(groups, index, {app, onClose}): groups of clips ([{key, kind, label, image, href, items:[clip item],
+    firstUnseen}], as screens/article.js builds). Starts at the group's first unseen clip. */
 export function openStory(circles, index = 0, { app = null, onClose = null } = {}) {
   const list = (circles || []).filter((c) => c && c.items && c.items.length);
   let ci = Math.max(0, list.indexOf(circles[index]) >= 0 ? list.indexOf(circles[index]) : 0);

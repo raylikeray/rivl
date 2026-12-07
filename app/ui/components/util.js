@@ -25,7 +25,7 @@ export function logoOnTeam(team) {
 }
 
 /* ESPN's dark-page art lives beside the light one (teamlogos/<league>/500/<id>.png and 500-dark/), so a team that came
-   with only its light logo (story circles, recruit chips) still gets the dark one on a dark page. */
+   with only its light logo (recruit chips) still gets the dark one on a dark page. */
 const ESPN_LOGO = /^(https:\/\/a\.espncdn\.com\/i\/teamlogos\/[a-z]+)\/500\/([^/?]+\.png)$/;
 export function darkLogoOf(team) {
   if (!team) return null;

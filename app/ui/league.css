@@ -10,8 +10,6 @@
 
 /* the Games tab's league card header: the logo and name are one link to the league page */
 .lc-hl { display: flex; align-items: center; gap: var(--g5-colgap); flex: 1; min-width: 0; min-height: var(--tap); color: inherit; text-decoration: none; }
-.lgp-links { display: flex; gap: var(--s2); overflow-x: auto; scrollbar-width: none; }
-.lgp-links .pill { color: var(--ink); text-decoration: none; }
 
 .lgp .lr-rank { min-width: var(--lgp-rank); white-space: nowrap; }
 .lgp-days { background: var(--card); border-radius: var(--r-card); overflow: hidden; }
@@ -51,7 +49,6 @@
 .bk-sub { padding: var(--s3) var(--pad) var(--s1); font-size: var(--t-xs); line-height: var(--lh-xs); font-weight: var(--w-bold); color: var(--ink2); text-transform: uppercase; }
 .bk-list { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); padding: var(--s0) var(--pad) var(--s3); }
 .bk-list .bk-m { box-shadow: inset 0 0 0 var(--hair) var(--line); }
-
 
 /* ---------------- round 5, stream Z: the league page's header and Sofascore's league cards */
 /* the header: a dark ombre from the league's own colour into the muted base the team headers use */
@@ -99,21 +96,5 @@
 .lz-news, .lz-vids { display: flex; flex-direction: column; gap: var(--gap); }
 
 /* ---------------- the Leagues tab: a white card per league (Sofascore's competition list) */
-.lh-sec { padding: var(--s3) var(--s1) var(--s0); font-size: var(--t-body); line-height: var(--lh-body); font-weight: var(--w-bold); color: var(--ink2); }
-.lh-card { overflow: hidden; }
-.lh-row { display: flex; align-items: center; gap: var(--s3); min-height: var(--lh-row); padding: var(--s0) var(--s1) var(--s0) var(--pad); color: var(--ink); text-decoration: none; }
-.lh-row + .lh-row { border-top: var(--hair) solid var(--line); }
-.lh-row.is-sub { padding-left: var(--lh-sub-pad); min-height: var(--lz-row); }
-.lh-mk { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--lh-mark); height: var(--lh-mark); }
-.lh-mk .logo--league, .lh-mk img { width: var(--lh-mark); height: var(--lh-mark); object-fit: contain; }
-.lh-row.is-sub .lh-mk, .lh-row.is-sub .lh-mk .logo--league, .lh-row.is-sub .lh-mk img { width: var(--logo-head); height: var(--logo-head); }
-.lh-hs { border-radius: var(--r-round); background: var(--pill); color: var(--ink); }
-.lh-hs .ico { width: var(--ico-top); height: var(--ico-top); }
-.lh-tx { flex: 1; min-width: var(--s0); display: flex; flex-direction: column; gap: var(--s-half); }
-.lh-nm { font-size: var(--t-lead); line-height: var(--lh-lead); font-weight: var(--w-semi); }
-.lh-sc { color: var(--ink2); font-size: var(--t-sm); line-height: var(--lh-sm); }
-.lh-row .fw-star { flex: none; width: var(--lh-star); height: var(--lh-star); }
-.lh-chev { flex: none; color: var(--ink2); }
-.lh-pick { padding: var(--s2) var(--s1) var(--s0); font-size: var(--t-sec); line-height: var(--lh-sec); font-weight: var(--w-bold); }
 
 }

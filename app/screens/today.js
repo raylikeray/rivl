@@ -3,7 +3,7 @@
    one day pill with arrows (any day; the label opens the calendar; a swipe moves a day); the leagues sit in the top
    band as Sofascore's sport strip (round 5, stream X), then one card per league: followed teams' games first, and in a college card My
    teams, Top 25 and the big conferences open with everything else behind one "More games" row. My teams and My players
-   and the story circles live on the Following tab. Every string comes from app/models (today). */
+   live on the Following tab. Every string comes from app/models (today). */
 import { html, key, nothing } from '../core/html.js';
 import { query, refresh } from '../core/data.js';
 import * as ui from '../ui/components/index.js';

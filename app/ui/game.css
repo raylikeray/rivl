@@ -178,7 +178,6 @@
 .ot-none { padding: var(--s3); font-size: var(--t-sm); color: var(--ink3); box-shadow: inset 0 var(--hair) var(--line); }
 .lk { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3) var(--s-10); padding: var(--s2) var(--s-20) var(--s0); font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--ink2); }
 .lk-i { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
-.lk-note { padding: var(--s0) var(--s-20) var(--s2); font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--ink3); }
 
 /* ---------- game flow ---------- */
 .gf { padding: var(--s0); }
@@ -219,7 +218,7 @@
 .ot-l { font-size: var(--t-sm); line-height: var(--lh-sm); }
 .lu-th { font-size: var(--t-body); }
 .lu-th-a { font-size: var(--t-xs); }
-.lk-note { font-size: var(--t-sm); line-height: var(--lh-sm); }
+
 .gp .lr-title { font-size: var(--t-body); line-height: var(--lh-body); }
 .gp .lr-sub { font-size: var(--t-sm); line-height: var(--lh-sm); }
 
@@ -282,7 +281,7 @@
 @keyframes pbp-in { from { opacity: 0; transform: translateY(var(--pbp-in-y)); } }
 @media (prefers-reduced-motion: reduce) { .pl.is-new { animation: none; } }
 
-@media (prefers-reduced-motion: reduce) { .gh-dot { animation: none; } .mh-place { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .gh-dot { animation: none; }  }
 
 }
 

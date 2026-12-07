@@ -12,9 +12,6 @@
 [data-theme="dark"] .band .av--ring { box-shadow: none; background: var(--row-hi); }
 
 /* league marks: the league's logo, or its short name in the same slot */
-.lgm { border-radius: var(--r-chip); }
-.lgm-w { font-size: var(--t-xxs); line-height: 1; font-weight: var(--w-heavy); letter-spacing: var(--track-0); color: var(--ink2); white-space: nowrap; }
-.logo--flag.lgm:has(.lgm-w) { width: auto; }
 
 /* page body under a band */
 .pf { padding-bottom: var(--s6); }
@@ -22,7 +19,6 @@
 .pf-note { padding: var(--s0) var(--pad); font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--ink3); }
 .pf-note + .pf-note { margin-top: var(--s2); }
 .pf-note + .lr { margin-top: var(--s1); }
-.pf-pills { padding-top: var(--s1); }
 
 /* date line inside a fixtures card */
 .dh { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s3) var(--pad) var(--s0); }
@@ -97,7 +93,7 @@ a.sq:active, a.lr:active, a.ij:active { background: var(--row-hi); }
 .cm-f { padding: var(--s-half) var(--s2); border-radius: var(--r-chip); background: var(--pill); font-size: var(--t-xxs); font-weight: var(--w-semi); color: var(--ink2); text-transform: uppercase; letter-spacing: var(--track-caps); }
 
 /* videos */
-.cts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4) var(--s3); padding: var(--s2) var(--pad) var(--pad); }
+
 .ct { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
 .ct-img { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: var(--r-img); overflow: hidden; background: var(--skel); }
 .ct-img img { width: var(--full); height: var(--full); object-fit: cover; }
@@ -328,7 +324,7 @@ a.sq:active, a.lr:active, a.ij:active { background: var(--row-hi); }
 /* rank badge */
 .rkb { display: inline-grid; place-items: center; min-width: var(--rkb); height: var(--rkb); padding: var(--s0) var(--s1); border-radius: var(--r-round); font-size: var(--t-sm); font-weight: var(--w-bold); color: var(--on-chip); }
 .rkb--top { background: var(--rkb-top); } .rkb--mid { background: var(--rkb-mid); } .rkb--low { background: var(--rkb-low); }
-.stt-h { display: flex; justify-content: flex-end; gap: var(--s5); font-size: var(--t-xs); color: var(--ink3); }
+
 .stt .rwc-r dd { min-width: var(--s7); justify-content: flex-end; }
 
 /* player games log */

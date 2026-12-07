@@ -1,7 +1,7 @@
 /* Following tab (#following), round 5 stream H, round 6 AD: Sofascore's Favorites. The blue band with Search and
    Settings, then the tab row Games, Teams, Leagues, Players (swipe between them: core/swipe.js, as every in-page tab row), then the league
    pills (All, NBA, WNBA, NCAAM, NCAAW; Unrivaled under WNBA) that filter the tab in view.
-     Games:   the story circles, then one list of the followed teams' games by day, this season, past above and coming
+     Games:   one list of the followed teams' games by day, this season, past above and coming
               below; it opens at today (else the next day with a game) and a floating Today pill brings it back.
      Teams:   the followed teams in a two-column grid (filled star unfollows), the Add cell (Search on Teams), then
               Trending teams with outlined stars (best records; AP Top 25 for college). Edit moves a team earlier or later.
@@ -9,7 +9,7 @@
      Leagues: the followed leagues, Add, then All leagues with stars (core/follows.js followedLeagues).
    Stories and injuries about follows live on the For you tab.
    Model: models/following.js. Data: RV.today(), RV.team() per followed team (its season schedule), RV.standings() and
-   RV.leaders() for the Popular lists, the story circles. Writes go through core/follows.js. */
+   RV.leaders() for the Popular lists. Writes go through core/follows.js. */
 import { html, key, nothing } from '../core/html.js';
 import { query } from '../core/data.js';
 import * as ui from '../ui/components/index.js';
@@ -45,7 +45,6 @@ function modelOf(input) {
   return memo.model;
 }
 
-/* round 7 (Ray, Dec 6): no story circles on Following */
 /* ---------- Games: open at today, and the Today pill ---------- */
 function dayEl(m) { return m && m.games.anchor ? document.querySelector(V + `.fw-day[data-day="${m.games.anchor}"]`) : null; }
 /* where the header ends on screen (round 5 X: the whole header sticks, and is out of view while hidden) */
@@ -75,7 +74,7 @@ function wire() {
   if (wired) return; wired = true;
   let ticking = false;
   window.addEventListener('scroll', () => { if (ticking) return; ticking = true; requestAnimationFrame(() => { ticking = false; checkPill(); }); }, { passive: true });
-  /* the list stays opened at today while what sits above it loads (the story circles), until the person scrolls */
+  /* the list stays opened at today while what sits above it loads, until the person scrolls */
   const letGo = () => { S.hold = false; };
   ['touchstart', 'wheel', 'keydown', 'pointerdown'].forEach((t) => window.addEventListener(t, letGo, { passive: true, capture: true }));
 }

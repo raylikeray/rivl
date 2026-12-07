@@ -1,9 +1,9 @@
 // The design system on one page (app/kit.html): FotMob's language for basketball, light and dark, every component
 // drawn from RV (?fx=1 answers from the fixtures). ?col=l or ?col=d shows one theme. Blocks carry data-k for the
 // side-by-side compare shots (tools in /home/claude/audit/fotmob/tools).
-import { html, render, nothing } from '../core/html.js';
-import * as ui from './components/index.js';
-import { teamStyle } from '../ui/color.js';
+import { html, render, nothing } from '../../app/core/html.js';
+import * as ui from '../../app/ui/components/index.js';
+import { teamStyle } from '../../app/ui/color.js';
 
 const q = new URLSearchParams(location.search);
 const RV = window.RV;

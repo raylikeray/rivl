@@ -1,5 +1,5 @@
-// Watch and stories: the full-screen highlight pager (one clip a screen, swipe up and down) and the story viewer opened
-// from the Games story circles (progress bars, tap left and right, swipe down to close). The <video> elements are not
+// Watch: the full-screen highlight pager (one clip a screen, swipe up and down) and the clip viewer an article opens
+// for its highlights (progress bars, tap left and right, swipe down to close). The <video> elements are not
 // drawn here: screens/watch.js moves its two players into the empty .wv-slot of the clip on screen.
 import { html, nothing, key } from '../../core/html.js';
 import { logo } from './util.js';

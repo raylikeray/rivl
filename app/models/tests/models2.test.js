@@ -5,7 +5,8 @@
 import { test, eq, ok, run } from '../../tests/harness.js';
 import { statsPills, leadersAll, leaderBoard, standings, recruits } from '../stats.js';
 import { search, recentSearches, rememberSearch } from '../search.js';
-import { watch, storyCircles, subjectTeam, clipItem, forYouOrder } from '../watch.js';
+import * as watchModule from '../watch.js';
+import { watch, subjectTeam, clipItem, forYouOrder } from '../watch.js';
 import { news, ago, forYouFeed, gameForArticle } from '../news.js';
 import { settings } from '../settings.js';
 import { today } from '../today.js';
@@ -35,7 +36,7 @@ const A = {
   stNba: await RV.standings('nba'), stW: await RV.standings('ncaaw'), stM: await RV.standings('ncaam'),
   boys: await RV.recruits({}), girls: await RV.recruits({ gender: 'girls', cls: '2028' }),
   sc: await RV.search('south carolina'), inj: await RV.search('injuries'), kp: await RV.search('kiyoko proctor'), sUnr: await RV.search('unrivaled'), none: await RV.search('zzqx'), luka: await RV.search('luka'),
-  watch: await RV.watch({}), top: await RV.watch({ feed: 'top' }), stories: await RV.stories(), follows: RV.follows.all(),
+  watch: await RV.watch({}), top: await RV.watch({ feed: 'top' }), follows: RV.follows.all(),
   today: await RV.today({}), lakers: await RV.team('nba', '13'), injuries: await RV.injuries({}),
 };
 const gsum = await fetch('../../../tests/ui/gsum.json').then((r) => r.json());
@@ -61,7 +62,7 @@ const M = {
   stNba: standings(A.stNba, O), stNbaF: standings(A.stNba, Object.assign({ teams: [A.lakers] }, O)), stW: standings(A.stW, O), stM: standings(A.stM, O), stUnr: standings(A.unr, O), stUnrIn: standings(A.unrIn, O),
   boys: recruits(A.boys, O), girls: recruits(A.girls, O),
   sc: search(A.sc, O), inj: search(A.inj, O), kp: search(A.kp, O), sUnr: search(A.sUnr, O), none: search(A.none, O), luka: search(A.luka, O),
-  watch: watch(A.watch, Object.assign({ seen: [A.watch.clips[0].id] }, O)), circles: storyCircles(A.stories, Object.assign({ watch: A.top }, O)),
+  watch: watch(A.watch, Object.assign({ seen: [A.watch.clips[0].id] }, O)),
   news: news({ feeds, full, teams: teamsForTags, follows: followsW, injuries: A.injuries, recruits: [after], recruitsBefore: [before] }, O),
   settings: settings({ theme: 'dark', prefs: { league: 'ncaaw', clipSharp: 'auto' }, follows: A.follows, alerts: { available: true, on: true, prefs: { close: false } } }, { teams: teamsForTags, clubs: A.unr.clubs }),
   todayU: today(T, O), todayUsel: today(T, Object.assign({ league: 'unrivaled' }, O)),
@@ -269,14 +270,8 @@ test('watch M5: For you is three days at most, no repeats, followed first, then 
   eq(new Set(w.items.map((i) => i.id)).size, w.items.length, 'no clip twice');
 });
 
-test('story circles: followed teams and players first, then a circle per league; seen state', () => {
-  const c = M.circles.circles; const kinds = c.map((x) => x.kind);
-  eq(kinds.slice(0, 6).join(), 'team,team,team,player,player,player'); ok(kinds.slice(6).every((k) => k === 'league'), kinds.join());
-  const lg = c.slice(6).map((x) => x.league); for (let i = 1; i < lg.length; i++) ok(['nba', 'wnba', 'ncaam', 'ncaaw', 'unrivaled'].indexOf(lg[i - 1]) < ['nba', 'wnba', 'ncaam', 'ncaaw', 'unrivaled'].indexOf(lg[i]), 'league order');
-  ok(c[0].unseen); eq(c[0].href, '#team/nba/13'); eq(c[3].href, '#player/nba/3945274');
-  const seen = {}; seen[c[0].key] = c[0].items.map((i) => i.id); const again = storyCircles(A.stories, Object.assign({ watch: A.top, seen }, O));
-  eq(again.circles[0].unseen, false); eq(again.circles[1].unseen, true);
-  const half = {}; half[c[0].key] = [c[0].items[0].id]; eq(storyCircles(A.stories, Object.assign({ seen: half }, O)).circles[0].firstUnseen, 1);
+test('round 10: no story circles (Ray removed them everywhere): the Watch model has no circle row', () => {
+  ok(!('storyCircles' in watchModule), 'models/watch.js exports no storyCircles');
 });
 
 test('news: Latest, For you by follow order, betting left out, wire items, injuries, recruiting, the reader', () => {
@@ -546,18 +541,6 @@ test('minor 20: "9th season" in lower case; season ranks all or none within PTS 
   const shoot = m.season.main.filter((x) => ['fgPct', 'tpPct', 'ftPct'].includes(x.key));
   ok(shoot.every((x) => !x.rankText) || shoot.every((x) => x.rankText), 'shooting ranks all or none: ' + shoot.map((x) => x.key + '=' + x.rankText).join());
   const count = m.season.main.filter((x) => ['pts', 'reb', 'ast'].includes(x.key)); ok(count.every((x) => x.rankText), 'the scoring ranks stay when all three have one');
-});
-
-test('r3 item 2: a college team circle whose name has not loaded never says "null Men"', () => {
-  const clip = JSON.parse(JSON.stringify(A.stories.subjects[0].clips[0]));
-  const sub = (id, team, name, short, lg = 'ncaam') => ({ key: lg + ':t' + id, kind: 'team', league: lg, id, name, short, image: null, color: null, team, clips: [clip], unseen: true, firstUnseen: 0 });
-  const s = { subjects: [sub('150', { id: '150', gender: 'Men', abbr: 'DUKE', short: null }, null, null), sub('2509', { id: '2509', gender: 'Men' }, null, null),
-    sub('41', { id: '41', gender: 'Women' }, null, null, 'ncaaw'), sub('99', { id: '99', gender: 'Men', abbr: null }, 'null', 'undefined')] };
-  const c = storyCircles(s, Object.assign({ teamNames: { 'ncaaw:41': 'UConn' } }, O)).circles;
-  const labels = c.map((x) => x.label + '|' + x.short).join();
-  ok(!/null|undefined/.test(labels), labels);
-  eq(c.map((x) => x.key).join(), 'ncaam:t150,ncaaw:t41', 'a circle with no name, short name or abbreviation is dropped: ' + labels);
-  eq(c[0].label, 'DUKE Men'); eq(c[1].label, 'UConn Women');
 });
 
 test('r3 item 1: an empty standings table says why: feed error, off season only out of season, else no table yet', () => {

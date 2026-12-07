@@ -3,8 +3,7 @@
      h2hCard      Head to head: this season's other meetings, wins each side, the shared compact game rows
      missingCard  Missing players: Out (red cross) and Day-to-day or Questionable (orange cross), with the reason
      potgCard     Player of the game (a final): the top game rating with the headshot, the rating box and the stat line
-     eventCard    Event info: competition, date and tip, arena, city, capacity, attendance, TV, officials; Add to calendar
-                  (an .ics file built here) for a game still to come
+     download     Add to calendar: an .ics file built here for a game still to come (gamepage.js eventInfo draws the button)
    Each returns nothing when the model has nothing for it. Styles: ui/game.css (round 5, stream T block). */
 import { html, key, nothing } from '../../core/html.js';
 import { logo, shortName } from './util.js';
@@ -12,7 +11,6 @@ import { avatar } from './avatar.js';
 import { card } from './blocks.js';
 import { compactRow } from './games.js';
 import { ratingBadge, tapPlayer } from './lineup.js';
-import { calendarGlyph } from './glyphs.js';
 
 /** formCard({away, home, form:{away, home}}): rows with no results are left out; nothing when neither has any. */
 export function formCard({ away, home, form }) {
@@ -73,14 +71,4 @@ export function download(ics) {
   const a = document.createElement('a'); a.href = url; a.download = ics.title.replace(/[^\w ]+/g, '').replace(/\s+/g, '-') + '.ics';
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-/** eventCard({info}): label at left, value at right; the calendar button under the date for a game still to come. */
-export function eventCard({ info }) {
-  if (!info) return nothing;
-  const rows = [['Competition', info.competitionText], ['Date', info.dateText], ['Tip', info.timeText], ['Arena', info.venueName], ['City', info.cityText],
-    ['Capacity', info.capacityText], ['Attendance', info.attendanceText], ['TV', info.broadcastText], ['Officials', info.officialsText]].filter(([, v]) => v);
-  if (!rows.length) return nothing;
-  return card({ title: 'Event info', body: html`<dl class="gxe">${rows.map(([k, v]) => html`<div class="gxe-r"><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>
-    ${info.ics ? html`<button type="button" class="gxe-cal" @click=${() => download(info.ics)}>${calendarGlyph()}<span>Add to calendar</span></button>` : nothing}` });
 }

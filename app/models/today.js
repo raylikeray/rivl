@@ -99,7 +99,6 @@ function todayModel(t, opts) {
   const d = dayOf(ymd, ref);
   const missing = {
     news: 'League news and the breaking wire are not modelled in RV (parity L).',
-    stories: 'The story row comes from RV.stories(), a separate answer.',
     recapCount: 'Finals carry hasHighlights; the clip count comes from RV.gameReel(league, id).clips.length.',
     aroundTheLeague: 'Streaks for "around the league" come from RV.standings(), a separate answer.',
   };

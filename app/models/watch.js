@@ -1,4 +1,4 @@
-/* Watch tab and story circles.
+/* Watch tab.
 
    watch(answer, opts) takes RV.watch({feed, limit, page}) and returns the full-screen highlights feed:
      {feed, feeds:[{key, label, selected}], items:[item], total, nextPage, empty, error, updatedText, missing}
@@ -9,16 +9,8 @@
    opts: {seen: Set or array of clip ids already watched, now}
    For you (feed 'forYou'): nothing older than three days, no clip twice (same id, or the same title in the same game),
    followed teams and players first (newest first), then big games (pro games, game winners, clutch shots, big swings,
-   the leagues' leading players), then the rest, newest first.
-
-   storyCircles(storiesAnswer, opts) takes RV.stories() plus opts.watch (an RV.watch() answer, for the league circles) and
-   returns the circle row on Games: followed teams and players first (RV's order: teams, then players, as followed), then
-   one circle per league for the rest of the recent clips (pill order).
-     {circles:[{key, kind (team | player | league), league, label, short, image, color, href, items:[item], count,
-                unseen, firstUnseen, newestText}], empty, missing}
-   opts.seen: the hw:v5:storyseen map ({circle key: [clip ids]}); when given, unseen and firstUnseen are worked out from it,
-   so the row updates the moment a story is watched. League circles use the keys 'league:<lk>'. */
-import { memo, teamOf, playerOf, clean, href, clockText, dateOnly, whenOf, basketballDay, LEAGUE_ORDER, LEAGUE_LABEL, leagueRank } from './util.js';
+   the leagues' leading players), then the rest, newest first. */
+import { memo, teamOf, playerOf, clean, href, clockText, whenOf, basketballDay, LEAGUE_ORDER, LEAGUE_LABEL } from './util.js';
 
 const seenSet = (s) => (s instanceof Set ? s : new Set(Array.isArray(s) ? s : []));
 
@@ -124,45 +116,5 @@ function watchModel(a, opts) {
   };
 }
 
-/* a league circle's label under the NCAA mark: one short word, never "Men's colle..." (M1) */
-const STORY_SHORT = { ncaam: "Men's", ncaaw: "Women's" };
-const textOf = (v) => (typeof v === 'string' && v.trim() && v !== 'null' && v !== 'undefined' ? v.trim() : null);
-function storyCirclesModel(s, opts) {
-  opts = opts || {}; const ref = basketballDay(opts.now); const map = opts.seen || null; const missing = {};
-  const seenOf = (key) => new Set((map && map[key]) || []);
-  const circle = (o, clips) => {
-    const seen = seenOf(o.key); const items = clips.map((c) => clipItem(c, ref, seen)).filter((i) => i.title);
-    const first = items.findIndex((i) => !i.seen); const newest = items.reduce((m, i) => Math.max(m, i.sortMs), 0);
-    return Object.assign(o, { items, count: items.length, unseen: map ? first >= 0 : o.unseen != null ? o.unseen : first >= 0, firstUnseen: map ? Math.max(0, first) : o.firstUnseen || 0, newestText: newest ? dateOnly(new Date(newest).toISOString(), ref) : null });
-  };
-  const circles = []; const used = new Set();
-  ((s && s.subjects) || []).forEach((x) => {
-    (x.clips || []).forEach((c) => used.add(c.id));
-    const isTeam = x.kind === 'team';
-    /* a college team says Men or Women under its circle (minor 9): "Duke Men", never a bare "Duke". A name that has not
-       loaded falls back to the team's short name or abbreviation (the answer's, then follows storage via opts.teamNames);
-       with none of them the circle is left out, never "null Men" */
-    const t = x.team || {}; const known = opts.teamNames ? opts.teamNames[x.league + ':' + x.id] : null;
-    const nm = textOf(x.name) || (isTeam ? textOf(x.short) || textOf(t.short) || textOf(t.abbr) || textOf(known) : textOf(x.short));
-    if (!nm) return;
-    const sh = textOf(x.short) || (isTeam ? textOf(t.short) || textOf(t.abbr) || textOf(known) : null) || nm;
-    const g = isTeam && t.gender ? ' ' + t.gender : '';
-    circles.push(circle({ key: x.key, kind: x.kind, league: x.league, label: nm + (g && !/\b(Men|Women)$/.test(nm) ? g : ''), short: (g && sh.length > 9 && textOf(t.abbr) ? t.abbr : sh) + (g && !/\b(Men|Women)$/.test(sh) ? g : ''), image: x.image || null, color: x.color || null,
-      href: isTeam ? href.team(x.league, x.id) : href.player(x.league, x.id), unseen: x.unseen, firstUnseen: x.firstUnseen }, x.clips || []));
-  });
-  if (!s || !(s.subjects || []).length) missing.followed = 'No followed team or player has clips (or nothing is followed).';
-  const w = opts.watch;
-  if (w && (w.clips || []).length) {
-    const by = {}; w.clips.forEach((c) => { if (used.has(c.id) || !c.league) return; (by[c.league] = by[c.league] || []).push(c); });
-    Object.keys(by).sort((p, q) => leagueRank(p) - leagueRank(q)).forEach((lk) => {
-      const clips = by[lk].slice().sort((p, q) => Date.parse((q.at && q.at.iso) || 0) - Date.parse((p.at && p.at.iso) || 0)).slice(0, 12);
-      circles.push(circle({ key: 'league:' + lk, kind: 'league', league: lk, label: LEAGUE_LABEL[lk], short: STORY_SHORT[lk] || LEAGUE_LABEL[lk], image: null, color: null, href: href.stats(lk) }, clips));
-    });
-    if (!by.unrivaled) missing.unrivaled = 'The clip library has no Unrivaled clips (ESPN files none).';
-  } else missing.leagues = 'League circles come from an RV.watch() answer passed as opts.watch.';
-  return { circles, empty: !circles.length, missing };
-}
-
 export const watch = memo(watchModel);
-export const storyCircles = memo(storyCirclesModel);
 export { LEAGUE_ORDER };

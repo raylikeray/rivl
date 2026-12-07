@@ -1,5 +1,5 @@
 // Blocks: card with its title row, section title on the ground, list rows (plain and with Follow), facts grid,
-// stat card, top players card, story circle, sideways strip, empty state, skeleton. FotMob's measures.
+// stat card, top players card, sideways strip, empty state, skeleton. FotMob's measures.
 import { html, nothing } from '../../core/html.js';
 import { teamStyle } from '../../ui/color.js';
 import { photoStyle, cutoutOk } from '../../ui/photo.js';
@@ -73,15 +73,6 @@ function topCard({ label, first, rest = [], href = null, photo = 'cutout' }) {
     ${rest.map((r) => html`<a class="tp-row" href=${r.href || null}>${avatar(r.player, r.team, 's')}<span class="tp-row-n">${r.player.name.full}</span><span class="tp-row-v">${r.value}</span></a>`)}
     ${href ? html`<a class="tp-all" href=${href}>See all</a>` : nothing}
   </div>`;
-}
-
-/** storyCircle({name, player, team, unseen, href}): video only; accent ring when unwatched, hairline when watched. */
-export function storyCircle({ name, player = null, team, unseen = true, href = null, mark = null, onOpen = null }) {
-  const inner = player ? avatar(player, team, 'xl') : html`<span class="sty-logo">${mark || logo(team, 'band')}</span>`;
-  const body = html`<span class=${'sty-ring' + (unseen ? ' is-new' : '')}>${inner}</span><span class="sty-name">${name}</span>`;
-  const label = name + (unseen ? ', new video' : ', video');
-  if (onOpen) return html`<button type="button" class="sty" aria-label=${label} @click=${onOpen}>${body}</button>`;
-  return href ? html`<a class="sty" href=${href} aria-label=${label}>${body}</a>` : html`<div class="sty">${body}</div>`;
 }
 
 /** empty(text): FotMob's quiet card text. */

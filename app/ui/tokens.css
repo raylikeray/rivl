@@ -2,14 +2,13 @@
    One flat file (round 10): a base block for both themes, a light block, a dark block, and the narrow phone block.
    Phone system font; colour and type rules are in /home/claude/audit/r10-brief.md. */
 
-
 @layer reset, tokens, base, components, state, motion-off;
 
 @layer tokens {
   /* Both themes */
   :root {
     --font-text: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --font-num: var(--font-text); --t-large: 1.25rem; --lh-large: 1.625rem; --t-art: 1.375rem; --lh-art: 1.75rem;
+    --t-large: 1.25rem; --lh-large: 1.625rem; --t-art: 1.375rem; --lh-art: 1.75rem;
     --t-band: 1.25rem; --lh-band: 1.5rem; --t-sec: 1.125rem; --lh-sec: 1.5rem; --t-read: 1rem; --lh-read: 1.375rem;
     --t-val: 1.25rem; --lh-val: 1.5rem; --t-lead: 1.03125rem; --lh-lead: 1.375rem; --t-body: 0.875rem;
     --lh-body: 1.1875rem; --t-tab: 0.875rem; --lh-tab: 1.125rem; --t-sm: 0.875rem; --lh-sm: 1.125rem; --t-xs: 0.75rem;
@@ -30,10 +29,10 @@
     --av-s: 26px; --av-m: 36px; --av-l: 40px; --av-xl: 64px; --badge: 26px; --mr-mid: 86px; --mr-mid-w: 80px; --chip: 22px;
     --chip-gap: 6px; --chip-ul-w: 14px; --rank-col: 28px; --num-col: 26px; --num-col-w: 38px; --name-min: 7rem;
     --name-full: 9.5rem; --form-col: 9.5rem; --toggle-w: 51px; --toggle-h: 31px; --toggle-knob: 27px; --set-ico: 26px;
-    --set-col: 68px; --row-top: 44px; --sp-h: 128px; --rc-w: 72px; --search-h: 40px; --top-w-max: 340px; --rec-col: 56px;
+    --set-col: 68px; --row-top: 44px; --sp-h: 128px; --rc-w: 72px; --top-w-max: 340px; --rec-col: 56px;
     --top-peek: 56px; --top-block: 129px; --band-b-h: 211px; --band-b-logo: 88px; --hero-h: 216px; --list-img-w: 130px;
     --list-img-h: 83px; --art-img: 300px; --news-ico: 19px; --src-logo: 12px; --src-logo-l: 20px; --check: 24px;
-    --grabber-w: 36px; --grabber-h: 5px; --story: 64px; --story-ring: 2px; --story-gap: 3px; --wc-bar: 6px; --wc-gap: 2px;
+    --grabber-w: 36px; --grabber-h: 5px; --wc-bar: 6px; --wc-gap: 2px;
     --tile-w: 148px; --tile-h: 104px; --h2-n: 44px; --h2-n-h: 32px; --srow-v: 44px; --zone-pct: 52px; --chart-h: 120px;
     --hl-w: 264px; --flow-h: 132px; --court-w: 1px; --hoop-w: 1.5px; --shot-dot: 10px; --bar-h: 76px; --live-dot: 6px;
     --skel-w1: 40%; --skel-w2: 64%; --full: 100%; --kit-w: 390px; --face-num: 0.42; --dim: 0.45; --press: 0.6;
@@ -62,11 +61,9 @@
     --pn-off-pf-y: -2px; --pn-off-out-x: -16px; --pn-off-star-y: -3px; --pn-off-on: 1px; --gf-line-w: 2.4px;
     --gf-dash: 3 4; --gf-dash-g: 2 5; --gf-fill-1: .6; --gf-fill-2: .12; --gf-dot: 8px; --t-gfbig: 1.1875rem;
     /* player header Option A, player traits, player quick card */
-    --pha-id-h: 206px; --pha-cut-w: min(286px, 73.3vw); --pha-cut-x: -34px; --pha-text-w: 60%; --pha-ln: 1.25rem;
-    --pha-lh: 1.5rem; --pha-ln-m: 1.25rem; --pha-lh-m: 1.5rem; --pha-ln-s: 1.125rem; --pha-lh-s: 1.375rem;
-    --pha-disc: 136px; --pha-disc-x: 20px; --pha-disc-b: 30px; --pha-disc-t: 2.5rem; --pha-shade: rgb(0 0 0 / .28);
-    --pha-shade-soft: rgb(0 0 0 / .1); --pha-chip: rgb(0 0 0 / .26); --pha-chip-soft: rgb(0 0 0 / .1); --pha-qs: 1.25rem;
-    --pha-qs-lh: 1.5rem; --pha-chip-h: 24px; --pha-disc-ink: #6B6B6B; --trc-l: 14.5px; --trc-q: 16px; --qc-r: 22px;
+
+    --pha-qs: 1.25rem;
+    --pha-qs-lh: 1.5rem; --trc-l: 14.5px; --trc-q: 16px; --qc-r: 22px;
     --qc-r-box: 14px; --qc-r-tbl: 12px; --qc-gap: 8px; --qc-max: 480px; --qc-hero-h: 204px; --qc-cut-w: 226px;
     --qc-cut-h: 164px; --qc-cut-x: -18px; --qc-cut-b: 40px; --qc-disc: 112px; --qc-disc-x: 34px; --qc-disc-b: 56px;
     --qc-lift: -40px; --qc-ln: 2rem; --qc-lh: 2.125rem; --qc-ln-s: 1.375rem; --qc-lh-s: 1.5625rem; --qc-tx-w: 58%;
@@ -99,8 +96,8 @@
     /* quick card panel, the one Follow button, bigger faces, the RIVL badge, the compa */
     --qc-ln-m: 1.625rem; --qc-lh-m: 1.8125rem; --qc-tx-b: 56px; --qc-chip: 22px; --qc-chip-l: 16px; --qc-sk0: 96px;
     --qc-sk-v: 44px; --qc-sk-vh: 22px; --qc-sk-l: 36px; --qc-sk-w: 96px; --fb-h: 32px; --fb-w: 76px; --fb-ck: 16px;
-    --pha-rv-w: 54px; --pha-rv-h: 44px; --pha-rv-r: 12px; --rating-top: 12px; --av-row: 36px; --av-mini: 30px;
-    --av-circle: 72px; --cmp-face: 40px; --cmp-row: 44px; --cmp-v: 52px; --cmp-lab: 58px; --trc-seam-w: 1.5;
+    --rating-top: 12px; --av-row: 36px; --av-mini: 30px;
+    --cmp-face: 40px; --cmp-row: 44px; --cmp-v: 52px; --cmp-lab: 58px; --trc-seam-w: 1.5;
     --trc-t: 1.125rem; --trc-t-lh: 1.5rem;
     /* News */
     --art-vs-logo: 112px; --art-vs-cut-a: 58%; --art-vs-cut-b: 42%; --art-vs-seam: 3px;
@@ -196,7 +193,6 @@
     --sh-p2-mono: 46%; --sh-r1: 120% 150%; --sh-at1: 2% 40%; --sh-r2: 75% 115%; --sh-at2: 100% 0%;
     /* the Leagues tab */
     --lg-mix: 62%; --lg-mix-end: 18%; --lz-row: 56px; --lz-n: 20px; --lz-dtd: var(--rt-mid); --lz-out: var(--live);
-    --lh-row: 64px; --lh-mark: 40px; --lh-sub-pad: 56px; --lh-star: 44px;
     /* Sofascore's game page */
     --ct-wood: #C77A44; --ct-wood-2: #B86A37; --ct-panel: #4A3424; --ct-ink: #FFFFFF; --ct-ink2: rgb(255 255 255 / .72);
     --ct-best: rgb(255 255 255 / .22); --ct-h: 236px; --ct-pw: 82%; --ct-dot: 6px; --ct-dot-on: 18px; --ct-bar-h: 4px;

@@ -256,8 +256,6 @@ html[data-pager] main > section:not([hidden]) { overflow-x: clip; }
 .nxd-b:active { opacity: var(--press); }
 
 /* ---- Stats under the WNBA pill: Unrivaled under its own heading ---- */
-.lg-sub { display: flex; align-items: center; gap: var(--s-10); padding: var(--s3) var(--pad) var(--s0); }
-.lg-sub-t { font-size: var(--t-sec); line-height: var(--lh-sec); font-weight: var(--w-heavy); }
 
 /* ---- item 8: the bottom bar at FotMob's size. Taller, sitting higher; the selected tab in strong ink with a filled
    icon, the others grey. The fill is drawn here from the same line icons: the outer shape fills, its inner lines are
@@ -277,7 +275,7 @@ html[data-pager] main > section:not([hidden]) { overflow-x: clip; }
 .gl--fit :is(th, td):not(:last-child) { padding-right: var(--s-3q); }
 
 /* ---- item 9: top bars at FotMob's size, on Games, the other tab roots and child pages ---- */
-.nav .ib .gly, .gb .ib .gly, .ph-top .ib .gly, .fw-top .ib .gly { width: var(--ico-top); height: var(--ico-top); }
+.nav .ib .gly, .gb .ib .gly, .ph-top .ib .gly { width: var(--ico-top); height: var(--ico-top); }
 .nav-title { font-size: var(--t-nav); font-weight: var(--w-bold); }
 .games-top, .ph { padding-top: calc(env(safe-area-inset-top) + var(--top-gap)); }
 .games .gb { padding-left: var(--pad); }

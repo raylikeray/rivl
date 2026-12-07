@@ -37,7 +37,6 @@ const TTL = {
   recruit: () => 30 * MIN,
   injuries: () => 15 * MIN,
   unrivaled: () => 10 * MIN,
-  stories: () => 5 * MIN,
   watch: () => 5 * MIN,
   search: () => 5 * MIN,
 };
@@ -332,7 +331,7 @@ document.addEventListener('rivl:final', (ev) => {
   const d = (ev && ev.detail) || {};
   const teams = (d.teams || []).map(String);
   invalidate((e) => {
-    if (e.fn === 'today' || e.fn === 'stories' || e.fn === 'watch') return true;
+    if (e.fn === 'today' || e.fn === 'watch') return true;
     const lk = e.args[0];
     if (d.league && lk !== d.league) return false;
     if (e.fn === 'standings' || e.fn === 'leaders') return true;
@@ -343,8 +342,8 @@ document.addEventListener('rivl:final', (ev) => {
   });
 });
 
-/* round 5: the follow button is redrawn first; Games and the stories are asked for again once that frame is on screen */
-document.addEventListener('rivl:follow', () => { afterPaint().then(() => invalidate((e) => e.fn === 'today' || e.fn === 'stories')); });
+/* round 5: the follow button is redrawn first; Games is asked for again once that frame is on screen */
+document.addEventListener('rivl:follow', () => { afterPaint().then(() => invalidate((e) => e.fn === 'today')); });
 
 schedule();
 

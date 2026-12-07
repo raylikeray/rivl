@@ -674,9 +674,10 @@ def news_watch(browser, motion):
     settle(page)
     check(page.evaluate("[...document.querySelectorAll('video')].every(v => v.paused)"), tag + ' leaving Watch pauses the clip')
 
-    # the story viewer, as Games opens it
+    # the clip viewer, as an article opens it (round 10: no story circles)
     page.evaluate("""(async () => { const w = await import('./screens/watch.js'); const m = await import('./models/watch.js');
-      const c = m.storyCircles(await RV.stories(), { watch: await RV.watch({ feed: 'top' }) }); window.__sv = w.openStory(c.circles, 0, {}); })()""")
+      const a = await RV.watch({ feed: 'top' }); const items = (a.clips || []).slice(0, 3).map((c) => m.clipItem(c));
+      window.__sv = w.openStory([{ key: 'test', kind: 'game', label: 'Clips', items }], 0, {}); })()""")
     page.wait_for_selector('.ly .sv')
     bars = page.locator('.ly .sv-bar').count()
     page.click('.ly .sv-next')
@@ -782,25 +783,12 @@ def games_screens(browser, motion):
         check(not per_game, t + ' Games makes no per-game win chance request (%d: %s)' % (len(per_game), per_game[:2]))
         pct = page.evaluate("[...document.querySelectorAll('[data-tab=today] .sr, [data-tab=today] .lp, [data-tab=today] .sty')].map(e => e.textContent).filter(x => /\\d+%/.test(x)).slice(0, 2)")
         check(not pct, t + ' no percent on any Games row or card (%s)' % pct)
-        # round 4 fix: the story circles moved from Games to the top of Following
-        check(page.locator('[data-tab=today] .sty').count() == 0, t + ' Games has no story circles (they live on Following)')
-        go(page, '#following')
-        page.wait_for_selector('[data-tab=following] .topb')
-        page.wait_for_timeout(300)
-        if page.locator('[data-tab=following] button.sty').count():
-            order = page.evaluate("[...document.querySelectorAll('[data-tab=following] .topb h1, [data-tab=following] .fw-circles, [data-tab=following] .fw-st-t')].map(e => e.classList.contains('fw-circles') ? 'circles' : e.textContent.trim()).slice(0, 3)")
-            check(order[:2] == ['Following', 'circles'], t + ' the story circles sit under the band (its title for screen readers), at the top of Games (%s)' % order)
-            page.click('[data-tab=following] button.sty >> nth=0')
+        # round 10 (Ray): no story circles anywhere: not on Games, Following, For you or Watch
+        check(page.locator('[data-tab=today] .sty').count() == 0, t + ' Games has no story circles')
+        for tab in ('following', 'foryou', 'watch'):
+            go(page, '#' + tab)
             page.wait_for_timeout(400)
-            check(page.evaluate("!!document.querySelector('[aria-modal=true]')"), t + ' a story circle opens the story viewer')
-            page.keyboard.press('Escape')
-            page.wait_for_timeout(300)
-            if page.evaluate("!!document.querySelector('[aria-modal=true]')"):
-                page.click('[aria-modal=true] [aria-label=Close]')
-                page.wait_for_timeout(300)
-            check(not page.evaluate("!!document.querySelector('[aria-modal=true]')"), t + ' the story viewer closes')
-        else:
-            check(False, t + ' Following shows story circles in the fixtures')
+            check(page.locator('[data-tab=%s] .sty, [data-tab=%s] .fw-circles' % (tab, tab)).count() == 0, t + ' %s has no story circles' % tab)
         go(page, '#today')
         page.wait_for_selector('[data-tab=today] .lc .sr')
         row = page.evaluate("""(() => { const r = document.querySelector('[data-tab=today] .lc .sr[data-game="401910201"]');
@@ -1176,11 +1164,6 @@ def feeds_fixes(browser, motion):
         check(not tr['small'] and not tr['dash'], t + ' busy night: no text under 11 px, no em dash (%s)' % tr)
         page.click('[data-tab=today] .pills .pill:has-text("All")')
         settle(page)
-        go(page, '#following')
-        page.wait_for_selector('[data-tab=following] .sty-name')
-        names = page.evaluate("[...document.querySelectorAll('[data-tab=following] .sty-name')].map(e => e.textContent)")
-        go(page, '#today')
-        check('Duke Men' in names, t + ' a college story circle says Men or Women (%s)' % names)
         # calendar: a past date (round 5 J: the day label opens it)
         page.click('[data-tab=today] .dsw-l')
         page.wait_for_selector('.ov .cal')
@@ -1523,34 +1506,7 @@ def overlays_back(browser):
     ss = page.evaluate("document.querySelectorAll('.ss').length")
     check(s['open'] == 0 and ss == 0 and s['hash'] == '#following' and s['ov'] is None, tag + ' Back closes Search and leaves Following with no sheet: %r' % s)
     page.click('main > section:not([hidden]) .fw-bar [role=tab] >> nth=0')
-    # the story viewer from the Following circles (moved from Games): Back, X, Go to game
-    go(page, '#today')   # a fresh entry, with no sheet left open by the checks above
-    go(page, '#following')
-    circle = page.locator('[data-tab=following] [aria-label="Story circles"] .sty').first
-    circle.click()
-    page.wait_for_selector('.ly .sv')
-    page.go_back()
-    page.wait_for_timeout(300)
-    s = page.evaluate(OVL)
-    check(s['open'] == 0 and not s['lyOn'] and s['hash'] == '#following', tag + ' Back closes the story viewer and stays on Following: %r' % s)
-    check(page.evaluate("[...document.querySelectorAll('video')].every(v => v.paused)"), tag + ' no clip plays after Back')
-    circle.click()
-    page.wait_for_selector('.ly .sv')
-    page.click('.ly .sv-x')
-    page.wait_for_timeout(300)
-    s = page.evaluate(OVL)
-    check(s['open'] == 0 and s['ov'] is None, tag + ' X closes the story viewer and pops its entry: %r' % s)
-    circle.click()
-    page.wait_for_selector('.ly .sv')
-    if page.locator('.ly .wv-game').count():
-        page.click('.ly .wv-game')
-        settle(page)
-        s = page.evaluate(OVL)
-        check(s['open'] == 0 and s['page'] == 'game', tag + ' Go to game closes the viewer and opens the game: %r' % s)
-        page.go_back()
-        settle(page)
-        s = page.evaluate(OVL)
-        check(s['open'] == 0 and s['hash'] == '#following', tag + ' Back from that game lands on Following: %r' % s)
+    # round 10: no story circles; the clip viewer is reached from an article's highlight
     # the story viewer from an article's highlight
     page.goto(BASE + '#article/nba/12345')
     settle(page)
@@ -1563,13 +1519,15 @@ def overlays_back(browser):
         s = page.evaluate(OVL)
         check(s['open'] == 0 and s['page'] == 'article', tag + ' Back closes the article highlight and stays on the article: %r' % s)
     # a route change by any other path closes every overlay (none outlives its page)
-    go(page, '#following')
-    circle = page.locator('[data-tab=following] [aria-label="Story circles"] .sty').first
-    circle.click()
-    page.wait_for_selector('.ly .sv')
-    page.evaluate("location.hash = '#stats'")
+    page.goto(BASE + '#article/nba/12345')
     settle(page)
-    check(page.evaluate(OVL)['open'] == 0, tag + ' a route change closes the story viewer')
+    hl = page.locator('[data-child] button.ce').first
+    if hl.count():
+        hl.click()
+        page.wait_for_selector('.ly .sv')
+        page.evaluate("location.hash = '#stats'")
+        settle(page)
+        check(page.evaluate(OVL)['open'] == 0, tag + ' a route change closes the story viewer')
     errors_clear(log, tag)
     ctx.close()
 
@@ -1951,10 +1909,8 @@ def r2_feeds(browser):
         check(nm['wrap'], t + ' a long name wraps to two lines beside its score, never "South C..." (round 5 G compact rows)')
         check(len(nm['mids']) == 1, t + ' every row lines its centre column (state and score) up on one line (round 5 V) (%s)' % nm['mids'])
         go(page, '#following')
-        page.wait_for_selector('[data-tab=following] .sty-name')
-        fs = page.evaluate(R2_NAMES)
-        check(all('college' not in x for x in fs['stories']) and "Men's" in fs['stories'], t + ' league story labels are short: Men\'s, Women\'s (%s)' % fs['stories'])
-        check(not [x for x in fs['cut'] if x in fs['stories']], t + ' no story circle name is cut on Following (%s)' % fs['cut'])
+        page.wait_for_selector('[data-tab=following] .topb')
+        check(page.locator('[data-tab=following] .sty').count() == 0, t + ' no story circles on Following (round 10)')
         go(page, '#today')
         page.wait_for_selector('[data-tab=today] .lc .sr')
         hit = page.evaluate("""(() => { const p = document.querySelector('[data-tab=today] .pills .pill').getBoundingClientRect(); const a = document.elementFromPoint(p.left + 8, p.top - 5), b = document.elementFromPoint(p.left + 8, p.bottom + 5);
@@ -2630,7 +2586,7 @@ def r4_following(browser):
             top = page.evaluate("""(() => { const q = (s) => [...document.querySelectorAll('main > section:not([hidden]) ' + s)];
               return { n: q('.fw-circles .sty').length, icons: q('.topb .topb-sf, .topb .ib').map(e => e.getAttribute('aria-label')),
                 gear: (q('.topb .ib[aria-label=Settings] path')[0] || { getAttribute() {} }).getAttribute('d') }; })()""")
-            check(top['n'] >= 1, '%s story circles at the top of Games (%d)' % (tag, top['n']))
+            check(top['n'] == 0, '%s no story circles (round 10) (%d)' % (tag, top['n']))
             check(top['icons'] == ['Search RIVL', 'Settings'], '%s the band: the search field then Settings (round 5 K) (%s)' % (tag, top['icons']))
             if w == 390 and theme == 'dark':
                 page.evaluate("location.hash = '#today'"); settle(page)
@@ -3413,7 +3369,7 @@ def r5_c(browser):
         ct = page.evaluate("(() => { const c = document.querySelector('[data-child]:not([hidden]) .cmp'); return { names: [...c.querySelectorAll('.cmp-top .cmp-ln')].map((e) => e.textContent), rows: [...c.querySelectorAll('.cmp-r dt')].map((e) => e.textContent), meet: [...c.querySelectorAll('.cmp-m .lr-title')].map((e) => e.textContent), odds: /[+-]\\d{3}\\b|spread|over\\/under/i.test(c.textContent) }; })()")
         check(ct['names'] == ['Lakers', 'Thunder'] and ct['rows'][0] == 'Record' and len(ct['rows']) >= 3 and not ct['odds'], where + ' search: two teams compare records and team stats, no betting lines: %r' % ct)
         check(all(m in ('Last meeting', 'Next meeting') for m in ct['meet']), where + ' search: meetings come from the schedule only (%r)' % ct['meet'])
-        # Following: no watermark, bigger circles
+        # Following: no watermark (round 10: no story circles)
         go(page, '#following'); page.wait_for_timeout(500)
         fw = page.evaluate("(() => { const r = document.querySelector('[data-tab=following]'); const av = r.querySelector('.sty .av, .sty-logo'); return { wm: r.querySelectorAll('.fw-tt-wm, .fw-pp-no').length, circle: av ? av.getBoundingClientRect().width : null, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()")
         check(fw['wm'] == 0 and (fw['circle'] is None or fw['circle'] >= 72) and fw['over'] <= 0, where + ' Following: no watermark logo or ghost number; circles are 72 px: %r' % fw)
