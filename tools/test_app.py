@@ -5991,7 +5991,7 @@ def r11_m(browser):
     """Round 11, stream M (Ray's video, Dec 7). 1. Games and Leagues: across a slow finger scroll, down and back up, the
     collapsing part of the root header moves as one piece with the page: no frame moves it more than the page moved, it
     never goes above the search row's bottom by more than its sliding height, and after the finger lifts it rests fully
-    open or fully closed. The pinned Live / day row is opaque (the page colour). 2. The day swipe: the day before and
+    open or fully closed. The pinned Live / day row has no bar (round 12: clear, the list blurred under it). 2. The day swipe: the day before and
     after load (with their logos) while the day shows; on a swipe the incoming page holds the new day's own games from its
     first frame (never the old day), its logos are already loaded, the label rolls with the panes (the old label going
     out, the new coming in, no jump ahead of the page) and the release takes 240 ms; a day not loaded yet comes in as its
