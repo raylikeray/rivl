@@ -162,6 +162,32 @@ a.sp-c:active { background: var(--sunk); }
 
 @layer components {
 /* ---------- round 5: Search's comparison card and "Did you mean" ---------- */
+/* round 12 Q2: a school's two teams at the top of Search, each with record and rank, conference place, last and next */
+.spx { padding: var(--s2) var(--s3) var(--s3); }
+.spx .sp-h { padding-inline: var(--s1); }
+.spx-c { display: flex; flex-direction: column; align-items: center; gap: var(--s1); min-width: var(--s0); padding: var(--s3) var(--s2); border-radius: var(--r-card); background: var(--sunk); text-align: center; }
+a.spx-c:active { opacity: var(--press); }
+.spx-c.is-none { justify-content: center; }
+.spx-n { font-size: var(--fs-row); line-height: var(--line-body); font-weight: var(--w-semi); max-width: var(--full); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spx-rec { font-size: var(--fs-body); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
+.spx-sk { display: inline-block; width: var(--s5); height: var(--fs-body); border-radius: var(--r-badge); }
+.spx-f { display: flex; flex-direction: column; align-items: center; max-width: var(--full); }
+.spx-k { font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); color: var(--ink2); }
+.spx-v { font-size: var(--fs-label); line-height: var(--line-label); color: var(--ink); max-width: var(--full); font-variant-numeric: tabular-nums; }
+/* each answer kind's own body (SEARCH.md) */
+.sxb { margin-inline: var(--s3); }
+.sxs { display: flex; flex-wrap: wrap; gap: var(--s2); padding: var(--s2) var(--s0); }
+.sxs-c { display: flex; flex-direction: column; align-items: center; min-width: var(--tap); padding: var(--s1) var(--s2); border-radius: var(--r-badge); background: var(--sunk); }
+.sxs-v { font-size: var(--fs-row); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
+.sxs-k { font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); color: var(--ink2); }
+.sxbig { display: flex; align-items: baseline; gap: var(--s2); font-size: var(--fs-title); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
+.sxf { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2) var(--s3); margin: var(--s0); padding: var(--s2) var(--s0); }
+.sxf dt { font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); color: var(--ink2); }
+.sxf dd { margin: var(--s0); font-size: var(--fs-body); }
+.sxn { margin: var(--s0); padding: var(--s1) var(--s0) var(--s1) var(--s4); font-size: var(--fs-body); line-height: var(--line-body); }
+.sxh { padding-top: var(--s2); }
+.sx-t { font-size: var(--fs-label); color: var(--ink2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sx-t.is-live { color: var(--live); }
 .s-dym { padding: var(--s2) var(--pad); font-size: var(--fs-body); line-height: var(--line-body); color: var(--ink2); }
 .s-dym-b { position: relative; color: var(--ink); font-weight: var(--w-semi); }
 .s-dym-b::before { content: ""; position: absolute; inset: calc((var(--line-body) - var(--tap)) / 2) calc(-1 * var(--s1)); }

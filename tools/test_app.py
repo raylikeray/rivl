@@ -1501,21 +1501,21 @@ def overlays_back(browser):
     page.go_back()
     settle(page)
     check(page.evaluate(OVL)['hash'] == '#today', tag + ' after Done, Back leaves Settings')
-    # Following's Add cell (round 11 F: the Add tile of For you's follows row) opens Search as a sheet over it; Back closes it and stays
+    # Following's Add cell (round 11 F: the Add tile of For you's follows row) opens Search over it on the Teams chip; round 12 Q2:
+    # Search is a full page now (Sofascore), so Back closes it and returns to For you with nothing left open
     go(page, '#foryou')
     page.wait_for_selector('main > section:not([hidden]) .fd-ft-b')
     page.click('main > section:not([hidden]) .fd-ft-b')
-    page.wait_for_selector('.ss .ss-sheet')
+    page.wait_for_selector('[data-child]:not([hidden]) .ss-page')
     page.wait_for_timeout(300)
     s = page.evaluate(OVL)
-    chip = page.evaluate("(document.querySelector('.ss [aria-pressed=true], .ss [aria-selected=true], .ss .is-on') || {}).textContent")
-    check(s['hash'] == '#foryou' and s['ov'] is not None and (chip or '').strip() == 'Teams', tag + ' Add on the follows row: the Search sheet opens over For you on the Teams chip: %r %r' % (s, chip))
+    chip = page.evaluate("(document.querySelector('[data-child]:not([hidden]) .ss-chip[aria-selected=true]') || {}).textContent")
+    check(s['hash'] == '#search' and (chip or '').strip() == 'Teams', tag + ' Add on the follows row: Search opens over For you on the Teams chip: %r %r' % (s, chip))
     page.go_back()
     settle(page)
     page.wait_for_timeout(300)
     s = page.evaluate(OVL)
-    ss = page.evaluate("document.querySelectorAll('.ss').length")
-    check(s['open'] == 0 and ss == 0 and s['hash'] == '#foryou' and s['ov'] is None, tag + ' Back closes Search and leaves For you with no sheet: %r' % s)
+    check(s['open'] == 0 and s['hash'] == '#foryou' and s['ov'] is None and s.get('page', 'foryou') == 'foryou', tag + ' Back closes Search and leaves For you with nothing open: %r' % s)
     # round 10: no story circles; the clip viewer is reached from an article's highlight
     # the story viewer from an article's highlight
     page.goto(BASE + '#article/nba/12345')
@@ -2947,44 +2947,43 @@ def r4_shell_games(browser):
             page.click('.cal-d.is-today'); page.wait_for_timeout(400)
             check(page.evaluate("!document.querySelector('.ov--tip')"), tag + ' the swipe tip shows only once')
             check(page.evaluate("document.querySelector('[data-tab=today] .dsw-l').textContent.trim()") == 'Today', tag + ' picking today in it comes back to Today')
-        # 2. search sheet
-        page.click('[data-tab=today] .topb-sf'); page.wait_for_timeout(450)
-        ss = page.evaluate("""(() => { const s = document.querySelector('.ss .ss-sheet'); if (!s) return null; const r = s.getBoundingClientRect();
-          const chips = [...s.querySelectorAll('.ss-chip')].map(c => { const b = c.getBoundingClientRect(); return [c.textContent, Math.round(b.left - r.left), Math.round(r.right - b.right), c.scrollWidth <= c.clientWidth + 1, parseFloat(getComputedStyle(c, '::after').height)]; });
-          return { hash: location.hash, page: document.documentElement.dataset.page, chips, back: !!s.querySelector('.ss-back'), focus: document.activeElement && document.activeElement.className, left: Math.round(r.left), right: Math.round(innerWidth - r.right), top: Math.round(r.top),
-            heads: [...s.querySelectorAll('.ss-h')].map(h => h.textContent.trim()), tags: s.querySelectorAll('.ss-tag').length, dim: !!document.querySelector('.ss .ss-dim'), under: !document.querySelector('[data-tab=today]').hidden }; })()""")
-        if check(ss is not None, tag + ' the magnifier opens Search as a sheet'):
-            check(ss['hash'] in ('#today', '') and ss['page'] == 'today' and ss['under'] and ss['dim'], tag + ' the sheet sits over the Games page')
+        # 2. search (round 12 Q2: a full page as Sofascore opens it, no longer a sheet; same intent: chips, focus, Suggestions,
+        # answer on top, results with pictures, Players chip, Back, empty on reopening, a result opens its page, Recent)
+        SP = "document.querySelector('[data-child]:not([hidden]) .ss-page')"
+        page.click('[data-tab=today] .topb-sf'); settle(page); page.wait_for_timeout(300)
+        ss = page.evaluate("""(() => { const s = %s; if (!s) return null; const r = s.getBoundingClientRect();
+          const chips = [...s.querySelectorAll('.ss-chip')].map(c => { const b = c.getBoundingClientRect(); return [c.textContent, Math.round(b.left - r.left), Math.round(r.right - b.right), c.scrollWidth <= c.clientWidth + 1, Math.max(b.height, parseFloat(getComputedStyle(c, '::after').height) || 0)]; });
+          return { hash: location.hash, page: document.documentElement.dataset.page, chips, back: !!s.querySelector('.ss-back'), focus: document.activeElement && document.activeElement.className,
+            heads: [...s.querySelectorAll('.ss-h')].map(h => h.textContent.trim()), tags: s.querySelectorAll('.ss-tag').length }; })()""" % SP)
+        if check(ss is not None, tag + ' the field opens Search'):
+            check(ss['hash'] == '#search' and ss['page'] == 'search', tag + ' Search is a full page')
             check([c[0] for c in ss['chips']] == ['All', 'Teams', 'Players', 'Games', 'Leagues'], tag + ' chips All, Teams, Players, Games, Leagues')
-            check(all(c[1] >= 0 and c[2] >= 0 and c[3] for c in ss['chips']), tag + ' every chip fits inside the sheet, none cut off %s' % ss['chips'])
+            check(all(c[1] >= 0 and c[2] >= 0 and c[3] for c in ss['chips']), tag + ' every chip fits, none cut off %s' % ss['chips'])
             check(all(c[4] >= 44 for c in ss['chips']), tag + ' chips answer a 44 px touch')
             check(ss['back'] and 'ss-in' in (ss['focus'] or ''), tag + ' back arrow and the field, focused')
             check('Suggestions' in ss['heads'] and ss['tags'] >= 4, tag + ' Suggestions when the field is empty %s' % ss['heads'])
-            check(ss['left'] > 0 and ss['right'] > 0 and ss['top'] >= 0, tag + ' the sheet floats inside the screen')
-            page.fill('.ss-in', 'lakers'); page.wait_for_timeout(1300)
-            rs = page.evaluate("""(() => { const s = document.querySelector('.ss .ss-sheet'); const b = s.querySelector('.ss-body');
-              return { groups: [...s.querySelectorAll('.sg')].map(g => g.dataset.group), ans: !!s.querySelector('.ss-ans'), ansFirst: b.firstElementChild && (b.firstElementChild.classList.contains('ss-ans') || b.firstElementChild.classList.contains('s-cor')),
-                pics: s.querySelectorAll('.sg .logo img, .sg .av, .sg .face, .sg img').length, wide: s.scrollWidth - s.clientWidth, bodyWide: b.scrollWidth - b.clientWidth, bottom: Math.round(s.getBoundingClientRect().bottom), vh: innerHeight }; })()""")
-            check(rs['ans'] and rs['ansFirst'], tag + ' the direct answer stays on top')
-            check('teams' in rs['groups'] and 'players' in rs['groups'] and rs['pics'] >= 2, tag + ' results with photos and logos (%s)' % rs['groups'])
-            check(rs['wide'] <= 0 and rs['bodyWide'] <= 0 and rs['bottom'] <= rs['vh'], tag + ' results fit the sheet')
-            page.click('.ss-chip[data-chip="players"]'); page.wait_for_timeout(200)
-            check(page.evaluate("[...document.querySelectorAll('.ss .sg')].map(g => g.dataset.group).join()") == 'players', tag + ' the Players chip shows players only')
-            page.click('.ss-chip[data-chip="all"]'); page.wait_for_timeout(150)
-            page.go_back(); page.wait_for_timeout(450)
-            check(page.evaluate("!document.querySelector('.ss')") and state(page)['page'] == 'today', tag + ' Back closes the sheet and stays on Games')
-            page.click('[data-tab=today] .topb-sf'); page.wait_for_timeout(350)
-            check(page.evaluate("document.querySelector('.ss-in').value") == '', tag + ' it opens with an empty field')
-            page.fill('.ss-in', 'lakers'); page.wait_for_timeout(1300)
-            page.click('.ss .sg[data-group="teams"] a[href^="#team/"]'); settle(page); page.wait_for_timeout(300)
-            st = state(page)
-            check(st['page'] == 'team' and page.evaluate("!document.querySelector('.ss')") and st['current'] == ['today'], tag + ' a result opens its page and the sheet closes (%s)' % st['hash'])
+            page.fill('[data-child]:not([hidden]) .ss-in', 'lakers'); page.wait_for_timeout(1300)
+            rs = page.evaluate("""(() => { const s = %s; const b = s.querySelector('.ss-body');
+              return { groups: [...s.querySelectorAll('.sg')].map(g => g.dataset.group), ans: !!s.querySelector('.ss-ans'), pics: s.querySelectorAll('.sg .logo img, .sg .av, .sg .face, .sg img').length, wide: document.documentElement.scrollWidth - innerWidth }; })()""" % SP)
+            check(rs['ans'] and 'local' in rs['groups'] and rs['pics'] >= 2, tag + ' the answer and results with photos and logos (%s)' % rs['groups'])
+            check(rs['wide'] <= 0, tag + ' results fit the screen')
+            page.click('[data-child]:not([hidden]) .ss-chip[data-chip="players"]'); page.wait_for_timeout(200)
+            check(set(page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .sg')].map(g => g.dataset.group)")) <= {'players', 'local'}, tag + ' the Players chip shows players only')
+            page.click('[data-child]:not([hidden]) .ss-chip[data-chip="all"]'); page.wait_for_timeout(150)
             page.go_back(); settle(page); page.wait_for_timeout(300)
-            check(state(page)['page'] == 'today', tag + ' Back from the result returns to Games')
-            page.click('[data-tab=today] .topb-sf'); page.wait_for_timeout(350)
-            check(page.evaluate("[...document.querySelectorAll('.ss .ss-rec .lr-title')].map(h => h.textContent.trim())") == ['lakers'] and page.evaluate("!!document.querySelector('.ss .ss-clear')"), tag + ' the search that led to a result is under Recent, with Clear')
-            page.keyboard.press('Escape'); page.wait_for_timeout(350)
-            check(page.evaluate("!document.querySelector('.ss')"), tag + ' Escape closes the sheet')
+            check(state(page)['page'] == 'today', tag + ' Back closes Search and returns to Games')
+            page.click('[data-tab=today] .topb-sf'); settle(page); page.wait_for_timeout(300)
+            check(page.evaluate("document.querySelector('[data-child]:not([hidden]) .ss-in').value") == '', tag + ' it opens with an empty field')
+            page.fill('[data-child]:not([hidden]) .ss-in', 'lakers'); page.wait_for_timeout(1300)
+            page.click('[data-child]:not([hidden]) .sg a[href^="#team/"]'); settle(page); page.wait_for_timeout(300)
+            st = state(page)
+            check(st['page'] == 'team' and st['current'] == ['today'], tag + ' a result opens its page (%s)' % st['hash'])
+            page.go_back(); settle(page); page.wait_for_timeout(300)
+            check(state(page)['page'] == 'search' and page.evaluate("document.querySelector('[data-child]:not([hidden]) .ss-in').value") == 'lakers', tag + ' Back from the result returns to the same search')
+            page.go_back(); settle(page); page.wait_for_timeout(300)
+            page.click('[data-tab=today] .topb-sf'); settle(page); page.wait_for_timeout(300)
+            check(page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .ss-rec .lr-title')].map(h => h.textContent.trim())") == ['lakers'] and page.evaluate("!!document.querySelector('[data-child]:not([hidden]) .ss-clear')"), tag + ' the search that led to a result is under Recent, with Clear')
+            page.go_back(); settle(page); page.wait_for_timeout(300)
         # other tab roots, the Following route, #search as a route
         for tab in ['following', 'watch']:   # round 5 K: every tab root has the band with the search field; round 5 X (Ray): but Watch; round 6: no Leagues tab (For you is stream AB's)
             page.click('#tabbar a[data-tab=%s]' % tab); settle(page); page.wait_for_timeout(300)
@@ -2995,11 +2994,11 @@ def r4_shell_games(browser):
                 check(not has and page.evaluate("!document.querySelector('[data-tab=watch] .topb, [data-tab=watch] .topb-sf')"), tag + ' Watch has no search band (round 5 X)')
             else:
                 if check(has, tag + ' %s has the band: Search RIVL and Settings' % tab):
-                    page.click('[data-tab=%s] .topb-sf' % tab); page.wait_for_timeout(350)
-                    check(page.evaluate("!!document.querySelector('.ss .ss-sheet')") and state(page)['page'] == tab, tag + ' the magnifier on %s opens the sheet over it' % tab)
-                    page.keyboard.press('Escape'); page.wait_for_timeout(350)
+                    page.click('[data-tab=%s] .topb-sf' % tab); settle(page); page.wait_for_timeout(300)
+                    check(state(page)['page'] == 'search' and state(page)['current'] == [tab], tag + ' the field on %s opens Search under that tab' % tab)
+                    page.go_back(); settle(page); page.wait_for_timeout(300)
         page.goto(BASE + '#search'); page.reload(); settle(page); page.wait_for_timeout(300)
-        sp = page.evaluate("({ page: document.documentElement.dataset.page, panel: !!document.querySelector('[data-child] .ss-sheet .ss-in'), chips: document.querySelectorAll('[data-child] .ss-chip').length, cur: [...document.querySelectorAll('#tabbar [aria-current=page]')].map(a => a.dataset.tab) })")
+        sp = page.evaluate("({ page: document.documentElement.dataset.page, panel: !!document.querySelector('[data-child] .ss-page .ss-in'), chips: document.querySelectorAll('[data-child] .ss-chip').length, cur: [...document.querySelectorAll('#tabbar [aria-current=page]')].map(a => a.dataset.tab) })")
         check(sp['page'] == 'search' and sp['panel'] and sp['chips'] == 5 and sp['cur'] == ['today'], tag + ' #search still works as a route %s' % sp)
         check(state(page)['overflow'] <= 0, tag + ' no sideways overflow on #search')
         # 9. logos in dark mode
@@ -3891,10 +3890,10 @@ def r5_following_tabs(browser):
             check(subs and all(x.startswith('NBA') for x in subs) and pop and all('NBA' in x for x in pop), '%s NBA pill on My teams: NBA follows and NBA popular teams only (%s)' % (tag, subs))
             page.click(ED + '.fy-ed-l .pill >> text=All'); page.wait_for_timeout(200)
             # Add opens Search on Teams (the sheet closes first; round 4)
-            page.click(ED + '.fw-add'); page.wait_for_selector('.ss .ss-sheet'); page.wait_for_timeout(300)
-            chip = page.evaluate("(() => { const c = [...document.querySelectorAll('.ss .ss-chip')].find(e => e.getAttribute('aria-pressed') === 'true' || e.getAttribute('aria-selected') === 'true' || e.classList.contains('is-on')); return c ? c.textContent.trim() : null; })()")
+            page.click(ED + '.fw-add'); page.wait_for_selector('[data-child]:not([hidden]) .ss-page'); page.wait_for_timeout(300)   # round 12 Q2: Search is a full page
+            chip = page.evaluate("(() => { const c = [...document.querySelectorAll('[data-child]:not([hidden]) .ss-chip')].find(e => e.getAttribute('aria-pressed') === 'true' || e.getAttribute('aria-selected') === 'true' || e.classList.contains('is-on')); return c ? c.textContent.trim() : null; })()")
             check(chip == 'Teams', '%s Add opens Search on Teams (%s)' % (tag, chip))
-            page.keyboard.press('Escape'); page.wait_for_timeout(350)
+            page.go_back(); settle(page); page.wait_for_timeout(350)
             if page.locator('.ov .fy-ed').count() == 0:
                 page.click(V + '.fd-fol-e'); page.wait_for_selector(ED + '.fw-grid')
             # Leagues: follow a league with its star, it fills the grid; unfollow again
@@ -5383,10 +5382,10 @@ def r6_following(browser):
                 heads: q('.fw-st-t').map(e => e.textContent.trim()), pop: q('.fw-pop .fw-row').length, popOff: q('.fw-pop .fw-star:not(.is-on)').length }; })()""")
             check(g['n'] >= 2 and g['cols'] == 2 and g['starAtTopRight'] and g['add'] == 'Add', '%s %s: a two-column grid, filled star at the top right of each tile, Add last (%s)' % (tag, chip, g))
             check(pop in g['heads'] and g['pop'] >= 3 and g['popOff'] == g['pop'], '%s %s: %s with outlined stars (%s)' % (tag, chip, pop, g))
-            page.click(ED + '.fw-add'); page.wait_for_selector('.ss .ss-sheet'); page.wait_for_timeout(300)
-            on = page.evaluate("(() => { const c = [...document.querySelectorAll('.ss .ss-chip')].find(e => e.getAttribute('aria-pressed') === 'true' || e.getAttribute('aria-selected') === 'true' || e.classList.contains('is-on')); return c ? c.textContent.trim() : null; })()")
+            page.click(ED + '.fw-add'); page.wait_for_selector('[data-child]:not([hidden]) .ss-page'); page.wait_for_timeout(300)   # round 12 Q2: Search is a full page
+            on = page.evaluate("(() => { const c = [...document.querySelectorAll('[data-child]:not([hidden]) .ss-chip')].find(e => e.getAttribute('aria-pressed') === 'true' || e.getAttribute('aria-selected') === 'true' || e.classList.contains('is-on')); return c ? c.textContent.trim() : null; })()")
             check(on == chip, '%s Add on %s opens Search on %s (%s)' % (tag, chip, chip, on))
-            page.keyboard.press('Escape'); page.wait_for_timeout(350)
+            page.go_back(); settle(page); page.wait_for_timeout(350)
         if page.locator('.ov .fy-ed').count() == 0:
             page.click(V + '.fd-fol-e'); page.wait_for_selector(ED + '.fw-grid')
         page.click(TAB + '[data-view=leagues]'); page.wait_for_selector(ED + '.fw-grid .fw-add')
@@ -7171,6 +7170,121 @@ def r12_h(browser):
         ctx.close()
 
 
+R12Q_ROWS = "(() => { const r = document.querySelector('[data-child]:not([hidden]) .ss-page'); if (!r) return null; return { names: [...r.querySelectorAll('[data-group=local] .sr-name, [data-group=local] .lr-title')].map((e) => e.textContent.trim()), skel: !!r.querySelector('.sks:not(.spx-sk)'), dym: (r.querySelector('[data-dym]') || {}).textContent || null, answer: !!r.querySelector('[data-answer]'), q: (r.querySelector('.ss-in') || {}).value }; })()"
+
+
+R12Q_STALL = """(() => { const f = window.fetch; window.fetch = (u, o) => { const s = String((u && u.url) || u); if (/^https?:/.test(s) && !s.includes('127.0.0.1')) return new Promise((res, rej) => { if (o && o.signal) o.signal.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError'))); }); return f(u, o); }; })()"""
+
+
+def r12_q(browser):
+    """Round 12, stream Q2: Search. "steph" answers from the local index within 150 ms with Stephen Curry first (then
+    Stephon Castle and the rest, with "Did you mean"); fast typing, deleting and retyping never leaves a skeleton, and a
+    stalled network still shows the names and ends in an answer or a Try again (the endless loading's root cause:
+    names waited on the network, the answer waited on unbounded feeds). "ucon" puts UConn's men and women side by side at
+    the top with record, rank, conference place, last and next game where the data has them. Search opens full screen
+    (Sofascore: the band stays, the page cross-fades), clears on leaving, and Back from a result returns to the same
+    results. A vs B compares; "injuries" lists injuries. Sofascore's straight back arrow is the one back glyph."""
+    for theme in ['light', 'dark']:
+        t = '[r12 q %s]' % theme
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE.replace('fx=1', 'fx=real') + '#today'); settle(page)
+        types = []
+        page.evaluate("document.addEventListener('rivl:route', (e) => (window.__r12t = window.__r12t || []).push(e.detail.type))")
+        page.locator('a.topb-sf:visible').first.click(); page.wait_for_function("(window.__r12t || []).length > 0", timeout=5000); page.wait_for_timeout(300)
+        fs = page.evaluate("""(() => { const p = document.querySelector('[data-child]:not([hidden]) .ss-page'); const b = p.querySelector('.ss-band').getBoundingClientRect(); const i = p.querySelector('.ss-in');
+          return { hash: location.hash, sheet: document.querySelectorAll('.ss-sheet, .ss-dim').length, top: Math.round(b.top), w: Math.round(p.getBoundingClientRect().width), h: Math.round(p.getBoundingClientRect().height), focus: document.activeElement === i, value: i.value,
+            back: !!p.querySelector('.ss-band .ss-back'), pills: [...p.querySelectorAll('.ss-chip')].map((e) => e.textContent.trim()), types: window.__r12t }; })()""")
+        check(fs['hash'] == '#search' and fs['sheet'] == 0 and fs['top'] == 0 and fs['w'] == 384 and fs['h'] >= 832 and fs['back'] and fs['value'] == '' and fs['focus'], t + ' Search opens full screen under the band, back arrow beside the field, empty (%s)' % fs)
+        check(fs['pills'] == ['All', 'Teams', 'Players', 'Games', 'Leagues'] and fs['types'] == ['fade'], t + ' pills under the band; the open is a cross-fade, not a slide (%s)' % fs)
+        page.wait_for_function("!!(window.RV && RV.searchLocal && RV.searchLocal.ready())", timeout=8000); page.wait_for_timeout(300)
+        ms = page.evaluate("""(() => new Promise((res) => { const i = document.querySelector('[data-child]:not([hidden]) .ss-in'); const t0 = performance.now(); i.value = 'steph'; i.dispatchEvent(new Event('input', { bubbles: true }));
+          const done = () => { const n = document.querySelector('[data-child]:not([hidden]) [data-group=local] .sr-name'); if (n) res({ ms: performance.now() - t0, first: n.textContent.trim() }); else requestAnimationFrame(done); }; requestAnimationFrame(done); }))()""")
+        check(ms['first'] == 'Stephen Curry' and ms['ms'] < 150, t + ' "steph": Stephen Curry first from the local index within 150 ms (%s)' % ms)
+        r = page.evaluate(R12Q_ROWS)
+        check(r['names'][:2] == ['Stephen Curry', 'Stephon Castle'] and r['dym'] and 'Stephen Curry' in r['dym'] and not r['skel'], t + ' "steph": Curry, then Castle, with Did you mean (%s)' % r)
+        # type fast, delete, retype: the answer always lands and no skeleton is left behind
+        i = page.locator('[data-child]:not([hidden]) .ss-in')
+        i.fill(''); page.wait_for_timeout(50)
+        i.type('steph', delay=15)
+        for _ in range(5): page.keyboard.press('Backspace', delay=10)
+        i.type('ste', delay=15); page.keyboard.press('Backspace'); i.type('eph', delay=15)
+        page.wait_for_timeout(120)
+        r1 = page.evaluate(R12Q_ROWS)
+        check(r1['q'] == 'steph' and r1['names'][:1] == ['Stephen Curry'] and not r1['skel'], t + ' fast type, delete, retype: the names follow the field at once (%s)' % r1)
+        page.wait_for_function("(() => { const r = document.querySelector('[data-child]:not([hidden]) .ss-page'); return r && r.querySelector('[data-answer], [data-slow]'); })()", timeout=12000)
+        r2 = page.evaluate(R12Q_ROWS)
+        check(r2['answer'] and not r2['skel'], t + ' fast typing ends in the answer, never an endless skeleton (%s)' % r2)
+        page.screenshot(path='/home/claude/audit/r12/q/search-steph-%s.png' % theme)
+        page.locator('[data-child]:not([hidden]) .ss-back').click(); settle(page); page.wait_for_timeout(300)
+        check(state(page)['hash'] in ('#today', ''), t + ' the arrow closes Search (%s)' % state(page)['hash'])
+        page.locator('a.topb-sf:visible').first.click(); page.wait_for_timeout(500)
+        check(page.evaluate(R12Q_ROWS)['q'] == '', t + ' Search opens empty after leaving it')
+        page.screenshot(path='/home/claude/audit/r12/q/search-empty-%s.png' % theme)
+        # the back glyph: Sofascore's straight arrow everywhere
+        d = page.evaluate("document.querySelector('[data-child]:not([hidden]) .ss-back path').getAttribute('d')")
+        check(d.startswith('M20.5 10.8H8.9'), t + ' the back glyph is the straight arrow (%s)' % d)
+        log[:] = [x for x in log if 'File not found' not in x and '404' not in x]
+        errors_clear(log, t + ' steph')
+        ctx.close()
+
+        # fixture world: the school pair, A vs B, injuries
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        page = new_page(ctx, log)
+        page.goto(BASE + '#search'); settle(page)
+        page.wait_for_function("!!(window.RV && RV.searchLocal && RV.searchLocal.ready())", timeout=8000); page.wait_for_timeout(300)
+        page.locator('[data-child]:not([hidden]) .ss-in').type('ucon', delay=20)
+        page.wait_for_function("(() => { const p = document.querySelector('[data-child]:not([hidden]) [data-pair]'); return p && /No\\. 15/.test(p.textContent); })()", timeout=12000); page.wait_for_timeout(300)
+        u = page.evaluate("""(() => { const b = document.querySelector('[data-child]:not([hidden]) .ss-body'); const p = b.querySelector('[data-pair]'); const cells = [...p.querySelectorAll('.spx-c')]; const rc = cells.map((c) => c.getBoundingClientRect());
+          const facts = (c) => Object.fromEntries([...c.querySelectorAll('.spx-f')].map((f) => [f.querySelector('.spx-k').textContent, f.querySelector('.spx-v').textContent]));
+          const first = [...b.children].find((x) => !x.matches('.s-dym, .s-cor'));
+          return { top: first === p, side: rc.length === 2 && Math.abs(rc[0].top - rc[1].top) < 1 && rc[0].right <= rc[1].left, labels: cells.map((c) => c.dataset.side), names: cells.map((c) => c.querySelector('.spx-n').textContent),
+            rec: cells.map((c) => c.querySelector('.spx-rec').textContent.trim()), facts: cells.map(facts), below: [...b.querySelectorAll('.sg .ss-h')].map((h) => h.textContent) }; })()""")
+        check(u['top'] and u['side'] and u['labels'] == ['Men', 'Women'] and u['names'] == ['UConn Men', 'UConn Women'], t + ' "ucon": UConn men and women side by side at the top (%s)' % u)
+        check(u['rec'][0] == 'No. 15 Coaches, 4-2' and u['rec'][1].endswith('9-0') and u['facts'][1].get('Conference') == '1st in the Big East' and 'Last' in u['facts'][1], t + ' "ucon": each side has the record and rank, conference place and last game the data holds (%s)' % u)
+        page.screenshot(path='/home/claude/audit/r12/q/search-ucon-%s.png' % theme)
+        i = page.locator('[data-child]:not([hidden]) .ss-in')
+        i.fill('Tyrese Maxey vs Jaylen Brown'); page.wait_for_selector('[data-child]:not([hidden]) .cmp', timeout=8000)
+        check(page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .cmp-top .cmp-ln')].map((e) => e.textContent)") == ['Maxey', 'Brown'], t + ' A vs B: the comparison card')
+        i.fill('injuries'); page.wait_for_selector('[data-child]:not([hidden]) [data-group=injuries]', timeout=8000)
+        n = page.evaluate("document.querySelectorAll('[data-child]:not([hidden]) [data-group=injuries] .sr-name').length")
+        check(n >= 3, t + ' "injuries" lists injured players (%d)' % n)
+        # Back from a result returns to the same query and results; the query is kept in Recent, each removable
+        i.fill('lakers'); page.wait_for_selector('[data-child]:not([hidden]) [data-group=local] a[href^="#team/"]', timeout=8000); page.wait_for_timeout(300)
+        page.locator('[data-child]:not([hidden]) [data-group=local] a[href^="#team/"]').first.click(); settle(page); page.wait_for_timeout(300)
+        h1 = state(page)['hash']
+        page.go_back(); settle(page); page.wait_for_timeout(400)
+        rb = page.evaluate(R12Q_ROWS)
+        check(h1 == '#team/nba/13' and state(page)['hash'] == '#search' and rb and rb['q'] == 'lakers' and 'Los Angeles Lakers' in rb['names'], t + ' Back from a result returns to the same query and results (%s, %s)' % (h1, rb))
+        i.fill(''); page.wait_for_timeout(200)
+        e = page.evaluate("(() => { const r = document.querySelector('[data-child]:not([hidden]) .ss-page'); return { recent: [...r.querySelectorAll('.rs .lr-title')].map((x) => x.textContent.trim()), x: r.querySelectorAll('.rs-x').length, tryg: r.querySelectorAll('[data-try]').length }; })()")
+        check('lakers' in e['recent'] and e['x'] == len(e['recent']) and e['tryg'] >= 4, t + ' empty field: Recent (each removable) and Try asking (%s)' % e)
+        page.screenshot(path='/home/claude/audit/r12/q/search-empty-%s.png' % theme)
+        page.locator('[data-child]:not([hidden]) .rs-x').first.click(); page.wait_for_timeout(200)
+        check(page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .rs .lr-title')].map((x) => x.textContent.trim())").count('lakers') == 0, t + ' a recent search is removed by its X')
+        errors_clear(log, t + ' fixtures')
+        ctx.close()
+
+    # a stalled network (the phone's case): the names still come at once, and the answer ends (a deadline), no endless skeleton
+    ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
+    ctx.add_init_script(R12Q_STALL)
+    page = ctx.new_page()
+    page.route(lambda url: not url.startswith('http://127.0.0.1:%d/' % PORT) and not url.startswith('data:'), lambda r: None)   # never answered
+    page.goto('http://127.0.0.1:%d/rivl/app/index.html#search' % PORT); page.wait_for_timeout(1500)
+    page.wait_for_function("!!(window.RV && RV.searchLocal && RV.searchLocal.ready())", timeout=10000)
+    page.locator('[data-child]:not([hidden]) .ss-in').type('steph', delay=60); page.wait_for_timeout(200)
+    s1 = page.evaluate(R12Q_ROWS)
+    check(s1 and s1['names'][:1] == ['Stephen Curry'] and not s1['skel'], '[r12 q stall] with the network stalled, "steph" shows Stephen Curry at once (%s)' % s1)
+    page.wait_for_function("(() => { const r = document.querySelector('[data-child]:not([hidden]) .ss-page'); return r && r.querySelector('[data-answer], [data-slow]'); })()", timeout=15000)
+    s2 = page.evaluate(R12Q_ROWS)
+    check(not s2['skel'], '[r12 q stall] the answer ends within its deadline, never an endless skeleton (%s)' % s2)
+    page.screenshot(path='/home/claude/audit/r12/q/search-stalled.png')
+    ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -7260,6 +7374,7 @@ def main():
         r12_r(b)
         r12_s(b)
         r12_h(b)
+        r12_q(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

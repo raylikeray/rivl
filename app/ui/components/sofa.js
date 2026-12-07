@@ -99,7 +99,7 @@ export function ratingCard({ avg, games, onOlder = null, onNewer = null, note = 
     <div class="rtc-h"><h2 class="rtc-t">Average RIVL Rating</h2><button type="button" class="ib rtc-i" aria-label="About the average rating" @click=${onInfo}>${mark('info')}</button>
       <span class="rtc-v">${ratingBox(avg, true)}</span></div>
     <div class="rtc-p">
-      <div class="rtc-row"><button type="button" class="ib rtc-a" aria-label="Older games" ?disabled=${!onOlder} @click=${onOlder}>${glyph('back')}</button>
+      <div class="rtc-row"><button type="button" class="ib rtc-a" aria-label="Older games" ?disabled=${!onOlder} @click=${onOlder}>${glyph('chevronLeft')}</button>
         <div class="rtc-g">${games.map((g) => html`<a class="rtc-c" href=${g.href || null} aria-label=${[g.dayText, g.opponentText, 'rating ' + g.rating.toFixed(1)].filter(Boolean).join(', ')}>
           <span class="rtc-d">${g.dayText}</span>${logo(g.opponent, 'table')}</a>`)}</div>
         <button type="button" class="ib rtc-a rtc-a--n" aria-label="Newer games" ?disabled=${!onNewer} @click=${onNewer}>${glyph('chevronRight')}</button></div>

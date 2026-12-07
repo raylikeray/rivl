@@ -105,6 +105,8 @@ function needExtra(fn) {
   }
   return extraReady[file];
 }
+/** needSearch(): load next/search.js (RV.search, RV.searchLocal) once; Search asks for it when it opens. */
+export const needSearch = () => needExtra('search');
 
 /* ---------- kept answers (round 5): stale while revalidate across visits ----------
    Leaders and standings (per league and season: the arguments are the key) and the Games answer are written to
