@@ -22,14 +22,8 @@ main > section.rv-snap { transition: --rv-off var(--d-state) var(--ease-out); }
 /* the league strip sits in the green band (round 12): real league logos, no white discs, the live mark a white dot */
 .rh .rh-strip { background: var(--band); }
 :root .rh .ls { height: var(--rh-strip-h); padding: var(--s0) var(--s1); }
-:root .rh .ls-i { border-radius: var(--s0); color: var(--ls-off); gap: var(--s1); background: none; }
-/* round 11: no darker tab behind the selected league; it is full white with a short white bar under it at the band's
-   bottom edge (Sofascore's sport strip), the others white at reduced strength. Colour only, so the live dot stays white */
-:root .rh .ls-i[aria-selected="true"] { background: none; color: var(--tb-ink); }
-:root .rh .ls-i[aria-selected="true"]::after { content: ""; position: absolute; left: 50%; bottom: var(--s0); width: var(--ls-ul-w); height: var(--ls-ul-h);
-  border-radius: var(--ls-ul-r); background: var(--tb-ink); transform: translateX(-50%); }
+/* the strip items, the selected block and its neon bar: ui/green.css (round 12, B) */
 :root .rh .ls-m { width: var(--rh-mark); height: var(--rh-mark); }
-:root .rh .ls-g { width: var(--ls-g); height: var(--ls-g); color: currentColor; }
 :root .rh .ls-m .lm { padding: var(--s0); background: none; box-shadow: none; border-radius: var(--s0); }
 :root .rh .ls-m .lm img { filter: none; }
 /* a logo that cannot load: its letters on a faint square, never a white disc */

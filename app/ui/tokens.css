@@ -341,9 +341,6 @@
     --g12-lg: 4px; --g12-lg-big: 6px; --g12-tm-gap: 8px; --g12-line: 21px; --g12-when-line: 19px; --g12-when-gap: 3px; --g12-dot: 6px;
     --glow-base: #0D0E11; --glow-r: 70% 140%; --glow-fade: 70%; --glow-ink: #FFFFFF; --glow-ink2: #A3A7AE;
     --pin-lift: 0 12px 28px rgb(0 0 0 / .22); --pin-hold: 450ms;
-    /* round 11: the strip's marks are white line drawings; the selected one full white with Sofascore's short white bar
-       under it at the band's bottom edge, the others white at reduced strength */
-    --ls-g: 24px; --ls-off: rgb(255 255 255 / .72); --ls-ul-w: 28px; --ls-ul-h: 3px; --ls-ul-r: 3px 3px 0 0;
     --eh-base: #0D0E11; --eh-ink: #FFFFFF; --eh-ink2: rgb(255 255 255 / .85); --eh-ink3: rgb(255 255 255 / .65); --eh-tab-off: rgb(255 255 255 / .7);
     --eh-glow-1: var(--gh-glow-h); --eh-glow-1-bright: 20%; --eh-glow-lg: 55%; --eh-r1: 110% 100%; --eh-fade-1: 65%;
     --eh-strip-bg: rgb(255 255 255 / .08); --eh-strip-k: rgb(255 255 255 / .75); --eh-lead: 64px; --eh-photo-ring: 2px; --eh-mini-lead: 32px; --eh-mini-gap: 4px; --eh-mini-gap2: 8px;
