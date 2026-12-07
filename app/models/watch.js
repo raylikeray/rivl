@@ -10,7 +10,7 @@
    For you (feed 'forYou'): nothing older than three days, no clip twice (same id, or the same title in the same game),
    followed teams and players first (newest first), then big games (pro games, game winners, clutch shots, big swings,
    the leagues' leading players), then the rest, newest first. */
-import { memo, teamOf, playerOf, clean, href, clockText, whenOf, basketballDay, LEAGUE_ORDER, LEAGUE_LABEL } from './util.js';
+import { memo, teamOf, playerOf, clean, href, clockText, whenOf, basketballDay, dayOf, ymdOf, LEAGUE_ORDER, LEAGUE_LABEL } from './util.js';
 
 const seenSet = (s) => (s instanceof Set ? s : new Set(Array.isArray(s) ? s : []));
 
@@ -65,7 +65,16 @@ export function subjectTeam(c, teams) {
 }
 
 const TALK_TITLE = /\b(interview|press conference|presser|news conference|post-?game|pre-?game|media day|speaks|talks|discuss(es)?|reacts?|sits down|breaks down|panel|podcast|on what|explains|weighs in|addresses)\b/i;
-export function clipItem(c, ref, seen) {
+/** pubDay(w, ref, nowMs) -> the day words for a clip's publish time. A clip is published in the past: a stamp later
+    than the phone's clock (the feed has carried a game's start time or a clock a few hours ahead) reads as now, so a
+    clip is never dated "Tomorrow" (round 12 audit m7). Pure, for tests. */
+export function pubDay(w, ref, nowMs) {
+  if (!w) return null;
+  const now = nowMs == null ? Date.now() : nowMs;
+  if (w.ms != null && w.ms > now) { const d = dayOf(ymdOf(now), ref || basketballDay(now)); return d ? d.day : null; }
+  return w.day;
+}
+export function clipItem(c, ref, seen, nowMs) {
   const teams = (c.teams || []).map((t) => teamOf(t, c.league)).filter((t) => t && t.name);
   const players = (c.players || []).map((p) => playerOf(p, c.league)).filter((p) => p && p.name);
   const team = subjectTeam(c, teams);
@@ -82,7 +91,7 @@ export function clipItem(c, ref, seen) {
     id: c.id, clip: c, title: clean(c.title), poster: c.poster || null, duration: c.duration || null, durationText: clockText(c.duration),
     orientation: upright ? 'upright' : 'wide', upright, league: c.league || null, leagueLabel: LEAGUE_LABEL[c.league] || null,
     team, teams, players, gameId: c.gameId || null, gameHref: c.gameId && c.league ? href.game(c.league, c.gameId) : null,
-    dayText: w ? w.day : null, timeText: w ? w.text : null, sortMs: w && w.ms != null ? w.ms : 0, seen: seen ? seen.has(c.id) : false,
+    dayText: pubDay(w, ref, nowMs), timeText: w ? w.text : null, sortMs: w && w.ms != null ? w.ms : 0, seen: seen ? seen.has(c.id) : false,
     followed: !!((team && team.followed) || players.some((p) => p.followed) || (!play && teams.some((t) => t.followed))),
     big: c.league === 'nba' || c.league === 'wnba' || !!c.gameWinner || !!c.clutch || Math.abs(c.swing || 0) >= 0.2 || players.length > 0 || teams.some((t) => t.rank),
   };
@@ -104,7 +113,7 @@ function watchModel(a, opts) {
   opts = opts || {}; const ref = basketballDay(opts.now); const seen = seenSet(opts.seen);
   const missing = {};
   if (!a) return { feed: null, feeds: [], items: [], empty: true, error: null, missing: { all: 'No watch answer.' } };
-  let items = (a.clips || []).map((c) => clipItem(c, ref, seen)).filter((i) => i.title);
+  let items = (a.clips || []).map((c) => clipItem(c, ref, seen, opts.now)).filter((i) => i.title);
   if ((a.feed || 'forYou') === 'forYou') items = forYouOrder(items, opts.now);
   if (items.some((i) => !i.team)) missing.team = 'Some clips name no team the app knows (a team outside the league lists).';
   if (items.some((i) => !i.gameHref)) missing.game = 'Some clips are not tied to a game in the feed.';
