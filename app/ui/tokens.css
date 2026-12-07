@@ -213,6 +213,9 @@
     /* the one game row family (round 10): standard, compact and featured */
     --gr-row: 64px; --gr-row-s: 56px; --gr-row-f: 80px; --gr-pad-y: 10px; --gr-line: 20px; --gr-line-f: 32px; --gr-when: 72px; --gr-when-line: 19px;
     --gr-logo: 20px; --gr-logo-f: 28px; --gr-gap: 12px; --gr-hit-r: 6px; --gr-hit-pad: 5px; --gr-chip: 24px; --gr-x: 40px; --d-flash: 1.5s;
+    /* Round 10 B1: one pill, one segmented control, one badge set, one button set, one card, three list rows (ui/system.css) */
+    --pill-x: 14px; --seg-i-h: 30px; --badge-h: 24px; --r-badge: 6px; --badge-x: 8px; --badge-x-s: 6px; --badge-ico: 12px;
+    --btn-h: 44px; --btn-x: 20px; --r-sys: 12px; --row-two: 64px; --d-press: 100ms; --d-sys: 180ms;
   }
 
   /* Light (also the default before prefs.js sets data-theme) */
@@ -223,6 +226,7 @@
     --ink2: #62646B; --pill-line: #D5D9E0; --live: #C4261B; --live-tint: #FDECEC; --win-ink: #12874F; --loss: #E3E6EB;
     --on-loss: #4A4C52; --danger-ink: #B3261E; --danger-tint: #FBE9E7; --dtd-ink: #8A5200; --dtd-tint: #FFF2DD;
     --badge-top: #1B1C20; --bar-sel: var(--brand); --selection: #D5D9E0; --shadow-card: 0 0 0 var(--hair) var(--card-edge);
+    --track: #E3E6EB;
 
 
     --check-off: #CCCCCC; --team-none: var(--slate-b); --team-none-deep: var(--slate-c); --mark-neutral: #8B8D93;
@@ -247,7 +251,7 @@
     --sh-bg: #2B3039; --sh-ink2: #C3C8D0; --sh-ini-bg: #454C57;
     --rf-dot-bg: #9AA0A8;
     /* Sofascore's player compare */
-    --cmp-fld: #FFFFFF; --cmp-fld-ink: #222126; --shm-floor: #F7D395; --shm-line: #242234;
+    --cmp-fld: #FFFFFF; --cmp-fld-ink: #222126; --cmp-fld-edge: rgb(0 0 0 / 0); --shm-floor: #F7D395; --shm-line: #242234;
         /* the shared Season Shotmap */
     --shm-edge: #242234; --shm-tip: #0A7A2F;
     /* Sofascore's league strip in the top band, the smaller day row, the stacked game  */
@@ -264,6 +268,7 @@
     --ink2: #A3A7AE; --pill-line: #3A3D44; --live: #FF5A4D; --live-tint: #3A1716; --win-ink: #2FBF7F; --loss: #34373E;
     --on-loss: #D5D8DE; --danger-ink: #FF8A80; --danger-tint: #3A1A18; --dtd-ink: #FFB347; --dtd-tint: #3A2A10;
     --badge-top: #33363D; --bar-sel: #FFFFFF; --selection: #3A3D44; --shadow-card: none;
+    --track: #2B2E34;
 
 
     --check-off: #555555; --team-none: #222A31; --team-none-deep: #161C21; --mark-neutral: #6E7076; --toggle-off: #39393D;
@@ -288,7 +293,7 @@
     --sh-bg: #22272F; --sh-ink2: #B5BBC4; --sh-ini-bg: #3A414C;
     --rf-dot-bg: #6E737B;
     /* Sofascore's player compare */
-    --cmp-fld: #2A2D33; --cmp-fld-ink: #FFFFFF; --shm-floor: #E9C98C; --shm-line: #2A2630;
+    --cmp-fld: #2A2D33; --cmp-fld-ink: #FFFFFF; --cmp-fld-edge: rgb(255 255 255 / .32); --shm-floor: #E9C98C; --shm-line: #2A2630;
         /* the shared Season Shotmap */
     --shm-edge: #2A2630; --shm-tip: #4FD27E;
     /* Sofascore's league strip in the top band, the smaller day row, the stacked game  */

@@ -187,7 +187,7 @@ function rosterRow(m, r, sub, ctx) {
   const on = pid && lk !== 'unrivaled' ? follows.hasPlayer(lk, pid) : false;
   return key(pid || r.player.name, html`<div class="rr"><a class="rr-a" href=${r.player.href || null}>${ui.avatar(face(r.player), null, 'm')}</a>
     <a class="rr-tx" href=${r.player.href || null}><span class="rr-n">${r.player.name}</span>${sub ? html`<span class="rr-s">${sub}</span>` : nothing}
-      ${r.injury ? html`<span class=${'rr-s ' + sev}>${[r.injury.statusText, r.injury.detail].filter(Boolean).join(' ')}</span>` : nothing}</a>
+      ${r.injury ? html`<span class="rr-s rr-inj">${ui.statusBadge(r.injury.statusText, sev === 'is-out', 'rr-st ' + sev)}${r.injury.detail ? html`<span>${r.injury.detail}</span>` : nothing}</span>` : nothing}</a>
     ${pid && lk !== 'unrivaled' ? ui.starButton({ on, label: r.player.name, onToggle: () => { follows.togglePlayer(follows.snapshot(lk, { id: pid, name: r.player.name, photo: r.player.photo }, m.header.team)); ctx.update(); } }) : nothing}</div>`);
 }
 function roster(m, ctx) {

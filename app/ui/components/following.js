@@ -6,6 +6,7 @@ import { teamStyle } from '../../ui/color.js';
 import { logo, rowName } from './util.js';
 import { avatar } from './avatar.js';
 import { glyph } from './glyphs.js';
+import { statusBadge } from './blocks.js';
 
 /* line icons on the 24 grid (the mockup's set), drawn as 1.8 strokes */
 const LINE = {
@@ -53,7 +54,7 @@ export function followInjury({ player, team = null, detail = null, status = null
   const face = { photo: player.photo, name: { full: player.name, initials: player.initials }, jersey: player.number };
   return html`<a class="fw-inj" href=${href}>${avatar(face, team, 'm')}
     <span class="fw-inj-tx"><span class="fw-inj-n">${player.name}</span>${detail ? html`<span class="fw-inj-d">${detail}</span>` : nothing}</span>
-    <span class="fw-inj-rt">${status ? html`<span class=${'fw-inj-s' + (severe ? ' is-out' : '')}>${status}</span>` : nothing}${ret ? html`<span class="fw-inj-r">${ret}</span>` : nothing}</span>
+    <span class="fw-inj-rt">${statusBadge(status, severe, 'fw-inj-s' + (severe ? ' is-out' : ''))}${ret ? html`<span class="fw-inj-r">${ret}</span>` : nothing}</span>
     ${team ? logo(team, 'row') : nothing}</a>`;
 }
 

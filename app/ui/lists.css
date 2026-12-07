@@ -37,8 +37,8 @@ a.sr:active { background: var(--sunk); }
 .sr-extra { flex: none; font-size: var(--t-sm); color: var(--ink2); font-variant-numeric: tabular-nums; }
 .sr-v { flex: none; min-width: var(--badge); text-align: right; font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
 .sr-v.is-top.tc { background: var(--team); color: var(--team-ink); }
-.sr-v.is-top { display: inline-grid; place-items: center; height: var(--badge); padding: var(--s0) var(--s2); border-radius: var(--r-round); background: var(--badge-top); color: var(--on-chip); font-weight: var(--w-semi); }
-.sa { display: grid; place-items: center; width: var(--full); height: var(--row-head); box-shadow: inset 0 var(--hair) var(--hairline); font-size: var(--fs-body); font-weight: var(--w-semi); color: var(--ink); }
+.sr-v.is-top { display: inline-grid; place-items: center; height: var(--badge-h); padding: var(--s0) var(--s2); border-radius: var(--r-badge); background: var(--badge-top); color: var(--on-chip); font-weight: var(--w-semi); }
+.sa { display: flex; align-items: center; justify-content: center; gap: var(--s1); width: var(--full); height: var(--row-head); box-shadow: inset 0 var(--hair) var(--hairline); font-size: var(--fs-body); font-weight: var(--w-semi); color: var(--ink); }
 .fnote { padding: var(--s3) var(--pad); font-size: var(--fs-label); line-height: var(--line-label); color: var(--ink2); box-shadow: inset 0 var(--hair) var(--hairline); }
 
 /* ---------- Settings, FotMob's More page ---------- */
@@ -127,7 +127,6 @@ a.sp-c:active { background: var(--sunk); }
 
 .inj { font-size: var(--fs-label); font-weight: var(--w-semi); color: var(--ink2); }
 .inj--out { color: var(--ink2); }
-.ans .card-t { font-size: var(--t-lead); font-weight: var(--w-bold); }
 /* M1: names in search results wrap to two lines before they are cut */
 
 }

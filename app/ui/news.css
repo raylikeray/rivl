@@ -7,7 +7,6 @@
   .nw-pills { padding: var(--s3) var(--s0) var(--s1); }
   .nw-body { padding: var(--s3) var(--s0) var(--s6); }
   .nw-st { padding-bottom: var(--s4); }
-  .nw-rec .st-t { color: var(--ink2); font-size: var(--fs-row); line-height: var(--line-row); font-weight: var(--w-semi); }
   .nw-gap { height: var(--s5); }
   .nw-cards { padding: var(--s0) var(--margin); }
   .nw .empty { padding: var(--s6) var(--pad); text-align: center; color: var(--ink2); }
@@ -24,8 +23,6 @@
   .ir-w { flex: none; font-size: var(--fs-label); line-height: var(--line-label); color: var(--ink2); }
   .ir-meta { display: flex; align-items: center; gap: var(--s-6); font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--ink2); }
   .ir-tm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ir-st { flex: none; padding: var(--s0) var(--s-6); border-radius: var(--r-chip); background: var(--sunk); font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); color: var(--ink2); }
-  .ir-st.is-out { color: var(--danger-ink); }
   .ir-note { font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--ink2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
   /* commitment cards (FotMob's Top transfers) */

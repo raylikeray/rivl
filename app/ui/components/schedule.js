@@ -11,8 +11,8 @@ import { leagueMark, schedRowView } from './games.js';
 
 /** schedSwitch({view, onPick}): Sofascore's two-part switch, List first. */
 export function schedSwitch({ view = 'list', onPick }) {
-  const item = (k, label) => html`<button type="button" class="sch-sw-i" role="radio" aria-checked=${view === k ? 'true' : 'false'} data-view=${k} @click=${(e) => onPick(k, e.currentTarget.closest('.sch'))}>${label}</button>`;
-  return html`<div class="sch-sw" role="radiogroup" aria-label="Schedule view">${item('list', 'List')}${item('calendar', 'Calendar')}</div>`;
+  const item = (k, label) => html`<button type="button" class="seg-i sch-sw-i" role="radio" aria-checked=${view === k ? 'true' : 'false'} data-view=${k} @click=${(e) => onPick(k, e.currentTarget.closest('.sch'))}>${label}</button>`;
+  return html`<div class="seg sch-sw" role="radiogroup" aria-label="Schedule view">${item('list', 'List')}${item('calendar', 'Calendar')}</div>`;
 }
 
 /** schedFilter({competitions, filter, onPick}): "All competitions" and only the competitions in the list. */

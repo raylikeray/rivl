@@ -50,12 +50,7 @@ main > section:focus { outline: none; }
 
 /* ---- league pills (Games, Stats, News, Watch: one component): all six in one row, never scrolled, never clipped ---- */
 .pills.pills--lg { gap: var(--lp-gap); padding-inline: var(--margin); overflow: visible; }
-.pills.pills--lg .pill { flex: 1 0 auto; justify-content: center; gap: var(--s-3q); height: var(--lp-h); padding: var(--s0) var(--lp-pad); font-size: var(--fs-label); line-height: 1; }
-.pills.pills--lg[data-fit="1"] .pill { padding: var(--s0) var(--lp-pad-1); font-size: var(--fs-label); }
-.pills.pills--lg[data-fit="2"] { gap: var(--lp-gap-2); }
-.pills.pills--lg[data-fit="2"] .pill { padding: var(--s0) var(--lp-pad-2); font-size: var(--fs-label); }
-.pills.pills--lg[data-fit="3"] { gap: var(--lp-gap-2); }
-.pills.pills--lg[data-fit="3"] .pill { padding: var(--s0) var(--lp-pad-3); font-size: var(--fs-label); letter-spacing: -.01em; }
+.pills.pills--lg[data-fit="2"], .pills.pills--lg[data-fit="3"] { gap: var(--lp-gap-2); }
 .pills.pills--lg .pill .live-dot { position: absolute; top: var(--lp-dot-up); right: var(--lp-dot-in); width: var(--lp-dot); height: var(--lp-dot); background: var(--live); box-shadow: 0 0 0 var(--ring) var(--page); animation: none; }
 
 /* ---- one card per league ---- */
@@ -97,10 +92,7 @@ html.ss-on, html.ss-on body { overflow: hidden; }
 .ss-in::placeholder { color: var(--ink2); }
 .ss-in::-webkit-search-cancel-button { display: none; }
 .ss-chips { flex: none; display: flex; gap: var(--s-6); padding: var(--s3) var(--s3) var(--s2); }
-.ss-chip { flex: 1 1 auto; min-width: var(--s0); display: inline-flex; align-items: center; justify-content: center; position: relative; height: var(--ss-chip-h); padding: var(--s0) var(--s2);
-  border-radius: var(--r-round); box-shadow: inset 0 0 0 var(--hair) var(--pill-line); font-size: var(--t-sm); font-weight: var(--w-semi); white-space: nowrap; color: var(--ink); }
-.ss-chip::after { content: ""; position: absolute; left: var(--s0); right: var(--s0); top: calc((var(--ss-chip-h) - var(--tap)) / 2); bottom: calc((var(--ss-chip-h) - var(--tap)) / 2); }
-.ss-chip[aria-selected="true"] { background: var(--ink); color: var(--card); box-shadow: none; }
+.ss-chip { flex: 1 1 auto; min-width: var(--s0); }   /* the look is the one pill (ui/system.css) */
 .ss-body { flex: 1; min-height: var(--s0); overflow-y: auto; overscroll-behavior: contain; padding-bottom: var(--s3); }
 .ss-h { display: flex; align-items: center; min-height: var(--tap); padding: var(--s2) var(--pad) var(--s0); font-size: var(--fs-body); line-height: var(--line-body); font-weight: var(--w-bold); }
 .ss-h > h3 { font: inherit; }
@@ -147,7 +139,6 @@ html.ss-on, html.ss-on body { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .ss-dim, .ss > .ss-sheet { transition: none; transform: none; }
 }
-.pills.pills--lg .pill.is-dim[aria-selected="true"] { color: var(--card); }
 
 /* ================= Round 5, stream B: motion =================
    Page slide for push and pop (core/transition.js): two pictures moved by the compositor, transform and opacity only. */
@@ -190,7 +181,7 @@ html[data-pager] main > section:not([hidden]) { overflow-x: clip; }
 
 /* ---- league pills: 14 px text, 36 px tall; the row scrolls sideways ---- */
 .pills.pills--lg { gap: var(--lp5-gap); padding-inline: var(--margin-list); overflow-x: auto; overflow-y: hidden; padding-block: calc((var(--tap) - var(--lp5-h)) / 2 + var(--s1)); margin-block: calc((var(--lp5-h) - var(--tap)) / 2 - var(--s1)); scroll-padding-inline: var(--margin-list); }
-.pills.pills--lg .pill, .pills.pills--lg[data-fit] .pill { flex: none; height: var(--lp5-h); padding: var(--s0) var(--lp5-pad); gap: var(--s-6); font-size: var(--fs-body); font-weight: var(--w-semi); letter-spacing: var(--track-0); }
+.pills.pills--lg .pill { flex: none; }   /* the look is the one pill (ui/system.css) */
 /* the 36 px pill keeps a touch area taller than 44 px: its hit layer fills the row's padding (round 5 F, M9) */
 .pills.pills--lg .pill::after { inset: calc(-1 * var(--hit-pad)) var(--s0); }
 .pills.pills--lg .pill .live-dot { top: var(--lp-dot-up); right: var(--s1); box-shadow: 0 0 0 var(--ring) var(--page); }

@@ -14,7 +14,7 @@
 import { html, svg, key, nothing } from '../../core/html.js';
 import { logo, shortName, rowName } from './util.js';
 import { avatar } from './avatar.js';
-import { card } from './blocks.js';
+import { card, statusBadge } from './blocks.js';
 import { glyph, calendarGlyph } from './glyphs.js';
 import { ratingBadge, tapPlayer } from './lineup.js';
 import { gameColors, sideStyle } from '../../ui/color.js';
@@ -77,7 +77,7 @@ export function ctBar(a, b, away, home) {
 }
 export const ctTeams = (away, home) => html`<div class="ct-tm">${logo(away, 'xs')}<span>${away.abbr || shortName(away)}</span><span class="ct-sp"></span><span>${home.abbr || shortName(home)}</span>${logo(home, 'xs')}</div>`;
 /** ctForm(list): Sofascore's last results as W / L chips (oldest first) */
-export const ctForm = (list) => html`<span class="ct-fm">${(list || []).map((f) => html`<span class=${'ct-wl ' + (f.won ? 'is-w' : 'is-l')}>${f.won ? 'W' : 'L'}</span>`)}</span>`;
+export const ctForm = (list) => html`<span class="ct-fm">${(list || []).map((f) => html`<span class=${'badge badge--letter ct-wl ' + (f.won ? 'badge--w is-w' : 'badge--l is-l')}>${f.won ? 'W' : 'L'}</span>`)}</span>`;
 /** ctLeader(away, label, home): a leader each side, value and name */
 export const ctLeader = (a, label, b) => html`<div class="ct-ld"><span class="ct-ldp">${a ? html`<b>${a.valueText}</b><span>${a.player.short || a.player.name}</span>` : '-'}</span>
   <span class="ct-l">${label}</span><span class="ct-ldp ct-ldp--h">${b ? html`<b>${b.valueText}</b><span>${b.player.short || b.player.name}</span>` : '-'}</span></div>`;
@@ -95,7 +95,7 @@ export function scoringByQ({ groups, open, onToggle, away, home }) {
     ${on ? html`<ol class="gsq-l" aria-label=${q.label + ' scoring plays, newest first'}>${q.plays.map((p) => key(p.id, row(p)))}</ol>` : nothing}</div>`); })}</section>`;
 }
 
-export const compareButton = (href) => html`<div class="cmpb"><a class="cmpb-a" href=${href}>Compare teams</a></div>`;
+export const compareButton = (href) => html`<div class="cmpb"><a class="btn btn--tonal cmpb-a" href=${href}>Compare teams${glyph('chevronRight')}</a></div>`;
 
 /* ---------- Details: Event info and Where to watch ---------- */
 const PIN = html`<svg class="gly" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5a7 7 0 0 1 7 7c0 5-7 12-7 12s-7-7-7-12a7 7 0 0 1 7-7Zm0 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"></path></svg>`;
@@ -121,21 +121,21 @@ export function watchCard({ list }) {
 }
 
 /* ---------- Box score ---------- */
-const STARTER = html`<span class="bx-st">Starter</span>`;
+const STARTER = html`<span class="badge badge--ink bx-st">Starter</span>`;
 /** boxScore({teams, away, home, sel, onSide, detailed, onDetailed, legendOpen, onLegend, columns, rowsOf, sort, onSort, focus}) */
 export function boxScore(o) {
   const { away, home, sel, columns, detailed } = o;
-  const seg = html`<div class="bx-sw" role="radiogroup" aria-label="Team">
-    <button type="button" role="radio" class="bx-swi" aria-checked=${sel === 'away' ? 'true' : 'false'} aria-label=${away.name} @click=${() => o.onSide('away')}>${logo(away, 's')}</button>
-    <button type="button" role="radio" class="bx-swi bx-swi--both" aria-checked=${sel === 'both' ? 'true' : 'false'} aria-label="Both teams" @click=${() => o.onSide('both')}>${logo(away, 'xs')}<span aria-hidden="true">+</span>${logo(home, 'xs')}</button>
-    <button type="button" role="radio" class="bx-swi" aria-checked=${sel === 'home' ? 'true' : 'false'} aria-label=${home.name} @click=${() => o.onSide('home')}>${logo(home, 's')}</button></div>`;
+  const seg = html`<div class="seg seg--fit bx-sw" role="radiogroup" aria-label="Team">
+    <button type="button" role="radio" class="seg-i bx-swi" aria-checked=${sel === 'away' ? 'true' : 'false'} aria-label=${away.name} @click=${() => o.onSide('away')}>${logo(away, 's')}</button>
+    <button type="button" role="radio" class="seg-i bx-swi bx-swi--both" aria-checked=${sel === 'both' ? 'true' : 'false'} aria-label="Both teams" @click=${() => o.onSide('both')}>${logo(away, 'xs')}<span aria-hidden="true">+</span>${logo(home, 'xs')}</button>
+    <button type="button" role="radio" class="seg-i bx-swi" aria-checked=${sel === 'home' ? 'true' : 'false'} aria-label=${home.name} @click=${() => o.onSide('home')}>${logo(home, 's')}</button></div>`;
   const cols = detailed ? columns : columns.filter((c) => ['rt', 'pts', 'reb', 'ast'].includes(c.key));
   const head = html`<tr><th scope="col" class="bx-nm"><button type="button" class="bx-lg" aria-expanded=${o.legendOpen ? 'true' : 'false'} @click=${o.onLegend}>Legend <span class="bx-i" aria-hidden="true">i</span></button></th>
     ${cols.map((c) => html`<th scope="col" class=${o.sort === c.key ? 'is-sort' : ''} aria-sort=${o.sort === c.key ? (o.sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}><button type="button" class="bx-so" aria-label=${'Sort by ' + c.long} @click=${() => o.onSort(c.key)}>${c.key === 'rt' ? 'SR' : c.label}</button></th>`)}</tr>`;
   const row = (r) => html`<tr class=${r.focus ? 'is-focus' : ''}><th scope="row" class="bx-nm">${r.player ? html`<button type="button" class="bx-p" @click=${r.onTap}>
-      <span class="bx-av">${avatar(r.player, r.team, 'm')}${r.starter ? STARTER : nothing}</span>
-      <span class="bx-tx"><span class="bx-n">${r.player.short || r.player.name}</span><span class="bx-s">${[r.number, r.position].filter(Boolean).join(' ')}</span></span></button>` : nothing}</th>
-    ${cols.map((c) => html`<td class=${c.key === 'rt' ? 'bx-rt' : ''}>${c.key === 'rt' ? (r.rating ? ratingBadge(r.rating) : html`<span class="rat rat--none">-</span>`) : r.cells[c.key] == null ? '-' : r.cells[c.key]}</td>`)}</tr>`;
+      <span class="bx-av">${avatar(r.player, r.team, 'm')}</span>
+      <span class="bx-tx"><span class="bx-n">${r.player.short || r.player.name}</span><span class="bx-s">${[r.number, r.position].filter(Boolean).join(' ')}${r.starter ? STARTER : nothing}</span></span></button>` : nothing}</th>
+    ${cols.map((c) => html`<td class=${c.key === 'rt' ? 'bx-rt' : ''}>${c.key === 'rt' ? (r.rating ? ratingBadge(r.rating) : html`<span class="badge badge--none rat rat--none">-</span>`) : r.cells[c.key] == null ? '-' : r.cells[c.key]}</td>`)}</tr>`;
   const legend = o.legendOpen ? html`<dl class="bx-leg">${columns.map((c) => html`<div><dt>${c.key === 'rt' ? 'SR' : c.label}</dt><dd>${c.long}</dd></div>`)}</dl>` : nothing;
   return html`<section class="card card--flush bx" aria-label="Box score">${seg}
     <label class="bx-dv"><span>Detailed view</span><input type="checkbox" role="switch" class="bx-tg" .checked=${!!detailed} @change=${(e) => o.onDetailed(e.target.checked)}></label>
@@ -148,8 +148,8 @@ export function boxScore(o) {
 /** injuriesCard({away, home, list:{away, home: [{player, statusText, kind (out | doubt)}]}}) */
 export function injuriesCard({ away, home, list }) {
   if (!list || (!list.away.length && !list.home.length)) return nothing;
-  const p = (x, t, side) => html`<a class=${'gij gij--' + side} href=${x.player.href} @click=${tapPlayer(x.player, t)}>${side === 'home' ? html`<span class="gij-tx"><span class="gij-n">${x.player.short || x.player.name}</span><span class=${'gij-s is-' + x.kind}>${x.statusText}</span></span>` : nothing}
-    <span class="gij-av">${avatar(x.player, t, 'm')}</span>${side === 'away' ? html`<span class="gij-tx"><span class="gij-n">${x.player.short || x.player.name}</span><span class=${'gij-s is-' + x.kind}>${x.statusText}</span></span>` : nothing}</a>`;
+  const p = (x, t, side) => html`<a class=${'gij gij--' + side} href=${x.player.href} @click=${tapPlayer(x.player, t)}>${side === 'home' ? html`<span class="gij-tx"><span class="gij-n">${x.player.short || x.player.name}</span>${statusBadge(x.statusText, x.kind === 'out', 'gij-s is-' + x.kind)}</span>` : nothing}
+    <span class="gij-av">${avatar(x.player, t, 'm')}</span>${side === 'away' ? html`<span class="gij-tx"><span class="gij-n">${x.player.short || x.player.name}</span>${statusBadge(x.statusText, x.kind === 'out', 'gij-s is-' + x.kind)}</span>` : nothing}</a>`;
   return card({ title: 'Injuries and suspensions', body: html`<div class="gij-g"><div class="gij-c">${list.away.map((x) => key(x.player.id, p(x, away, 'away')))}</div><div class="gij-c inj-c--h">${list.home.map((x) => key(x.player.id, p(x, home, 'home')))}</div></div>` });
 }
 
@@ -181,10 +181,10 @@ export function barRows(rows, away, home) {
 
 /* ---------- Games ---------- */
 /** gamesSwitch({away, home, sel, onPick}): away logo | H2H | home logo */
-export const gamesSwitch = ({ away, home, sel, onPick }) => html`<div class="bx-sw gm-sw" role="radiogroup" aria-label="Games">
-  <button type="button" role="radio" class="bx-swi" aria-checked=${sel === 'away' ? 'true' : 'false'} aria-label=${away.name + ' games'} @click=${() => onPick('away')}>${logo(away, 's')}</button>
-  <button type="button" role="radio" class="bx-swi bx-swi--both" aria-checked=${sel === 'h2h' ? 'true' : 'false'} @click=${() => onPick('h2h')}>H2H</button>
-  <button type="button" role="radio" class="bx-swi" aria-checked=${sel === 'home' ? 'true' : 'false'} aria-label=${home.name + ' games'} @click=${() => onPick('home')}>${logo(home, 's')}</button></div>`;
+export const gamesSwitch = ({ away, home, sel, onPick }) => html`<div class="seg seg--fit bx-sw gm-sw" role="radiogroup" aria-label="Games">
+  <button type="button" role="radio" class="seg-i bx-swi" aria-checked=${sel === 'away' ? 'true' : 'false'} aria-label=${away.name + ' games'} @click=${() => onPick('away')}>${logo(away, 's')}</button>
+  <button type="button" role="radio" class="seg-i bx-swi bx-swi--both" aria-checked=${sel === 'h2h' ? 'true' : 'false'} @click=${() => onPick('h2h')}>H2H</button>
+  <button type="button" role="radio" class="seg-i bx-swi" aria-checked=${sel === 'home' ? 'true' : 'false'} aria-label=${home.name + ' games'} @click=${() => onPick('home')}>${logo(home, 's')}</button></div>`;
 /** check(label, on, onChange) */
 export const checkBox = (label, on, onChange) => html`<label class="gm-ck"><input type="checkbox" .checked=${!!on} @change=${(e) => onChange(e.target.checked)}><span>${label}</span></label>`;
 /** streaksCard({title, rows:[{team (or [a, b]), label, text}]}) */

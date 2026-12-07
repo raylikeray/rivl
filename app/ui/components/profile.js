@@ -5,8 +5,9 @@ import { html, nothing } from '../../core/html.js';
 import { logo, teamName } from './util.js';
 import { avatar } from './avatar.js';
 import { glyph } from './glyphs.js';
-import { hidden, reveal } from '../../core/spoiler.js';
-import { gameRow, dayOf } from './games.js';
+import { hides, hidden, reveal } from '../../core/spoiler.js';
+import { gameRow, dayOf, showScore } from './games.js';
+import { statusBadge } from './blocks.js';
 
 // League marks live in games.js (one helper for the whole app).
 const hide = (e) => { e.currentTarget.hidden = true; };
@@ -48,7 +49,7 @@ export function seasonTable({ caption, columns, rows, total = null }) {
 
 /** injuryRow({player, team, status, severity, detail, note, href}): status word coloured by how serious it is. */
 export const injuryRow = ({ player = null, team = null, name = null, status, severity = 0, detail = null, note = null, href = null, trail = null }) => {
-  const st = html`<span class=${'ij-s' + (severity >= 3 ? ' is-out' : '')}>${status}</span>${detail ? html`<span class="ij-d">${detail}</span>` : nothing}`;
+  const st = html`${statusBadge(status, severity >= 3, 'ij-s' + (severity >= 3 ? ' is-out' : ''))}${detail ? html`<span class="ij-d">${detail}</span>` : nothing}`;
   const body = html`${player ? avatar(player, team, 'm') : nothing}<span class="ij-t">${name ? html`<span class="ij-nm">${name}</span><span class="ij-h ij-h--s">${st}</span>` : html`<span class="ij-h">${st}</span>`}
     ${note ? html`<span class="ij-n">${note}</span>` : nothing}</span>${trail ? html`<span class="ij-tr">${trail}</span>` : nothing}`;
   return href ? html`<a class="ij" href=${href}>${body}</a>` : html`<div class="ij">${body}</div>`;

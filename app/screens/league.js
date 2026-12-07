@@ -90,7 +90,7 @@ const shortSeason = (t) => { const m = /\d{4}(-\d{2})?/.exec(t || ''); return m 
 const loading = (t) => ui.card({ title: t, flush: true, body: ui.skeleton('list', 3) });
 const emptyCard = (t, text) => ui.card({ title: t, body: ui.empty(text) });
 const tier = (o) => (o >= 90 ? 'top' : o >= 82 ? 'great' : o >= 74 ? 'good' : o >= 66 ? 'fair' : o >= 58 ? 'mid' : 'low');
-const rating = (o) => html`<span class=${'rbx lz-rt rbx--' + tier(o)} aria-label=${'RIVL rating ' + o}>${o}</span>`;
+const rating = (o) => html`<span class="badge badge--player rbx lz-rt" data-tier=${tier(o)} aria-label=${'RIVL rating ' + o}>${o}</span>`;
 
 /** one ranked row in Sofascore's league cards: rank, headshot (no badge on the face), name, the team with its logo, the value */
 function rankRow(i, player, team, value, href) {
@@ -316,7 +316,7 @@ function injuriesTab(lk) {
       <a class="lz-th" href=${t.team ? `#team/${lk}/${t.team.id}` : null}>${ui.logo(t.team, 'list')}<span class="lz-tt">${t.team ? t.team.name : ''}</span><span class="lz-a">${t.rows.length}</span></a>
       ${t.rows.map((r) => key(r.player.id, html`<a class="lz-r lz-ir" href=${`#player/${lk}/${r.player.id}`} .rvSeed=${t.team ? { team: t.team } : null}>${ui.avatar(face(r.player), null, 'm')}
         <span class="lz-tx"><span class="lz-nm">${r.player.name.full}</span><span class="lz-why">${[r.detail, r.returnDate ? 'expected back ' + r.returnDate.date : null].filter(Boolean).join(', ')}</span></span>
-        <span class=${'lz-st ' + statusCls(r)}>${r.statusWord || r.status}</span></a>`))}</section>`))}`;
+        ${ui.statusBadge(r.statusWord || r.status, r.severity >= 3, 'lz-st ' + statusCls(r))}</a>`))}</section>`))}`;
 }
 function injuriesCard(lk, app) {
   if (isCollege(lk)) return nothing;

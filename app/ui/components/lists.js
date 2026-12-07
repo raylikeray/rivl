@@ -84,7 +84,7 @@ export function statRow({ rank = null, player, team, title, sub = null, value, t
 
 /** seeAll(href|onClick): FotMob's centred accent "See all" line at a card's foot. */
 export const seeAll = ({ href = null, onClick = null, label = 'See all' }) => (href
-  ? html`<a class="sa" href=${href}>${label}</a>` : html`<button type="button" class="sa" @click=${onClick}>${label}</button>`);
+  ? html`<a class="sa" href=${href}>${label}${g('chevronRight', 'gly gly--s')}</a>` : html`<button type="button" class="sa" @click=${onClick}>${label}${g('chevronRight', 'gly gly--s')}</button>`);
 
 /** note(text): a quiet line at a card's foot (a qualifier, a source). */
 export const footNote = (text) => (text ? html`<p class="fnote">${text}</p>` : nothing);

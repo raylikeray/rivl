@@ -9,6 +9,7 @@ import { avatar } from './avatar.js';
 import { glyph } from './glyphs.js';
 import { hidden } from '../../core/spoiler.js';
 import { showScore } from './games.js';
+import { statusBadge } from './blocks.js';
 
 /** h2h({away, home, awayWins, homeWins, games, upcoming, series}): FotMob's head to head: each side's wins over the one
     bar, the season series line once, then the meetings: this game first while it is on (live, with its score), the
@@ -77,7 +78,7 @@ export function playRow(p, { fresh = false } = {}) {
 export function injuryRow(i, team) {
   return html`<a class="lr inj" href=${i.player.href}>${avatar(i.player, team, 'm')}
     <span class="lr-text"><span class="lr-title">${i.player.name}</span><span class="lr-sub">${[i.detail, i.returnText, i.ppgText].filter(Boolean).join(', ')}</span></span>
-    <span class=${'inj-s inj-s--' + (i.severity >= 3 ? 'out' : 'dtd')}>${i.statusText}</span></a>`;
+    ${statusBadge(i.statusText, i.severity >= 3, 'inj-s inj-s--' + (i.severity >= 3 ? 'out' : 'dtd'))}</a>`;
 }
 
 export { glyph, logoOnTeam };

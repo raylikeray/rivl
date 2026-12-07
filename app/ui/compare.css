@@ -18,7 +18,7 @@
 .pcx-add::before { inset: calc((var(--cmp-add-h) - var(--tap)) / 2) var(--s0); }
 .pcx-noface { display: grid; place-items: center; width: var(--cmp-face); height: var(--cmp-face); border-radius: var(--r-round); background: var(--cmp-noface); color: var(--cmp-head-ink); }
 .pcx-fld { display: flex; align-items: center; gap: var(--s1); min-height: var(--cmp-fld-h); padding: var(--s0) var(--s2); border-radius: var(--r-chip);
-  background: var(--cmp-fld); color: var(--cmp-fld-ink); font-size: var(--t-tab); line-height: var(--lh-tab); font-weight: var(--w-med); text-align: left; position: relative; }
+  background: var(--cmp-fld); color: var(--cmp-fld-ink); box-shadow: inset 0 0 0 var(--hair) var(--cmp-fld-edge); font-size: var(--t-tab); line-height: var(--lh-tab); font-weight: var(--w-med); text-align: left; position: relative; }
 .pcx-fld-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pcx-fld.is-empty, .pcx-fld.is-off { background: var(--cmp-fld-off); color: var(--cmp-fld-off-ink); }
 .pcx-fld.is-empty .pcx-fld-t { font-weight: var(--w-reg); }
@@ -34,8 +34,8 @@
 .pcx-body { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2) var(--cmp-card-x) var(--s6); }
 .pcx-card { padding: var(--s0); border-radius: var(--cmp-card-r); overflow: hidden; }
 .pcx-card > .pcx-r { padding: var(--s0) var(--cmp-card-x); }
-.pcx-ct { display: flex; align-items: center; justify-content: center; gap: var(--s1); width: var(--full); min-height: var(--tap); margin: var(--s0);
-  padding-top: var(--s2); font-size: var(--t-lead); line-height: var(--lh-lead); font-weight: var(--w-bold); color: var(--ink); text-align: center; }
+.pcx-ct { display: flex; align-items: center; justify-content: flex-start; gap: var(--s1); width: var(--full); min-height: var(--tap); margin: var(--s0);
+  padding: var(--s2) var(--pad) var(--s0); }   /* the one card title, left (ui/system.css) */
 .pcx-r { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: var(--cmp-row-h); border-top: var(--hair) solid var(--hairline); }
 .pcx-ct + .pcx-r, .pcx-card > .pcx-r:first-child, .pcx-teams + .pcx-r { border-top: 0; }
 .pcx-l { padding: var(--s0) var(--s2); font-size: var(--t-tab); line-height: var(--lh-tab); color: var(--ink); text-align: center; }

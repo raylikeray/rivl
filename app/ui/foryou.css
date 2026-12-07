@@ -50,7 +50,7 @@
 /* the note over For you with nothing followed, and the league line on My leagues */
 .fy-note { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--pad); }
 .fy-note-t { flex: 1; font-size: var(--fs-body); line-height: var(--line-body); color: var(--ink2); }
-.fy-btn { flex: none; min-height: var(--tap); padding: var(--s0) var(--s4); border-radius: var(--r-round); background: var(--ink); color: var(--card); font-size: var(--fs-body); font-weight: var(--w-semi); }
+.fy-btn { flex: none; }   /* the look is the one brand button (ui/system.css) */
 .fy-lg { display: flex; align-items: center; gap: var(--s2); padding: var(--s0) var(--pad); }
 .fy-lg .lm { width: var(--fy-mk-disc); height: var(--fy-mk-disc); }
 .fy-lg .lm-tx { display: none; }

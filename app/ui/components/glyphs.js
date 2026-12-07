@@ -28,6 +28,8 @@ const FILL = {
   play: 'M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20ZM10 7.8v8.4l6.6-4.2Z',
   // FotMob's Following star.
   star: 'M12 2.6l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.3l-5.9 3.2 1.3-6.5L2.5 9.4l6.6-.8Z',
+  // round 10: the medical cross on the injury Out badge
+  cross: 'M9.8 3h4.4v6.8H21v4.4h-6.8V21H9.8v-6.8H3V9.8h6.8Z',
 };
 
 const STROKE = {

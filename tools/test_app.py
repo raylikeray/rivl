@@ -5333,7 +5333,7 @@ def r6_foryou(browser):
                 on = page.evaluate("""(() => { const p = document.querySelector('section[data-tab="watch"] .wp'); if (!p) return null; const i = Math.round(p.scrollTop / (p.clientHeight || 1));
                   const s = p.querySelectorAll('.wv')[i]; return { i, title: s ? s.getAttribute('aria-label') : null, hash: location.hash }; })()""")
                 want_t = page.evaluate("(id) => { const a = document.querySelector('section[data-tab=\"foryou\"] .fy-c[data-clip=\"' + id + '\"]'); return a ? a.getAttribute('aria-label').replace(/^Play clip: /, '') : null; }", cid)
-                check(on and on['hash'] == '#watch' and on['title'] == want_t, '%s a clip opens Watch on that clip (%s, %s)' % (tag, on, want_t))
+                check(on and on['hash'] == '#watch/' + cid and on['title'] == want_t, '%s a clip opens Watch on that clip, at #watch/<clip id> (round 10) (%s, %s)' % (tag, on, want_t))
                 page.screenshot(path=shots + 'clip-watch-%s-390-%s.png' % (fx, theme))
             errors_clear([x for x in log if not (fx == 'real' and 'status of 404' in x)], tag)   # fx=real: yesterday's scoreboards are not in the capture
             ctx.close()
@@ -5738,6 +5738,103 @@ def r10_headers(browser):
     ctx.close()
 
 
+R10_CONTROL_ROUTES = ['#today', '#today/nba', '#league/nba', '#league/nba/leaders', '#league/nba/injuries', '#league/nba/news', '#league/ncaam',
+    '#following', '#following/teams', '#following/leagues', '#following/players', '#foryou',
+    '#game/nba/401909952', '#game/nba/401909952/lineup', '#game/nba/401909952/box', '#game/nba/401909952/stats', '#game/nba/401909952/plays',
+    '#game/nba/401909952/standings', '#game/nba/401909952/meetings', '#game/nba/401910203',
+    '#team/nba/13', '#team/nba/13/games', '#team/nba/13/roster', '#team/nba/13/stats', '#team/nba/13/standings',
+    '#player/nba/3945274', '#player/nba/3945274/games', '#player/nba/3945274/career', '#player/nba/3945274/info',
+    '#compare/nba/3945274', '#settings', '#search', '#unr', '#bracket/nba']
+R10_CONTROLS = r"""(() => {
+  const vis = (e) => { const r = e.getBoundingClientRect(); const c = getComputedStyle(e); return r.width > 4 && r.height > 4 && c.visibility !== 'hidden' && c.display !== 'none' && e.offsetParent !== null; };
+  const rgb = (s) => { const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/.exec(s || ''); return m ? [+m[1], +m[2], +m[3], m[4] == null ? 1 : +m[4]] : null; };
+  const behind = (e) => { let p = e.parentElement; while (p) { const c = rgb(getComputedStyle(p).backgroundColor); if (c && c[3] > 0.9) return c; if (getComputedStyle(p).backgroundImage !== 'none') return null; p = p.parentElement; } return rgb(getComputedStyle(document.body).backgroundColor); };
+  const dist = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+  const over = (c, b) => [0, 1, 2].map((i) => c[i] * c[3] + b[i] * (1 - c[3]));
+  const sel = (e) => ['aria-selected', 'aria-pressed', 'aria-checked'].some((a) => e.getAttribute(a) === 'true') || e.classList.contains('is-on');
+  const root = document.querySelector('[data-child]:not([hidden])') || document.querySelector('main > section:not([hidden])');
+  const name = (e) => e.className.toString().slice(0, 30) + ' "' + (e.textContent || '').trim().slice(0, 14) + '"';
+  const out = { flat: [], pill: [], seg: [], badge: [], title: [], brand: [], n: 0 };
+  /* an unselected control must differ from what is behind it: a fill at least 18 apart (summed RGB), or a visible edge */
+  const differs = (e) => { const bh = behind(e); if (!bh) return true; const cs = getComputedStyle(e); const own = rgb(cs.backgroundColor);
+    if (own && own[3] > 0.05 && dist(over(own, bh), bh) >= 18) return true;
+    const edges = (cs.boxShadow.match(/rgba?\([^)]*\)/g) || []).map(rgb).filter((c) => c && c[3] > 0.1 && dist(over(c, bh), bh) >= 18);
+    if (edges.length) return true;
+    const bw = parseFloat(cs.borderTopWidth), bc = rgb(cs.borderTopColor); return bw > 0 && bc && bc[3] > 0.1 && dist(over(bc, bh), bh) >= 18; };
+  root.querySelectorAll('.pill, .seg, .btn--tonal, .pcx-fld, .fch, .fw-tile--add').forEach((e) => {
+    if (!vis(e) || sel(e)) return; out.n++;
+    if (!differs(e)) out.flat.push(name(e)); });
+  const ink = (() => { const i = document.createElement('i'); i.style.color = 'var(--ink)'; document.body.append(i); const v = getComputedStyle(i).color; i.remove(); return v; })();
+  root.querySelectorAll('.pill').forEach((e) => { if (!vis(e)) return; const c = getComputedStyle(e); const h = Math.round(e.getBoundingClientRect().height);
+    if (h !== 32 || c.fontSize !== '12px' || c.fontWeight !== '600') out.pill.push(name(e) + ' ' + h + ' ' + c.fontSize + '/' + c.fontWeight);
+    if (sel(e) && c.backgroundColor !== ink) out.pill.push(name(e) + ' selected ' + c.backgroundColor); });
+  root.querySelectorAll('.seg').forEach((e) => { if (!vis(e)) return; const h = Math.round(e.getBoundingClientRect().height);
+    const items = [...e.querySelectorAll('.seg-i')].filter(vis); const bad = items.filter((i) => Math.round(i.getBoundingClientRect().height) !== 30);
+    const on = items.filter(sel); if (h !== 36 || bad.length || on.length !== 1 || getComputedStyle(on[0]).backgroundColor !== ink) out.seg.push(name(e) + ' ' + h + ' items ' + items.length + ' bad ' + bad.length + ' on ' + on.length); });
+  root.querySelectorAll('.badge').forEach((e) => { if (!vis(e)) return; const c = getComputedStyle(e); const h = Math.round(e.getBoundingClientRect().height);
+    const said = (e.textContent || '').trim() || e.querySelector('svg');
+    if (h !== 24 || c.borderTopLeftRadius !== '6px' || c.fontSize !== '12px' || c.fontWeight !== '700' || !said) out.badge.push(name(e) + ' ' + h + ' ' + c.borderTopLeftRadius + ' ' + c.fontSize + '/' + c.fontWeight); });
+  root.querySelectorAll('.card-t').forEach((e) => { if (!vis(e)) return; const c = getComputedStyle(e);
+    if (c.fontSize !== '18px' || c.fontWeight !== '700' || !['left', 'start'].includes(c.textAlign)) out.title.push(name(e) + ' ' + c.fontSize + '/' + c.fontWeight + ' ' + c.textAlign); });
+  root.querySelectorAll('.btn--brand').forEach((e) => { if (vis(e) && getComputedStyle(e).backgroundColor !== 'rgb(200, 16, 46)') out.brand.push(name(e)); });
+  for (const k of ['flat', 'pill', 'seg', 'badge', 'title', 'brand']) out[k] = [...new Set(out[k])].slice(0, 8);
+  return out; })()"""
+R10_BOTTOM = r"""(() => { const root = document.querySelector('[data-child]:not([hidden])'); if (!root) return null;
+  const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+  const last = [...root.querySelectorAll('*')].filter(vis).reduce((m, e) => Math.max(m, e.getBoundingClientRect().bottom + scrollY), 0);
+  const bar = document.getElementById('tabbar'); const cs = (e) => getComputedStyle(e).backgroundColor;
+  return { gap: Math.round(document.documentElement.scrollHeight - last), pad: parseFloat(getComputedStyle(document.body).paddingBottom), barVis: !!bar && getComputedStyle(bar).visibility !== 'hidden',
+    same: cs(document.documentElement) === cs(document.body) && cs(document.body) === cs(root), tall: document.documentElement.scrollHeight > innerHeight + 4 }; })()"""
+
+
+def r10_controls(browser):
+    """Round 10 (stream B1): one pill (32 tall, 12 / 600, ink when selected), one segmented control (36 track, 30 capsules,
+    one ink capsule), one badge set (24 tall, radius 6, 12 / 700, never colour alone), card titles 18 / 700 left, the brand
+    button in brand red; no unselected control may have no fill difference from what is behind it and no edge (round 8:
+    play-by-play quarters, Statistics ALL / Q1, Settings theme, Compare fields in dark); child pages without the bottom
+    bar keep no room for it and show one ground under the last card (round 8: the band under the box score Legend)."""
+    for theme in ['light', 'dark']:
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        t = '[r10 controls %s]' % theme
+        page.goto(BASE + '#today'); settle(page)
+        seen = 0
+        for h in R10_CONTROL_ROUTES:
+            go(page, h); page.wait_for_timeout(450)
+            r = page.evaluate(R10_CONTROLS)
+            seen += r['n']
+            check(not r['flat'], '%s %s: every unselected control has a fill or an edge (%s)' % (t, h, r['flat']))
+            check(not r['pill'], '%s %s: pills 32 tall, 12 / 600, ink when selected (%s)' % (t, h, r['pill']))
+            check(not r['seg'], '%s %s: segmented controls 36 with 30 capsules, one in ink (%s)' % (t, h, r['seg']))
+            check(not r['badge'], '%s %s: badges 24 tall, radius 6, 12 / 700, with a word, letter or icon (%s)' % (t, h, r['badge']))
+            check(not r['title'], '%s %s: card titles 18 / 700, left (%s)' % (t, h, r['title']))
+            check(not r['brand'], '%s %s: the primary button is brand red (%s)' % (t, h, r['brand']))
+            b = page.evaluate(R10_BOTTOM)
+            if b and not b['barVis'] and b['tall']:
+                page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)"); page.wait_for_timeout(150)
+                b = page.evaluate(R10_BOTTOM)
+                check(b['pad'] <= 1 and b['gap'] <= 32 and b['same'], '%s %s: no empty band under the last card of a page without the bar (%s)' % (t, h, b))
+        check(seen > 60, '%s the walk met the controls (%d)' % (t, seen))
+        # the check itself bites: a Settings track painted the page colour is caught
+        go(page, '#settings'); page.wait_for_timeout(300)
+        page.evaluate("(() => { const s = document.createElement('style'); s.id = 't-flat'; s.textContent = '.seg { background: var(--card); }'; document.head.append(s); })()")
+        r = page.evaluate(R10_CONTROLS)
+        page.evaluate("document.getElementById('t-flat').remove()")
+        check(any('seg' in x for x in r['flat']), '%s a flat control is caught by the check (%s)' % (t, r['flat']))
+        # Hide scores on: For you tiles and their spoken labels show no score; a clip tile opens that clip (#watch/<id>)
+        page.evaluate("localStorage.setItem('hw:app:prefs', JSON.stringify({ hideScores: true }))")
+        page.goto(BASE + '#foryou'); settle(page); page.wait_for_timeout(600)
+        fy = page.evaluate("""(() => { const R = document.querySelector('[data-tab=foryou]'); const st = [...R.querySelectorAll('.fy-g')].filter((g) => /Final|Live|Q\\d|OT|Half/i.test(g.textContent));
+          return { n: st.length, nums: st.filter((g) => g.querySelector('.fy-sc')).length, said: st.filter((g) => /\\d+ \\D+ \\d+, /.test(g.getAttribute('aria-label') || '') && !/hidden/.test(g.getAttribute('aria-label'))).length,
+            shows: R.querySelectorAll('.fy-g .sc-show').length, clips: [...R.querySelectorAll('.fy-c')].map((c) => [c.getAttribute('href'), c.dataset.clip]) }; })()""")
+        check(fy['n'] > 0 and fy['nums'] == 0 and fy['said'] == 0 and fy['shows'] == fy['n'], '%s For you with Hide scores: no score shown or spoken, "Show" on each started game (%s)' % (t, fy))
+        check(fy['clips'] and all(hr == '#watch/' + cid for hr, cid in fy['clips']), '%s For you clip tiles link to the clip tapped (%s)' % (t, fy['clips'][:2]))
+        page.evaluate("localStorage.removeItem('hw:app:prefs')")
+        errors_clear(log, t)
+        ctx.close()
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -5814,6 +5911,7 @@ def main():
         r10_system(b)
         r10_rows(b)
         r10_headers(b)
+        r10_controls(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')
