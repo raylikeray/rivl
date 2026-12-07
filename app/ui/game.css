@@ -254,7 +254,7 @@
 @keyframes pbp-in { from { opacity: 0; transform: translateY(var(--pbp-in-y)); } }
 @media (prefers-reduced-motion: reduce) { .pl.is-new { animation: none; } }
 
-@media (prefers-reduced-motion: reduce) { .gh-dot { animation: none; }  }
+@media (prefers-reduced-motion: reduce) { .gh-dot { animation: none; } .bx-tg, .bx-tg::before { transition: none; } }
 
 }
 
@@ -411,21 +411,25 @@
 .bx-sw { margin: var(--s3) auto var(--s2); }   /* the look is the one segmented control (ui/system.css) */
 .bx-swi { flex: none; min-width: var(--bx-sw-w); }
 .bx-dv { display: flex; align-items: center; justify-content: space-between; min-height: var(--tap); padding: var(--s0) var(--pad); font-size: var(--t-sm); }
-.bx-tg { appearance: none; position: relative; width: var(--bx-tg-w); height: var(--bx-tg-h); margin: var(--s0); border-radius: var(--r-round); background: var(--sunk); cursor: pointer; }
-.bx-tg::before { content: ""; position: absolute; top: calc((var(--bx-tg-h) - var(--bx-tg-knob)) / 2); left: calc((var(--bx-tg-h) - var(--bx-tg-knob)) / 2); width: var(--bx-tg-knob); height: var(--bx-tg-knob); border-radius: var(--r-round); background: var(--card); box-shadow: var(--shadow-knob); }
+.bx-tg { appearance: none; flex: none; position: relative; width: var(--toggle-w); height: var(--toggle-h); margin: var(--s0); border-radius: var(--r-round); background: var(--toggle-off); cursor: pointer;
+  transition: background-color var(--d-state) var(--ease-out); }   /* the system switch (lists.css .tg-s) */
+.bx-tg::before { content: ""; position: absolute; top: calc((var(--toggle-h) - var(--toggle-knob)) / 2); left: calc((var(--toggle-h) - var(--toggle-knob)) / 2); width: var(--toggle-knob); height: var(--toggle-knob);
+  border-radius: var(--r-round); background: var(--white); box-shadow: var(--shadow-knob); transition: translate var(--d-state) var(--ease-out); }
 .bx-tg:checked { background: var(--ink); }
-.bx-tg:checked::before { left: auto; right: calc((var(--bx-tg-h) - var(--bx-tg-knob)) / 2); }
+.bx-tg:checked::before { translate: calc(var(--toggle-w) - var(--toggle-h)) var(--s0); }
+.bx-tg:focus-visible { outline: var(--focus-w) solid var(--ink); outline-offset: var(--focus-gap); }
 .bx-sc { overflow-x: auto; }
 .bx-t { width: var(--full); border-collapse: collapse; font-size: var(--t-sm); line-height: var(--lh-sm); font-variant-numeric: tabular-nums lining-nums; }
 .bx-t th, .bx-t td { padding: var(--s1) var(--s1); text-align: center; white-space: nowrap; }
 .bx-t td { min-width: var(--bx-col); }
 .bx-t thead th { font-size: var(--fs-label); font-weight: var(--w-reg); color: var(--ink2); }
 .bx-t thead th.is-sort { color: var(--ink); font-weight: var(--w-bold); }
-.bx-t tbody tr { box-shadow: inset 0 var(--hair) var(--hairline); }
+.bx-t tbody :is(th, td) { box-shadow: inset 0 var(--hair) var(--hairline); }   /* on the cells, so the line runs under the pinned name cell too */
 .bx-t tr.is-focus { background: var(--sunk); }
 .bx-nm { position: sticky; left: 0; z-index: 1; background: var(--card); text-align: left; width: var(--bx-name-w); min-width: var(--bx-name-w); padding-left: var(--pad); }
 .bx-t tr.is-focus .bx-nm { background: var(--sunk); }
 .is-wide .bx-nm { box-shadow: inset calc(-1 * var(--hair)) 0 var(--hairline); }
+.is-wide .bx-t tbody .bx-nm { box-shadow: inset calc(-1 * var(--hair)) 0 var(--hairline), inset 0 var(--hair) var(--hairline); }
 .bx-t thead th.bx-nm { text-align: left; }
 .bx-so, .bx-lg { font: inherit; color: inherit; min-height: var(--tap); min-width: var(--bx-col); }
 .bx-lg { display: inline-flex; align-items: center; gap: var(--s1); color: var(--ink); min-width: 0; }
