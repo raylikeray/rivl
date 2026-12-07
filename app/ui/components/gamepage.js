@@ -76,6 +76,8 @@ export function courtCard({ slides }) {
 }
 /* slide bodies: two numbers with a label between, Sofascore's dark panel rows */
 export const ctRow = (a, label, b, best = null) => html`<div class="ct-r"><span class=${'ct-v' + (best === 'away' ? ' is-best' : '')}>${a == null ? '-' : a}</span><span class="ct-l">${label}</span><span class=${'ct-v' + (best === 'home' ? ' is-best' : '')}>${b == null ? '-' : b}</span></div>`;
+/** ctBarWait(): the bar's place while its numbers load (round 12 audit m4: the panel keeps its size) */
+export const ctBarWait = () => html`<svg class="ct-bar ct-bar--wait" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"></svg>`;
 /** ctBar(a, b, away, home): a split bar, each side its share of the two numbers */
 export function ctBar(a, b, away, home) {
   const s = (+a || 0) + (+b || 0); if (!s) return nothing; const c = both(away, home); const w = (100 * (+a || 0)) / s;
