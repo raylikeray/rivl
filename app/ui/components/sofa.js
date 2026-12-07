@@ -134,12 +134,12 @@ export function bigGame({ game: g, teamId, head, href }) {
     (core/spoiler.js) a hidden game shows a blank grey chip and no score, and one "Tap to show score" shows them. */
 export function recentForm(items) {
   const hid = items.filter((f) => hidden(f.id));
-  const one = (f, i) => {
+  const one = (f) => {
     const h = hidden(f.id);
     const label = h ? `Result hidden ${f.opponentText || ''}` : `${f.letter === 'W' ? 'Win' : 'Loss'} ${f.scoreText || ''} ${f.opponentText || ''}`;
     const chip = h ? html`<span class="badge badge--none badge--letter rf-c rf-c--hid">-</span>`
       : html`<span class=${'badge badge--letter rf-c rf-c--' + f.letter + (f.letter === 'W' ? ' badge--w' : ' badge--l')}>${f.letter}</span>${f.scoreText ? html`<span class="rf-s">${f.scoreText}</span>` : nothing}`;
-    return html`<a class="rf-i" href=${f.href || null} aria-label=${label}>${chip}${logo(f.opponent, 'head')}${i === items.length - 1 ? html`<span class="rf-dot"></span>` : nothing}</a>`;
+    return html`<a class="rf-i" href=${f.href || null} aria-label=${label}>${chip}${logo(f.opponent, 'head')}</a>`;
   };
   return html`<section class="card rf" aria-label="Recent form"><h2 class="rf-t">Recent form</h2>
   <div class="rf-g">${items.map(one)}</div>

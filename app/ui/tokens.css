@@ -147,7 +147,7 @@
     --sh-tab-h: 48px;
     --fch-h: 40px; --fch-box: 24px; --r-so: 16px;
     --r-so-in: 14px; --rbx-w: 34px; --rbx-h: 24px; --rbx-l: 22px;
-    --rtc-leg-w: 6px; --rtc-leg-h: 96px; --sbx-h: 54px; --rf-chip-h: 26px; --rf-dot: 9px;
+    --rtc-leg-w: 6px; --rtc-leg-h: 96px; --sbx-h: 54px; --rf-chip-h: 26px;
     --ex-h: 72px; --ex-more-w: 56px; --ex-play: 30px; --mdc-h: 190px; --nwc-img: 80px; --spl-h: 32px;
     --rkb: 26px; --fl-r: #B22234; --fl-w: #FFFFFF; --fl-b: #3C3B6E; --fl-w-w: 19px; --fl-w-h: 12px;
     --clp-ic: 36px; --clp-ic-bg: #E9A21F; --clp-ic-ink: #3A2A00;
@@ -247,7 +247,6 @@
     --sb-z-playoff: #2E9E4A; --sb-z-playin: #5CCB6E; --sb-hi-away: #C6EDCF; --sb-hi-home: #E6E8EC;
     /* Sofascore's player and team pages */
     --sh-bg: #2B3039; --sh-ink2: #C3C8D0; --sh-ini-bg: #454C57;
-    --rf-dot-bg: #9AA0A8;
     /* Sofascore's player compare */
     --cmp-fld: #2A2D33; --cmp-fld-ink: #FFFFFF; --cmp-fld-edge: rgb(255 255 255 / .16); --shm-floor: #F7D395; --shm-line: #242234;
         /* the shared Season Shotmap */
@@ -293,7 +292,6 @@
     --sb-z-playoff: #3FBF62; --sb-z-playin: #7ADB8A; --sb-hi-away: #1E3A28; --sb-hi-home: #2B2E34;
     /* Sofascore's player and team pages */
     --sh-bg: #22272F; --sh-ink2: #B5BBC4; --sh-ini-bg: #3A414C;
-    --rf-dot-bg: #6E737B;
     /* Sofascore's player compare */
     --cmp-fld: #2A2D33; --cmp-fld-ink: #FFFFFF; --cmp-fld-edge: rgb(255 255 255 / .16); --shm-floor: #E9C98C; --shm-line: #2A2630;
         /* the shared Season Shotmap */

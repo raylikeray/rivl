@@ -247,9 +247,10 @@ a.sq:active, a.lr:active, a.ij:active { background: var(--sunk); }
 .rf { padding: var(--s4) var(--s3); }
 .rf-t { margin-bottom: var(--s0); }   /* the one card title (ui/system.css), left aligned */
 .rf-g { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--s1); margin-top: var(--s4); }
-.rf-i { display: grid; justify-items: center; gap: var(--s1); }
+.rf-i { display: grid; justify-items: center; align-content: start; gap: var(--s1); }   /* every score on one line */
+/* an opponent logo that did not load (or there is none) takes no room: no empty band under the scores */
+.rf-i > .logo:not(:has(img:not([hidden]))) { display: none; }
 .rf-s { font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.rf-dot { width: var(--rf-dot); height: var(--rf-dot); border-radius: var(--r-round); background: var(--rf-dot-bg); }
 
 /* explore card */
 .ex { padding: var(--s4) var(--pad); }

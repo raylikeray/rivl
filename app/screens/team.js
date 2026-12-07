@@ -122,7 +122,7 @@ function details(m, ctx) {
     { label: 'Conference', value: !USA.includes(m.league) ? scopeText(m) : null },
     { label: 'Standing', value: m.header.standingText },
     { label: 'Record', value: m.header.recordText },
-    { label: 'STREAK', value: m.header.streakText },
+    { label: 'Streak', value: m.header.streakText },
   ].filter((x) => x.value);
   const board = ctx.board;
   const mine = board ? groupsWith(board, [String(m.header.team.id)]) : [];

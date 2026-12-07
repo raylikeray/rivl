@@ -4363,7 +4363,7 @@ def r5_player_team(browser):
             bet: /odds|gambl|1-800|spread|moneyline/i.test(c.textContent), over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()""")
         check(t['name'] == 'Los Angeles Lakers' and t['scope'] == 'NBA \u00b7 Western Conference' and t['star'], where + ' team header: name, "NBA \u00b7 Western Conference", star (round 10, Team mockup) (%s)' % t)
         check(t['tabs'] == ['Details', 'Games', 'Standings', 'Roster', 'Top players', 'Stats', 'News'], where + ' team tabs (%s)' % t['tabs'])
-        check(t['game'] and 'USA, NBA' in (t['gh'] or '') and t['formT'] == 'Recent form' and 1 <= t['form'] <= 5 and t['dots'] == 1, where + ' Details: game card, Recent form with one dot (%s)' % t)
+        check(t['game'] and 'USA, NBA' in (t['gh'] or '') and t['formT'] == 'Recent form' and 1 <= t['form'] <= 5 and t['dots'] == 0, where + ' Details: game card, Recent form with no stray carousel dot (round 10) (%s)' % t)
         check(t['ex'] == 2 and (t['more'] or '').startswith('+'), where + ' Details: two real team clips and a +N tile (%s)' % t)
         check(not t['bet'] and t['over'] <= 0, where + ' no betting words, no overflow')
         for tab, sel in [('Standings', '.sb-card'), ('Roster', '.rr'), ('Top players', '.see'), ('Stats', '.rkb'), ('News', '.mdc')]:
