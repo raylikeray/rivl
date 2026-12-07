@@ -5983,7 +5983,8 @@ R11M_SWIPE = """() => { const SIG = ((r) => [...r.querySelectorAll('[data-game]'
     window.__s.push({ lab: t.textContent.trim(), labX: Math.round(t.getBoundingClientRect().left - l.getBoundingClientRect().left), ghostLab: gl ? gl.textContent.trim() : null,
       ids: SIG(st), skel: !!st.querySelector('.sks'), tx: Math.round(st.getBoundingClientRect().left),
       gx: g ? Math.round(g.firstChild.getBoundingClientRect().left) : null, gids: g ? SIG(g) : null,
-      imgs: imgs.length, loaded: imgs.filter((i) => i.complete && i.naturalWidth > 0).length });
+      /* round 12: a logo drawn from a srcset with w descriptors reports naturalWidth 0 for the 1 px test picture, so "loaded" is complete, with a picked source, not hidden by its error handler */
+      imgs: imgs.length, loaded: imgs.filter((i) => i.complete && !!i.currentSrc && !i.hidden).length });
     if (!window.__stop) requestAnimationFrame(tick); };
   requestAnimationFrame(tick); }"""
 

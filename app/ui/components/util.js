@@ -126,13 +126,8 @@ export function bandLogo(team, size = 'head', { bandTeam } = {}) {
    the art at the size the slot needs, so every ESPN logo gets a srcset of resized copies plus the 500 px original, and
    the browser picks by the slot's real width and the screen's pixel ratio (sizes=auto; a lazy image is measured before
    it loads). Anything else keeps its one address. A resized copy that fails falls back to the original once. */
-const ESPN_ART = /^https:\/\/a\.espncdn\.com(\/i\/(?:teamlogos|espn\/misc_logos)\/[^?#]+\.png)$/;
-const STEPS = [48, 96, 144, 240];
-export function logoSet(url) {
-  const m = ESPN_ART.exec(url || '');
-  if (!m) return null;
-  return STEPS.map((w) => `https://a.espncdn.com/combiner/i?img=${m[1]}&w=${w}&h=${w}&transparent=true ${w}w`).concat(url + ' 500w').join(', ');
-}
+import { logoSet, warmLogos } from '../../core/logoset.js';
+export { logoSet };
 /* the slot's width for the browser's pick, by the logo's size name, generous so the copy is never too small (the
    slots differ by screen; sizes=auto is not used: Chrome then sizes the image as a 300 x 150 box until it loads) */
 const SLOT = { head: '4rem', league: '2.5rem', band: '8rem', big: '8rem' };
@@ -162,7 +157,7 @@ export function logo(team, size = 's', { onTeam = false, dim = false, darkBand =
   };
   const hide = (e) => { const img = e.currentTarget; if (unset(img, img.dataset.orig)) return; img.hidden = true; };
   const one = (cls, url, onErr) => html`<img class=${cls} src=${url} srcset=${logoSet(url) || nothing} sizes=${logoSet(url) ? logoSizes(size) : nothing} data-orig=${url}
-    alt="" loading="lazy" decoding="async" @load=${readArt} @error=${onErr}>`;
+    alt="" loading=${warmLogos.has(url) ? 'eager' : 'lazy'} decoding="async" @load=${readArt} @error=${onErr}>`;
   return html`<span class=${'logo logo--' + size + (dim ? ' is-dim' : '')} aria-hidden="true">${src
     ? html`${one('logo-l', src, onTeam ? fallback : hide)}${dark && dark !== src ? one('logo-d', dark, hide) : nothing}`
     : nothing}</span>`;

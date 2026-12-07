@@ -173,7 +173,9 @@ export function later(fn, ...args) {
    prefetch(fn, ...args): loads an answer when the browser is idle (as later()) without making it "in use" (it is not
    polled), and once it is here fetches every logo in it as an image (new Image()), so a screen drawn from it later
    (the Games day a swipe brings in) has its data and its logos from its first frame. Safe to call on every render. */
+import { logoSet, warmLogos as warmSet } from './logoset.js';
 const warmed = new Set();
+const DARK_OF = /^(https:\/\/a\.espncdn\.com\/i\/teamlogos\/[a-z]+)\/500\/([^/?]+\.png)$/;
 function logosIn(d, out = [], depth = 0) {
   if (!d || typeof d !== 'object' || depth > 8) return out;
   if (Array.isArray(d)) { d.forEach((x) => logosIn(x, out, depth + 1)); return out; }
@@ -183,7 +185,11 @@ function logosIn(d, out = [], depth = 0) {
 /** warmLogos(data): fetch the logos in an answer as images (each once). */
 export function warmLogos(d) {
   if (typeof Image === 'undefined') return;
-  for (const src of logosIn(d)) { if (warmed.has(src)) continue; warmed.add(src); const im = new Image(); im.decoding = 'async'; im.src = src; }
+  /* on a dark page a logo draws ESPN's dark-page cut (ui/components/util.js darkLogoOf), so that one is warmed too */
+  const dark = typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark';
+  const urls = [];
+  for (const src of logosIn(d)) { urls.push(src); const m = dark && DARK_OF.exec(src); if (m) urls.push(m[1] + '/500-dark/' + m[2]); }
+  for (const src of urls) { if (warmed.has(src)) continue; warmed.add(src); warmSet.add(src); const im = new Image(); im.decoding = 'async'; const set = logoSet(src); if (set) { im.sizes = '2.5rem'; im.srcset = set; } im.src = src; }
 }
 export function prefetch(fn, ...args) {
   const was = rendering; rendering = null;   // not in use: a neighbour day is not polled
