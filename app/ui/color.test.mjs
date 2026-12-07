@@ -157,3 +157,17 @@ test('report', () => {
 
 import { rgbToOklab, parseHex } from './color.js';
 function labOf(hex) { return rgbToOklab(parseHex(hex)); }
+
+import { rowTint, tintsApart } from './color.js';
+test('round 11: a standings row tint keeps the row ink at 4.5:1 in both themes, and two near colours put the away team on grey', () => {
+  for (const c of ['#c8102e', '#5c2f83', '#000000', '#ffffff', '#fdb927', '#007ac1', '#ce1141', '#86cebc']) {
+    const t = rowTint({ color: c });
+    assert.ok(contrast(t.light, '#1B1C20') >= 4.5, c + ' light ' + t.light);
+    assert.ok(contrast(t.dark, '#FFFFFF') >= 4.5, c + ' dark ' + t.dark);
+  }
+  assert.equal(rowTint({ color: null }), null);
+  const near = tintsApart({ color: '#ce1141' }, { color: '#c8102e' });
+  assert.ok(near.home && near.away === null, 'Rockets and Hawks reds: the away team falls back to grey');
+  const apart = tintsApart({ color: '#5c2f83' }, { color: '#c8102e' });
+  assert.ok(apart.home && apart.away && apart.home.light !== apart.away.light, 'two different colours each keep their own tint');
+});

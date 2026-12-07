@@ -10,15 +10,20 @@
 .sb-strip > .sb-tool { margin-left: auto; }
 
 .sb-grp { display: flex; flex-direction: column; gap: var(--s2); margin: var(--s0) var(--margin-list); }
-.sb-card { background: var(--card); border-radius: var(--sb-r); box-shadow: var(--shadow-card); padding: var(--s4) var(--s0) var(--s2); overflow: hidden; }
+.sb-card { background: var(--card); border-radius: var(--sb-r); box-shadow: var(--shadow-card); padding: var(--s4) var(--s0) var(--s2); overflow: clip; }   /* clip, not hidden: a hidden overflow would stop the sticky zone heads */
 .sb-t { margin: var(--s0); padding: var(--s1) var(--pad) var(--s2); font-size: var(--fs-section); line-height: var(--line-section); font-weight: var(--w-bold); color: var(--ink); }
 
 /* a section: the bracket is a thin green line down the card's left edge with a tick at each end */
 .sb-sec { position: relative; }
 .sb-sec.z-playoff, .sb-sec.z-play-in { --sb-z: var(--sb-z-playoff); }
 .sb-sec.z-play-in { --sb-z: var(--sb-z-playin); }
-.sb-sec[class*="z-"]::before { content: ""; position: absolute; left: var(--s0); top: calc(var(--sb-head) / 2); bottom: var(--s0); width: var(--sb-tick);
-  border: var(--sb-line) solid var(--sb-z); border-right: 0; pointer-events: none; }
+/* the zone's bracket: the head carries its top corner (it sticks with the head); the zone's own line runs down its left
+   edge behind the head, so as the zone scrolls off under the stuck head the bar shrinks with what is left of it */
+.sb-sec[class*="z-"]::before { content: ""; position: absolute; left: var(--s0); top: var(--s0); bottom: var(--s0); width: var(--sb-tick);
+  border: var(--sb-line) solid var(--sb-z); border-right: 0; border-top: 0; pointer-events: none; }
+.sb-h { position: sticky; top: var(--sb-pin, var(--eh-pin, var(--s0))); z-index: 2; background: var(--card); }
+.sb-sec[class*="z-"] > .sb-h::before { content: ""; position: absolute; left: var(--s0); top: calc(var(--sb-head) / 2); bottom: var(--s0); width: var(--sb-tick);
+  border: var(--sb-line) solid var(--sb-z); border-right: 0; border-bottom: 0; pointer-events: none; }
 
 .sb-h, .sb-r { display: grid; grid-template-columns: var(--sb-rk) minmax(0, 1fr) var(--sb-col-w) var(--sb-col) var(--sb-col); align-items: center; column-gap: var(--s1); padding: var(--s0) var(--s3) var(--s0) var(--s-20); }
 .sb-h { min-height: var(--sb-head); color: var(--ink2); font-size: var(--fs-body); line-height: var(--line-body); }
@@ -27,8 +32,11 @@
 .sb-h .sb-c { color: var(--ink2); }
 .sb-r { min-height: var(--sb-row); color: var(--ink); font-size: var(--t-lead); line-height: var(--lh-lead); }
 .sb-r.is-link { cursor: pointer; }
-.sb-r.is-away, .sb-r.is-mine { background: var(--sb-hi-away); }
-.sb-r.is-home { background: var(--sb-hi-home); }
+/* round 11: a highlighted team's row in a soft tint of its own colour (ui/color.js rowTint); no colour, or the away team
+   of a too-close pair: the neutral grey */
+.sb-r.is-tint { background: var(--team-tint-l); }
+[data-theme="dark"] .sb-r.is-tint { background: var(--team-tint-d); }
+.sb-r.is-grey { background: var(--sb-hi-home); }
 .sb-rk { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sb-tm a { display: flex; align-items: center; gap: var(--s2); min-height: var(--sb-row); color: inherit; text-decoration: none; min-width: 0; }
 .sb-nm { min-width: 0; overflow-wrap: break-word; }

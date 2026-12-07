@@ -4040,7 +4040,7 @@ def r5_standings(browser):
         check(r['titles'][:2] == ['Eastern Conference', 'Western Conference'], tag + ' game: one card per conference (%s)' % r['titles'])
         check(r['heads'] == ['W-L', 'PCT', 'STR'] and r['labels'][:2] == ['Playoffs', 'Play-In'], tag + ' game: W-L PCT STR, Playoffs then Play-In (%s %s)' % (r['heads'], r['labels']))
         check(r['brackets'][:2] == [['z-playoff', 6], ['z-play-in', 4]], tag + ' game: brackets cover 1-6 and 7-10 (%s)' % r['brackets'][:3])
-        check(r['away'] == ['Lakers'] and r['home'] == ['Hawks'] and r['awayBg'] != r['homeBg'], tag + ' game: away row green, home row blue (%s)' % r)
+        check(r['away'] == ['Lakers'] and r['home'] == ['Hawks'] and r['awayBg'] != r['homeBg'], tag + ' game: each team its own row tint (round 11) (%s)' % r)
         check(len(r['first']) == 5 and r['first'][0] == '1' and r['first'][3].startswith('.') and r['first'][4][0] in 'WL', tag + ' game: rank, name, W-L, PCT, STR (%s)' % r['first'])
         check(r['font'] >= r['body'] and r['rowH'] >= 40, tag + ' game: row text at least body size, rows 40 px or more as Sofascore (%s %s %s)' % (r['font'], r['body'], r['rowH']))
         check(r['upd'] and all(u.startswith('Last updated: ') for u in r['upd']) and r['rules'] == len(r['titles']), tag + ' game: Last updated and Rules and legend under each card (%s)' % r['upd'][:1])
@@ -5905,6 +5905,69 @@ def r10_fixes(browser):
         errors_clear(log, t)
         ctx.close()
 
+
+def r11_p(browser):
+    """Round 11, stream P: the team and player headers are near-black with one faint glow (the game header's Option A);
+    an NBA roster opens on the depth chart (Starters to 5th, PG to C, an injured player ringed with a cross, the key under
+    it), General has the coach card on top and each row's round flag with its country code; college has no depth chart;
+    standings zone heads stick under the pinned header while their zone scrolls past (opaque, column titles on every head)
+    and the next head pushes them out; a highlighted team's row is a soft tint of its own colour, not green; on the game
+    page the two teams each get their own tint. Light and dark, 384 wide."""
+    for theme in ['light', 'dark']:
+        t = '[r11 P %s]' % theme
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        page.goto(BASE + '#team/nba/13/roster'); settle(page); page.wait_for_timeout(400)
+        V = '[data-child]:not([hidden]) '
+        d = page.evaluate("""(() => { const V = '[data-child]:not([hidden]) ';
+          const sel = document.querySelector(V + '.spl-i[aria-selected="true"], ' + V + '.spl-i.is-on'); const heads = [...document.querySelectorAll(V + '.dc-hc')].map(e => e.textContent.trim());
+          const pos = [...document.querySelectorAll(V + '.dc-p[role=rowheader]')].map(e => e.textContent.trim());
+          const cells = document.querySelectorAll(V + '.dc-r:not(.dc-r--h) [role=cell]').length; const out = document.querySelectorAll(V + '.dc-c.is-out, ' + V + '.dc-c.is-dtd');
+          const inj = [...out].map(e => ({ x: !!e.querySelector('.dc-x'), ring: getComputedStyle(e.querySelector('.av')).boxShadow, nm: getComputedStyle(e.querySelector('.dc-n')).color }));
+          const ok = document.querySelector(V + '.dc-c:not(.is-out):not(.is-dtd) .dc-n'); const key = [...document.querySelectorAll(V + '.dc-k')].map(e => e.textContent.trim());
+          const disc = getComputedStyle(document.querySelector(V + '.dc-c .av')).backgroundColor;
+          return { sel: sel ? sel.textContent.trim() : null, heads, pos, cells, inj, okInk: ok ? getComputedStyle(ok).color : null, key, empty: document.querySelectorAll(V + '.dc-c--none').length, disc,
+            first: (document.querySelector(V + '.dc-r:not(.dc-r--h) .dc-n') || {}).textContent }; })()""")
+        check(d['sel'] == 'Depth chart' and d['heads'] == ['Starters', '2nd', '3rd', '4th', '5th'] and d['pos'] == ['PG', 'SG', 'SF', 'PF', 'C'] and d['cells'] == 25,
+              '%s NBA roster opens on the depth chart: Starters to 5th, PG to C, 25 slots %s' % (t, {k: d[k] for k in ['sel', 'heads', 'pos', 'cells']}))
+        check(d['first'] == 'L. Doncic' and d['empty'] >= 1, '%s short names ("L. Doncic") and a dash for an empty slot (%s, %d empty)' % (t, d['first'], d['empty']))
+        check(len(d['inj']) >= 1 and all(i['x'] and i['ring'] != 'none' and i['nm'] != d['okInk'] for i in d['inj']), '%s an injured player: ring, cross badge, greyed name %s' % (t, d['inj'][:2]))
+        check(d['key'] == ['Out', 'Day to day'], '%s the key under the grid (%s)' % (t, d['key']))
+        check(d['disc'] == 'rgb(255, 255, 255)', '%s headshots sit on a white disc (%s)' % (t, d['disc']))
+        page.click(V + '.spl-i:has-text("General")'); page.wait_for_timeout(250)
+        g = page.evaluate("""(() => { const V = '[data-child]:not([hidden]) '; const c = document.querySelector(V + '.rr-coach');
+          const row = [...document.querySelectorAll(V + '.rr')].find(e => /Luka Doncic/.test(e.textContent));
+          return { coach: c ? c.textContent.replace(/\\s+/g, ' ').trim() : null, first: c && c === document.querySelector(V + '.stack > .card'), luka: row ? row.querySelector('.rr-s').textContent.replace(/\\s+/g, ' ').trim() : null,
+            flag: row ? !!row.querySelector('.rr-flg') : false, groups: [...document.querySelectorAll(V + '.rr-h')].map(e => e.textContent.trim()) }; })()""")
+        check(g['coach'] and 'JJ Redick' in g['coach'] and 'Coach' in g['coach'] and g['first'], '%s General: the coach card on top (%s)' % (t, g['coach']))
+        check(g['luka'] and '#3' in g['luka'] and 'Guard' in g['luka'] and g['luka'].endswith('SLO') and g['flag'], '%s a row: number, position, round flag with the country code (%s)' % (t, g['luka']))
+        check(g['groups'][:3] == ['Guard', 'Forward', 'Center'], '%s grouped by position (%s)' % (t, g['groups']))
+        go(page, '#team/ncaam/150/roster'); page.wait_for_timeout(300)
+        c = page.evaluate("(() => { const V = '[data-child]:not([hidden]) '; return { dc: document.querySelectorAll(V + '.dc-r').length, pills: [...document.querySelectorAll(V + '.spl-i')].map(e => e.textContent.trim()), coach: (document.querySelector(V + '.rr-coach') || {}).textContent || '', groups: [...document.querySelectorAll(V + '.rr-h')].map(e => e.textContent.trim()) }; })()")
+        check(c['dc'] == 0 and 'Depth chart' not in c['pills'] and 'Jon Scheyer' in c['coach'] and 'Guard' in c['groups'], '%s college: no depth chart, coach on top, grouped by position %s' % (t, c))
+        # standings: zone heads stick and hand over; the team's own tint
+        go(page, '#team/nba/13/standings'); page.wait_for_timeout(400)
+        st = page.evaluate("""async () => { const V = '[data-child]:not([hidden]) '; const secs = [...document.querySelectorAll(V + '.sb-card')][0].querySelectorAll('.sb-sec');
+          const pi = secs[1]; const h = pi.querySelector('.sb-h'); const pin = parseFloat(getComputedStyle(h).top);
+          const rows = pi.querySelectorAll('.sb-r'); const mid = rows[1].getBoundingClientRect().top + scrollY;
+          scrollTo(0, mid - pin - 4); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const hr = h.getBoundingClientRect(); const first = secs[0].querySelector('.sb-h').getBoundingClientRect();
+          const bg = getComputedStyle(h).backgroundColor; const cols = [...h.querySelectorAll('[role=columnheader]')].map(e => e.textContent.trim()).filter(Boolean);
+          return { pin, top: Math.round(hr.top), firstBottom: Math.round(first.bottom), bg, cols }; }""")
+        check(abs(st['top'] - st['pin']) <= 1 and st['firstBottom'] <= st['pin'] + 1, '%s Play-In head sticks under the pinned tabs, the Playoffs head pushed out %s' % (t, st))
+        check(not st['bg'].startswith('rgba') or st['bg'].endswith(', 1)'), '%s the stuck head is opaque (%s)' % (t, st['bg']))
+        check(st['cols'][:4] == ['Play-In', 'W-L', 'PCT', 'STR'], '%s every zone head carries the column titles (%s)' % (t, st['cols']))
+        mine = page.evaluate("(() => { const r = document.querySelector('[data-child]:not([hidden]) .sb-r.is-mine'); return r ? { tint: r.classList.contains('is-tint'), bg: getComputedStyle(r).backgroundColor } : null; })()")
+        green = page.evaluate("(() => { const e = document.createElement('i'); e.style.color = 'var(--sb-hi-away)'; document.body.append(e); const v = getComputedStyle(e).color; e.remove(); return v; })()")
+        check(mine and mine['tint'] and mine['bg'] != green, '%s the team row is a tint of its own colour, not the green (%s, green %s)' % (t, mine, green))
+        go(page, '#game/nba/401910201/standings'); page.wait_for_timeout(500)
+        gm = page.evaluate("[...document.querySelectorAll('[data-child]:not([hidden]) .sb-r.is-away, [data-child]:not([hidden]) .sb-r.is-home')].map(r => [r.className.match(/is-(away|home)/)[1], r.classList.contains('is-tint'), getComputedStyle(r).backgroundColor])")
+        check(len(gm) == 2 and len(set(x[2] for x in gm)) == 2, '%s game page: each team its own row tint %s' % (t, gm))
+        errors_clear(log, t)
+        ctx.close()
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -5983,6 +6046,7 @@ def main():
         r10_headers(b)
         r10_controls(b)
         r10_fixes(b)
+        r11_p(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')
