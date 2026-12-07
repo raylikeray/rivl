@@ -670,7 +670,7 @@ shape.game = function (L, id, d, x) {
   const header = shape.gameRow(L, g, ctx, null);
   /* round 6, stream AC: timeouts left per team (ESPN's summary header, live games), for the game page header */
   if (hc.timeoutsAvailable !== false && header.status === 'live') { const tq = s => { const c = (hc.competitors || []).find(x => x.homeAway === s); return c && c.timeoutsRemaining != null && isFinite(+c.timeoutsRemaining) ? { left: +c.timeoutsRemaining, used: +c.timeoutsUsed || 0 } : null; };
-    const ta = tq('away'), th = tq('home'); if (ta && th) { const total = Math.max(7, ta.left, th.left); header.timeouts = { away: { left: ta.left, total }, home: { left: th.left, total } }; }   /* round 10: always 7 slots (left + used shrank as the game went on) */
+    const ta = tq('away'), th = tq('home'); if (ta && th) { const total = L.key === 'nba' ? Math.max(7, ta.left, th.left) : Math.max(ta.left + ta.used, th.left + th.used, ta.left, th.left); header.timeouts = { away: { left: ta.left, total }, home: { left: th.left, total } }; }   /* round 10: NBA always 7 slots (left + used shrank as the game went on); other leagues give fewer timeouts, so their slots come from the game */
     /* round 10: team fouls this period, fouls to give and the bonus, from the same competitors */
     const fo = s => { const c = (hc.competitors || []).find(x => x.homeAway === s), f = c && c.fouls; if (!f) return null; const n = v => (v != null && isFinite(+v) ? +v : null);
       return { current: n(f.teamFoulsCurrent), toGive: n(f.foulsToGive), bonus: f.bonusState && f.bonusState !== 'NONE' ? String(f.bonusState) : null }; };
