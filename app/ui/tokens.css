@@ -178,9 +178,7 @@
     --sh-ph-c: 40px; --sh-ph-c-bg: #FFFFFF; --sh-ph-c-ink: #23232A; --pv-dim: rgb(0 0 0 / .88); --pv-in: 180ms;
     /* the shared Season Shotmap */
     --shm-w: 252px; --shz-ic: 28px; --shz-key-w: 12px; --shz-key-h: 144px; --shz-stroke: 1px; --shm-h1: #FFD739;
-    --shm-h2: #FFB51E; --shm-h3: #FF9005; --shm-h4: #F25C0C; --shm-h5: #D9230B; --shm-h6: #8E0B05; --shz-0: #3A3D44;
-    --shz-1: #16171A; --shz-2: #212328; --shz-3: #2E3138; --shz-4: #3E424A; --shz-5: #52575F; --shz-6: #6B7079;
-    --shz-line: #080C10; --shz-ink: #FFFFFF;
+    --shm-h2: #FFB51E; --shm-h3: #FF9005; --shm-h4: #F25C0C; --shm-h5: #D9230B; --shm-h6: #8E0B05;
     /* Sofascore's league strip in the top band, the smaller day row, the stacked game  */
     --ls-h: 48px; --ls-r: 8px; --ls-mark: 26px; --ls-mark-pad: 2px; --ls-gap: 3px;
     --ls-disc: #FFFFFF; --ls-ink-off: rgb(255 255 255 / .94); --ls-dot: 7px; --ls-dot-c: #FFFFFF; --ls-dot-ring: 2px;
@@ -253,7 +251,10 @@
     /* Sofascore's player compare */
     --cmp-fld: #FFFFFF; --cmp-fld-ink: #222126; --cmp-fld-edge: rgb(0 0 0 / 0); --shm-floor: #F7D395; --shm-line: #242234;
         /* the shared Season Shotmap */
-    --shm-edge: #242234; --shm-tip: #0A7A2F;
+    --shm-edge: #242234;
+    /* the zone court in light: a light grey ramp from sunk, hairline-grey lines, ink labels */
+    --shz-0: #F3F4F7; --shz-1: #ECEEF1; --shz-2: #E1E4E9; --shz-3: #D3D7DD; --shz-4: #C2C7CF; --shz-5: #AEB4BD; --shz-6: #979EA8;
+    --shz-line: #BCC1C9; --shz-ink: #1B1C20;
     /* Sofascore's league strip in the top band, the smaller day row, the stacked game  */
     --ls-sel: rgb(0 0 0 / .24);
         /* the For you tab */
@@ -295,7 +296,9 @@
     /* Sofascore's player compare */
     --cmp-fld: #2A2D33; --cmp-fld-ink: #FFFFFF; --cmp-fld-edge: rgb(255 255 255 / .32); --shm-floor: #E9C98C; --shm-line: #2A2630;
         /* the shared Season Shotmap */
-    --shm-edge: #2A2630; --shm-tip: #4FD27E;
+    --shm-edge: #2A2630;
+    --shz-0: #3A3D44; --shz-1: #16171A; --shz-2: #212328; --shz-3: #2E3138; --shz-4: #3E424A; --shz-5: #52575F; --shz-6: #6B7079;
+    --shz-line: #080C10; --shz-ink: #FFFFFF;
     /* Sofascore's league strip in the top band, the smaller day row, the stacked game  */
     --ls-sel: rgb(255 255 255 / .12);
         /* the For you tab */
