@@ -481,19 +481,20 @@
 
 /* Games */
 .gm-sw { margin-top: var(--s1); }
-.gm-cks { display: flex; gap: var(--s4); padding: var(--s0) var(--s2); }
-.gm-ck { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--tap); font-size: var(--t-sm); }
-.gm-ck input { width: var(--s4); height: var(--s4); margin: var(--s0); accent-color: var(--ink); }
+.gm-cks { display: flex; gap: var(--s2); padding: var(--s1) var(--s2); }   /* the filters are system pills (system.css) */
 .stk { padding: var(--s0) var(--pad) var(--s2); }
 .stk-h { padding: var(--s2) var(--s0) var(--s1); text-align: center; font-size: var(--fs-label); line-height: var(--line-label); color: var(--ink2); }
 .stk-r { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s3); min-height: var(--s7); box-shadow: inset 0 var(--hair) var(--hairline); font-size: var(--t-sm); }
-.stk-tm { display: inline-flex; gap: var(--s-half); }
+.stk-tm { display: inline-flex; align-items: center; gap: var(--s1); }
+.stk-tn { font-weight: var(--w-semi); white-space: nowrap; }   /* each team named, so two "Average points scored" rows read apart */
 .stk-l { text-align: center; }
 .stk-v { font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
 .h2r-s { text-align: center; font-size: var(--fs-label); color: var(--ink2); }
 .h2r { display: flex; justify-content: space-between; align-items: center; padding: var(--s2) var(--pad) var(--s3); }
 .h2r-t { display: inline-flex; align-items: center; gap: var(--s2); font-size: var(--t-sm); }
-.h2r-t b { font-size: var(--fs-section); line-height: var(--line-section); color: var(--win-ink); }
+.h2r-t b { font-size: var(--fs-section); line-height: var(--line-section); color: var(--ink); font-variant-numeric: tabular-nums; }
+.h2r-t b.is-lead { color: var(--win-ink); }
+.h2r-t b.is-trail { color: var(--ink2); }
 .h2r-t--h { flex-direction: row-reverse; }
 
 /* the header's timeouts */

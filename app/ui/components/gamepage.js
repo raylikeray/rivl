@@ -126,9 +126,9 @@ const STARTER = html`<span class="badge badge--ink bx-st">Starter</span>`;
 export function boxScore(o) {
   const { away, home, sel, columns, detailed } = o;
   const seg = html`<div class="seg seg--fit bx-sw" role="radiogroup" aria-label="Team">
-    <button type="button" role="radio" class="seg-i bx-swi" aria-checked=${sel === 'away' ? 'true' : 'false'} aria-label=${away.name} @click=${() => o.onSide('away')}>${logo(away, 's')}</button>
-    <button type="button" role="radio" class="seg-i bx-swi bx-swi--both" aria-checked=${sel === 'both' ? 'true' : 'false'} aria-label="Both teams" @click=${() => o.onSide('both')}>${logo(away, 'xs')}<span aria-hidden="true">+</span>${logo(home, 'xs')}</button>
-    <button type="button" role="radio" class="seg-i bx-swi" aria-checked=${sel === 'home' ? 'true' : 'false'} aria-label=${home.name} @click=${() => o.onSide('home')}>${logo(home, 's')}</button></div>`;
+    <button type="button" role="radio" class="seg-i bx-swi" aria-checked=${sel === 'away' ? 'true' : 'false'} aria-label=${away.name} @click=${() => o.onSide('away')}>${logo(away, 's')}<span aria-hidden="true">${away.abbr || away.short}</span></button>
+    <button type="button" role="radio" class="seg-i bx-swi bx-swi--both" aria-checked=${sel === 'both' ? 'true' : 'false'} aria-label="Both teams" @click=${() => o.onSide('both')}><span aria-hidden="true">Both</span></button>
+    <button type="button" role="radio" class="seg-i bx-swi" aria-checked=${sel === 'home' ? 'true' : 'false'} aria-label=${home.name} @click=${() => o.onSide('home')}>${logo(home, 's')}<span aria-hidden="true">${home.abbr || home.short}</span></button></div>`;
   const cols = detailed ? columns : columns.filter((c) => ['rt', 'pts', 'reb', 'ast'].includes(c.key));
   const head = html`<tr><th scope="col" class="bx-nm"><button type="button" class="bx-lg" aria-expanded=${o.legendOpen ? 'true' : 'false'} @click=${o.onLegend}>Legend <span class="bx-i" aria-hidden="true">i</span></button></th>
     ${cols.map((c) => html`<th scope="col" class=${o.sort === c.key ? 'is-sort' : ''} aria-sort=${o.sort === c.key ? (o.sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}><button type="button" class="bx-so" aria-label=${'Sort by ' + c.long} @click=${() => o.onSort(c.key)}>${c.key === 'rt' ? 'SR' : c.label}</button></th>`)}</tr>`;
@@ -182,19 +182,21 @@ export function barRows(rows, away, home) {
 /* ---------- Games ---------- */
 /** gamesSwitch({away, home, sel, onPick}): away logo | H2H | home logo */
 export const gamesSwitch = ({ away, home, sel, onPick }) => html`<div class="seg seg--fit bx-sw gm-sw" role="radiogroup" aria-label="Games">
-  <button type="button" role="radio" class="seg-i bx-swi" aria-checked=${sel === 'away' ? 'true' : 'false'} aria-label=${away.name + ' games'} @click=${() => onPick('away')}>${logo(away, 's')}</button>
+  <button type="button" role="radio" class="seg-i bx-swi" aria-checked=${sel === 'away' ? 'true' : 'false'} aria-label=${away.name + ' games'} @click=${() => onPick('away')}>${logo(away, 's')}<span aria-hidden="true">${away.abbr || away.short}</span></button>
   <button type="button" role="radio" class="seg-i bx-swi bx-swi--both" aria-checked=${sel === 'h2h' ? 'true' : 'false'} @click=${() => onPick('h2h')}>H2H</button>
-  <button type="button" role="radio" class="seg-i bx-swi" aria-checked=${sel === 'home' ? 'true' : 'false'} aria-label=${home.name + ' games'} @click=${() => onPick('home')}>${logo(home, 's')}</button></div>`;
-/** check(label, on, onChange) */
-export const checkBox = (label, on, onChange) => html`<label class="gm-ck"><input type="checkbox" .checked=${!!on} @change=${(e) => onChange(e.target.checked)}><span>${label}</span></label>`;
+  <button type="button" role="radio" class="seg-i bx-swi" aria-checked=${sel === 'home' ? 'true' : 'false'} aria-label=${home.name + ' games'} @click=${() => onPick('home')}>${logo(home, 's')}<span aria-hidden="true">${home.abbr || home.short}</span></button></div>`;
+/** checkBox(label, on, onChange): a filter that is on or off, drawn as the system pill (pressed = ink fill) */
+export const checkBox = (label, on, onChange) => html`<button type="button" class="pill gm-ck" aria-pressed=${on ? 'true' : 'false'} @click=${() => onChange(!on)}>${label}</button>`;
 /** streaksCard({title, rows:[{team (or [a, b]), label, text}]}) */
 export function streaksCard({ title, groups }) {
   const gs = groups.filter((g) => g.rows.length); if (!gs.length) return nothing;
-  return card({ title, body: html`<div class="stk">${gs.map((g) => html`${g.label ? html`<p class="stk-h">${g.label}</p>` : nothing}${g.rows.map((r) => html`<div class="stk-r"><span class="stk-tm">${(Array.isArray(r.team) ? r.team : [r.team]).map((t) => logo(t, 'xs'))}</span><span class="stk-l">${r.label}</span><span class="stk-v">${r.text}</span></div>`)}`)}</div>` });
+  return card({ title, body: html`<div class="stk">${gs.map((g) => html`${g.label ? html`<p class="stk-h">${g.label}</p>` : nothing}${g.rows.map((r) => html`<div class="stk-r"><span class="stk-tm">${(Array.isArray(r.team) ? r.team : [r.team]).map((t) => logo(t, 'xs'))}${Array.isArray(r.team) ? nothing : html`<span class="stk-tn">${r.team.short || r.team.name}</span>`}</span><span class="stk-l">${r.label}</span><span class="stk-v">${r.text}</span></div>`)}`)}</div>` });
 }
 /** h2hRecord({away, home, awayWins, homeWins, label}) */
+/* only the side ahead takes the win colour; the side behind is ink2; level, both ink */
+const h2rCls = (a, b) => (+a > +b ? 'is-lead' : +a < +b ? 'is-trail' : '');
 export const h2hRecord = ({ away, home, awayWins, homeWins, label }) => card({ title: 'Head-to-head', body: html`<p class="h2r-s">${label}</p><div class="h2r">
-  <span class="h2r-t">${logo(away, 'list')}<b>${awayWins}</b><span>${rowName(away)}</span></span><span class="h2r-t h2r-t--h"><b>${homeWins}</b>${logo(home, 'list')}<span>${rowName(home)}</span></span></div>` });
+  <span class="h2r-t">${logo(away, 'list')}<b class=${h2rCls(awayWins, homeWins)}>${awayWins}</b><span>${rowName(away)}</span></span><span class="h2r-t h2r-t--h"><b class=${h2rCls(homeWins, awayWins)}>${homeWins}</b>${logo(home, 'list')}<span>${rowName(home)}</span></span></div>` });
 
 /* ---------- the header's timeouts ---------- */
 /** timeoutBars(t): t = {left, total}; small bars, the used ones dim */
