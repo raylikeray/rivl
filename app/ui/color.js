@@ -213,14 +213,22 @@ export const headGlowStyle = (team) => { const g = team ? headGlow(team) : null;
    into the card (oklab) and stepped back until the row's ink keeps 4.5:1. Returns the inline style
    (--team-tint-l / --team-tint-d) or null for a team with no colour. */
 const ROW = { light: { card: '#FFFFFF', ink: '#1B1C20', mix: 0.16 }, dark: { card: '#1A1C20', ink: '#FFFFFF', mix: 0.34 } }; // lint-allow colour
+/* m4: a tint closer than this to the card (OKLab) is not visible (white, yellows, very light colours); the row then takes
+   the team's second colour, else the neutral grey highlight (--sb-hi-home), so the highlighted row always shows */
+export const TINT_MIN = 0.05;
+function tintOne(hex, R) {
+  const rgb = parseHex(hex); if (!rgb) return null;
+  const t = rgbToOklab(rgb); const c = rgbToOklab(parseHex(R.card));
+  let m = R.mix, out = null;
+  for (; m > 0; m -= 0.02) { out = toHex(oklabToRgb(c.map((v, i) => v + (t[i] - v) * m))); if (contrast(out, R.ink) >= 4.5) break; }
+  return m > 0 && distance(out, R.card) >= TINT_MIN ? out : null;
+}
 export function rowTint(team) {
-  const rgb = team && parseHex(team.color); if (!rgb) return null;
-  const t = rgbToOklab(rgb); const out = {};
+  if (!team || !parseHex(team.color)) return null;
+  const out = {};
   for (const theme of ['light', 'dark']) {
-    const R = ROW[theme]; const c = rgbToOklab(parseHex(R.card));
-    let m = R.mix, hex = null;
-    for (; m > 0; m -= 0.02) { hex = toHex(oklabToRgb(c.map((v, i) => v + (t[i] - v) * m))); if (contrast(hex, R.ink) >= 4.5) break; }
-    out[theme] = m > 0 ? hex : R.card;
+    const R = ROW[theme];
+    out[theme] = tintOne(team.color, R) || tintOne(team.altColor, R) || 'var(--sb-hi-home)';
   }
   return { light: out.light, dark: out.dark, style: `--team-tint-l:${out.light};--team-tint-d:${out.dark};` };
 }
@@ -228,7 +236,9 @@ export function rowTint(team) {
 export const TINT_NEAR = 0.12;
 export function tintsApart(home, away) {
   const h = rowTint(home), a = rowTint(away);
-  if (h && a && distance(home.color, away.color) < TINT_NEAR) return { home: h, away: null };
+  /* m4: the tints actually drawn (after the second-colour fallback) must differ too */
+  const near = (x, y) => (x[0] === '#' && y[0] === '#' ? distance(x, y) < TINT_MIN : x === y);
+  if (h && a && (distance(home.color, away.color) < TINT_NEAR || near(h.light, a.light) || near(h.dark, a.dark))) return { home: h, away: null };
   return { home: h, away: a };
 }
 /** The row's inline style for a tint from rowTint or tintsApart (empty for none): style=${tintStyle(t)} */

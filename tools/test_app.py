@@ -6231,6 +6231,13 @@ def r11_p(browser):
         go(page, '#team/ncaam/150/roster'); page.wait_for_timeout(300)
         c = page.evaluate("(() => { const V = '[data-child]:not([hidden]) '; return { dc: document.querySelectorAll(V + '.dc-r').length, pills: [...document.querySelectorAll(V + '.spl-i')].map(e => e.textContent.trim()), coach: (document.querySelector(V + '.rr-coach') || {}).textContent || '', groups: [...document.querySelectorAll(V + '.rr-h')].map(e => e.textContent.trim()) }; })()")
         check(c['dc'] == 0 and 'Depth chart' not in c['pills'] and 'Jon Scheyer' in c['coach'] and 'Guard' in c['groups'], '%s college: no depth chart, coach on top, grouped by position %s' % (t, c))
+        # m4: a team colour too close to the card (white, yellows, very light) takes the second colour, else the grey highlight
+        tn = page.evaluate("""(async () => { const c = await import('./ui/color.js'); const card = { light: '#FFFFFF', dark: '#1A1C20' };
+          const vis = (t, th) => (t[th][0] === '#' ? c.distance(t[th], card[th]) : 1);
+          const cases = [['FFFFFF', null], ['FFFFFF', '00843D'], ['FDB927', '552583'], ['FFCD00', null], ['C4CED4', '0C2340'], ['5C2F83', null], ['000000', null]];
+          return cases.map(([color, altColor]) => { const t = c.rowTint({ color, altColor }); return [color, t.light, t.dark, Math.min(vis(t, 'light'), vis(t, 'dark')) >= c.TINT_MIN, c.contrast(t.light[0] === '#' ? t.light : '#E6E8EC', '#1B1C20') >= 4.5]; }); })()""")
+        check(all(x[3] and x[4] for x in tn) and tn[0][1] == 'var(--sb-hi-home)' and tn[1][1] != tn[0][1] and tn[1][1][0] == '#' and tn[3][1] == 'var(--sb-hi-home)' and tn[5][1][0] == '#',
+              '%s m4: every row tint is visible on the card in both themes (second colour, then grey) %s' % (t, tn))
         # standings: zone heads stick and hand over; the team's own tint
         go(page, '#team/nba/13/standings'); page.wait_for_timeout(400)
         st = page.evaluate("""async () => { const V = '[data-child]:not([hidden]) '; const secs = [...document.querySelectorAll(V + '.sb-card')][0].querySelectorAll('.sb-sec');
