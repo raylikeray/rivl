@@ -83,6 +83,8 @@
 
 /* ---------- 5. Card, card title, list rows ---------- */
 .card { border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-card); }
+/* the game card keeps its wood court in both themes (game.css .ct); white lines, arrows and dots read on the wood */
+.card.ct { background: linear-gradient(90deg, var(--ct-wood), var(--ct-wood-2), var(--ct-wood)); }
 /* every card and section title: Highlights, Recent form, Leaders, Videos, My teams, Settings groups, Suggestions */
 :is(.card-t, .sys-t, .st-t, .lz-t, .lz-ic-t, .rtc-t, .rwc-t, .clp-t, .ex-h, .rf-t, .fw-st-t, .rr-h, .pl-t, .tes-t, .sg2-h, .ss-h, .nw-fy-h, .pcx-ct) { margin: var(--s0); font-size: var(--fs-section); line-height: var(--line-section); font-weight: var(--w-bold); text-align: left; letter-spacing: var(--track-0); color: var(--ink); text-transform: none; }
 .card-b { padding: var(--pad); }
