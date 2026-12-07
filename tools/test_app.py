@@ -776,12 +776,12 @@ def games_screens(browser, motion):
         page.on('request', lambda r: reqs.append(r.url))
         page.goto(BASE + '#today')
         settle(page)
-        page.wait_for_selector('[data-tab=today] .sr[data-game]')   # round 5 G: Games rows are the compact row (.sr)
+        page.wait_for_selector('[data-tab=today] .gr[data-game]')   # round 7: Games rows are the stacked row (.gr)
         t = '%s [%s]' % (tag, theme)
         # Ray, Dec 5: the win chance shows on the game page only; Games asks nothing per game for it
         per_game = [u for u in reqs if re.search(r'/predictor|/summary\?event=', u)]
         check(not per_game, t + ' Games makes no per-game win chance request (%d: %s)' % (len(per_game), per_game[:2]))
-        pct = page.evaluate("[...document.querySelectorAll('[data-tab=today] .sr, [data-tab=today] .lp, [data-tab=today] .sty')].map(e => e.textContent).filter(x => /\\d+%/.test(x)).slice(0, 2)")
+        pct = page.evaluate("[...document.querySelectorAll('[data-tab=today] .gr, [data-tab=today] .lp, [data-tab=today] .sty')].map(e => e.textContent).filter(x => /\\d+%/.test(x)).slice(0, 2)")
         check(not pct, t + ' no percent on any Games row or card (%s)' % pct)
         # round 10 (Ray): no story circles anywhere: not on Games, Following, For you or Watch
         check(page.locator('[data-tab=today] .sty').count() == 0, t + ' Games has no story circles')
@@ -790,14 +790,19 @@ def games_screens(browser, motion):
             page.wait_for_timeout(400)
             check(page.locator('[data-tab=%s] .sty, [data-tab=%s] .fw-circles' % (tab, tab)).count() == 0, t + ' %s has no story circles' % tab)
         go(page, '#today')
-        page.wait_for_selector('[data-tab=today] .lc .sr')
-        row = page.evaluate("""(() => { const r = document.querySelector('[data-tab=today] .lc .sr[data-game="401910201"]');
-          return r && { names: [...r.querySelectorAll('.sr-t .sr-n')].map(e => e.textContent.trim()), recs: [...r.querySelectorAll('.mr-rec, .sr-rec')].map(e => e.textContent.trim()),
-            when: r.querySelector('.sr-when').textContent.trim(), whenMid: (() => { const a = r.querySelector('.sr-t--away').getBoundingClientRect(), m = r.querySelector('.sr-mid').getBoundingClientRect(), h = r.querySelector('.sr-t--home').getBoundingClientRect(); return a.right <= m.left + 1 && m.right <= h.left + 1; })(), scores: [...r.querySelectorAll('.sr-v')].map(e => e.textContent.trim()) }; })()""")
+        page.wait_for_selector('[data-tab=today] .lc .gr')
+        row = page.evaluate("""(() => { const r = document.querySelector('[data-tab=today] .lc .gr[data-game="401910201"]'); if (!r) return null;
+          const ink = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim(), live = getComputedStyle(document.documentElement).getPropertyValue('--live').trim();
+          const probe = (c) => { const e = document.createElement('i'); e.style.color = c; document.body.append(e); const v = getComputedStyle(e).color; e.remove(); return v; };
+          const st = r.querySelector('.gr-st.is-live');
+          return { names: [...r.querySelectorAll('.gr-n')].map(e => e.textContent.replace('@ ', '').trim()), when: r.querySelector('.gr-when').textContent.trim(),
+            scores: [...r.querySelectorAll('.gr-v')].map(e => e.textContent.trim()), scoreInk: [...r.querySelectorAll('.gr-v')].every(e => getComputedStyle(e).color === probe(ink)),
+            clockLive: !!st && getComputedStyle(st).color === probe(live) }; })()""")
         check(row is not None, t + ' the live game is on Games')
         if row:
-            check(row['names'] == ['Lakers', 'Hawks'], t + ' away team at the left, the home team at the right (round 5 V) (%s)' % row['names'])
-            check(row['whenMid'] and 'Q3' in row['when'] and len(row['scores']) == 2 and len(row['recs']) == 2, t + ' the live clock and the score in the centre column, a record under each name (round 5 V) (%s)' % row)
+            check(row['names'] == ['Lakers', 'Hawks'], t + ' away team on top, the home team under it (round 7 stacked row) (%s)' % row['names'])
+            check('Q3' in row['when'] and len(row['scores']) == 2, t + ' the live clock in the time column and both scores (%s)' % row)
+            check(row['scoreInk'] and row['clockLive'], t + ' round 10: a live score is ink, the live clock is the live red (%s)' % row)
         marks = page.evaluate("[...document.querySelectorAll('[data-tab=today] .lc-mark img')].map(i => i.getAttribute('src'))")
         check(marks and all(('/leagues/' in m or 'misc_logos' in m) for m in marks), t + ' league cards use league logos (%s)' % marks[:3])
         tr = page.evaluate(TEXT_RULES)
@@ -815,9 +820,9 @@ def games_screens(browser, motion):
         page.click('[data-tab=today] .dsw-a >> nth=1')
         settle(page)
         check(page.evaluate("document.querySelector('[data-tab=today] .dsw-l').textContent.trim()") == 'Today', t + ' and forward to Today')
-        page.click('[data-tab=today] .pills .pill:has-text("NBA")')
+        page.click('[data-tab=today] .ls-i[data-lk=nba]')   # round 5 X: the leagues are the strip in the top band
         settle(page)
-        check(state(page)['hash'] == '#today/nba', t + ' the NBA pill shows NBA (%s)' % state(page)['hash'])
+        check(state(page)['hash'] == '#today/nba', t + ' the NBA tab in the league strip shows NBA (%s)' % state(page)['hash'])
         go(page, '#today')
 
         # the game page: same records as Games, tabs, states
@@ -5488,6 +5493,54 @@ def r7_rows(browser):
     errors_clear(log, t)
     ctx.close()
 
+
+
+R10_SPEC = {'light': {'--page': '#EEF0F4', '--card': '#FFFFFF', '--sunk': '#F3F4F7', '--hairline': '#E6E8EC', '--ink': '#1B1C20', '--ink2': '#62646B', '--live': '#C4261B', '--brand': '#C8102E', '--win': '#12874F'},
+            'dark': {'--page': '#0E0F12', '--card': '#1A1C20', '--sunk': '#23262B', '--hairline': '#2B2E34', '--ink': '#FFFFFF', '--ink2': '#A3A7AE', '--live': '#FF5A4D', '--brand': '#C8102E', '--win': '#12874F'}}
+R10_SCAN = r"""(() => { const BLUES = ['rgb(55, 78, 246)', 'rgb(44, 107, 237)', 'rgb(29, 95, 224)', 'rgb(15, 27, 61)', 'rgb(122, 139, 255)'];
+  const SIZES = [12, 14, 16, 18, 20, 28]; const out = { blue: [], size: [] };
+  const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && e.offsetParent !== null; };
+  document.querySelectorAll('main section:not([hidden]) *, main [data-child]:not([hidden]) *, #tabbar *').forEach((e) => {
+    if (!vis(e)) return; const c = getComputedStyle(e);
+    for (const k of ['color', 'backgroundColor', 'borderTopColor', 'fill', 'stroke']) if (BLUES.some((b) => (c[k] || '').startsWith(b))) out.blue.push(e.className.toString().slice(0, 30) + ' ' + k);
+    const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (own && !e.closest('svg')) { const fs = parseFloat(c.fontSize); const bar = !!e.closest('#tabbar');
+      if (!(SIZES.includes(fs) || (bar && fs === 11))) out.size.push(e.className.toString().slice(0, 30) + ' ' + fs); } });
+  out.size = [...new Set(out.size)].slice(0, 12); out.blue = [...new Set(out.blue)].slice(0, 12); return out; })()"""
+
+
+def r10_system(browser):
+    """Round 10 (stream A): the one system's tokens per theme, no banned blue painted anywhere, the seven text sizes (11 on
+    the bottom bar only), light cards with their 1px edge, links in ink at 600, the selected pill in ink."""
+    for theme in ['light', 'dark']:
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        t = '[r10 %s]' % theme
+        page.goto(BASE + '#today'); settle(page)
+        page.wait_for_selector('[data-tab=today] .gr')
+        got = page.evaluate("(names) => Object.fromEntries(names.map((n) => [n, getComputedStyle(document.documentElement).getPropertyValue(n).trim().toUpperCase()]))", list(R10_SPEC[theme]))
+        check(got == {k: v.upper() for k, v in R10_SPEC[theme].items()}, t + ' the system tokens match the brief (%s)' % got)
+        bg = page.evaluate("getComputedStyle(document.body).backgroundColor")
+        check(bg == page.evaluate("(() => { const e = document.createElement('i'); e.style.color = 'var(--page)'; document.body.append(e); const v = getComputedStyle(e).color; e.remove(); return v; })()"), t + ' the page is the one ground (%s)' % bg)
+        edge = page.evaluate("getComputedStyle(document.querySelector('[data-tab=today] .lc')).boxShadow")
+        check(('1px' in edge and '225, 228, 234' in edge) if theme == 'light' else edge == 'none', t + ' Games cards: a 1px edge in light, none in dark (%s)' % edge)
+        for h in ['#today', '#following', '#game/nba/401909453', '#team/nba/13', '#player/nba/3945274', '#league/nba', '#settings']:
+            go(page, h); page.wait_for_timeout(500)
+            r = page.evaluate(R10_SCAN)
+            check(not r['blue'], '%s %s: no banned blue painted (%s)' % (t, h, r['blue']))
+            check(not r['size'], '%s %s: text only at 12, 14, 16, 18, 20 or 28 px (11 on the bottom bar) (%s)' % (t, h, r['size']))
+        go(page, '#settings'); page.wait_for_timeout(300)
+        sel = page.evaluate("(() => { const e = document.querySelector('[data-child] [aria-checked=true], [data-child] [aria-selected=true], [data-child] [aria-pressed=true]'); if (!e) return null; const c = getComputedStyle(e); return [c.backgroundColor, c.color]; })()")
+        ink, card = page.evaluate("['--ink', '--card'].map((n) => { const e = document.createElement('i'); e.style.color = 'var(' + n + ')'; document.body.append(e); const v = getComputedStyle(e).color; e.remove(); return v; })")
+        check(sel is not None and sel == [ink, card], t + ' the selected segment is ink with card-colour text (%s)' % sel)
+        go(page, '#today'); page.wait_for_timeout(300)
+        more = page.evaluate("(() => { const e = document.querySelector('[data-tab=today] .lc-more'); if (!e) return null; const c = getComputedStyle(e); return [c.color, +c.fontWeight]; })()")
+        if more:
+            check(more[0] == ink and more[1] >= 600, t + ' a link (More games) is ink at 600, never red or blue (%s)' % more)
+        errors_clear(log, t)
+        ctx.close()
 
 def main():
     srv = serve()

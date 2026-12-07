@@ -15,6 +15,8 @@
                  those two files only --team* and --photo-* custom properties.
      html        innerHTML, outerHTML or insertAdjacentHTML writes, document.write, unsafeHTML
      dash        an em dash (U+2014) anywhere
+     blue        one of the banned blues (#374EF6, #2C6BED, #1D5FE0, #0F1B3D, #7A8BFF) anywhere, tokens.css included (round 10:
+                 no blue in the system)
    A line holding "lint-allow <rule>" in a comment is exempt from that rule (used once: the renderer's own template parse).
    Comments are not checked for colour, px or dash. */
 
@@ -75,6 +77,7 @@ const PX = /(^|[^\w.$-])(?!0+(?:\.0+)?px)\d*\.?\d+px\b/;
 const IMPORTANT = /!\s*important/i;
 const RAWHTML = /\.(?:innerHTML|outerHTML)\s*\+?=(?!=)|\.insertAdjacentHTML\s*\(|\bdocument\.write(?:ln)?\s*\(|\bunsafeHTML\b/;
 const DASH = /\u2014/;
+const BLUE = /#(?:374EF6|2C6BED|1D5FE0|0F1B3D|7A8BFF)(?![0-9A-Fa-f])/i;
 
 /** Lint one file's text. Returns [{line, rule, message}]. */
 export function lintText(path, text) {
@@ -104,6 +107,8 @@ export function lintText(path, text) {
     }
     if (IMPORTANT.test(line)) add(i, 'important', '!important is not allowed: use cascade layers');
     if (RAWHTML.test(line)) add(i, 'html', 'raw HTML write: render with html`` from core/html.js');
+    const bl = line.match(BLUE);
+    if (bl) add(i, 'blue', 'banned blue ' + bl[0] + ': the system has no blue (round 10)');
     if (DASH.test(raw[i])) add(i, 'dash', 'em dash: rewrite the sentence (no em dashes in RIVL copy or code)');
 
     // inline styles
