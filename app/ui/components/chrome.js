@@ -118,17 +118,30 @@ export function topBand({ title, strip = nothing }) {
 }
 
 /* ---------- round 5, stream X: Sofascore's sport strip, for leagues ---------- */
+/* Round 11 (Ray, Dec 7): every mark in the strip is one white line drawing, like Sofascore's sport icons (the colour
+   logos clashed with or vanished into the red band). Original glyphs, no league's own logo: All a plain ball; NBA a ball
+   in a tall rounded badge; WNBA a ball turned on its side (one seam); men's college a pennant with a ball; women's college a ball
+   in a rounded hexagon. One stroke (ui/components.css .gly--line), one 24 px box. */
 const BALL = svg`<circle cx="12" cy="12" r="9"></circle><path d="M12 3v18M3 12h18M5.6 5.6c3.1 3.2 3.1 9.6 0 12.8M18.4 5.6c-3.1 3.2-3.1 9.6 0 12.8"></path>`;
+const STRIP_MARKS = {
+  all: BALL,
+  nba: svg`<rect x="5.5" y="2.5" width="13" height="19" rx="4"></rect><circle cx="12" cy="12" r="4.2"></circle><path d="M12 7.8v8.4"></path>`,
+  wnba: svg`<circle cx="12" cy="12" r="9"></circle><path d="M5.6 5.6l12.8 12.8M3.5 9.2c3.6.3 7.5 4.2 7.8 7.8M20.5 14.8c-3.6-.3-7.5-4.2-7.8-7.8"></path>`,
+  ncaam: svg`<path d="M5 3v18"></path><path d="M5 4.5l14.5 5-14.5 5"></path><circle cx="10" cy="9.5" r="2.2"></circle>`,
+  ncaaw: svg`<path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z"></path><circle cx="12" cy="12" r="4.4"></circle><path d="M12 7.6v8.8M7.6 12h8.8"></path>`,
+};
 const STRIP = [['all', 'All'], ['nba', 'NBA'], ['wnba', 'WNBA'], ['ncaam', 'NCAAM'], ['ncaaw', 'NCAAW']];
-/** leagueStrip({selected, live, onPick, mark}): All, NBA, WNBA, NCAAM, NCAAW inside the top band (Unrivaled sits under
-    WNBA), each with its logo (All: a ball) and short name, no counts. The selected one sits on a darker tab with rounded
-    top corners, flush with the band's bottom. live: the keys with a live game (a small dot, no number).
-    mark(lk): the league logo (ui/components/games.js leagueMark, passed in to keep chrome free of games). */
-export function leagueStrip({ selected = 'all', live = [], onPick = null, mark = null }) {
+/** stripMark(lk): the strip's white line mark for a league (All: the ball). */
+export const stripMark = (lk) => html`<svg class=${'gly gly--line ls-g ls-g--' + lk} viewBox="0 0 24 24" aria-hidden="true">${STRIP_MARKS[lk] || BALL}</svg>`;
+/** leagueStrip({selected, live, onPick}): All, NBA, WNBA, NCAAM, NCAAW inside the top band (Unrivaled sits under WNBA),
+    each with its white mark and short name, no counts. Round 11: the selected one is full white with a short white bar
+    under it at the band's bottom edge (Sofascore); the others are white at reduced strength. live: the keys with a live
+    game (a small dot, no number). */
+export function leagueStrip({ selected = 'all', live = [], onPick = null }) {
   return html`<div class="ls" role="tablist" aria-label="Leagues">${STRIP.map(([k, label]) => key(k, html`
     <button type="button" role="tab" class="ls-i" data-lk=${k} aria-selected=${k === selected ? 'true' : 'false'}
       aria-label=${(label === 'All' ? 'All leagues' : label) + (live.includes(k) ? ', live games' : '')} @click=${onPick ? () => onPick(k) : null}>
-      <span class="ls-m">${k === 'all' ? html`<svg class="gly gly--line ls-ball" viewBox="0 0 24 24" aria-hidden="true">${BALL}</svg>` : mark ? mark(k) : nothing}${live.includes(k) ? html`<span class="ls-live" aria-hidden="true"></span>` : nothing}</span>
+      <span class="ls-m">${stripMark(k)}${live.includes(k) ? html`<span class="ls-live" aria-hidden="true"></span>` : nothing}</span>
       <span class="ls-l">${label}</span></button>`))}</div>`;
 }
 

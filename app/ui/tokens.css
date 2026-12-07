@@ -306,6 +306,9 @@
     --rh-strip-h: 56px; --rh-mark: 28px; --rh-sel: rgb(0 0 0 / .22); --rh-sel-r: 12px 10px 0 0; --rh-dot: 8px; --rh-dot-ring: 2px;
     --rh-mark-tx: rgb(255 255 255 / .16); --sw-h: 36px; --sw-cap: 30px; --sw-pad: 3px; --sw-track-l: #E1E4E9; --sw-track-d: #23262B;
     --dr-arr: 44px; --live-dot-s: 7px;
+    /* round 11: the strip's marks are white line drawings; the selected one full white with Sofascore's short white bar
+       under it at the band's bottom edge, the others white at reduced strength */
+    --ls-g: 24px; --ls-off: rgb(255 255 255 / .72); --ls-ul-w: 28px; --ls-ul-h: 3px; --ls-ul-r: 3px 3px 0 0;
     --eh-base: #0D0E11; --eh-ink: #FFFFFF; --eh-ink2: rgb(255 255 255 / .85); --eh-ink3: rgb(255 255 255 / .65); --eh-tab-off: rgb(255 255 255 / .7);
     --eh-glow-1: 75%; --eh-glow-1-bright: 40%; --eh-glow-lg: 55%; --eh-glow-2: 18%; --eh-r1: 110% 100%; --eh-r2: 80% 90%; --eh-fade-1: 65%; --eh-fade-2: 60%;
     --eh-strip-bg: rgb(255 255 255 / .08); --eh-strip-k: rgb(255 255 255 / .75); --eh-lead: 64px; --eh-photo-ring: 2px;
