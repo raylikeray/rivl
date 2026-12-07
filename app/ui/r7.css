@@ -37,6 +37,8 @@ a.gr:active { background: var(--sunk); }
 .gr-ts, .gr-scs { gap: var(--s1); }
 .gr-t, .gr-st { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body); line-height: var(--gr-when-line); color: var(--ink2); font-variant-numeric: tabular-nums lining-nums; }
 .gr-st.is-live { color: var(--live); font-weight: var(--w-semi); }
+/* live red always comes with its dot (round 11 audit 2 m1) */
+.gr-st.is-live .live-dot { display: inline-block; vertical-align: middle; margin: var(--s0) var(--s1) var(--s0) var(--s0); }
 .gr-tm { display: flex; align-items: center; gap: var(--s2); min-width: var(--s0); height: var(--gr-line); }
 .gr-tm .logo { flex: none; width: var(--gr-logo); height: var(--gr-logo); }
 .gr-n { min-width: var(--s0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-row); line-height: var(--gr-line); color: var(--ink); }

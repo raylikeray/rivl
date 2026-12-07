@@ -4,6 +4,7 @@ import { html, nothing, key } from '../../core/html.js';
 
 import { logo, timeParts, teamName, rowName, shortName } from './util.js';
 import { glyph } from './glyphs.js';
+import { stripMark } from './chrome.js';   // round 11 audit 2 m6: a league logo that fails shows the strip's line mark
 import { hides, reveal } from '../../core/spoiler.js';
 import { scored } from '../../core/scoreflash.js';
 
@@ -24,12 +25,13 @@ export function clockParts(g) {
   return m ? [m[1], m[2]] : [t || 'Live', ''];
 }
 
-/** liveClock(g): the live line, "07:14 Q4", "HT" at the half, the period alone when the clock is out. */
+/** liveClock(g): the live line, "7:14 Q4" (no leading zero on the minutes), "HT" at the half, the period alone when the
+    clock is out. */
 export function liveClock(g) {
   const [p, c] = clockParts(g);
   if (/half/i.test(p + ' ' + c)) return 'HT';
   if (!c || !/^\d+:\d+/.test(c)) return (p + ' ' + c).trim();
-  return c.replace(/^(\d):/, '0$1:') + ' ' + p;
+  return c.replace(/^0(\d):/, '$1:') + ' ' + p;
 }
 
 const timeOf = (g) => (g.start && !g.start.timeTbd && !g.timeTbd ? timeParts(g.start.time || g.start.timeText) : null);
@@ -62,7 +64,7 @@ function drawRow(v) {
   const started = v.status === 'live' || v.status === 'final';
   const scores = v.hid && started ? html`<span class="gr-scs">${showScore(v.id, { short: true })}</span>`
     : v.sides[0].sc != null && v.sides[1].sc != null ? html`<span class="gr-scs">${score(v.sides[0])}${score(v.sides[1])}</span>` : html`<span class="gr-scs"></span>`;
-  const body = html`<span class="gr-when">${v.top ? html`<span class="gr-t">${v.top}</span>` : nothing}${v.bottom ? html`<span class=${'gr-st' + (v.live ? ' is-live' : '')}>${v.bottom}</span>` : nothing}</span>
+  const body = html`<span class="gr-when">${v.top ? html`<span class="gr-t">${v.top}</span>` : nothing}${v.bottom ? html`<span class=${'gr-st' + (v.live ? ' is-live' : '')}>${v.live ? html`<span class="live-dot" aria-hidden="true"></span>` : nothing}${v.bottom}</span>` : nothing}</span>
     <span class="gr-ts">${team(v.sides[0])}${team(v.sides[1])}</span>${scores}${v.result || v.chip ? html`<span class=${'gr-wl gr-wl--' + (v.result || 'none')} aria-hidden="true">${v.result || ''}</span>` : nothing}${v.trail ? html`<span class="gr-x">${v.trail}</span>` : nothing}`;
   const cls = 'gr gr--' + v.status + (SIZE[v.size] || '') + (hit ? ' is-scored' : '') + (v.anchor ? ' is-anchor' : '');
   return v.href ? html`<a class=${cls} href=${v.href} data-game=${v.id} ?data-anchor=${!!v.anchor} aria-label=${v.label}>${body}</a>`
@@ -204,14 +206,14 @@ export function leagueCard({ title, mark = null, games, open = true, onToggle = 
 
 /** leagueMark(league, size): the league's own logo (NBA, WNBA, NCAA, Unrivaled), never a team's. size 'league' is the
     Games card header's (28 px). Round 5: the NCAA mark stands on a white disc with room around it in both themes (it
-    was a 16 px smudge straight on the card); if the picture does not load, the league's letters take its place. */
+    was a 16 px smudge straight on the card); if the picture does not load, the strip's line mark for the league takes its
+    place on the disc (round 11 audit 2 m6: the letters were 7 to 9 px and NCAA was cut to NCA). */
 const LEAGUE_ART = { nba: 'https://a.espncdn.com/i/teamlogos/leagues/500/nba.png', wnba: 'https://a.espncdn.com/i/teamlogos/leagues/500/wnba.png',
   ncaam: 'https://a.espncdn.com/i/espn/misc_logos/500/ncaa.png', ncaaw: 'https://a.espncdn.com/i/espn/misc_logos/500/ncaa.png' };
-const LEAGUE_LETTERS = { nba: 'NBA', wnba: 'WNBA', ncaam: 'NCAA', ncaaw: 'NCAA' };
 export function leagueMark(lk, size = 'flag') {
   if (lk === 'following') return html`<span class=${'logo logo--' + size + ' lm lm--star'} aria-hidden="true">${glyph('star', { cls: 'gly lm-g' })}</span>`;
   const src = LEAGUE_ART[lk];
-  if (src) return html`<span class=${'logo logo--' + size + ' lm lm--' + (/^ncaa/.test(lk) ? 'ncaa' : lk)} aria-hidden="true"><img src=${src} alt="" decoding="async" @error=${(e) => { e.currentTarget.hidden = true; }}><span class="lm-tx">${LEAGUE_LETTERS[lk]}</span></span>`;
+  if (src) return html`<span class=${'logo logo--' + size + ' lm lm--' + (/^ncaa/.test(lk) ? 'ncaa' : lk)} aria-hidden="true"><img src=${src} alt="" decoding="async" @error=${(e) => { e.currentTarget.hidden = true; }}><span class="lm-tx">${stripMark(lk)}</span></span>`;
   return html`<span class=${'logo lm lm--u logo--' + size} aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 3h16v10.5c0 4.4-3.6 7.6-8 8.5-4.4-.9-8-4.1-8-8.5Z"></path>
     <path class="lm-u" d="M8.2 7h2.2v6.2a1.6 1.6 0 0 0 3.2 0V7h2.2v6.2a3.8 3.8 0 0 1-7.6 0Z"></path></svg></span>`;
 }
