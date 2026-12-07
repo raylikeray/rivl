@@ -192,12 +192,16 @@ const groupKey = (r) => { const p = String(r.player.position || r.position || ''
 const inches = (t) => { const x = /(\d+)'\s*(\d+)/.exec(String(t || '')); return x ? +x[1] * 12 + +x[2] : null; };
 const sevOf = (r) => (r && r.injury ? (/out/i.test(r.injury.statusText || '') ? 'is-out' : 'is-dtd') : '');
 const flag = (c) => (c ? html`<span class="rr-fl"><span class="rr-flg" aria-hidden="true"><span>${c.flag}</span></span><span class="rr-flc" title=${c.name}>${c.code}</span></span>` : nothing);
+/* m2: what a roster row already knows goes to the quick card, so it opens with the name, photo and team colour */
+const cardSeed = (m, r) => ({ name: r.player.name, photo: r.player.photo || null, team: m.header.team, position: r.position || r.player.position || null, number: r.number || null,
+  injury: r.injury ? { statusText: r.injury.statusText, severity: sevOf(r) === 'is-out' ? 3 : 1, line: r.injury.detail || null } : null });
 function rosterRow(m, r, sub, ctx, withFlag) {
   const lk = m.league; const pid = r.player.id;
   const sev = sevOf(r);
   const on = pid && lk !== 'unrivaled' ? follows.hasPlayer(lk, pid) : false;
-  return key(pid || r.player.name, html`<div class="rr"><a class="rr-a" href=${r.player.href || null}>${ui.avatar(face(r.player), null, 'm')}</a>
-    <a class="rr-tx" href=${r.player.href || null}><span class="rr-n">${r.player.name}</span>${sub || (withFlag && r.country) ? html`<span class="rr-s">${sub ? html`<span>${sub}</span>` : nothing}${withFlag ? flag(r.country) : nothing}</span>` : nothing}
+  const seed = cardSeed(m, r);
+  return key(pid || r.player.name, html`<div class="rr"><a class="rr-a" href=${r.player.href || null} .rvSeed=${seed}>${ui.avatar(face(r.player), null, 'm')}</a>
+    <a class="rr-tx" href=${r.player.href || null} .rvSeed=${seed}><span class="rr-n">${r.player.name}</span>${sub || (withFlag && r.country) ? html`<span class="rr-s">${sub ? html`<span>${sub}</span>` : nothing}${withFlag ? flag(r.country) : nothing}</span>` : nothing}
       ${r.injury ? html`<span class="rr-s rr-inj">${ui.statusBadge(r.injury.statusText, sev === 'is-out', 'rr-st ' + sev)}${r.injury.detail ? html`<span>${r.injury.detail}</span>` : nothing}</span>` : nothing}</a>
     ${pid && lk !== 'unrivaled' ? ui.starButton({ on, label: r.player.name, onToggle: () => { follows.togglePlayer(follows.snapshot(lk, { id: pid, name: r.player.name, photo: r.player.photo }, m.header.team)); ctx.update(); } }) : nothing}</div>`);
 }
@@ -208,17 +212,17 @@ function coachCard(c) {
 }
 /* Sofascore's depth chart: columns Starters to 5th, rows PG to C; an injured player has a ring and a cross at the top left */
 const DEPTH_COLS = ['Starters', '2nd', '3rd', '4th', '5th'];
-function depthCell(r) {
+function depthCell(m, r) {
   if (!r) return html`<span class="dc-c dc-c--none" aria-label="No player">-</span>`;
   const sev = sevOf(r);
-  return key(r.player.id, html`<a class=${'dc-c' + (sev ? ' ' + sev : '')} href=${r.player.href || null} aria-label=${r.player.name + (r.injury ? ', ' + r.injury.statusText : '')}>
+  return key(r.player.id, html`<a class=${'dc-c' + (sev ? ' ' + sev : '')} href=${r.player.href || null} .rvSeed=${cardSeed(m, r)} aria-label=${r.player.name + (r.injury ? ', ' + r.injury.statusText : '')}>
     <span class="dc-av">${ui.avatar(face(r.player), null, 'm')}${sev ? html`<span class="dc-x" aria-hidden="true">${ui.glyph('cross')}</span>` : nothing}</span>
     <span class="dc-n">${r.player.short || r.player.name}</span></a>`);
 }
 function depthChart(m) {
   return html`<section class="card dc" aria-label="Depth chart"><div class="dc-g" role="table" aria-label="Depth chart">
     <div class="dc-r dc-r--h" role="row"><span class="dc-p" role="columnheader"></span>${DEPTH_COLS.map((c) => html`<span class="dc-hc" role="columnheader">${c}</span>`)}</div>
-    ${m.depth.map((p) => html`<div class="dc-r" role="row"><span class="dc-p" role="rowheader" title=${p.name || p.label}>${p.label}</span>${p.slots.map((r) => html`<span role="cell">${depthCell(r)}</span>`)}</div>`)}</div>
+    ${m.depth.map((p) => html`<div class="dc-r" role="row"><span class="dc-p" role="rowheader" title=${p.name || p.label}>${p.label}</span>${p.slots.map((r) => html`<span role="cell">${depthCell(m, r)}</span>`)}</div>`)}</div>
     <ul class="dc-key" aria-label="Key">${[['is-out', 'Out'], ['is-dtd', 'Day to day']].map(([k, t]) => html`<li class=${'dc-k ' + k}><span class="dc-ki" aria-hidden="true">${ui.glyph('cross')}</span>${t}</li>`)}</ul></section>`;
 }
 function roster(m, ctx) {
@@ -230,7 +234,7 @@ function roster(m, ctx) {
     R.some((r) => r.college) ? { key: 'prev', label: 'Previous club' } : null].filter(Boolean);
   const v = views.some((x) => x.key === ctx.getState('rosterView')) ? ctx.getState('rosterView') : views[0].key;
   const pills = so.pills(views, v, (k) => { ctx.setState({ rosterView: k }); ctx.update(); }, 'Roster view');
-  if (v === 'depth') return html`${pills}<div class="stack">${depthChart(m)}${m.rosterNote ? html`<p class="pf-note">${m.rosterNote}</p>` : nothing}</div>`;
+  if (v === 'depth') return html`${pills}<div class="stack">${coachCard(m.coach)}${depthChart(m)}${m.rosterNote ? html`<p class="pf-note">${m.rosterNote}</p>` : nothing}</div>`;
   const groups = [...POS, ['?', 'Players']].map(([k, label]) => ({ label, rows: R.filter((r) => groupKey(r) === k) })).filter((g) => g.rows.length);
   const subOf = (r) => (v === 'age' ? (r.ageText ? r.ageText + ' yrs' : null) : v === 'height' ? r.heightText : v === 'prev' ? r.college
     : [r.number ? '#' + r.number.replace('#', '') : null, r.position, r.classText].filter(Boolean).join(' · ') || null);
@@ -238,7 +242,7 @@ function roster(m, ctx) {
   if (v === 'age') { const a = R.map((r) => parseFloat(r.ageText)).filter(isFinite); if (a.length) avg = ['Average age', (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) + ' yrs']; }
   if (v === 'height') { const a = R.map((r) => inches(r.heightText)).filter((x) => x); if (a.length) { const n = Math.round(a.reduce((x, y) => x + y, 0) / a.length); avg = ['Average height', Math.floor(n / 12) + "'" + (n % 12) + '"']; } }
   return html`${pills}
-    <div class="stack">${v === 'general' ? coachCard(m.coach) : nothing}${avg ? html`<section class="card rr-avg" aria-label=${avg[0]}><span>${avg[0]}</span><b>${avg[1]}</b></section>` : nothing}
+    <div class="stack">${coachCard(m.coach)}${avg ? html`<section class="card rr-avg" aria-label=${avg[0]}><span>${avg[0]}</span><b>${avg[1]}</b></section>` : nothing}
     ${groups.map((g) => html`<section class="card" aria-label=${g.label}><h2 class="rr-h">${g.label}</h2>${g.rows.map((r) => rosterRow(m, r, subOf(r), ctx, v === 'general'))}</section>`)}
     ${m.rosterNote ? html`<p class="pf-note">${m.rosterNote}</p>` : nothing}</div>`;
 }

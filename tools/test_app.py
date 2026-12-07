@@ -6194,7 +6194,25 @@ def r11_p(browser):
         check(len(d['inj']) >= 1 and all(i['x'] and i['ring'] != 'none' and i['nm'] != d['okInk'] for i in d['inj']), '%s an injured player: ring, cross badge, greyed name %s' % (t, d['inj'][:2]))
         check(d['key'] == ['Out', 'Day to day'], '%s the key under the grid (%s)' % (t, d['key']))
         check(d['disc'] == 'rgb(255, 255, 255)', '%s headshots sit on a white disc (%s)' % (t, d['disc']))
-        page.click(V + '.spl-i:has-text("General")'); page.wait_for_timeout(250)
+        cf = page.evaluate("(() => { const V = '[data-child]:not([hidden]) '; const c = document.querySelector(V + '.rr-coach'); return { coach: c ? c.textContent : '', first: !!c && c === document.querySelector(V + '.stack > .card') }; })()")
+        check('JJ Redick' in cf['coach'] and cf['first'], '%s m1: the coach card on top of the Depth chart view too (%s)' % (t, cf))
+        # m2: a roster tap opens the card already filled (the row's name and the team colour), before the player loads
+        for sel in ['.dc-c:not(.dc-c--none)', None]:
+            if sel is None:
+                page.click(V + '.spl-i:has-text("General")'); page.wait_for_timeout(250); sel = '.rr a.rr-a'
+            page.evaluate("(s) => { window.__qc = null; new MutationObserver((l, o) => { const q = document.querySelector('.ov--qc .qc'); if (q) { const h = q.querySelector('.qc-hero');"
+                          " window.__qc = { name: q.querySelector('.qc-name').textContent.trim(), team: !h.classList.contains('is-noteam'), style: h.getAttribute('style') || '' }; o.disconnect(); } }).observe(document.body, { childList: true, subtree: true }); }", sel)
+            page.locator(V + sel).first.click(); page.wait_for_selector('.ov--qc .qc'); page.wait_for_timeout(200)
+            q = page.evaluate('window.__qc')
+            check(q and len(q['name']) > 3 and q['team'] and '--team-l:#' in q['style'], '%s m2: a roster tap (%s) opens the card at once with the name and the team colour (%s)' % (t, sel, q))
+            page.keyboard.press('Escape'); page.wait_for_timeout(450)
+        # m2: a failed load keeps the passed name and offers Try again
+        page.evaluate("import('./ui/components/quickcard.js').then((m) => m.openPlayerCard('nba', '9999999991', { name: 'Test Player', team: null }))")
+        page.wait_for_selector('.ov--qc .qc-retry', timeout=8000)
+        fl = page.evaluate("(() => { const q = document.querySelector('.ov--qc .qc'); return { name: q.querySelector('.qc-name').textContent.trim(), retry: Math.round(q.querySelector('.qc-retry').getBoundingClientRect().height) }; })()")
+        check(fl['name'] == 'TestPlayer' or fl['name'] == 'Test Player' or fl['name'].replace(' ', '') == 'TestPlayer', '%s m2: a failed load still shows the passed name (%s)' % (t, fl))
+        check(fl['retry'] >= 44, '%s m2: a failed load offers a 44 px Try again (%s)' % (t, fl))
+        page.keyboard.press('Escape'); page.wait_for_timeout(450)
         g = page.evaluate("""(() => { const V = '[data-child]:not([hidden]) '; const c = document.querySelector(V + '.rr-coach');
           const row = [...document.querySelectorAll(V + '.rr')].find(e => /Luka Doncic/.test(e.textContent));
           return { coach: c ? c.textContent.replace(/\\s+/g, ' ').trim() : null, first: c && c === document.querySelector(V + '.stack > .card'), luka: row ? row.querySelector('.rr-s').textContent.replace(/\\s+/g, ' ').trim() : null,
