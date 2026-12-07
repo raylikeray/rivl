@@ -243,3 +243,22 @@ export function tintsApart(home, away) {
 }
 /** The row's inline style for a tint from rowTint or tintsApart (empty for none): style=${tintStyle(t)} */
 export const tintStyle = (t) => (t ? t.style : '');
+
+/* Round 12 (Ray picked B): a live game on Games sits on the game header's near-black with each team's colour glowing from
+   its own side (away left, home right). Each glow is the team's dark-theme colour mixed into the near-black (at most 42
+   percent, the mockup's strength) and stepped back until the row's grey (#A3A7AE) and the live clock's red (#FF5A4D)
+   keep 4.5:1 at the glow's brightest point, so a gold or a silver team never washes out the clock. The values mirror
+   tokens.css (--glow-base, --glow-ink2, --live-on-dark). The row's inline style: style=${glowRowStyle(away, home)}
+   (ui/green.css .gr--glow). */
+const GLOW = { base: '#0D0E11', grey: '#A3A7AE', live: '#FF5A4D', max: 0.42, step: 0.02 }; // lint-allow colour
+function glowOf(tm) {
+  const c = tm && !tm.tbd ? teamColors(tm) : null;
+  if (!c) return 'transparent';
+  const f = parseHex(c.dark.fill), b = parseHex(GLOW.base);
+  for (let t = GLOW.max; t > 0; t -= GLOW.step) {
+    const hex = toHex(f.map((x, i) => x * t + b[i] * (1 - t)));
+    if (contrast(GLOW.grey, hex) >= 4.5 && contrast(GLOW.live, hex) >= 4.5) return hex;
+  }
+  return 'transparent';
+}
+export const glowRowStyle = (away, home) => (!away && !home ? '' : `--team-glow-a:${glowOf(away)};--team-glow-h:${glowOf(home)};`);
