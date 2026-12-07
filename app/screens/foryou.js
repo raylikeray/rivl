@@ -1,7 +1,7 @@
 /* For you tab root (#foryou), round 6 stream AB: Sofascore's "Never Miss" grid.
    The blue band (Search RIVL, Settings), the pills For you / Popular / My leagues, then a two-column grid of compact game
    tiles (league mark on top, the two logos left and right, the score or tip time big in the middle; a tap opens the
-   game), with highlight clips (a tall tile; a tap opens that clip in Watch) and top stories (a full-width card) mixed in.
+   game), with highlight clips (a tall tile; a tap opens that clip in Watch, #watch/<clip id>) and top stories (a full-width card) mixed in.
    Never ads, never betting. Ranking and mixing: models/foryou.js.
    Data: RV.today() (and yesterday's, for followed teams' recent finals), the news feed (models/news.js), the Watch feed
    (models/watch.js, the same For you answer Watch uses, so a tapped clip is already loaded there).
@@ -16,7 +16,8 @@ import { news as newsModel, forYou as forYouStories } from '../models/news.js';
 import { watch as watchModel } from '../models/watch.js';
 import { forYouFeed } from '../models/foryou.js';
 import { addDays, basketballDay, pillOf, PILL_LABEL } from '../models/util.js';
-import { cueClip } from './watch.js';
+import { clipHref } from '../core/cliplink.js';   // round 10: a clip tile opens the clip that was tapped (#watch/<id>)
+import { hides } from '../core/spoiler.js';   // round 10: Hide scores, as on Games
 import { installReveal } from '../core/reveal.js';
 
 installReveal();
@@ -44,30 +45,32 @@ const nameOf = (t) => (t ? t.short || t.name || t.abbr || 'TBD' : 'TBD');
 function side(t) {
   return html`<span class="fy-tm">${t && t.logo ? ui.logo(t, 'fy') : html`<span class="fy-ab">${t ? t.abbr || nameOf(t).slice(0, 4).toUpperCase() : 'TBD'}</span>`}</span>`;
 }
-function gameLabel(g) {
+function gameLabel(g, hid = false) {
   const a = nameOf(g.away), h = nameOf(g.home);
   const teams = `${a} ${g.neutral ? 'versus' : 'at'} ${h}`;
+  if (hid) return `${teams}, ${g.statusText}, score hidden`;
   if (g.isLive || g.isFinal) return `${teams}, ${a} ${g.away && g.away.score} ${h} ${g.home && g.home.score}, ${g.statusText}`;
   return `${teams}, ${g.timeTbd ? 'time to be decided' : g.timeText}${g.dayText ? ', ' + g.dayText : ''}`;
 }
 function gameTile(c) {
   const g = c.game;
+  const hid = hides(g);   // Hide scores on: where the game stands (Live, Final) and "Tap to show score", never the result
   const scored = (g.isLive || g.isFinal) && g.away && g.home && g.away.score != null && g.home.score != null;
   const cls = (t) => 'fy-sc' + (g.isFinal && t && t.loser ? ' is-lose' : '');
-  const mid = scored
+  const mid = hid ? html`<span class="fy-st">${g.isLive ? 'Live' : g.statusText}</span>${ui.showScore(g.id, { short: true })}`
+    : scored
     ? html`<span class="fy-v"><span class=${cls(g.away)}>${g.away.score}</span><span class="fy-dash" aria-hidden="true">-</span><span class=${cls(g.home)}>${g.home.score}</span></span>
       <span class="fy-st">${g.statusText}</span>`
     : g.isOff ? html`<span class="fy-st fy-st--off">${g.statusText}</span>`
     : html`<span class="fy-v fy-v--t">${g.timeTbd ? 'TBD' : g.timeText || g.statusText}</span><span class="fy-st">${g.dayText || ''}</span>`;
-  return html`<a class=${'fy-g' + (g.isLive ? ' is-live' : '') + (c.mine ? ' is-mine' : '')} href=${g.href} data-game=${g.id} data-league=${g.league} aria-label=${gameLabel(g)}>
+  return html`<a class=${'fy-g' + (g.isLive ? ' is-live' : '') + (c.mine ? ' is-mine' : '')} href=${g.href} data-game=${g.id} data-league=${g.league} aria-label=${gameLabel(g, hid)}>
     <span class="fy-mk" aria-hidden="true">${ui.leagueMark(g.league, 'fym')}</span>
     <span class="fy-row" aria-hidden="true">${side(g.away)}<span class="fy-mid">${mid}</span>${side(g.home)}</span>
   </a>`;
 }
 function clipTile(c, app) {
   const it = c.clip;
-  const open = (e) => { e.preventDefault(); cueClip(it); app.navigate('#watch'); };
-  return html`<a class="fy-c" href="#watch" data-clip=${it.id} aria-label=${'Play clip: ' + it.title} @click=${open}>
+  return html`<a class="fy-c" href=${clipHref(it)} data-clip=${it.id} aria-label=${'Play clip: ' + it.title}>
     ${it.poster ? html`<img class="fy-c-im" src=${it.poster} alt="" loading="lazy" decoding="async" @error=${(e) => { e.currentTarget.hidden = true; }}>` : nothing}
     <span class="fy-c-pl" aria-hidden="true">${ui.wglyph('play', 'gly fy-c-g')}</span>
     <span class="fy-c-tx" aria-hidden="true"><span class="fy-c-t">${it.title}</span>
@@ -108,7 +111,7 @@ export function view(route, app) {
   let lead = nothing;
   if (S.view === 'foryou' && !anyFollow) {
     lead = html`<div class="card fy-note"><p class="fy-note-t">Follow teams and players and their games come first here.</p>
-      <button type="button" class="fy-btn" @click=${() => search('teams')}>Find teams</button></div>`;
+      <button type="button" class="btn btn--brand fy-btn" @click=${() => search('teams')}>Find teams</button></div>`;
   } else if (S.view === 'leagues') {
     lead = html`<div class="fy-lg">${league === 'all' ? nothing : ui.leagueMark(league, 'fym')}<span class="fy-lg-t">${LEAGUE_NAME[league] || PILL_LABEL[league]}</span>
       <a class="fy-lg-a" href=${league === 'all' ? '#today' : '#today/' + league}>Change on Games</a></div>`;
