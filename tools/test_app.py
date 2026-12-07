@@ -423,9 +423,12 @@ def profiles(browser, motion):
     check(page.evaluate("location.hash") == '#team/nba/13/roster', tag + ' Roster tab sets the address')
     check(page.evaluate("document.querySelector('[data-child] .sh-name').__mark === 7"), tag + ' tab change keeps the header')
     check(page.evaluate("history.length === window.__len"), tag + ' tab change adds no history entry')
+    # round 11: an NBA roster opens on the depth chart; General groups the players by position under the coach
+    check(page.locator('[data-child] .dc-r').count() == 6, tag + ' NBA roster opens on the depth chart (head row and PG to C)')
+    page.click('[data-child] .spl-i:has-text("General")'); page.wait_for_timeout(200)
     groups = page.evaluate("[...document.querySelectorAll('[data-child] .rr-h')].map(t => t.textContent.trim())")
     check('Guard' in groups and 'Center' in groups, '%s roster grouped by position (%s)' % (tag, groups))
-    check(page.locator('[data-child] .rr').count() == 17, tag + ' long roster: every player listed')
+    check(page.locator('[data-child] .rr:not(.rr-coach .rr)').count() == 17, tag + ' long roster: every player listed')
 
     # standings tab highlights the team; games tab lists results and upcoming games
     page.click('[data-child] .sh .tab:has-text(\"Standings\")')

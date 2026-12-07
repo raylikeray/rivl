@@ -315,3 +315,39 @@ a.sq:active, a.lr:active, a.ij:active { background: var(--sunk); }
   @layer components { .ly--pv .pv-f { animation: pv-in var(--pv-in) ease-out; } }
 }
 @keyframes pv-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
+
+/* ---------- round 11: the roster. White-disc headshots, the coach card, the round flag, the depth chart ---------- */
+.pf-b[data-sec=roster] .av { background: var(--rr-disc); box-shadow: inset 0 0 0 var(--hair) var(--hairline); }   /* the edge keeps the white disc on a white card in light */
+.pf-b[data-sec=roster] .av .face-num { color: var(--rr-disc-ink); }
+.rr-coach .rr { border-top: none; }
+.rr-s { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s2); }
+.rr-inj { display: flex; }
+.rr-fl { display: inline-flex; align-items: center; gap: var(--s1); }
+.rr-flg { position: relative; display: inline-block; width: var(--rr-flag); height: var(--rr-flag); border-radius: var(--r-round); overflow: hidden; box-shadow: inset 0 0 0 var(--hair) var(--hairline); }
+.rr-flg > span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(1.6); font-size: var(--rr-flag); line-height: 1; }
+.rr-flc { font-variant-numeric: tabular-nums; }
+.dc { padding: var(--s2) var(--s0) var(--s3); }
+.dc-g { display: grid; }
+.dc-r { display: grid; grid-template-columns: var(--dc-p) repeat(5, minmax(var(--s0), 1fr)); align-items: center; padding: var(--s3) var(--s2); border-top: var(--hair) solid var(--hairline); }
+.dc-r--h { border-top: none; padding-top: var(--s2); padding-bottom: var(--s1); }
+.dc-hc { text-align: center; font-size: var(--fs-label); font-weight: var(--w-semi); color: var(--ink2); }
+.dc-p { font-size: var(--fs-label); font-weight: var(--w-semi); color: var(--ink); }
+.dc-c { display: grid; justify-items: center; gap: var(--s1); min-width: var(--s0); min-height: var(--tap); color: var(--ink); text-decoration: none; }
+.dc-c--none { place-items: center; color: var(--ink2); font-size: var(--fs-body); }
+.dc-av { position: relative; display: block; width: var(--dc-av); height: var(--dc-av); }
+.dc-av .av { display: block; width: var(--dc-av); height: var(--dc-av); }
+.dc-c.is-out .av { box-shadow: 0 0 0 var(--dc-ring) var(--danger); }
+.dc-c.is-dtd .av { box-shadow: 0 0 0 var(--dc-ring) var(--dtd-ink); }
+.dc-x { position: absolute; left: calc(-1 * var(--s1)); top: calc(-1 * var(--s1)); display: grid; place-items: center; width: var(--dc-x); height: var(--dc-x); border-radius: var(--r-round); background: var(--rr-disc); box-shadow: 0 0 0 var(--hair) var(--hairline); }
+.dc-x .gly, .dc-x svg { width: var(--dc-x-ico); height: var(--dc-x-ico); }
+.dc-c.is-out .dc-x { color: var(--danger); }
+.dc-c.is-dtd .dc-x { color: var(--dtd-ink); }
+.dc-n { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-label); font-weight: var(--w-semi); }
+.dc-c.is-out .dc-n, .dc-c.is-dtd .dc-n { color: var(--ink2); }
+.dc-c:active { opacity: .6; }
+.dc-key { display: grid; gap: var(--s2); margin: var(--s0); padding: var(--s3) var(--pad) var(--s1); list-style: none; border-top: var(--hair) solid var(--hairline); font-size: var(--fs-body); color: var(--ink2); }
+.dc-k { display: flex; align-items: center; gap: var(--s3); }
+.dc-ki .gly, .dc-ki svg { width: var(--ico-m); height: var(--ico-m); display: block; }
+.dc-k.is-out .dc-ki { color: var(--danger); }
+.dc-k.is-dtd .dc-ki { color: var(--dtd-ink); }
+@media (prefers-reduced-motion: reduce) { .dc-c:active { opacity: 1; } }

@@ -673,6 +673,21 @@ test('r11 the day turns at midnight; last night\'s game still being played shows
   const wm = today(W, O); ok(!R4.gamesView(wm, {}).groups.some((g) => g.key === 'nba'), 'a league whose only game is last night\'s has no card on the day');
   ok(R4.gamesView(wm, { live: true }).groups.some((g) => g.key === 'nba'), 'but has one under Live');
 });
+test('r11 roster: the NBA depth chart (five slots, ESPN rank), the coach, the country flag; college has no chart', async () => {
+  const { countryOf } = await import('../country.js');
+  const m = team(A.lakers, O);
+  ok(m.depth && m.depth.map((p) => p.label).join() === 'PG,SG,SF,PF,C', 'positions PG to C');
+  ok(m.depth.every((p) => p.slots.length === 5), 'five slots a position');
+  eq(m.depth[0].slots[0].player.name, 'Luka Doncic', 'the starting point guard is rank 1');
+  eq(m.depth.find((p) => p.key === 'c').slots[3], null, 'a position with three players leaves the 4th and 5th empty');
+  ok(m.depth.find((p) => p.key === 'sg').slots[0] === m.depth.find((p) => p.key === 'pg').slots[2], 'a player can sit at two positions (one row object)');
+  eq(m.coach.name, 'JJ Redick'); eq(m.coach.initials, 'JR'); eq(m.coach.photo, null, 'the feed sends no coach photo');
+  const luka = m.roster.find((r) => r.player.name === 'Luka Doncic'); eq(luka.country.code, 'SLO'); eq(luka.country.name, 'Slovenia');
+  eq(countryOf('Atlantis'), null, 'a country not in the table gets no flag (never a guess)'); eq(countryOf(''), null);
+  eq(countryOf('USA').code, 'USA'); eq(countryOf('Bahamas').code, 'BAH');
+  const d = team(A.duke, O); eq(d.depth, null, 'college: no depth chart'); eq(d.coach.name, 'Jon Scheyer');
+  ok(d.roster.every((r) => r.country === null), 'no country in the feed: no flag');
+});
 test('r4 gamesView: a busy college day opens My teams, Top 25 and the five conferences; the rest is one More row', () => {
   const T = copy(A.today); const L = T.leagues.find((l) => l.league === 'ncaam'); const base = L.games.slice();
   const confs = ['2', '7', '8', '23', '4', '3', '29', '44', '62', '18', '12', '13'];

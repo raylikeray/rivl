@@ -1309,7 +1309,16 @@ PX.team = function (vm, L, raw, ctx) {
   vm.roster.forEach(r => { const a = byA[r.player.id] || {}, h = hubById[r.player.id], s = h && h.s; const bp = a.birthPlace || {};
     if (s) r.stats = Object.assign(r.stats || {}, { min: num(s.min), stl: num(s.stl), blk: num(s.blk), fgPct: num(s.fg), tpPct: num(s.tp), ftPct: num(s.ft) });
     r.positionLabel = str(a.position && (a.position.displayName || a.position.name)); r.birthplace = str([bp.city, bp.state || bp.country].filter(Boolean).join(', ')); r.college = /^ncaa/.test(L.key) ? null : str(a.college && (a.college.name || a.college.shortName));
-    r.experience = /^ncaa/.test(L.key) ? null : (a.experience && a.experience.years != null ? (a.experience.years === 0 ? 'Rookie' : `${a.experience.years} year${a.experience.years === 1 ? '' : 's'}`) : null); r.rookie = !!(h && h.rookie); });
+    r.experience = /^ncaa/.test(L.key) ? null : (a.experience && a.experience.years != null ? (a.experience.years === 0 ? 'Rookie' : `${a.experience.years} year${a.experience.years === 1 ? '' : 's'}`) : null); r.rookie = !!(h && h.rookie);
+    r.country = str((a.citizenship && (a.citizenship.name || a.citizenship)) || bp.country);   /* round 11: the flag on a roster row; only what the feed sends */ });
+  /* round 11: the head coach from the roster feed (id, first and last name, years); no photo is sent */
+  const co = ((raw.roster && raw.roster.coach) || [])[0];
+  vm.coach = co && (co.firstName || co.lastName) ? { id: str(co.id), name: str([co.firstName, co.lastName].filter(Boolean).join(' ')), first: str(co.firstName), last: str(co.lastName), photo: null, country: null, experience: co.experience != null ? +co.experience : null } : null;
+  /* round 11: the depth chart: [{key 'pg', label 'PG', name 'Point Guard', ids: [athlete id by rank]}]; an athlete can sit at two positions */
+  const dc = raw.depth && (raw.depth.items || [])[0]; const idOf = x => { const m = /athletes\/(\d+)/.exec((x && (x.$ref || (x.athlete && x.athlete.$ref))) || ''); return m ? m[1] : x && x.id ? String(x.id) : null; };
+  vm.depth = dc && dc.positions ? ['pg', 'sg', 'sf', 'pf', 'c'].filter(k => dc.positions[k]).map(k => { const P = dc.positions[k]; return { key: k, label: str(P.position && P.position.abbreviation) || k.toUpperCase(), name: str(P.position && P.position.displayName),
+    ids: (P.athletes || []).slice().sort((a, b) => (a.rank || 99) - (b.rank || 99)).map(x => idOf(x.athlete || x)).filter(Boolean) }; }) : null;
+  if (vm.depth && !vm.depth.some(p => p.ids.length)) vm.depth = null;
   /* team leaders in more than three numbers */
   vm.leaders = ['pts', 'reb', 'ast', 'stl', 'blk', 'tpm', 'fgPct'].map(k => { const hk = HUB_KEY[k]; const pool = hubPs.filter(p => p.s && p.s[hk] != null && (k !== 'fgPct' || (p.s.fga || 0) >= 4)); const top = pool.sort((a, b) => b.s[hk] - a.s[hk])[0];
     return top ? { key: k, label: STATS[k][1], player: hubPlayer(L, top, ctx), value: top.s[hk], text: fmtStat(top.s[hk], STATS[k][2]), unit: STATS[k][2] } : null; }).filter(Boolean);
@@ -1605,14 +1614,18 @@ async function team(league, id) {
   try {
     const hub0 = await soft(dataFile('leaders.json'), 4000); const yr = (hub0 && hub0.leagues && hub0.leagues[league] && hub0.leagues[league].year) || HW.seasonYear();
     const statsUrl = `${HW.ESPN.core}sports/basketball/leagues/${L.path.split('/')[1]}/seasons/${yr}/types/2/teams/${id}/statistics`;
+    /* round 11: the NBA depth chart (ESPN core: positions pg to c, athletes by rank; each athlete a $ref; the same host as the
+       team statistics above). WNBA and college have none. Asked for alongside the rest. */
+    const depthP = league === 'nba' ? soft(HW.jSoft(`${HW.ESPN.core}sports/basketball/leagues/nba/seasons/${yr}/teams/${id}/depthcharts`, 3600000), 5000) : Promise.resolve(null);
     let [roster, sched, standings, injuries, rankings, hub, feed, ctx, todayBoard, teamStatsCore, news] = await Promise.all([HW.jSoft(`${HW.API(L)}/teams/${id}/roster`, 900000), HW.jSoft(`${HW.API(L)}/teams/${id}/schedule`, 300000), soft(HW.standings(L)), soft(HW.injuries(L)), soft(HW.rankings(L)), dataFile('leaders.json'), dataFile('feed.json'), baseCtx([league]), soft(HW.scoreboard(L, realToday()), CFG.softMs, []), soft(HW.jSoft(statsUrl, 3600000), 6000), soft(HW.jSoft(`${HW.API(L)}/news?limit=10&team=${id}`, 600000), 6000)]);
+    const depth = await depthP;
     let rosterNote = null;
     if (!(roster && (roster.athletes || []).length)) {   // the roster feed sometimes answers empty; ask by season, as the app does
       const y = (roster && roster.season && roster.season.year) || HW.seasonYear();
       for (const yr of [y, y - 1]) { const r2 = await HW.jSoft(`${HW.API(L)}/teams/${id}/roster?season=${yr}`, 300000); if (r2 && (r2.athletes || []).length) { roster = Object.assign({}, r2, { team: (roster && roster.team) || r2.team }); if (yr !== y) rosterNote = "Last season's roster. This season's is not published yet."; break; } }
     }
     ctx.clipGames = clipIndex(feed, null).games;
-    const raw = { roster, sched, standings, injuries, rankings, hub, todayBoard: todayBoard || [], rosterNote, teamStatsCore, news, fetchedAt: Date.now() };
+    const raw = { roster, depth, sched, standings, injuries, rankings, hub, todayBoard: todayBoard || [], rosterNote, teamStatsCore, news, fetchedAt: Date.now() };
     return finish(PX.team(shape.team(L, id, raw, ctx), L, raw, ctx));
   } catch (e) { return fail('team', { league, id: String(id) }, e); }
 }
