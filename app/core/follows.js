@@ -79,7 +79,15 @@ export function reorderTeams(lk, ids) {
 /* ---------- players ---------- */
 const readPlayers = () => store.get('v5:players', []) || [];
 export const players = () => memoed('players', 'v5:players', readPlayers);
-export const hasPlayer = (lk, id) => players().some((p) => p.lk === lk && p.id === String(id));
+/* round 11 F2 m2: the follows RV reads (RV.follows.all(), what the For you row and the feed rank by) count too while this
+   phone has never written its own list. Live, RV reads the same stored list, so nothing changes; with RV's saved fixtures
+   (?fx=) RV.follows holds the fixture's follows, and a player followed there showed Follow on his card. The first toggle
+   writes that list out first, so an unfollow there takes. */
+const rvPlayers = () => {
+  if (store.get('v5:players', null) != null) return [];
+  try { const f = window.RV && window.RV.follows ? window.RV.follows.all() : null; return ((f && f.players) || []).map((p) => ({ lk: p.league || p.lk, id: String(p.id), name: p.name || '', short: p.short || p.name || '', team: p.teamAbbr || '', teamId: p.teamId || '', img: p.photo || '', color: p.color || '' })); } catch (e) { return []; }
+};
+export const hasPlayer = (lk, id) => players().some((p) => p.lk === lk && p.id === String(id)) || rvPlayers().some((p) => p.lk === lk && p.id === String(id));
 
 /** A follow snapshot from an RV player model (and its team model, when known). */
 export function snapshot(lk, player, team) {
@@ -96,7 +104,7 @@ export function snapshot(lk, player, team) {
   };
 }
 export function togglePlayer(p) {
-  const a = readPlayers().slice();
+  const a = (store.get('v5:players', null) != null ? readPlayers() : rvPlayers()).slice();
   const i = a.findIndex((x) => x.lk === p.lk && x.id === String(p.id));
   if (i >= 0) a.splice(i, 1); else a.push({ ...p, id: String(p.id) });
   store.set('v5:players', a);
