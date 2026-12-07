@@ -5999,8 +5999,18 @@ def r11_m(browser):
         ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
         ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
         log = []
-        page = new_page(ctx, log)
         tag = '%s fx=%s %s' % (t, fx, theme)
+        # m8: Games loads with no layout shift (a game row not drawn yet holds its real height); its own context, so the
+        # day cache the swipe checks below rely on starts empty
+        cx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
+        cx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        cx.add_init_script("window.__cls = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls.push([e.value, (e.sources || []).map((s) => s.node && s.node.className).join('|')]); }).observe({ type: 'layout-shift', buffered: true });")
+        pc = new_page(cx, log)
+        pc.goto(BASE.replace('fx=1', 'fx=' + fx) + '#today'); settle(pc); pc.wait_for_timeout(2500)
+        cls = pc.evaluate('window.__cls')
+        check(sum(v for v, _ in cls) < 0.005, tag + ' m8: Games loads with no layout shift (%s)' % cls[:3])
+        cx.close()
+        page = new_page(ctx, log)
         cdp = ctx.new_cdp_session(page)
         def touch(kind, x, y):
             cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [] if kind == 'touchEnd' else [{'x': x, 'y': y}]})
