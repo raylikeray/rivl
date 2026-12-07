@@ -394,9 +394,9 @@ def profiles(browser, motion):
     page.wait_for_selector('[data-child] .sh-name')   # round 5 O: Sofascore's header and Details
     tabs = page.evaluate("[...document.querySelectorAll('[data-child] .sh .tab')].map(t => t.textContent.trim())")
     check(tabs == ['Details', 'Games', 'Standings', 'Roster', 'Top players', 'Stats', 'News'], '%s team tabs (%s)' % (tag, tabs))
-    check('17-5' in page.inner_text('[data-child] .rwc[aria-label=Info]'), tag + ' team Info card carries the record')
+    check('17-5' in page.inner_text('[data-child]:not([hidden]) .sh'), tag + ' team header carries the record (round 11: the Info card left Details)')
     titles = page.evaluate("[...document.querySelectorAll('[data-child] .card-t, [data-child] .rf-t, [data-child] .rwc-t')].map(t => t.textContent.trim())")
-    for want in ['Recent form', 'Injuries', 'Info']:
+    for want in ['Recent form', 'Injuries']:
         check(want in titles, '%s team details has %s (%s)' % (tag, want, titles))
     # round 6 AD (Ray): Details order: the game, Injuries, Recent form, the Standings excerpt, News and videos, Info
     order = page.evaluate("[...document.querySelectorAll('[data-child] .stack > *')].map(e => e.classList.contains('bg') || e.querySelector('.bg') ? 'game' : e.classList.contains('ex') ? 'videos' : ((e.querySelector('.card-t, .rf-t, .rwc-t') || {}).textContent || '').trim()).filter(Boolean)")
@@ -479,7 +479,10 @@ def profiles(browser, motion):
     page.goto(BASE + '#player/nba/4278104')
     settle(page)
     t = page.evaluate("[...document.querySelectorAll('[data-child] .card-t')].map(t => t.textContent.trim())")
-    check('Injury' in t, '%s injured player shows the injury card (%s)' % (tag, t))
+    ih = page.evaluate("(() => { const e = document.querySelector('[data-child]:not([hidden]) .eh .eh-inj'); const n = document.querySelector('[data-child]:not([hidden]) .pf-inj'); const lg = document.querySelector('[data-child]:not([hidden]) section[aria-label=\"Last game\"]');"
+                       " return { head: e ? e.textContent.trim() : null, note: n ? n.textContent.trim() : null, after: !!(n && lg && lg.nextElementSibling === n) }; })()")
+    # m5: the header badge says the injury; Season drops the separate Injury card and keeps the report's comment as one line under Last game
+    check('Injury' not in t and ih['head'] and (ih['note'] is None or ih['after']), '%s injured player: the injury in the header, no repeated Injury card on Season (%s %s)' % (tag, t, ih))
 
     # women's college player with no photo: initials in the header, never an image
     page.goto(BASE + '#player/ncaaw/5315599')
@@ -5958,6 +5961,9 @@ def r11_q(browser):
         go(page, '#player/nba/4278104'); page.wait_for_timeout(500)
         h = page.evaluate("(() => { const e = document.querySelector('[data-child]:not([hidden]) .eh .eh-inj'); return e ? [e.querySelector('.badge').className, e.textContent.trim()] : null; })()")
         check(h and 'badge--dtd' in h[0] and 'Ankle' in h[1], t + ' player header: the injury badge and line (%s)' % h)
+        sc = page.evaluate("(() => { const r = document.querySelector('[data-child]:not([hidden]) .stack'); const n = r.querySelector('.pf-inj'); const lg = r.querySelector('section[aria-label=\"Last game\"]');"
+                           " return { cards: [...r.children].map((e) => e.getAttribute('aria-label')).filter(Boolean), injRows: r.querySelectorAll('.ij').length, note: n ? n.textContent.trim() : null, after: !!(n && lg && lg.nextElementSibling === n) }; })()")
+        check('Injury' not in sc['cards'] and sc['injRows'] == 0 and (sc['note'] is None or sc['after']), t + ' m5: Season has no Injury card repeating the header; any report comment is one line under Last game (%s)' % sc)
         go(page, '#player/nba/3945274'); page.wait_for_timeout(500)
         check(page.evaluate("document.querySelectorAll('[data-child]:not([hidden]) .eh .eh-inj').length") == 0, t + ' player header: no injury line for a healthy player')
         errors_clear(log, t)
