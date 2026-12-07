@@ -112,7 +112,7 @@ with sync_playwright() as pw:
     ok("const RIVL_DEFAULT_DESIGN = 'old';" in src, "config.js holds RIVL_DEFAULT_DESIGN = 'old'")
     OVERRIDE['/rivl/config.js'] = src.replace("const RIVL_DEFAULT_DESIGN = 'old';", "const RIVL_DEFAULT_DESIGN = 'new';").encode()
     go(pg, BASE + '?fx=1#standings'); app_ready(pg); w = where(pg)
-    ok(w['path'] == '/rivl/app/' and w['page'] == 'today' and w['hash'] in ('#standings', '#leagues/standings') and w['search'] == '?fx=1', f"default 'new' (config.js), nothing stored: opens app/ ({w['path']}{w['search']}{w['hash']} -> {w['page']})")
+    ok(w['path'] == '/rivl/app/' and w['page'] == 'leagues' and w['hash'] in ('#standings', '#leagues/standings') and w['search'] == '?fx=1', f"default 'new' (config.js), nothing stored: opens app/ ({w['path']}{w['search']}{w['hash']} -> {w['page']})")
     go(pg, BASE + '?fx=1&old=1#standings'); old_ready(pg); w = where(pg)
     ok(w['path'] == '/rivl/' and w['old'] and w['design'] == 'old', "default 'new' with ?old=1: the old app, 'old' stored")
     go(pg, BASE + '?fx=1#standings'); old_ready(pg); w = where(pg)
@@ -122,9 +122,9 @@ with sync_playwright() as pw:
     # 2. a stored 'new': old addresses land on the matching new screen
     ctx = context(b); pg = page(ctx, 'map')
     go(pg, BASE + '?old=1'); pg.evaluate("localStorage.setItem('rivl:design', 'new')")
-    CASES = [('#home', 'today'), ('#scores', 'today'), ('#standings', 'today'), ('#settings', 'settings'), ('#game/nba/401810077', 'game'),
+    CASES = [('#home', 'today'), ('#scores', 'today'), ('#standings', 'leagues'), ('#settings', 'settings'), ('#game/nba/401810077', 'game'),
              ('#team/nba/13', 'team'), ('#player/nba/3945274', 'player'), ('#game/nba/401810077/p/1966', 'game'), ('#teams', 'search'), ('#watch/abc123', 'watch'),
-             ('#record/nba', 'today'), ('#nba', 'today')]
+             ('#record/nba', 'leagues'), ('#nba', 'today')]
     for h, want in CASES:
         go(pg, BASE + '?fx=1' + h); app_ready(pg); w = where(pg)
         ok(w['path'] == '/rivl/app/' and w['search'] == '?fx=1' and (w['hash'] == h or w['hash'] == {'#record/nba': '#league/nba/standings', '#standings': '#leagues/standings'}.get(h)) and w['page'] == want, f"stored 'new': {h} -> app/{w['search']}{w['hash']} on {w['page']} (want {want})")
@@ -203,7 +203,7 @@ with sync_playwright() as pw:
     go(pg, BASE + 'app/?fx=1#stats'); old_ready(pg); w = where(pg)
     ok(w['path'] == '/rivl/' and w['hash'] == '#stats', f"app/ with 'old' stored opens the old app with the same hash ({w['path']}{w['hash']})")
     go(pg, BASE + 'app/?fx=1&new=1#stats'); app_ready(pg); w = where(pg)
-    ok(w['path'] == '/rivl/app/' and w['page'] == 'today' and w['design'] == 'new', f"?new=1 keeps the new app and stores 'new' ({w['design']})")
+    ok(w['path'] == '/rivl/app/' and w['page'] == 'leagues' and w['design'] == 'new', f"?new=1 keeps the new app and stores 'new' ({w['design']})")
     ctx.close()
 
     # 6. offline: the new app after one online visit
@@ -221,7 +221,7 @@ with sync_playwright() as pw:
     ok(st['shellOld'] and not st['shellApp'], "the old app's offline page (./index.html) is still the old app")
     ctx.set_offline(True)
     go(pg, BASE + '?fx=1#standings', wait_until='domcontentloaded'); app_ready(pg, 20000); w = where(pg)
-    ok(w['path'] == '/rivl/app/' and w['page'] == 'today', f"offline: the normal link opens the new app from its saved copy (#standings -> {w['page']})")
+    ok(w['path'] == '/rivl/app/' and w['page'] == 'leagues', f"offline: the normal link opens the new app from its saved copy (#standings -> {w['page']})")
     go(pg, BASE + 'app/?fx=1#team/nba/13', wait_until='domcontentloaded'); app_ready(pg, 20000); w = where(pg)
     ok(w['page'] == 'team' and len(pg.inner_text('#main')) > 20, 'offline: a deep link straight to app/ opens and draws')
     go(pg, BASE + '?old=1#scores', wait_until='domcontentloaded'); old_ready(pg); w = where(pg)

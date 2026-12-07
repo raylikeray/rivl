@@ -454,7 +454,7 @@ export function leagueList(app, section) {
   const keep = section && section !== 'recruits' ? section : undefined;
   const pro = section === 'injuries';
   return html`<section class="card lgl" aria-label="Leagues">${SIDE_LIST.filter((l) => !pro || l.key === 'nba' || l.key === 'wnba').map((l) => key(l.key, html`
-    <a class=${'lgl-r' + (l.sub ? ' is-sub' : '')} href=${l.href || app.href('today', { view: 'leagues', league: l.key, section: keep })} data-league=${l.key}>
+    <a class=${'lgl-r' + (l.sub ? ' is-sub' : '')} href=${l.href || app.href('leagues', { league: l.key, section: keep })} data-league=${l.key}>
       <span class="lgl-mk">${l.key === 'hs' ? html`<span class="lgl-hs">${ui.icon('graduation-cap')}</span>` : ui.leagueMark(l.key, 'league')}</span>
       <span class="lgl-tx"><span class="lgl-nm">${l.name}</span><span class="lgl-sc">${l.scope}</span></span>
       ${ui.glyph('chevronRight', { cls: 'gly gly--s lgl-chev' })}</a>`))}</section>`;

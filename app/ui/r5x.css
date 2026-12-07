@@ -51,10 +51,10 @@
 /* ---------- 4. the bottom bar lives on the four tab roots only (Sofascore: none on a game, team or player page) ----------
    A child page slides it down out of view; back on a tab root it slides up. Hidden, it takes no taps and no focus. */
 .tabbar { transition: transform var(--d-barhide) var(--ease-out), visibility 0s linear 0s; }
-html[data-page]:not([data-page="today"]):not([data-page="foryou"]):not([data-page="following"]):not([data-page="watch"]) .tabbar {
+html[data-page]:not([data-page="today"]):not([data-page="foryou"]):not([data-page="leagues"]):not([data-page="watch"]) .tabbar {
   transform: translateY(calc(var(--full) + var(--bb-low) + env(safe-area-inset-bottom))); visibility: hidden;
   transition: transform var(--d-barhide) var(--ease-out), visibility 0s linear var(--d-barhide); }
-@media (prefers-reduced-motion: reduce) { .tabbar, html[data-page]:not([data-page="today"]):not([data-page="foryou"]):not([data-page="following"]):not([data-page="watch"]) .tabbar { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .tabbar, html[data-page]:not([data-page="today"]):not([data-page="foryou"]):not([data-page="leagues"]):not([data-page="watch"]) .tabbar { transition: none; } }
 
 /* ---------- 5. the capsule sliding to a new tab (core/barcap.js) ---------- */
 .tabbar .bar-cap { position: absolute; left: var(--s0); top: var(--bb-cap-in); width: calc(var(--bb-w) / 4 - 2 * var(--bb-cap-in)); height: calc(var(--bb-h) - 2 * var(--bb-cap-in)); border-radius: calc(var(--bb-r) - var(--bb-cap-in)); background: var(--bb-cap); pointer-events: none; transform-origin: 50% 50%; }

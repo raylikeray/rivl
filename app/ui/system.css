@@ -113,7 +113,7 @@
   font-size: var(--fs-label); line-height: var(--line-label); font-weight: var(--w-semi); }
 
 /* ---------- 6. Child pages: no room kept for the bottom bar, and one ground from page to body ---------- */
-html[data-page]:not([data-page="today"]):not([data-page="foryou"]):not([data-page="following"]):not([data-page="watch"]) body { padding-bottom: env(safe-area-inset-bottom); }
+html[data-page]:not([data-page="today"]):not([data-page="foryou"]):not([data-page="leagues"]):not([data-page="watch"]) body { padding-bottom: env(safe-area-inset-bottom); }
 main > [data-child] { background: var(--page); }
 
 @media (prefers-reduced-motion: reduce) {

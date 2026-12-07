@@ -1235,10 +1235,11 @@ BAR = r"""(() => {
 })()"""
 
 # round 6 AA: no Leagues tab; its addresses open the Games tab's LEAGUES side (Games lit); For you is a tab
-BAR_ROUTES = [('#today', 'today'), ('#news', 'foryou'), ('#news/latest', 'today'), ('#stats/news', 'today'), ('#following/news', 'foryou'), ('#stats', 'today'), ('#stats/nba/pts', 'today'), ('#standings', 'today'), ('#league/nba', 'today'), ('#leagues', 'today'), ('#foryou', 'foryou'), ('#watch', 'watch'), ('#search', 'today'), ('#following', 'following'),
+# round 11: the Leagues tab owns the league addresses (and full leader lists, recruits); #following is For you's My games
+BAR_ROUTES = [('#today', 'today'), ('#news', 'foryou'), ('#news/latest', 'leagues'), ('#stats/news', 'leagues'), ('#following/news', 'foryou'), ('#stats', 'leagues'), ('#stats/nba/pts', 'leagues'), ('#standings', 'leagues'), ('#league/nba', 'leagues'), ('#leagues', 'leagues'), ('#foryou', 'foryou'), ('#watch', 'watch'), ('#search', 'today'), ('#following', 'foryou'),
               ('#game/nba/401910201', 'today'), ('#game/nba/401909952/box', 'today'), ('#game/nba/401909952/plays', 'today'), ('#game/nba/401909952/shots', 'today'), ('#game/nba/401909952/meetings', 'today'),
               ('#team/nba/13', 'today'), ('#team/ncaam/150', 'today'), ('#team/nba/13/stats', 'today'), ('#player/nba/3945274', 'today'), ('#player/nba/3945274/gamelog', 'today'),
-              ('#player/nba/3945274/stats', 'today'), ('#unr', 'today'), ('#unr/club/breeze', 'today'), ('#settings', 'today'), ('#recruit/girls/2027/jezelle-gg-banks', 'today'),
+              ('#player/nba/3945274/stats', 'today'), ('#unr', 'today'), ('#unr/club/breeze', 'today'), ('#settings', 'today'), ('#recruit/girls/2027/jezelle-gg-banks', 'leagues'),
               ('#article/nba/990101', 'today'), ('#no/such/route', 'today')]
 
 
@@ -1267,7 +1268,7 @@ def bottom_bar(browser):
                     b = page.evaluate(BAR)
                     t = '[bar %d %s] %s (%s)' % (w, theme, h, where)
                     # round 5 X: the bar lives on the four tab roots only; a child page slides it out of view (no taps, no focus)
-                    if not page.evaluate("['today', 'following', 'foryou', 'watch'].includes(document.documentElement.dataset.page)"):
+                    if not page.evaluate("['today', 'leagues', 'foryou', 'watch'].includes(document.documentElement.dataset.page)"):
                         hb = page.evaluate("(() => { const n = document.getElementById('tabbar'); const r = n.getBoundingClientRect(); return { vis: getComputedStyle(n).visibility, top: Math.round(r.top), vh: innerHeight }; })()")
                         check(hb['vis'] == 'hidden' and hb['top'] >= hb['vh'], t + ': a child page has no bottom bar (%s)' % hb)
                         check(b['current'] == [tab], '%s: %s still owns the page (%s)' % (t, tab, b['current']))
@@ -1300,7 +1301,7 @@ def bar_ownership(browser):
     ctx = browser.new_context(viewport={'width': 390, 'height': 760}, reduced_motion='reduce')
     log = []
     page = new_page(ctx, log)
-    for start, h, want in [('#watch', '#team/nba/13', 'today'), ('#watch', '#unr', 'today'), ('#news', '#player/nba/3945274', 'today'), ('#watch', '#article/nba/990101', 'today'), ('#watch', '#recruit/girls/2027/jezelle-gg-banks', 'today'), ('#watch', '#stats', 'today'), ('#following', '#league/ncaam/standings', 'today'), ('#watch', '#foryou', 'foryou')]:   # round 6 AA: league news, recruits and the old Leagues addresses live under Games
+    for start, h, want in [('#watch', '#team/nba/13', 'today'), ('#watch', '#unr', 'today'), ('#news', '#player/nba/3945274', 'today'), ('#watch', '#article/nba/990101', 'today'), ('#watch', '#recruit/girls/2027/jezelle-gg-banks', 'leagues'), ('#watch', '#stats', 'leagues'), ('#following', '#league/ncaam/standings', 'leagues'), ('#watch', '#foryou', 'foryou')]:   # round 11: league news, recruits and the old Stats addresses live under Leagues
         page.goto(BASE + start)
         settle(page)
         page.evaluate('location.hash = %r' % h)
