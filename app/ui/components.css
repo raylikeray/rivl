@@ -22,14 +22,16 @@
 .photo .shot { position: absolute; max-width: none; width: auto; height: var(--photo-h); bottom: var(--photo-b); left: var(--photo-x); translate: var(--photo-shift) var(--s0); }
 .shot:not([hidden]) + .face { visibility: hidden; }
 
-.av { display: inline-block; flex: none; border-radius: var(--r-round); background: var(--sunk); width: var(--av-m); height: var(--av-m); }
+/* round 12: every face sits on the same white disc in both themes (never grey). The picture is clipped inside the disc
+   (.photo: overflow hidden) and the hairline ring is drawn outside it, so a shoulder can never cover the ring */
+.av { display: inline-block; flex: none; border-radius: var(--r-round); background: var(--rr-disc); box-shadow: 0 0 0 var(--hair) var(--hairline); width: var(--av-m); height: var(--av-m); }
 .av--xs { width: var(--av-xs); height: var(--av-xs); }
 .av--s { width: var(--av-s); height: var(--av-s); }
 .av--l { width: var(--av-l); height: var(--av-l); }
 .av--xl { width: var(--av-xl); height: var(--av-xl); }
 .av--ring { box-shadow: 0 0 0 var(--ring) var(--white); background: var(--white); }
 .face { position: absolute; inset: var(--s0); display: grid; place-items: center; }
-.face-num { font-size: calc(var(--av-m) * var(--face-num)); font-weight: var(--w-semi); color: var(--ink2); }
+.face-num { font-size: calc(var(--av-m) * var(--face-num)); font-weight: var(--w-semi); color: var(--rr-disc-ink); }
 .av--xs .face-num, .av--s .face-num { font-size: var(--fs-label); }
 
 /* ---------- glyphs and icon buttons ---------- */

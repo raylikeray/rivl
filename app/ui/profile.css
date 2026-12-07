@@ -7,9 +7,7 @@
 .av--l .face-num { font-size: var(--t-lead); }
 .av--xl .face-num { font-size: var(--fs-section); }
 .av--m .face-num { font-size: var(--t-tab); }
-.band .av--ring .face-num { color: var(--ink2); }
-/* FotMob's dark bands show the face on a grey disc, no white ring */
-[data-theme="dark"] .band .av--ring { box-shadow: none; background: var(--sunk); }
+/* round 12: a face on a band is on the same white disc as everywhere else, in dark too */
 
 /* league marks: the league's logo, or its short name in the same slot */
 
@@ -323,8 +321,6 @@ a.sq:active, a.lr:active, a.ij:active, a.lz-ir:active, a.ir[href]:active { backg
 .tld-v { font-size: var(--fs-title); line-height: var(--line-title); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
 .tld-p { font-size: var(--fs-body); color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* ---------- round 11: the roster. White-disc headshots, the coach card, the round flag, the depth chart ---------- */
-.pf-b[data-sec=roster] .av { background: var(--rr-disc); box-shadow: inset 0 0 0 var(--hair) var(--hairline); }   /* the edge keeps the white disc on a white card in light */
-.pf-b[data-sec=roster] .av .face-num { color: var(--rr-disc-ink); }
 .rr-coach .rr { border-top: none; }
 .rr-s { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s2); }
 .rr-inj { display: flex; }

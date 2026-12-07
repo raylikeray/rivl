@@ -48,7 +48,7 @@
 .qc-hero.is-nocut .qc-disc { display: block; }
 .qc-hero.is-nocut .qc-cut { display: none; }
 .qc-disc .av { width: var(--qc-disc); height: var(--qc-disc); }
-.qc-disc .av .face-num { font-size: var(--fs-title); color: var(--ink2); }
+.qc-disc .av .face-num { font-size: var(--fs-title); }
 .qc-disc .av .face .logo { width: 50%; height: 50%; }
 .qc-tx { position: relative; z-index: 2; box-sizing: border-box; width: var(--qc-tx-w); padding: var(--s5) var(--s0) var(--qc-tx-b) var(--s-20); }
 .qc-name { display: flex; flex-direction: column; }
