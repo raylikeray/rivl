@@ -13,14 +13,19 @@ import { gameRow } from './games.js';
 import { ratingBadge, tapPlayer } from './lineup.js';
 
 /** formCard({away, home, form:{away, home}}): rows with no results are left out; nothing when neither has any. */
-export function formCard({ away, home, form }) {
-  const rows = [['away', away], ['home', home]].filter(([k]) => form && form[k] && form[k].length);
-  if (!rows.length) return nothing;
+export function formCard({ away, home, form, pending, keep }) {
+  /* round 12: the card keeps one height from its first paint. While the team answers load it is drawn at its final size
+     with skeleton chips (pending); once here both rows always show, a side with no finals yet saying so in a row of the
+     same height, so nothing below it moves when the data lands. */
+  const has = (k) => !!(form && form[k] && form[k].length);
+  if (!pending && !keep && !has('away') && !has('home')) return nothing;   // keep: shown already and in view, so it stays (saying so)
   const cell = (f) => html`<a class="gxf-c" href=${f.href} aria-label=${(f.won ? 'Won ' : 'Lost ') + (f.scoreText || '') + (f.home ? ' against ' : ' at ') + (f.opponent ? f.opponent.name : '')}>
     ${logo(f.opponent, 's')}<span class=${'gxf-s ' + (f.won ? 'is-w' : 'is-l')}>${f.scoreText || (f.won ? 'W' : 'L')}</span></a>`;
-  return card({ title: 'Team form', body: html`<div class="gxf">${rows.map(([k, t]) => html`<div class="gxf-r">
-    <span class="gxf-t">${logo(t, 's')}<span class="vh">${t.name}, last ${form[k].length} games, oldest first</span></span>
-    <span class="gxf-g">${form[k].map((f) => key(f.id, cell(f)))}</span></div>`)}</div>` });
+  const skel = html`${[0, 1, 2, 3, 4].map(() => html`<span class="gxf-c gxf-c--sk" aria-hidden="true"><i class="sk-c gxf-sk-l"></i><i class="sk-b gxf-sk-s"></i></span>`)}`;
+  const row = (k, t) => html`<div class="gxf-r">
+    <span class="gxf-t">${logo(t, 's')}<span class="vh">${t.name}${has(k) ? `, last ${form[k].length} games, oldest first` : ''}</span></span>
+    <span class="gxf-g">${pending ? skel : has(k) ? form[k].map((f) => key(f.id, cell(f))) : html`<span class="gxf-none">No finals yet</span>`}</span></div>`;
+  return card({ title: 'Team form', body: html`<div class="gxf" aria-busy=${pending ? 'true' : 'false'}>${row('away', away)}${row('home', home)}</div>` });
 }
 
 /** h2hCard({h2h, away, home}): Sofascore's compact Head to head card. */

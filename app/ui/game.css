@@ -272,6 +272,11 @@
 .gxf-g { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--tf-gap); }
 .gxf-c { display: flex; flex-direction: column; align-items: center; gap: var(--s1); min-height: var(--tap); justify-content: center; }
 .gxf-c:active { opacity: var(--press); }
+/* round 12: the skeleton chips take the real chips' sizes, so the card is its final height from the first paint */
+.gxf-c--sk:active { opacity: 1; }
+.gxf-c .gxf-sk-l { width: var(--tf-opp); height: var(--tf-opp); }
+.gxf-c .gxf-sk-s { width: var(--full); height: var(--badge-h); border-radius: var(--r-badge); }
+.gxf-none { grid-column: 1 / -1; display: flex; align-items: center; min-height: calc(var(--tf-opp) + var(--s1) + var(--badge-h)); color: var(--ink2); font-size: var(--fs-body); line-height: var(--line-body); }
 .gxf-c .logo { width: var(--tf-opp); height: var(--tf-opp); }
 .gxf-s { display: inline-grid; place-items: center; width: var(--full); height: var(--badge-h); padding: var(--s0) var(--s1); border-radius: var(--r-badge); color: var(--on-chip);
   font-size: var(--fs-label); line-height: 1; font-weight: var(--w-semi); letter-spacing: var(--track-0); font-variant-numeric: proportional-nums lining-nums; white-space: nowrap; }

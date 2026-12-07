@@ -2,7 +2,7 @@
 // Rows take RV game rows or the models' game rows (models/util.gameRow): both shapes are read here.
 import { html, nothing, key } from '../../core/html.js';
 
-import { logo, timeParts, teamName, rowName, shortName } from './util.js';
+import { logo, logoSet, logoSizes, timeParts, teamName, rowName, shortName } from './util.js';
 import { glyph } from './glyphs.js';
 import { stripMark } from './chrome.js';   // round 11 audit 2 m6: a league logo that fails shows the strip's line mark
 import { hides, reveal } from '../../core/spoiler.js';
@@ -210,10 +210,14 @@ export function leagueCard({ title, mark = null, games, open = true, onToggle = 
     place on the disc (round 11 audit 2 m6: the letters were 7 to 9 px and NCAA was cut to NCA). */
 const LEAGUE_ART = { nba: 'https://a.espncdn.com/i/teamlogos/leagues/500/nba.png', wnba: 'https://a.espncdn.com/i/teamlogos/leagues/500/wnba.png',
   ncaam: 'https://a.espncdn.com/i/espn/misc_logos/500/ncaa.png', ncaaw: 'https://a.espncdn.com/i/espn/misc_logos/500/ncaa.png' };
+const LEAGUE_DARK = { nba: 'https://a.espncdn.com/i/teamlogos/leagues/500-dark/nba.png', wnba: 'https://a.espncdn.com/i/teamlogos/leagues/500-dark/wnba.png' };
 export function leagueMark(lk, size = 'flag') {
   if (lk === 'following') return html`<span class=${'logo logo--' + size + ' lm lm--star'} aria-hidden="true">${glyph('star', { cls: 'gly lm-g' })}</span>`;
   const src = LEAGUE_ART[lk];
-  if (src) return html`<span class=${'logo logo--' + size + ' lm lm--' + (/^ncaa/.test(lk) ? 'ncaa' : lk)} aria-hidden="true"><img src=${src} alt="" decoding="async" @error=${(e) => { e.currentTarget.hidden = true; }}><span class="lm-tx">${stripMark(lk)}</span></span>`;
+  /* round 12: resized copies by the slot (logoSet), ESPN's dark-page cut on dark where it has one, no disc */
+  const dk = LEAGUE_DARK[lk]; const off = (e) => { const im = e.currentTarget; if (im.hasAttribute('srcset')) { im.removeAttribute('srcset'); im.removeAttribute('sizes'); im.decode().catch(() => { im.hidden = true; }); } else im.hidden = true; };
+  const one = (cls, u) => html`<img class=${cls} src=${u} srcset=${logoSet(u) || nothing} sizes=${logoSet(u) ? logoSizes(size) : nothing} data-orig=${u} alt="" loading="lazy" decoding="async" @error=${off}>`;
+  if (src) return html`<span class=${'logo logo--' + size + ' lm lm--' + (/^ncaa/.test(lk) ? 'ncaa' : lk)} aria-hidden="true">${one('logo-l', src)}${dk ? one('logo-d', dk) : nothing}<span class="lm-tx">${stripMark(lk)}</span></span>`;
   return html`<span class=${'logo lm lm--u logo--' + size} aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 3h16v10.5c0 4.4-3.6 7.6-8 8.5-4.4-.9-8-4.1-8-8.5Z"></path>
     <path class="lm-u" d="M8.2 7h2.2v6.2a1.6 1.6 0 0 0 3.2 0V7h2.2v6.2a3.8 3.8 0 0 1-7.6 0Z"></path></svg></span>`;
 }

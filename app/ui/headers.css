@@ -10,7 +10,7 @@
 /* the header is sticky; it has no paint of its own, so nothing (no bar) shows behind the pieces that float */
 :root .rh, :root .rh.games-top, :root .rh.fw-head, :root .rh.fy-head { position: sticky; top: var(--s0); z-index: var(--z-sticky); padding-top: var(--s0);
   background: none; transform: none; transition: none; pointer-events: none; }
-.rh .rv-pin { position: relative; z-index: 2; pointer-events: auto; background: var(--page); }
+.rh .rv-pin { position: relative; z-index: 2; pointer-events: auto; background: none; }   /* round 12: no bar under the band */
 .rh .rv-move { position: relative; z-index: 1; pointer-events: none; }
 .rh .rv-move.is-snap { transition: transform var(--d-state) var(--ease-out); }
 .rh .rh-slide { pointer-events: auto; }
@@ -44,7 +44,11 @@
 
 /* the Live pill and the day: a row with the page colour behind it (round 11, Ray: no card text may show through the
    pinned row); the pills keep their own shadow */
-:root .rh .dr5 { position: relative; padding: var(--s-10) var(--margin); background: var(--page); pointer-events: auto; }
+/* round 12 (Ray): no grey bar under the two controls; the backing is clear and the list blurs behind them (a layer under
+   the pills, its blur fading out at the bottom edge so no hard line shows), so they float over the list */
+:root .rh .dr5 { position: relative; isolation: isolate; padding: var(--s-10) var(--margin); background: var(--dr-veil); pointer-events: auto; }
+:root .rh .dr5::before { content: ""; position: absolute; inset: var(--s0); z-index: -1; pointer-events: none;
+  -webkit-backdrop-filter: var(--dr-blur); backdrop-filter: var(--dr-blur); -webkit-mask-image: var(--dr-fade); mask-image: var(--dr-fade); }
 :root .rh .dr5 > * { pointer-events: auto; }
 :root .rh .livep.livep--r5:not(.is-on) { background: var(--card); color: var(--live); box-shadow: var(--float), inset 0 0 0 var(--hair) var(--live-line); }
 :root .rh .livep-o { width: var(--live-dot-s); height: var(--live-dot-s); background: currentColor; box-shadow: none; order: -1; }
@@ -55,9 +59,10 @@
 
 /* For you (round 11: Following's lists are its views): the league pills under its view pills slide away */
 :root .rh .fw-bar { position: static; }
-.rh .fw-pills { background: var(--page); }
+/* round 12 (Ray, app-wide): a pinned pill row has no bar behind it, only the list blurred under it */
+.rh .fw-pills, .rh .rv-pin .fy-pills { background: var(--dr-veil); -webkit-backdrop-filter: var(--dr-blur); backdrop-filter: var(--dr-blur); }
 /* For you: its pills are its tab row and stay */
-.rh.fy-head .rv-pin { background: var(--page); }
+.rh.fy-head .rv-pin { background: none; }
 
 /* ---------- 2. entity header ---------- */
 /* round 11 (Ray's pick): the same treatment as the game header, Option A. Near-black in both themes with only a faint glow

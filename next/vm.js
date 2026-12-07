@@ -652,8 +652,18 @@ function teamStatRows(d, g) {
   });
 }
 const LEAD_KEY = { points: 'pts', rebounds: 'reb', assists: 'ast' };
+/* Round 12: the league injury feed (site/v2/.../injuries) sends each athlete with NO id, only a player link
+   (".../player/_/id/4397020/luguentz-dort") and a headshot (".../players/full/4397020.png"). Every row was dropped for want
+   of an id, so Leagues > Injuries read "No injuries reported". The id comes from the link, else the headshot. */
+const ID_IN = [/\/id\/(\d+)(?:\/|$)/, /\/players\/full\/(\d+)\.png/];
+function athleteId(a) {
+  if (!a) return null; if (a.id != null && a.id !== '') return String(a.id);
+  const urls = (a.links || []).map(l => l && l.href).concat([a.headshot && a.headshot.href, a.$ref, a.uid && String(a.uid).replace(/.*~a:(\d+).*/, '/id/$1/')]).filter(Boolean);
+  for (const u of urls) for (const re of ID_IN) { const m = re.exec(String(u)); if (m) return m[1]; }
+  return null;
+}
 function injuryRow(L, x, ctx, ppg) {
-  const a = x.athlete || {}; const det = x.details || {};
+  const a0 = x.athlete || {}; const aid = athleteId(a0); const a = aid && a0.id == null ? Object.assign({}, a0, { id: aid }) : a0; const det = x.details || {};
   return { player: playerMini(L, a, ctx), status: str(x.status) || str(x.type && x.type.description), detail: [det.side && det.side !== 'Not Specified' ? det.side : '', det.type || ''].filter(Boolean).join(' ') || null, comment: str(x.shortComment),
     date: when(x.date), returnDate: whenDay(det.returnDate), pointsPerGame: a.id != null && ppg && ppg[String(a.id)] != null ? ppg[String(a.id)] : null };
 }
@@ -900,7 +910,7 @@ shape.player = function (L, id, raw, ctx) {
     if (/all-star|rising stars/i.test(ev.eventNote || '') || (ev.team && ev.team.isAllStar)) return;
     /* the log's opponent carries a full name and an abbreviation only; the short name comes from the team list */
     const opp = ev.opponent ? teamModel(L, Object.assign(fromEspnTeam(ev.opponent), { short: ev.opponent.shortDisplayName || ev.opponent.name || null }), ctx) : null;
-    logRows.push({ gameId: String(e.eventId), when: when(ev.gameDate), seasonType: str(stp.displayName), opponent: opp, isHome: !/^(@|at)$/i.test(String(ev.atVs || '').trim()), result: str(ev.gameResult), score: str(ev.score), stats: cellsFrom(gl.labels, e.stats) }); })); });
+    logRows.push({ gameId: String(e.eventId), when: when(ev.gameDate), seasonType: str(stp.displayName), opponent: opp, isHome: !/^(@|at)$/i.test(String(ev.atVs || '').trim()), result: str(ev.gameResult), score: str(ev.score), homeScore: num(ev.homeTeamScore), awayScore: num(ev.awayTeamScore), stats: cellsFrom(gl.labels, e.stats) }); })); });
   logRows.sort((x, y) => Date.parse((y.when || {}).iso || 0) - Date.parse((x.when || {}).iso || 0));
   const reg = logRows.filter(r => !/post|play/i.test(r.seasonType || ''));
   /* r3 (a): the season line is the freshest one: when this season's game log has more games than the overview counted

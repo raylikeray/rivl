@@ -3008,9 +3008,10 @@ def r4_shell_games(browser):
           const dark = imgs.filter(i => /500-dark/.test(i.getAttribute('src') || '') || i.classList.contains('logo-d')).length;
           const i = imgs[0]; i.dataset.art = 'dark'; const bg = getComputedStyle(i).backgroundColor; delete i.dataset.art; const plain = getComputedStyle(i).backgroundColor;
           return { n: imgs.length, dark, bg, plain }; })()""")
-        check(lg['n'] > 0 and lg['dark'] == 0, tag + ' game rows use the full colour logo, never the dark-page art (%d of %d)' % (lg['dark'], lg['n']))
-        if theme == 'dark':
-            check(lg['bg'] != lg['plain'] and lg['plain'] in ('rgba(0, 0, 0, 0)', 'transparent'), tag + ' only a logo that would vanish on dark gets the light chip (%s vs %s)' % (lg['bg'], lg['plain']))
+        # round 12 (Ray): on dark the dark-page art is offered beside the light art (the light one shows if it fails), and
+        # no logo stands on a light chip or disc any more
+        check(lg['n'] > 0 and lg['dark'] > 0, tag + ' game rows carry ESPN\'s dark-page art for dark pages (%d of %d)' % (lg['dark'], lg['n']))
+        check(lg['bg'] in ('rgba(0, 0, 0, 0)', 'transparent') and lg['plain'] in ('rgba(0, 0, 0, 0)', 'transparent'), tag + ' no chip behind a logo, dark art or not (%s, %s)' % (lg['bg'], lg['plain']))
         errors_clear(log, tag)
         ctx.close()
 
@@ -3621,7 +3622,7 @@ def r5_games(browser):
         check(not m['cut'], tag + ' no team name is cut %s' % m['cut'])
         check(m['gap'] >= 8, tag + ' Sofascore space between league cards, 8 px (%d)' % m['gap'])
         check(all(a >= 16 and b >= 700 and c >= 24 and d >= 44 and e != m['cardBg'] for a, b, c, d, e in m['head']), tag + ' the Unrivaled hub\'s card head (round 5 X): 16.5 px bold title, 24 px mark, a light grey band apart from the white card, 48 px tall %s' % m['head'])
-        check(len(m['ncaa']) >= 1 and all(a >= 24 and _lum_css(b) > 0.9 for a, b in m['ncaa']), tag + ' the NCAA mark is 24 px on a white disc %s' % m['ncaa'])
+        check(len(m['ncaa']) >= 1 and all(a >= 24 and b in ('rgba(0, 0, 0, 0)', 'transparent') for a, b in m['ncaa']), tag + ' the NCAA mark is 24 px with no disc behind it (round 12) %s' % m['ncaa'])
         check([p[0] for p in m['pills']] == ['All', 'NBA', 'WNBA', 'NCAAM', 'NCAAW'] and all(p[1] >= 12 and p[2] >= 44 for p in m['pills']) and m['fit'] == '', tag + ' league strip (round 5 X): All, NBA, WNBA, NCAAM, NCAAW, names only (no counts), 12.5 px labels as Sofascore\'s sport strip, 48 px tall, no Unrivaled, no grey pill row %s %s' % (m['pills'], m['fit']))
         b = m['bar']
         # round 5 K: Sofascore's floating pill at its measured size: 60 px, 20 px icons, 11 px labels, 8 px above the bottom; the page leaves room for the pill and the gap under it
@@ -5677,11 +5678,13 @@ def r10_headers(browser):
           return { off: +(h.dataset.rvOff || 0), cap: slides.reduce((a, e) => a + e.offsetHeight, 0), pinTop: Math.round(pin.top), pinBottom: Math.round(pin.bottom),
             drTop: dr ? Math.round(dr.top) : null, liveVis: dr ? dr.bottom > pin.bottom : null, slidHidden: slides.every((e) => rc(e).bottom <= pin.bottom + 1),
             mv: cs(h.querySelector('.rv-move')).transform, bg: [h, h.querySelector('.rv-move'), h.querySelector('.dr5')].filter(Boolean).map((e) => cs(e).backgroundColor),
+            blur: h.querySelector('.dr5') ? getComputedStyle(h.querySelector('.dr5'), '::before').backdropFilter : null,
             y: Math.round(scrollY), bar: document.documentElement.dataset.bar || '' }; })()"""
         top = page.evaluate(G)
-        # round 11 (Ray): the pinned Live / day row has the page colour behind it, so no card text shows through it
-        check(top['off'] == 0 and top['pinTop'] == 0 and top['bg'][:2] == ['rgba(0, 0, 0, 0)'] * 2 and top['bg'][2] == ('rgb(238, 240, 244)' if theme == 'light' else 'rgb(14, 15, 18)'),
-              t + ' Games at the top: the whole header, the page colour behind Live and the day %s' % top)
+        # round 11 (Ray): no card text may read through the pinned Live / day row; round 12 (Ray): not as a grey bar either,
+        # so the row is clear and the list blurs behind it
+        check(top['off'] == 0 and top['pinTop'] == 0 and top['bg'] == ['rgba(0, 0, 0, 0)'] * 3 and 'blur' in (top['blur'] or ''),
+              t + ' Games at the top: the whole header, no bar behind Live and the day, the list blurred under them %s' % top)
         page.mouse.move(192, 600)
         for _ in range(5):
             page.mouse.wheel(0, 140); page.wait_for_timeout(90)
@@ -5989,7 +5992,7 @@ def r11_m(browser):
     """Round 11, stream M (Ray's video, Dec 7). 1. Games and Leagues: across a slow finger scroll, down and back up, the
     collapsing part of the root header moves as one piece with the page: no frame moves it more than the page moved, it
     never goes above the search row's bottom by more than its sliding height, and after the finger lifts it rests fully
-    open or fully closed. The pinned Live / day row is opaque (the page colour). 2. The day swipe: the day before and
+    open or fully closed. The pinned Live / day row has no bar (round 12: clear, the list blurred under it). 2. The day swipe: the day before and
     after load (with their logos) while the day shows; on a swipe the incoming page holds the new day's own games from its
     first frame (never the old day), its logos are already loaded, the label rolls with the panes (the old label going
     out, the new coming in, no jump ahead of the page) and the release takes 240 ms; a day not loaded yet comes in as its
@@ -6062,8 +6065,8 @@ def r11_m(browser):
             else:   # back to NBA, the league the day swipe below expects
                 page.click('main > section:not([hidden]) .ls-i[data-lk=nba]'); settle(page); page.wait_for_timeout(300)
         page.goto(BASE.replace('fx=1', 'fx=' + fx) + '#today'); settle(page); page.wait_for_timeout(300)
-        bg = page.evaluate("(() => { const d = document.querySelector('[data-tab=today] .dr5'); return [getComputedStyle(d).backgroundColor, getComputedStyle(document.body).backgroundColor]; })()")
-        check(bg[0] == bg[1] and bg[0] != 'rgba(0, 0, 0, 0)', '%s the pinned Live / day row is opaque, the page colour (%s)' % (tag, bg))
+        bg = page.evaluate("(() => { const d = document.querySelector('[data-tab=today] .dr5'); return [getComputedStyle(d).backgroundColor, getComputedStyle(d, '::before').backdropFilter]; })()")
+        check(bg[0] == 'rgba(0, 0, 0, 0)' and 'blur' in bg[1], '%s the pinned Live / day row has no bar; the list blurs behind it (round 12) (%s)' % (tag, bg))
         # 2. the day swipe, after the neighbours have loaded
         page.wait_for_timeout(2500)
         pre = page.evaluate("""async () => { const D = await import('./core/data.js'); return D._entries().filter((e) => e.fn === 'today' && e.args[0] && e.args[0].date && e.data).map((e) => e.args[0].date); }""")
@@ -6601,7 +6604,7 @@ def r11_n(browser):
             A = page.evaluate("""(() => { const R = document.querySelector('main > section[data-tab=today]');
               const live = [...R.querySelectorAll('.gr-st.is-live')].map((e) => { const d = e.querySelector('.live-dot'); return [e.textContent.trim(), !!d && getComputedStyle(d).display !== 'none' && d.getBoundingClientRect().width > 3]; });
               const box = (lk) => { const g = R.querySelector('.ls-i[data-lk=' + lk + '] svg'); const b = g.getBBox(); return [Math.round(b.width * 10) / 10, Math.round(b.height * 10) / 10]; };
-              const tx = [...document.querySelectorAll('.lm img[hidden] + .lm-tx')].filter((e) => e.offsetParent).map((e) => { const g = e.querySelector('svg'), a = e.getBoundingClientRect(), b = g && g.getBoundingClientRect();
+              const tx = [...document.querySelectorAll('.lm .logo-l[hidden] ~ .lm-tx')].filter((e) => e.offsetParent).map((e) => { const g = e.querySelector('svg'), a = e.getBoundingClientRect(), b = g && g.getBoundingClientRect();
                 return { text: e.textContent.trim(), g: b ? Math.round(b.width) : 0, inside: !!b && b.left >= a.left && b.right <= a.right + 0.5 && b.top >= a.top && b.bottom <= a.bottom + 0.5 }; });
               return { live, marks: ['all', 'nba', 'wnba', 'ncaam', 'ncaaw'].map(box), tx }; })()""")
             if fx == '1':
@@ -6642,7 +6645,7 @@ def r11_n(browser):
             page.goto(BASE + h); settle(page); page.wait_for_timeout(600)
             if h == '#leagues':
                 page.click('main > section:not([hidden]) .ls-i[data-lk=all]'); settle(page); page.wait_for_timeout(400)
-            tx = page.evaluate("""[...document.querySelectorAll('main > section:not([hidden]) .lm img[hidden] + .lm-tx')].filter((e) => e.offsetParent).map((e) => { const g = e.querySelector('svg'), a = e.getBoundingClientRect(), b = g && g.getBoundingClientRect();
+            tx = page.evaluate("""[...document.querySelectorAll('main > section:not([hidden]) .lm .logo-l[hidden] ~ .lm-tx')].filter((e) => e.offsetParent).map((e) => { const g = e.querySelector('svg'), a = e.getBoundingClientRect(), b = g && g.getBoundingClientRect();
               return { text: e.textContent.trim(), g: b ? Math.round(b.width) : 0, inside: !!b && b.left >= a.left && b.right <= a.right + 0.5 && b.top >= a.top && b.bottom <= a.bottom + 0.5 }; })""")
             seen += len(tx)
             check(all(not x['text'] and x['g'] >= 12 and x['inside'] for x in tx), '[r11 n %s] m6 %s: a failed league logo shows the line mark, 12 px or more, inside its disc, no letters (%s)' % (theme, h, tx[:4]))
@@ -6963,6 +6966,92 @@ def r12_r(browser):
         ctx.close()
 
 
+R12S_SLOW = """(() => { let v; Object.defineProperty(window, 'RV', { configurable: true, get() { return v; }, set(x) { v = x; const o = x.team;
+  if (typeof o === 'function') x.team = (...a) => new Promise((r) => setTimeout(() => r(o.apply(x, a)), 2200)); } });
+  window.__ls = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__ls.push(e.value); }).observe({ type: 'layout-shift', buffered: true }); })();"""
+
+
+R12S_PINNED = """(() => {
+  const opaque = (c) => { const m = /rgba?\\(([^)]+)\\)/.exec(c); if (!m) return false; const p = m[1].split(',').map(Number); return p.length < 4 || p[3] > 0.05; };
+  const skip = '.topb, .rh-strip, .eh, .sh, .gh-bg, .sb-h, .wv, .wp-wrap, .tabbar, #tabbar, [role=dialog]';
+  const roots = [...document.querySelectorAll('main *')].filter((e) => { const cs = getComputedStyle(e); if (cs.position !== 'sticky' && cs.position !== 'fixed') return false;
+    const r = e.getBoundingClientRect(); return r.height > 0 && r.top < 420 && r.bottom > 0 && !e.closest(skip); });
+  const bars = []; roots.forEach((root) => [root, ...root.querySelectorAll('*')].forEach((e) => { if (e.closest(skip)) return; const r = e.getBoundingClientRect();
+    if (r.height < 20 || r.width < 300 || r.bottom <= 0) return; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') return;
+    if (parseFloat(cs.borderTopLeftRadius) >= 12) return;   // a control itself (a pill, a segmented track), not a bar behind one
+    if (opaque(cs.backgroundColor)) bars.push(e.className.toString().slice(0, 40) + ' ' + cs.backgroundColor); }));
+  const rows = [...document.querySelectorAll('main > section:not([hidden]) :is(.dr5, .rv-pin .fy-pills, .sch-bar)')].filter((e) => e.getBoundingClientRect().height > 0)
+    .map((e) => [e.className.toString().slice(0, 20), getComputedStyle(e).backgroundColor, getComputedStyle(e).backdropFilter + ' ' + getComputedStyle(e, '::before').backdropFilter]);
+  return { bars, rows }; })()"""
+
+
+def r12_s(browser):
+    """Round 12, stream S. 1. No grey or solid bar behind any pinned control row (Games Live / day, For you pills, team
+    Games bar, anything sticky): clear backing with a backdrop blur. 6. Leagues > Injuries lists the NBA report when ESPN
+    sends athletes with no id (?fx=real), college says it has no report. 8. An overtime final in a game log keeps its
+    score and Final/OT. 9. Logos: ESPN's resized copies in a srcset (transparent), dark-page art offered, no disc, 20
+    percent bigger. 10. Game Details: no layout shift while the team answers land late (pre-game, live, final)."""
+    for theme in ['light', 'dark']:
+        t = '[r12 S %s]' % theme
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        log = []
+        page = new_page(ctx, log)
+        # 1. pinned rows, scrolled so content passes under them
+        for h in ['#today', '#foryou', '#team/nba/13/games', '#league/nba']:
+            page.goto(BASE + h); settle(page); page.wait_for_timeout(600)
+            page.mouse.move(192, 600)
+            for _ in range(6):
+                page.mouse.wheel(0, 200); page.wait_for_timeout(100)
+            page.wait_for_timeout(600)
+            pin = page.evaluate(R12S_PINNED)
+            check(not pin['bars'], '%s %s: no solid bar in any pinned row %s' % (t, h, pin['bars']))
+            check(all(r[1] == 'rgba(0, 0, 0, 0)' and 'blur' in r[2] for r in pin['rows']), '%s %s: each pinned control row is clear with a blur behind it %s' % (t, h, pin['rows']))
+        # 8. the game log's score reader
+        ot = page.evaluate("""async () => { const M = await import('./models/player.js'); return [M.logScore({ score: '151-145 OT' }), M.logScore({ score: '131-129 2OT' }), M.logScore({ score: '', homeScore: 145, awayScore: 151 })]; }""")
+        check(ot[0] == {'hi': 151, 'lo': 145, 'ot': 'OT'} and ot[1]['ot'] == '2OT' and ot[2]['hi'] == 151, '%s an overtime final keeps its score and OT %s' % (t, ot))
+        # 9. logos
+        page.goto(BASE + '#today'); settle(page); page.wait_for_timeout(500)
+        lg = page.evaluate("""(() => { const imgs = [...document.querySelectorAll('main > section:not([hidden]) .gr .logo img.logo-l')];
+          const probe = document.createElement('span'); probe.className = 'logo logo--list'; probe.innerHTML = '<img class="logo-l" alt="">';   // lint-allow html
+          document.querySelector('main > section:not([hidden]) .gr').appendChild(probe); const z = getComputedStyle(probe.firstChild); const zoom = z.transform, lift = z.filter; probe.remove();
+          const i = imgs[0]; const box = i.parentElement; return { n: imgs.length, set: imgs.filter((x) => /combiner\\/i\\?img=\\/i\\/teamlogos\\/.+transparent=true 48w.*500w$/.test(x.getAttribute('srcset') || '')).length,
+            dark: document.querySelectorAll('main > section:not([hidden]) .gr .logo img.logo-d').length, bg: [getComputedStyle(i).backgroundColor, getComputedStyle(box).backgroundColor],
+            zoom, lift,
+            marks: [...document.querySelectorAll('main > section:not([hidden]) .lc-mark .lm')].map((e) => getComputedStyle(e).backgroundColor) }; })()""")
+        check(lg['n'] > 0 and lg['set'] == lg['n'], '%s every ESPN logo has the resized copies in a srcset (%d of %d)' % (t, lg['set'], lg['n']))
+        check(lg['dark'] > 0, '%s the dark-page art is offered beside the light art (%d)' % (t, lg['dark']))
+        check(all(b in ('rgba(0, 0, 0, 0)', 'transparent') for b in lg['bg'] + lg['marks']), '%s no disc behind a logo or league mark %s %s' % (t, lg['bg'], lg['marks']))
+        check(lg['zoom'].startswith('matrix(1.2') and 'drop-shadow' in lg['lift'], '%s logos 20 percent bigger with a soft shadow (%s, %s)' % (t, lg['zoom'], lg['lift']))
+        errors_clear(log, t)
+        ctx.close()
+        # 6. injuries on ESPN's real answer (athletes with no id), and college
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme)
+        page = new_page(ctx, [])
+        page.goto(BASE.replace('fx=1', 'fx=real') + '#league/nba/injuries'); settle(page); page.wait_for_timeout(1200)
+        inj = page.evaluate("[...document.querySelectorAll('main > section:not([hidden]) .lz-ir')].map((a) => a.getAttribute('href'))")
+        check(len(inj) >= 5 and all(h and h.startswith('#player/nba/') and h.split('/')[-1].isdigit() for h in inj), '%s Leagues > Injuries lists the NBA report with player ids from the links %s' % (t, inj[:3]))
+        page.goto(BASE + '#league/ncaam/injuries'); settle(page); page.wait_for_timeout(800)
+        txt = page.evaluate("(document.querySelector('main > section:not([hidden]) .lgs-b') || document.body).textContent")
+        check('no official injury report' in txt, '%s college says plainly it has no injury report' % t)
+        ctx.close()
+        # 10. game Details: no layout shift while the team answers land 2.2 s late
+        ctx = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
+        ctx.add_init_script("localStorage.setItem('hw:v5:theme', JSON.stringify(%r))" % theme); ctx.add_init_script(R12S_SLOW)
+        for gid, state in [('401910203', 'pre-game'), ('401910201', 'live'), ('401910205', 'final')]:
+            for sc in [0, 500]:
+                page = new_page(ctx, [])
+                page.goto(BASE + '#game/nba/' + gid); page.wait_for_timeout(1200)
+                if sc:
+                    page.mouse.move(192, 500); page.mouse.wheel(0, sc)
+                page.wait_for_timeout(3200)
+                cls = page.evaluate('window.__ls.reduce((a, b) => a + b, 0)')
+                check(cls < 0.001, '%s %s Details%s: no layout shift while late cards land (%.4f)' % (t, state, ' scrolled' if sc else '', cls))
+                page.close()
+        ctx.close()
+
+
 def main():
     srv = serve()
     with sync_playwright() as p:
@@ -7050,6 +7139,7 @@ def main():
         r11_n(b)
         r11_f(b)
         r12_r(b)
+        r12_s(b)
         b.close()
     srv.shutdown()
     print('FAILED %d' % len(fails) if fails else 'all passed')

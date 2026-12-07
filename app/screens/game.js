@@ -21,7 +21,7 @@ import { standingsBoard, groupsWith } from '../models/standings.js';
 
 export const title = 'Game';
 
-const S = { side: {}, period: {}, sbMode: {}, boxSort: {}, sq: {}, stPer: {}, games: {}, gAt: false, gComp: false, legend: false, detailed: false, shotVal: 'pct' };
+const S = { side: {}, period: {}, sbMode: {}, boxSort: {}, sq: {}, stPer: {}, games: {}, gAt: false, gComp: false, legend: false, detailed: false, shotVal: 'pct', formShown: {} };
 
 /** the section an address names, old names included */
 export const SECTION_ALIAS = { summary: 'details', preview: 'details', plays: 'play-by-play', shots: 'statistics', stats: 'statistics', team: 'statistics', meetings: 'games', h2h: 'games' };
@@ -59,7 +59,8 @@ function standingsSection(m, app) {
 /* ---------- team answers (loaded when the browser is idle): form, standing, season numbers ---------- */
 function teamsOf(m) {
   const out = {};
-  ['away', 'home'].forEach((s) => { const t = m.header[s]; if (!t || t.id == null) { out[s] = null; return; } const q = later('team', m.league, String(t.id)); out[s] = q.data && !q.data.empty ? teamModel(q.data) : null; });
+  ['away', 'home'].forEach((s) => { const t = m.header[s]; if (!t || t.id == null) { out[s] = null; return; } const q = later('team', m.league, String(t.id)); out[s] = q.data && !q.data.empty ? teamModel(q.data) : null;
+    if (!q.data && q.status === 'loading') out.pending = true; });   // round 12: a card that waits on these keeps its place and size
   return out;
 }
 const perGame = (tm, k) => { const x = tm && tm.stats.perGame.find((r) => r.key === k); return x ? x.text : null; };
@@ -203,7 +204,7 @@ function details(m, app, T) {
   const tv = (h.broadcastText || '').split(/,\s*|\s+·\s+/).map((x) => x.trim()).filter(Boolean);
   const lkHref = m.league === 'unrivaled' ? '#unr' : '#league/' + m.league;
   const cmpHref = h.away.id != null && h.home.id != null ? '#compare-teams/' + m.league + '/' + h.away.id + '/' + h.home.id : null;
-  const form = formCard({ away: h.away, home: h.home, form: formOf(m, T) });
+  const form = steadyForm(m, app, T);
   /* m6: before tip the form slide is dropped only when the Team form card above shows the form; with no form data there
      the slide stays (when it has its own data) so a pre game never loses form completely */
   const court = gp.courtCard({ slides: slides(m, T).filter((x) => !(m.isPre && x.key === 'form' && form !== nothing)) });
@@ -226,6 +227,28 @@ function details(m, app, T) {
   }
   return html`${h2h}${form}${missing}${gp.leadersCard({ leaders: m.leaders, away: h.away, home: h.home })}
     ${chanceLine(m)}${court}${cmpHref ? gp.compareButton(cmpHref) : nothing}${context}`;
+}
+/* round 12 (Ray: cards landing late shifted the page under the finger): Team form keeps its place and its final size from
+   the first paint (skeleton while the team answers load). If it then has nothing to show and the person can see it, it
+   stays as it is until it leaves the screen, then collapses; one off screen collapses at once (below: nothing visible
+   moves; above: the browser's scroll anchoring keeps the view still). */
+let formWatch = null;
+const formSlot = (c) => html`<div class="gx-slot" data-slot="form">${c}</div>`;
+function steadyForm(m, app, T) {
+  const h = m.header, id = m.id; const f = formOf(m, T);
+  const card = formCard({ away: h.away, home: h.home, form: f, pending: !!T.pending });
+  if (card !== nothing) { S.formShown[id] = true; return formSlot(card); }
+  const el = S.formShown[id] && typeof document !== 'undefined' ? document.querySelector('[data-slot="form"]') : null;
+  const r = el ? el.getBoundingClientRect() : null;
+  if (r && r.bottom > 0 && r.top < innerHeight && typeof IntersectionObserver !== 'undefined') {
+    /* watched after this render lands (the same slot element stays), collapsed once it is off screen */
+    if (!formWatch) requestAnimationFrame(() => { const now = document.querySelector('[data-slot="form"]'); if (!now || formWatch) return;
+      formWatch = new IntersectionObserver((es) => { if (es.some((e) => !e.isIntersecting)) { formWatch.disconnect(); formWatch = null; S.formShown[id] = false; app.update(); } });
+      formWatch.observe(now); });
+    return formSlot(formCard({ away: h.away, home: h.home, form: f, keep: true }));
+  }
+  S.formShown[id] = false;
+  return nothing;
 }
 function formOf(m, T) {
   const f = {}; ['away', 'home'].forEach((s) => { f[s] = T[s] ? recentForm(T[s], m, s) : null; }); return f;
