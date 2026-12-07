@@ -6570,7 +6570,23 @@ R11F_FEED = """(() => { const R = document.querySelector('main > section[data-ta
   return { days, end: (R.querySelector('.fd-end') || {}).textContent || null, skel: R.querySelectorAll('.fd-sk').length, h: document.documentElement.scrollHeight }; })()"""
 
 
-R11F_TO_END = """(async () => { let last = -1, same = 0; for (let i = 0; i < 120 && same < 6; i++) { scrollTo(0, document.documentElement.scrollHeight); await new Promise((r) => setTimeout(r, 120));
+R11F2_LOOK = """(() => { const R = document.querySelector('main > section[data-tab=foryou]'); const out = { leads: [], oneLead: [], noIcon: [], flat: [], tallLineup: [], clip: [], tileRecap: [], oldRec: [] };
+  R.querySelectorAll('.fd-dayb').forEach((d, di) => { const ws = [...d.querySelectorAll(':scope > .fd-w')]; if (!ws.length) return; const l = ws.map((w) => w.dataset.lead);
+    out.leads.push(d.dataset.day + ':' + l.join('')); const leads = ws.filter((w) => w.dataset.lead === '1');
+    out.oneLead.push(leads.length <= 1 && (!leads.length || ws[0] === leads[0]) && ws.slice(1).every((w) => !['recap', 'line', 'story'].includes(w.dataset.kind) || w.firstElementChild.classList.contains('fd--c')));
+    ws.forEach((w) => { const c = w.firstElementChild; if (!c.querySelector('.fd-h .fd-ic')) out.noIcon.push(w.dataset.key);
+      if (['recap', 'line', 'milestone'].includes(w.dataset.kind) && getComputedStyle(c).backgroundColor !== 'rgb(13, 14, 17)') out.flat.push(w.dataset.key + ' ' + getComputedStyle(c).backgroundColor);
+      if (w.dataset.kind === 'lineup' && c.getBoundingClientRect().height > 420) out.tallLineup.push(Math.round(c.getBoundingClientRect().height));
+      if (w.dataset.kind === 'recap' && di > 0 && w.dataset.key !== 'rc:nba:401909952' && c.querySelector('.fd-rc-r, .fd-rr-r')) out.oldRec.push(w.dataset.key); });
+  });
+  R.querySelectorAll('.fd-cl-t').forEach((t) => { const lh = parseFloat(getComputedStyle(t).lineHeight); const h = t.clientHeight; if (t.scrollHeight > h + 1 && Math.abs(h / lh - Math.round(h / lh)) > 0.05) out.clip.push(t.textContent.slice(0, 20) + ' ' + h); if (h > 3 * lh + 1) out.clip.push('tall ' + h); });
+  const tiles = new Set([...R.querySelectorAll('.fy-grid .fy-g')].map((g) => g.dataset.league + ':' + g.dataset.game));
+  const today = R.querySelector('.fd-dayb'); if (today) today.querySelectorAll('[data-card=recap]').forEach((a) => { const w = a.closest('.fd-w'); if (tiles.has(w.dataset.key.replace(/^rc:/, ''))) out.tileRecap.push(w.dataset.key); });
+  return out; })()"""
+
+
+R11F_TO_END = """(async () => { let last = -1, same = 0; window.__paused = window.__paused || 0; for (let i = 0; i < 160 && same < 6; i++) { scrollTo(0, document.documentElement.scrollHeight); await new Promise((r) => setTimeout(r, 120));
+  const b = document.querySelector('main > section[data-tab=foryou] .fd-earlier-b'); if (b) { window.__paused++; b.click(); await new Promise((r) => setTimeout(r, 120)); }
   const h = document.documentElement.scrollHeight; const end = !!document.querySelector('main > section[data-tab=foryou] .fd-end'); if (h === last && end) same++; else same = 0; last = h; } return last; })()"""
 
 
@@ -6597,6 +6613,7 @@ def r11_f(browser):
             log = []
             page = new_page(ctx, log)
             page.goto(base + '#today'); settle(page)
+            page.evaluate("window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput && document.documentElement.dataset.page === 'foryou') window.__cls += e.value; }).observe({ type: 'layout-shift' })")
             # an earlier standings reading (yesterday) where two teams sat elsewhere: today's reading finds the moves
             seeded = page.evaluate("""(async () => { const st = await RV.standings('nba'); const z = {}; (st.groups || []).forEach((g) => (g.rows || []).forEach((r) => { z[r.team.id] = r.zone || null; }));
               const ids = Object.keys(z); const a = ids.find((id) => z[id] === 'playoff'), b = ids.find((id) => z[id] === 'play-in'); if (!a || !b) return null;
@@ -6618,6 +6635,12 @@ def r11_f(browser):
             else:
                 check(order['row'] is None and order['grid'] is not None and order['grid'] < order['feed'], '%s nothing followed (the capture): no row, today\'s tiles, then the feed (%s)' % (tag, order))
             page.screenshot(path=shots + 'r11f-%s-fx%s-0.png' % (theme, fx))
+            # round 11 F2 M2: the first load does not shift the page (the skeleton holds the tiles and their link)
+            cls = page.evaluate('window.__cls || 0')
+            check(cls < 0.02, '%s M2: the first load shifts the page less than 0.02 (CLS %.3f)' % (tag, cls))
+            # m1: a live tile's red clock has its dot
+            lv = page.evaluate("[...document.querySelectorAll('main > section[data-tab=foryou] .fy-g.is-live')].filter((g) => !g.querySelector('.sc-show')).map((g) => { const d = g.querySelector('.fy-st .live-dot'); return !!d && d.getBoundingClientRect().width > 0; })")
+            check(all(lv), '%s m1: every live tile shows the live dot by its red clock (%s)' % (tag, lv))
             # nothing above moves as days load: a card's place on the page holds while the feed grows under it
             anchor = page.evaluate("(() => { const w = document.querySelector('main > section[data-tab=foryou] .fd-w'); return [w.dataset.key, Math.round(w.firstElementChild.getBoundingClientRect().top + scrollY)]; })()")
             for i, y in enumerate([900, 2200, 4200]):
@@ -6633,6 +6656,17 @@ def r11_f(browser):
             check(ymds == sorted(ymds, reverse=True) and len(ymds) >= 30, '%s the feed goes back a day at a time (%d days, %s to %s)' % (tag, len(ymds), ymds[0], ymds[-1]))
             check(F['end'] and 'season started' in F['end'] and F['skel'] == 0, '%s a quiet note ends the feed at the season start (%r)' % (tag, F['end']))
             check(page.evaluate('window.__skel') > 0, '%s skeleton cards show while a day loads' % tag)
+            # round 11 F2: the look, the density and the fixes, on everything the scroll loaded
+            G = page.evaluate(R11F2_LOOK)
+            check(all(G['oneLead']) , '%s each day leads with one large card, the rest compact rows (%s)' % (tag, G['leads'][:6]))
+            check(not G['noIcon'], '%s every card has its small icon header (%s)' % (tag, G['noIcon'][:3]))
+            check(not G['flat'], '%s recap and stat cards take the team treatment: the near-black base (%s)' % (tag, G['flat'][:3]))
+            check(not G['tallLineup'], '%s M1: a lineup card is at most 420 px (%s)' % (tag, G['tallLineup']))
+            check(not G['clip'], '%s M3: clip titles show whole lines only (%s)' % (tag, G['clip'][:3]))
+            check(not G['tileRecap'], '%s m6: a final on today\'s tiles has no recap card under them (%s)' % (tag, G['tileRecap']))
+            check(not G['oldRec'], '%s m3: an older day\'s recap prints no record but the one at the time of its game (%s)' % (tag, G['oldRec'][:3]))
+            if fx == 'real':
+                check(page.evaluate('window.__paused || 0') > 0, '%s m8: after 7 empty days in a row the feed stops and offers Show earlier days' % tag)
             keys = [c['key'] for d in F['days'] for c in d['cards']]
             check(len(keys) == len(set(keys)), '%s every card shows once (%d cards)' % (tag, len(keys)))
             bad = []
@@ -6651,6 +6685,21 @@ def r11_f(browser):
             if fx == '1':
                 want = {'recap', 'line', 'lineup', 'story', 'clips', 'injury', 'move', 'recruit'}
                 check(want <= kinds, '%s every card kind: %s (missing %s)' % (tag, sorted(kinds), sorted(want - kinds)))
+                # M4: an older day with a final whose summary is there is as mixed as a recent one (recap, its story, its clips, lines)
+                past = [d for d in F['days'][2:] if any(c['key'] == 'rc:nba:401909952' for c in d['cards'])]
+                pk = set(c['kind'] for c in past[0]['cards']) if past else set()
+                check(past and {'recap', 'line', 'clips', 'story'} <= pk, '%s M4: the past day of the Lakers final holds recap, line, clips and its recap story (%s)' % (tag, sorted(pk)))
+                rs = page.evaluate("(() => { const a = document.querySelector('main > section[data-tab=foryou] [data-card=story][data-story=\"50438366\"]'); return a ? [a.getAttribute('href'), a.textContent] : null; })()")
+                check(rs and rs[0] == '#article/nba/50438366' and 'Doncic' in rs[1] and '\u2014' not in rs[1], '%s M4: the recap story from the game summary opens its article (%s)' % (tag, rs and rs[0]))
+                # M1: the compact court: five starters a side with short names, the injury mark on a starter the report lists
+                lu = page.evaluate("(() => { const c = document.querySelector('main > section[data-tab=foryou] [data-card=lineup]'); return { h: Math.round(c.getBoundingClientRect().height), away: c.querySelectorAll('.fd-lc-h--away .fd-lc-p').length, home: c.querySelectorAll('.fd-lc-h--home .fd-lc-p').length, marks: c.querySelectorAll('.fd-lc-x').length, key: !!c.querySelector('.fd-key'), names: [...c.querySelectorAll('.fd-lc-n')].every((n) => n.scrollWidth <= n.clientWidth + 1 || getComputedStyle(n).textOverflow === 'ellipsis') }; })()")
+                check(lu['h'] <= 420 and lu['away'] == 5 and lu['home'] == 5 and lu['marks'] >= 1 and lu['key'] and lu['names'], '%s M1: the lineup card: a compact court, five a side, the injured starter marked, the key (%s)' % (tag, lu))
+                # m2 (app-wide): the quick card of a followed player says Following
+                qc = page.locator(V + '[data-card=line] .fd-ln-who').first; qc.scroll_into_view_if_needed(); qc.click(); page.wait_for_selector('.ov.is-in .ov--qc, .ov--qc', timeout=5000); page.wait_for_timeout(900)
+                pressed = page.evaluate("(() => { const b = document.querySelector('.ov--qc [aria-pressed]'); return b ? b.getAttribute('aria-pressed') : null; })()")
+                check(pressed == 'true', '%s m2: the quick card of a followed player (Luka Doncic) shows Following (%s)' % (tag, pressed))
+                page.keyboard.press('Escape'); page.wait_for_timeout(300)
+                if page.locator('.ov--qc').count(): page.go_back(); page.wait_for_timeout(300)
                 mv = page.evaluate("[...document.querySelectorAll('main > section[data-tab=foryou] [data-card=move]')].map((a) => a.textContent.replace(/\\s+/g, ' ').trim())")
                 check(seeded and len(mv) == 2 and any('Moved into the playoff places' in x for x in mv) and any('Moved into the play-in places' in x for x in mv), '%s standings moves against the earlier reading (%s)' % (tag, mv))
                 # the stat line carries the box score's own numbers
@@ -6674,7 +6723,8 @@ def r11_f(browser):
                 check(page.evaluate('location.hash') == '#watch/' + cid and state(page)['page'] == 'watch', '%s a clip in the row opens Watch on it (%s)' % (tag, cid))
                 page.go_back(); settle(page); page.wait_for_timeout(300)
             else:
-                check('recap' in kinds, '%s the capture\'s final is a recap card (%s)' % (tag, sorted(kinds)))
+                fin = page.evaluate("document.querySelectorAll('main > section[data-tab=foryou] .fy-grid .fy-g .fy-sc').length > 0")
+                check('recap' in kinds or fin, '%s the capture\'s final is a recap card, or (m6) its tile when it is one of today\'s (%s)' % (tag, sorted(kinds)))
             # the round 10 system: no blue, no betting or vote words, 44 px targets, 4.5:1 text, lazy pictures in fixed boxes
             sysr = page.evaluate("""((blue) => { const R = document.querySelector('main > section[data-tab=foryou] .fd-feed'); const out = { blue: [], small: [], eager: [], box: [] };
               R.querySelectorAll('*').forEach((e) => { const cs = getComputedStyle(e); [cs.color, cs.backgroundColor, cs.borderTopColor].forEach((c) => { if (blue.includes(c)) out.blue.push(e.className); }); });
@@ -6711,6 +6761,23 @@ def r11_f(browser):
         s2 = state(page); on = page.evaluate("(document.querySelector('.ov .fy-ed-p [aria-selected=true]') || {}).textContent || null")
         check(s2['hash'] == '#foryou' and s2['page'] == 'foryou' and on == sheet, '%s %s opens #foryou%s (%s, %s)' % (t, old, ', the Edit sheet on ' + sheet if sheet else '', s2['hash'], on))
     # motion on: the skeleton pulses, and the sheet opens from the row
+    # round 11 F2 M2: a cold load straight onto For you (nothing cached) shifts the page less than 0.02, both captures
+    for fx in ['1', 'real']:
+        c3 = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
+        c3.add_init_script("window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true })")
+        p3 = new_page(c3, [])
+        p3.goto((BASE if fx == '1' else BASE.replace('fx=1', 'fx=real')) + '#foryou'); settle(p3); p3.wait_for_selector(V + '.fd-feed .fd-w', timeout=15000); p3.wait_for_timeout(1500)
+        cls = p3.evaluate('window.__cls')
+        check(cls < 0.02, '%s M2: a cold load of For you (fx=%s) shifts the page less than 0.02 (CLS %.3f)' % (t, fx, cls))
+        if fx == '1':
+            # m7: a followed Unrivaled club opens its own club page; m5: Popular puts a live game before any upcoming one
+            clubs = p3.evaluate("[...document.querySelectorAll('main > section[data-tab=foryou] .fd-ft')].filter((a) => /#unr/.test(a.getAttribute('href') || '')).map((a) => a.getAttribute('href'))")
+            check(clubs and all(re.match(r'^#unr/club/[a-z0-9-]+$', h) for h in clubs), '%s m7: a followed club tile opens its club page (%s)' % (t, clubs))
+            p3.click(V + '.fy-pills [data-view=popular]'); p3.wait_for_timeout(800)
+            st = p3.evaluate("[...document.querySelectorAll('main > section[data-tab=foryou] .fy-grid .fy-g')].map((g) => g.classList.contains('is-live') ? 'live' : g.querySelector('.fy-v--t') ? 'pre' : 'final')")
+            first_pre = st.index('pre') if 'pre' in st else len(st)
+            check('live' in st and all(x != 'live' for x in st[first_pre:]), '%s m5: Popular ranks every live game before the upcoming ones (%s)' % (t, st))
+        c3.close()
     ctx2 = browser.new_context(viewport={'width': 384, 'height': 832}, is_mobile=True, has_touch=True)
     p2 = new_page(ctx2, log)
     p2.goto(BASE + '#foryou'); settle(p2); p2.wait_for_selector(V + '.fd-fol-e')
