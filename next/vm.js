@@ -883,7 +883,7 @@ shape.player = function (L, id, raw, ctx) {
     if (/all-star|rising stars/i.test(ev.eventNote || '') || (ev.team && ev.team.isAllStar)) return;
     /* the log's opponent carries a full name and an abbreviation only; the short name comes from the team list */
     const opp = ev.opponent ? teamModel(L, Object.assign(fromEspnTeam(ev.opponent), { short: ev.opponent.shortDisplayName || ev.opponent.name || null }), ctx) : null;
-    logRows.push({ gameId: String(e.eventId), when: when(ev.gameDate), seasonType: str(stp.displayName), opponent: opp, isHome: !/^(@|at)$/i.test(String(ev.atVs || '').trim()), result: str(ev.gameResult), score: str(ev.score), stats: cellsFrom(gl.labels, e.stats) }); })); });
+    logRows.push({ gameId: String(e.eventId), when: when(ev.gameDate), seasonType: str(stp.displayName), opponent: opp, isHome: !/^(@|at)$/i.test(String(ev.atVs || '').trim()), result: str(ev.gameResult), score: str(ev.score), homeScore: num(ev.homeTeamScore), awayScore: num(ev.awayTeamScore), stats: cellsFrom(gl.labels, e.stats) }); })); });
   logRows.sort((x, y) => Date.parse((y.when || {}).iso || 0) - Date.parse((x.when || {}).iso || 0));
   const reg = logRows.filter(r => !/post|play/i.test(r.seasonType || ''));
   /* r3 (a): the season line is the freshest one: when this season's game log has more games than the overview counted

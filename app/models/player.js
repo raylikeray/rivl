@@ -41,12 +41,25 @@ function logRow(r, lk, columns, ref) {
   return {
     gameId: r.gameId, href: r.gameId && /^\d+$/.test(r.gameId) ? href.game(lk, r.gameId) : null, ymd: w ? w.ymd : null, dayText: w ? w.short : null, day: w ? w.day : null, sortMs: w && w.ms != null ? w.ms : 0,
     opponent: opp, opponentText: opp ? (r.isHome === false ? '@ ' : 'vs ') + (opp.abbr || opp.short) : null, isHome: r.isHome !== false,
-    resultText: res && r.score ? res + ' ' + winnerFirst(r.score) : res, won: res === 'W', scoreText: r.score ? winnerFirst(r.score) : null,
+    resultText: res && r.score ? res + ' ' + winnerFirst(r.score) : res, won: res === 'W', scoreText: r.score ? winnerFirst(r.score) : null, played: !!(res || logScore(r)), ot: (logScore(r) || {}).ot || null,
+    homeScore: isNum(r.homeScore) ? +r.homeScore : null, awayScore: isNum(r.awayScore) ? +r.awayScore : null,
     cells: cellsOf(columns, r.stats), line: lineText(r.stats), stats: r.stats || null, score: r.score || null, seasonType: r.seasonType || null,
   };
 }
 /* ESPN's log writes most scores winner first ("W 124-114", "L 111-103") but not all ("W 106-113"); RIVL always does */
-function winnerFirst(score) { const m = /^(\d+)-(\d+)$/.exec(String(score).trim()); return m ? Math.max(+m[1], +m[2]) + '-' + Math.min(+m[1], +m[2]) : score; }
+function winnerFirst(score) { const m = logScore({ score }); return m ? m.hi + '-' + m.lo + (m.ot ? ' ' + m.ot : '') : score; }
+/* Round 12: one reader for a log score. ESPN writes "124-114", but an overtime final comes as "151-145 OT" (or "2OT",
+   sometimes with a W/L in front), which the old exact match read as no score at all, so the Games log showed TBD.
+   Falls back to the log's own homeTeamScore / awayTeamScore. Answers {hi, lo, ot ("OT", "2OT" or null)} or null. */
+export function logScore(r) {
+  const t = String((r && r.score) || '').trim().replace(/^[WLT]\s+/i, '');
+  const m = /^(\d+)\s*-\s*(\d+)(?:\s*\(?\s*(\d*\s*OT)\s*\)?)?$/i.exec(t);
+  const ot = (x) => (x ? x.replace(/\s+/g, '').toUpperCase() : null);
+  if (m) return { hi: Math.max(+m[1], +m[2]), lo: Math.min(+m[1], +m[2]), ot: ot(m[3]) };
+  const h = r && isNum(r.homeScore) ? +r.homeScore : null, a = r && isNum(r.awayScore) ? +r.awayScore : null;
+  if (h != null && a != null) { const o = /(\d*\s*OT)\b/i.exec(t); return { hi: Math.max(h, a), lo: Math.min(h, a), ot: o ? ot(o[1]) : null }; }
+  return null;
+}
 /* ESPN's league ranks read "Tied-56th"; past 150 ESPN's own page says "150+" and so does RIVL */
 /* News on a player page: stories tagged with this player; none, then stories tagged with the player's team; none, then
    nothing (the section hides) rather than league stories about other people */

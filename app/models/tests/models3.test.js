@@ -1,6 +1,6 @@
 /* Round 4, stream C: player traits and the player quick card (models/player.js). RV fixtures. */
 import { test, eq, ok, run } from '../../tests/harness.js';
-import { player as playerModel, traits, traitValues, traitGroup, quickCard, TRAIT_LEAGUES } from '../player.js';
+import { player as playerModel, traits, traitValues, traitGroup, quickCard, TRAIT_LEAGUES, logScore } from '../player.js';
 
 const RV = window.RV;
 await RV.useFixtures(true);
@@ -65,6 +65,16 @@ test('quick card, college: class and hometown in place of draft and experience',
   eq(c.about.map((a) => a.label).join(), 'Class,Hometown', 'high school and conference are not in the feed');
   eq(c.bodyText.join(' | '), '5\'8" | Sophomore'); ok(c.metaText.includes('SIUE'), c.metaText.join(' '));
   eq(c.table.rows.length, 1);
+});
+
+test('round 12: an overtime final in the game log keeps its score and its OT (never TBD)', () => {
+  eq(JSON.stringify(logScore({ score: '124-114' })), JSON.stringify({ hi: 124, lo: 114, ot: null }));
+  eq(JSON.stringify(logScore({ score: '145-151 OT' })), JSON.stringify({ hi: 151, lo: 145, ot: 'OT' }), 'ESPN writes the overtime after the score');
+  eq(logScore({ score: 'W 131-129 2OT' }).ot, '2OT'); eq(logScore({ score: '100-98 (OT)' }).ot, 'OT');
+  eq(JSON.stringify(logScore({ score: '', homeScore: 145, awayScore: 151 })), JSON.stringify({ hi: 151, lo: 145, ot: null }), 'the log\'s own team scores when the text is missing');
+  eq(logScore({ score: '' }), null); eq(logScore(null), null);
+  const m = playerModel(Object.assign({}, luka, { gameLog: { columns: luka.gameLog.columns, rows: [Object.assign({}, luka.gameLog.rows[0], { result: 'W', score: '151-145 OT' })] } }));
+  const r = m.gameLog.rows[0]; ok(r.played); eq(r.ot, 'OT'); eq(r.scoreText, '151-145 OT'); eq(r.resultText, 'W 151-145 OT');
 });
 
 run();

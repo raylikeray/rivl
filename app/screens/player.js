@@ -12,7 +12,7 @@ import { player as playerModel, traits as traitsModel, TRAIT_LEAGUES } from '../
 import { shortDate } from '../models/team.js';
 import * as so from '../ui/components/sofa.js';
 import { gameRating } from '../models/game.js';
-import { playerShots, quickInjury } from '../models/player.js';
+import { playerShots, quickInjury, logScore } from '../models/player.js';
 import { injuryLine } from '../ui/components/quickcard.js';
 import { traitsCard } from '../ui/components/traits.js';
 
@@ -204,11 +204,11 @@ function season(m, ctx, lk, id) {
 const GSTATS = [['rating', 'Rating'], ['pts', 'Points'], ['reb', 'Rebounds'], ['ast', 'Assists'], ['blk', 'Blocks'], ['stl', 'Steals'], ['min', 'Minutes']];
 function asGame(m, r) {
   const us = m.identity.team || { name: m.identity.name, short: m.identity.name };
-  const sc = /^(\d+)-(\d+)$/.exec(String(r.score || '').trim());
-  const hi = sc ? Math.max(+sc[1], +sc[2]) : null, lo = sc ? Math.min(+sc[1], +sc[2]) : null;
-  const mine = sc ? (r.won ? hi : lo) : null, theirs = sc ? (r.won ? lo : hi) : null;
-  const a = Object.assign({}, us, { score: mine, winner: !!r.won }), b = Object.assign({}, r.opponent || { name: r.opponentText }, { score: theirs, winner: sc ? !r.won : false });
-  return { id: r.gameId, league: m.league, href: r.href, status: sc ? 'final' : 'pre', statusText: 'Final', away: r.isHome ? b : a, home: r.isHome ? a : b, start: null };
+  /* round 12: an overtime final ("151-145 OT") is a final with its score and Final/OT, never TBD */
+  const sc = logScore(r); const fin = !!sc || !!r.played;
+  const mine = sc ? (r.won ? sc.hi : sc.lo) : null, theirs = sc ? (r.won ? sc.lo : sc.hi) : null;
+  const a = Object.assign({}, us, { score: mine, winner: fin && !!r.won }), b = Object.assign({}, r.opponent || { name: r.opponentText }, { score: theirs, winner: fin ? !r.won : false });
+  return { id: r.gameId, league: m.league, href: r.href, status: fin ? 'final' : 'pre', statusText: sc && sc.ot ? 'Final/' + sc.ot : 'Final', away: r.isHome ? b : a, home: r.isHome ? a : b, start: null };
 }
 function games(m, ctx) {
   const rows = logRows(m, 'all');
