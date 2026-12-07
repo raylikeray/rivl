@@ -568,6 +568,12 @@ async function nextGameAns(C, e, g0, tm0) {
 }
 /* a win chance question: the words that ask one (never a betting answer: "odds" is read as "chance") */
 const CHANCE = /\b(chance|chances|odds|probability|predict|prediction|predictions|forecast|favou?red|favorite|favourite|who wins|who will win|who s gonna win|who s going to win|will (the )?\S+( \S+)? win|can (the )?\S+( \S+)? win|going to win|gonna win|win tonight|win today)\b/;
+/** meetToday(C, a, b) -> a's game with b that is live or on today's date, else null */
+async function meetToday(C, a, b) {
+  const tv = await C.src.team(a.lk, a.id); const g = tv ? tv.live || tv.next : null;
+  if (!g || !g.home || !g.away || String(oppOf(g, a.id).id) !== String(b.id)) return null;
+  return g.status === 'live' || (g.start && (g.start.relative === 'Today' || g.start.ymd === today())) ? g : null;
+}
 async function chanceAns(C, e, f) {
   /* a school with two teams and no gender word: the one playing now or soonest (the followed one on a tie) */
   let pick = e;
@@ -984,6 +990,11 @@ async function route0(C, q, f, nq, has, when, injQ, champQ) {
   /* "Lakers chances tonight", "who wins the Duke game", "will UConn win": the team's game now or next, with the game
      page's own win chance (M7, Dec 5 audit: the words found Mercyhurst and no chance) */
   if (CHANCE.test(nq) && T.length === 1 && !P.length && !champQ && !injQ) return chanceAns(C, T[0], f);
+  /* round 12 audit 2 m4: "who will win lakers hawks" when the two meet now or today: that game's own chance (the live
+     forecast), not the neutral-floor season estimate */
+  if (CHANCE.test(nq) && T.length === 2 && !P.length && !champQ && !injQ && T[0].lk === T[1].lk) {
+    const g = await meetToday(C, T[0], T[1]); if (g) return chanceAns(C, T[0], f);
+  }
   if (champQ && !P.length && !injQ) return championsAns(C, nq, f);
   if (injQ && !(one1 && !/\b(team|teams|report|list|all|most|every)\b/.test(nq))) {
     if (one1) return injuryOne(C, P[0]);
