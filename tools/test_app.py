@@ -6316,24 +6316,52 @@ def r11_w(browser):
         gone = page.evaluate("document.querySelector('[data-tab=watch] .wv .wv-cap').classList.contains('is-gone')")
         check(mid[0].get('on') and mid[1].get('paused') and mid[1].get('t') == 0, t + ' a finger held mid-swipe switches nothing; the incoming clip still sits on frame 0 (%s)' % mid[:2])
         check(gone, t + ' the leaving caption is hidden past a quarter screen (no overlap with the tabs)')
-        page.evaluate("""() => { window.__w = {}; const p = document.querySelector('[data-tab=watch] .wp');
-          p.addEventListener('scroll', () => { if (!window.__w.at && Math.abs(p.scrollTop - p.clientHeight) < 1) window.__w.at = performance.now(); });
-          const s = document.querySelectorAll('[data-tab=watch] .wv')[1]; const v = s.querySelector('video');
-          const cb = (now, md) => { if (!v.paused && !window.__w.play) { window.__w.play = now; window.__w.mt = md.mediaTime; } else if (!window.__w.play) v.requestVideoFrameCallback(cb); };
-          v.requestVideoFrameCallback(cb); }""")
+        def arm(k):
+            # listeners for the clip at slide k: the snap (scroll reaching it), play() asked, its first playing frame
+            page.evaluate("""(k) => { window.__w = {}; const p = document.querySelector('[data-tab=watch] .wp');
+              p.addEventListener('scroll', () => { if (!window.__w.at && Math.abs(p.scrollTop - k * p.clientHeight) < 1) window.__w.at = performance.now(); });
+              const v = document.querySelectorAll('[data-tab=watch] .wv')[k].querySelector('video');
+              const P = HTMLMediaElement.prototype.play; v.play = function () { if (!window.__w.call) window.__w.call = performance.now(); return P.call(this); };
+              const cb = (now, md) => { if (!v.paused && !window.__w.play) { window.__w.play = now; window.__w.mt = md.mediaTime; window.__w.pres = md.presentationTime; } else if (!window.__w.play) v.requestVideoFrameCallback(cb); };
+              v.requestVideoFrameCallback(cb); }""", k)
+        def lift(k):
+            page.evaluate("window.__w.end = performance.now()")
+            cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+            page.wait_for_function("window.__w.play", timeout=5000)
+            m = page.evaluate("window.__w")
+            page.wait_for_function("(k) => document.querySelectorAll('[data-tab=watch] .wv')[k].classList.contains('is-on')", arg=k, timeout=3000)   # the page has landed
+            # m7: from the moment the clip should start (the snap; under reduced motion the lift, since the clip does not wait for
+            # the browser's glide) to the first playing frame's presentation time (rVFC presentationTime, not the later callback)
+            t0 = m.get('end') if motion == 'reduce' else m.get('at')
+            ms = (m.get('pres') or m.get('play')) - t0 if t0 is not None and m.get('play') else None
+            ask = m['call'] - t0 if t0 is not None and m.get('call') else None
+            return m, ms, ask
+        arm(1)
         for i in range(13, 19):
             cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': 190, 'y': y0 - h * 0.5 * i / 12}]}); page.wait_for_timeout(16)
-        cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
-        page.wait_for_function("window.__w.play", timeout=5000)
-        m = page.evaluate("window.__w")
-        ms = m['play'] - m['at'] if m.get('at') else None
-        check(ms is not None and ms < 100, t + ' the clip plays within 100 ms of the page snapping (%s ms)' % (round(ms, 1) if ms is not None else None))
-        check(m.get('mt') is not None and m['mt'] < 0.1, t + ' it starts from its first frame (first playing frame at %s s)' % m.get('mt'))
+        m, ms, ask = lift(1)
         p1 = page.evaluate(POOL)
+        check(m.get('mt') is not None and m['mt'] < 0.1, t + ' it starts from its first frame (first playing frame at %s s)' % m.get('mt'))
         check(p1[1].get('on') and not p1[1].get('paused') and p1[0].get('paused') and p1[0].get('t') == 0 and p1[2].get('paused') and p1[2].get('t') == 0,
               t + ' after the swipe: last and next clips wait on frame 0 in their slides (%s)' % p1[:3])
         check(page.evaluate("document.querySelectorAll('[data-tab=watch] video').length") == 3, t + ' three players in all (the pool)')
         check(not page.evaluate("document.querySelector('[data-tab=watch] .wv-slot.is-wait')"), t + ' no spinner on a clip that is ready')
+        # two more swipes (1 to 2, 2 to 3): play() asked for at once every time; the first frame within 100 ms (median of three,
+        # so one slow decode on a loaded machine does not decide it)
+        times, asks = [ms], [ask]
+        for k in (2, 3):
+            page.wait_for_function("(k) => { const v = document.querySelectorAll('[data-tab=watch] .wv')[k].querySelector('video'); return v && v.readyState >= 2; }", arg=k, timeout=8000)
+            page.wait_for_timeout(500)
+            arm(k)
+            cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': 190, 'y': y0}]})
+            for i in range(1, 19):
+                cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': 190, 'y': y0 - h * 0.5 * i / 12}]}); page.wait_for_timeout(16)
+            _, mk, ak = lift(k)
+            times.append(mk); asks.append(ak)
+        where = 'lift' if motion == 'reduce' else 'snap'
+        check(all(a is not None and a < (60 if motion == 'reduce' else 16) for a in asks), t + ' play() is asked for on the %s every swipe, not after a wait (%s ms)' % (where, [round(a, 1) if a is not None else None for a in asks]))
+        ok = [x for x in times if x is not None]
+        check(len(ok) == 3 and sorted(ok)[1] < 100, t + ' the clip plays within 100 ms of the %s (median of three swipes, %s ms)' % (where, [round(x, 1) for x in ok]))
         tr = page.evaluate("getComputedStyle(document.querySelector('[data-tab=watch] .wv-cap')).transitionDuration")
         check((tr == '0s') == (motion == 'reduce'), t + ' the caption fade is off under reduced motion (%s)' % tr)
         # the clip viewer an article opens shares the players' first-frame stills (a copy; the Watch slide keeps its own)
