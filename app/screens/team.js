@@ -212,7 +212,7 @@ function coachCard(m, c) {
   if (!c) return nothing;
   const team = m.header.team;
   const q = c.id && team && team.id ? later('coach', m.league, team.id, c.id, c.name) : null;
-  return coachRow({ coach: c, data: q && q.data, extra: flag(c.country), onOpen: () => openCoachCard(m.league, team, c) });
+  return coachRow({ coach: c, data: q && q.data, extra: flag(c.country), onOpen: () => openCoachCard(m.league, team, c, m.header.recordText) });
 }
 const TX_LEAGUES = ['nba', 'wnba', 'ncaam', 'ncaaw'];
 /* Sofascore's depth chart: columns Starters to 5th, rows PG to C; an injured player has a ring and a cross at the top left */

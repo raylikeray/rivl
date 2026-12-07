@@ -31,11 +31,24 @@ export function coachRow({ coach: c, data = null, onOpen, extra = nothing }) {
 
 const nameParts = (full) => { const w = String(full || '').trim().split(/\s+/); return w.length > 1 ? [w[0], w.slice(1).join(' ')] : [null, full || '']; };
 
-/** coachCardView({league, team, coach, data, state, onClose}) */
-export function coachCardView({ team, coach: c, data: d, state = 'ready', onClose = null }) {
+/** seasonText(season, teamRecord) -> this season's record as the card shows it (round 12 audit m2). The coach's record
+    and the team header's record come from two ESPN answers fetched at different times, so one can be a game or two
+    behind (18-5 against 17-5). When they are that close, the card shows the team record the header shows, so the page
+    never says two things; a bigger gap is a real difference (a coach who took over mid season) and keeps the coach's
+    own. Pure, for tests. */
+export function seasonText(season, teamRecord) {
+  if (!season) return null;
+  const m = /^(\d+)-(\d+)$/.exec(String(teamRecord || '').trim());
+  if (!m || season.label === 'Last season' || season.wins == null || season.losses == null) return season.text;
+  const gap = Math.abs(+m[1] - season.wins) + Math.abs(+m[2] - season.losses);
+  return gap > 0 && gap <= 2 ? `${+m[1]}-${+m[2]}` : season.text;
+}
+
+/** coachCardView({league, team, coach, data, state, onClose, teamRecord}) */
+export function coachCardView({ team, coach: c, data: d, state = 'ready', onClose = null, teamRecord = null }) {
   const [first, last] = nameParts((d && d.name) || c.name);
   const photo = (d && d.photo) || c.photo || null;
-  const stats = d ? [d.season ? { label: d.season.label === 'Last season' ? 'Last season' : 'This season', text: d.season.text } : null,
+  const stats = d ? [d.season ? { label: d.season.label === 'Last season' ? 'Last season' : 'This season', text: seasonText(d.season, teamRecord) } : null,
     d.career ? { label: 'Career', text: d.career.text } : null, d.playoffs ? { label: 'Playoffs', text: d.playoffs.text } : null,
     d.yearsWithTeam != null ? { label: 'Seasons here', text: String(d.yearsWithTeam) } : null].filter(Boolean) : [];
   const about = d ? [d.age != null ? { label: 'Age', text: d.age + ' yrs' } : null, d.birthplace ? { label: 'Born in', text: d.birthplace } : null].filter(Boolean) : [];
@@ -58,15 +71,15 @@ export function coachCardView({ team, coach: c, data: d, state = 'ready', onClos
 }
 
 let open = null;
-/** openCoachCard(league, team, coach) -> the sheet */
-export function openCoachCard(league, team, c) {
+/** openCoachCard(league, team, coach, teamRecord) -> the sheet (teamRecord: the header's record, "17-5") */
+export function openCoachCard(league, team, c, teamRecord = null) {
   if (!c) return null;
   if (open && !open.closed) open.close();
   const args = ['coach', league, team && team.id, c.id, c.name];
   const hit = c.id ? peek(...args) : null;
   const st = { data: hit && hit.data && !hit.data.empty ? hit.data : null, state: c.id ? 'loading' : 'ready' };
   if (st.data) st.state = 'ready';
-  const sheet = openSheet(() => coachCardView({ team, coach: c, data: st.data, state: st.state, onClose: () => sheet.close() }), { label: 'Coach card', onClose: () => { if (open === sheet) open = null; } });
+  const sheet = openSheet(() => coachCardView({ team, coach: c, data: st.data, state: st.state, onClose: () => sheet.close(), teamRecord }), { label: 'Coach card', onClose: () => { if (open === sheet) open = null; } });
   sheet.host.classList.add('ov--qc');
   swipeDown(sheet.host, () => sheet.close());
   open = sheet;
