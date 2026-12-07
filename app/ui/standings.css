@@ -17,13 +17,19 @@
 .sb-sec { position: relative; }
 .sb-sec.z-playoff, .sb-sec.z-play-in { --sb-z: var(--sb-z-playoff); }
 .sb-sec.z-play-in { --sb-z: var(--sb-z-playin); }
-/* the zone's bracket: the head carries its top corner (it sticks with the head); the zone's own line runs down its left
-   edge behind the head, so as the zone scrolls off under the stuck head the bar shrinks with what is left of it */
-.sb-sec[class*="z-"]::before { content: ""; position: absolute; left: var(--s0); top: var(--s0); bottom: var(--s0); width: var(--sb-tick);
-  border: var(--sb-line) solid var(--sb-z); border-right: 0; border-top: 0; pointer-events: none; }
-.sb-h { position: sticky; top: var(--sb-pin, var(--eh-pin, var(--s0))); z-index: 2; background: var(--card); }
-.sb-sec[class*="z-"] > .sb-h::before { content: ""; position: absolute; left: var(--s0); top: calc(var(--sb-head) / 2); bottom: var(--s0); width: var(--sb-tick);
-  border: var(--sb-line) solid var(--sb-z); border-right: 0; border-bottom: 0; pointer-events: none; }
+/* round 12 (Ray's video, Dec 7): the zone's bracket is the zone's own: one line down its left edge from its head's label
+   to its last row, ticks at both ends, drawn over the zone (the head included) and clipped with it, so its height on
+   screen is always the zone's own height on screen: it shrinks with what is left of the zone and is gone with it. The
+   head has no line of its own (nothing can stay behind at the top). The card is its own layer, so the line never draws
+   over the page's pinned header. */
+.sb-card { isolation: isolate; }
+.sb-sec[class*="z-"]::before { content: ""; position: absolute; z-index: 3; left: var(--s0); top: var(--s0); bottom: var(--s0); width: var(--sb-tick);
+  border: var(--sb-line) solid var(--sb-z); border-right: 0; pointer-events: none; }
+.sb-sec[class*="z-"]:has(> .sb-h)::before { top: calc(var(--sb-head) / 2); }
+/* the head sticks under the page's pinned part: the team page's (--eh-pin), the game page's or the Leagues header's
+   (--sb-pin); the Leagues header's sliding part moves with the finger, so its offset (--rv-off, core/reveal.js) is taken
+   off in the same frame */
+.sb-h { position: sticky; top: calc(var(--sb-pin, var(--eh-pin, var(--s0))) - var(--rv-off, var(--s0))); z-index: 2; background: var(--card); }
 
 .sb-h, .sb-r { display: grid; grid-template-columns: var(--sb-rk) minmax(0, 1fr) var(--sb-col-w) var(--sb-col) var(--sb-col); align-items: center; column-gap: var(--s1); padding: var(--s0) var(--s3) var(--s0) var(--s-20); }
 .sb-h { min-height: var(--sb-head); color: var(--ink2); font-size: var(--fs-body); line-height: var(--line-body); }

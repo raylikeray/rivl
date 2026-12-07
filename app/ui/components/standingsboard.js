@@ -7,16 +7,18 @@ import { logo, teamName } from './util.js';
 import { glyph } from './glyphs.js';
 import { rowTint, tintsApart, tintStyle } from '../../ui/color.js';
 
-/* Round 11: each zone's head row (label and the column titles) sticks under the page's pinned header while its zone
-   scrolls past, and the next zone's head pushes it out (CSS sticky inside its own zone). The entity header (team page)
-   writes --eh-pin itself; elsewhere (game page tabs, the Leagues header) this measures the pinned bottom into --sb-pin. */
+/* Round 11, round 12: each zone's head row (label and the column titles) sticks under the page's pinned part while its
+   zone scrolls past, and the next zone's head pushes it out (CSS sticky inside its own zone). The entity header (team
+   page) writes --eh-pin itself; elsewhere (game page tabs, the Leagues header) this measures where the pinned part ends
+   once pinned (each sticky piece's own top plus its height: no wait for it to pin, so nothing jumps when it does) into
+   --sb-pin. The Leagues header's sliding part is taken off in CSS (--rv-off, core/reveal.js), in the same frame. */
 let pinQ = false;
 function pinNow() {
   pinQ = false;
   const sbs = [...document.querySelectorAll('.sb')].filter((e) => e.offsetParent); if (!sbs.length) return;
   const page = sbs[0].closest('[data-child], main > section, main') || document.body; if (page.querySelector('[data-eh]')) return;
   let pin = 0;
-  page.querySelectorAll('.gh-tabs, .rh, .mh-top').forEach((e) => { const cs = getComputedStyle(e); if (cs.position !== 'sticky' && cs.position !== 'fixed') return; const r = e.getBoundingClientRect(); const at = parseFloat(cs.top) || 0; if (r.height && r.top <= at + 1) pin = Math.max(pin, Math.round(r.bottom)); });   // only a piece that is pinned now
+  page.querySelectorAll('.gh-tabs, .rh, .mh-top').forEach((e) => { const cs = getComputedStyle(e); if (cs.position !== 'sticky' && cs.position !== 'fixed') return; if (cs.display === 'none' || !e.offsetHeight) return; const h = e.classList.contains('rh') ? Math.max(0, ...[...e.children].map((c) => c.offsetTop + c.offsetHeight)) : e.offsetHeight; pin = Math.max(pin, Math.round((parseFloat(cs.top) || 0) + h)); });   // the Leagues header has no paint of its own: where its last piece ends
   sbs.forEach((sb) => { if (sb.dataset.sbPin !== String(pin)) { sb.dataset.sbPin = String(pin); sb.style.setProperty('--sb-pin', pin + 'px'); } }); // lint-allow style: measured on screen, not a design value
 }
 const pinSoon = () => { if (pinQ) return; pinQ = true; requestAnimationFrame(pinNow); };

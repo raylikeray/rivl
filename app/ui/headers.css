@@ -14,7 +14,10 @@
 .rh .rv-move { position: relative; z-index: 1; pointer-events: none; }
 .rh .rv-move.is-snap { transition: transform var(--d-state) var(--ease-out); }
 .rh .rh-slide { pointer-events: auto; }
-@media (prefers-reduced-motion: reduce) { .rh .rv-move.is-snap { transition: none; } }
+/* the header's offset for the page's own sticky rows (core/reveal.js): a length, so it eases with the header */
+@property --rv-off { syntax: "<length>"; inherits: true; initial-value: 0px; }
+main > section.rv-snap { transition: --rv-off var(--d-state) var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .rh .rv-move.is-snap, main > section.rv-snap { transition: none; } }
 
 /* the league strip sits in the red band: bigger logos, no white discs, the live mark a white dot */
 .rh .rh-strip { background: var(--brand); }
