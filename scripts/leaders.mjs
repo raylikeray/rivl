@@ -3,7 +3,8 @@
 // WNBA: the season just played. College men and women: last season's stats,
 // keeping only players who are on a roster this season (graduates drop out).
 // When a league's new season has games, it switches to the new season by itself.
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
+import { collegeSeason, proSeasons, refuse } from './season.mjs';
 mkdirSync('data', { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function J(url, tries = 3) {
@@ -51,7 +52,7 @@ async function pickSeason(L, cand) { for (const y of cand) { const j = await J(B
 
 // ---------- NBA ----------
 {
-  const season = await pickSeason('nba', [Y + 1, Y]);
+  const season = await pickSeason('nba', proSeasons('nba', now));
   const all = await pull('nba', season, ['offensive.avgPoints'], 600, false);
   const prev = await pull('nba', season - 1, ['offensive.avgPoints'], 600, false);
   // rookies: the draft class that came into this season
@@ -68,44 +69,44 @@ async function pickSeason(L, cand) { for (const y of cand) { const j = await J(B
 }
 // ---------- WNBA ----------
 {
-  const season = await pickSeason('wnba', [Y + 1, Y]);
+  const season = await pickSeason('wnba', proSeasons('wnba', now));
   const all = await pull('wnba', season, SORTS, 200, false);
   const prevW = await pull('wnba', season - 1, ['offensive.avgPoints'], 300, false); const pw = new Map(prevW.players.map(p => [p.id, p.s]));
   all.players.forEach(p => { const ps = pw.get(p.id); if (ps) p.prev = { ...ps }; });
-  out.leagues.wnba = { label: String(season), year: season, final: season === Y && now.getUTCMonth() >= 9, players: all.players };
+  out.leagues.wnba = { label: String(season), year: season, final: season < Y || (season === Y && now.getUTCMonth() >= 9), players: all.players };
 }
 // ---------- College: last season, current rosters only ----------
+const CS = collegeSeason(now);   // the season being played (or next up), named for the year it ends
 for (const L of ['ncaam', 'ncaaw']) {
-  const cur = await pickSeason(L, [Y + 1]);
   /* the new season counts as live only when it really has its own games: ESPN answers a not-yet-started season with last
      season's numbers, so the two are compared, and a top line that matches last season player for player is last season */
   const top = async y => { const j = await J(BY(L, y, 'offensive.avgPoints', 1, 10, false)); return j ? flatten(j).map(p => `${p.id}:${p.s.gp}:${p.s.pts}`) : []; };
-  const [tNew, tOld] = await Promise.all([top(Y + 1), top(Y)]);
+  const [tNew, tOld] = await Promise.all([top(CS), top(CS - 1)]);
   const live = tNew.length > 0 && tNew.filter(x => tOld.includes(x)).length < 3;
   console.log(L, 'new season live?', live, tNew.slice(0, 3), tOld.slice(0, 3));
   if (live) {
     /* the first week of a season, ESPN's "qualified" list can be empty (men's had 0 the morning after opening night), so
        when it is thin the whole list is read instead; the app applies its own games and minutes bars */
-    let all = await pull(L, Y + 1, SORTS, 300, true);
-    if (all.players.length < 150) { const loose = await pull(L, Y + 1, SORTS, 300, false); console.log(L, 'qualified', all.players.length, 'all', loose.players.length); if (loose.players.length > all.players.length) all = loose; }
-    if (all.players.length) { out.leagues[L] = { label: `${Y}-${String(Y + 1).slice(2)}`, year: Y + 1, final: false, players: all.players }; continue; }
+    let all = await pull(L, CS, SORTS, 300, true);
+    if (all.players.length < 150) { const loose = await pull(L, CS, SORTS, 300, false); console.log(L, 'qualified', all.players.length, 'all', loose.players.length); if (loose.players.length > all.players.length) all = loose; }
+    if (all.players.length) { out.leagues[L] = { label: `${CS - 1}-${String(CS).slice(2)}`, year: CS, final: false, players: all.players }; continue; }
     console.log(L, 'new season has no players yet, keeping last season');
   }
-  const last = await pull(L, Y, SORTS, 300, true);
+  const last = await pull(L, CS - 1, SORTS, 300, true);
   const keep = [];
   const ids = last.players.map(p => p.id);
   for (let i = 0; i < ids.length; i += 8) {
     const chunk = last.players.slice(i, i + 8);
-    const res = await Promise.all(chunk.map(p => J(`https://sports.core.api.espn.com/v2/sports/basketball/leagues/${SLUG[L]}/seasons/${Y + 1}/athletes/${p.id}?lang=en&region=us`, 2)));
+    const res = await Promise.all(chunk.map(p => J(`https://sports.core.api.espn.com/v2/sports/basketball/leagues/${SLUG[L]}/seasons/${CS}/athletes/${p.id}?lang=en&region=us`, 2)));
     res.forEach((a, k) => { const p = chunk[k];
       if (a && a.team?.$ref && a.active !== false) { const tid = (a.team.$ref.match(/teams\/(\d+)/) || [])[1]; p.nowTeamId = tid; p.moved = tid && tid !== p.teamId; p.cls = a.experience?.displayValue || a.experience?.abbreviation || null; keep.push(p); } });
     await sleep(200);
   }
   // names for teams players transferred to
   const tids = [...new Set(keep.filter(p => p.moved).map(p => p.nowTeamId))];
-  const tn = {}; for (const t of tids) { const j = await J(`https://sports.core.api.espn.com/v2/sports/basketball/leagues/${SLUG[L]}/seasons/${Y + 1}/teams/${t}?lang=en&region=us`, 2); if (j) tn[t] = { ab: j.abbreviation, name: j.shortDisplayName || j.displayName }; await sleep(100); }
+  const tn = {}; for (const t of tids) { const j = await J(`https://sports.core.api.espn.com/v2/sports/basketball/leagues/${SLUG[L]}/seasons/${CS}/teams/${t}?lang=en&region=us`, 2); if (j) tn[t] = { ab: j.abbreviation, name: j.shortDisplayName || j.displayName }; await sleep(100); }
   keep.forEach(p => { if (p.moved && tn[p.nowTeamId]) { p.from = p.team; p.team = tn[p.nowTeamId].ab; p.teamName = tn[p.nowTeamId].name; } });
-  out.leagues[L] = { label: `${Y - 1}-${String(Y).slice(2)}`, year: Y, final: true, lastSeason: true, players: keep, dropped: last.players.length - keep.length };
+  out.leagues[L] = { label: `${CS - 2}-${String(CS - 1).slice(2)}`, year: CS - 1, final: true, lastSeason: true, players: keep, dropped: last.players.length - keep.length };
 }
 // HD photos: ESPN's cut-outs top out at 600px, the leagues' own are 1040px. Wikidata links ESPN's NBA ids to NBA.com ids;
 // for the WNBA it lists WNBA.com ids by name. The app swaps in the sharper photo where one exists.
@@ -137,5 +138,14 @@ for (const [L, v] of Object.entries(out.leagues)) {
   if (L === 'ncaam' || L === 'ncaaw') v.players = v.players.filter(p => (p.s.gp || 0) >= Math.round(max * 0.5));
   v.players.forEach(p => { for (const k in p.s) if (typeof p.s[k] === 'number') p.s[k] = Math.round(p.s[k] * 10) / 10; if (p.prev) for (const k in p.prev) if (typeof p.prev[k] === 'number') p.prev[k] = Math.round(p.prev[k] * 10) / 10; delete p.teamId; delete p.nowTeamId; delete p.moved; for (const o of [p.s, p.prev]) if (o) for (const k in o) if (o[k] == null) delete o[k]; });
 }
-writeFileSync('data/leaders.json', JSON.stringify(out));
+// a list that comes back empty, collapsed or a season behind never replaces a good one: the saved league stays and the run is
+// marked failed so it gets noticed. July to October is the exception, when college rosters are still filling in
+let kept = 0;
+const saved = existsSync('data/leaders.json') ? JSON.parse(readFileSync('data/leaders.json', 'utf8')).leagues || {} : {};
+for (const L of Object.keys(SLUG)) {
+  const why = refuse(saved[L], out.leagues[L]); if (!why) continue;
+  const waiting = out.leagues[L]?.lastSeason && [6, 7, 8, 9].includes(now.getUTCMonth());
+  out.leagues[L] = saved[L]; kept++; console.log(waiting ? 'waiting:' : '::error::', L, why + '; keeping the saved list'); if (!waiting) process.exitCode = 1;
+}
+if (kept < Object.keys(SLUG).length) writeFileSync('data/leaders.json', JSON.stringify(out));   // nothing new: the file keeps its true age
 for (const [L, v] of Object.entries(out.leagues)) console.log(L, v.label, v.players.length, 'rookies:', v.players.filter(p => p.rookie).length, 'dropped:', v.dropped || 0);

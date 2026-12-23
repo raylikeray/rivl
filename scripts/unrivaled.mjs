@@ -4,6 +4,7 @@
 // clubs, the tip time in Eastern, the score once it's final). From /players it reads every club's roster with headshots.
 // v436: rewritten for the 2027 site (the old reader found the game links but no dates, teams or times any more).
 import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
+import { partNames, finalOf } from './season.mjs';
 mkdirSync('data', { recursive: true });
 const B = 'https://www.unrivaled.basketball';
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
@@ -24,7 +25,7 @@ function flightRows(text) {
   return rows;
 }
 const isEl = n => Array.isArray(n) && n[0] === '$' && n.length >= 4 && n[3] && typeof n[3] === 'object';
-const cls = n => isEl(n) ? String(n[3].className || '') : '';
+const has = (n, ...names) => isEl(n) && partNames(n[3].className).some(x => names.includes(x));   // by part name, whatever the build hash
 function tools(rows) {
   const deref = v => (typeof v === 'string' && /^\$L?[0-9a-f]+$/.test(v) && rows[v.replace(/^\$L?/, '')] !== undefined) ? rows[v.replace(/^\$L?/, '')] : v;
   const kids = n => { n = deref(n); if (isEl(n)) return [deref(n[3].children)]; if (Array.isArray(n)) return n.map(deref); return []; };
@@ -51,22 +52,23 @@ function schedule(html) {
   for (const a of nights) {
     const nid = String(a[3].id); if (seenN.has(nid)) continue; seenN.add(nid);
     const ymd = nid.slice(6, 16);
-    const one = (re) => { const e = find(a, n => re.test(cls(n)))[0]; return e ? text(e).filter(x => x.trim()) : []; };
-    const name = one(/styles_name__/).join(' ').trim(); const kicker = one(/styles_kicker__/).join(' ').trim();
-    const venue = find(a, n => /styles_venue__/.test(cls(n)))[0]; const vw = venue ? text(venue).filter(x => x.trim() && x.trim() !== ',') : [];
-    let arena = (one(/styles_venuePlace__/)[0] || vw[0] || '').trim(); let city = vw.filter(x => x !== arena).map(x => x.trim()).filter(Boolean).join(', ').replace(/,\s*,/g, ',');
+    const one = (part) => { const e = find(a, n => has(n, part))[0]; return e ? text(e).filter(x => x.trim()) : []; };
+    const name = one('name').join(' ').trim(); const kicker = one('kicker').join(' ').trim();
+    const venue = find(a, n => has(n, 'venue'))[0]; const vw = venue ? text(venue).filter(x => x.trim() && x.trim() !== ',') : [];
+    let arena = (one('venuePlace')[0] || vw[0] || '').trim(); let city = vw.filter(x => x !== arena).map(x => x.trim()).filter(Boolean).join(', ').replace(/,\s*,/g, ',');
     if (!kicker && /,\s*[A-Z]{2}$/.test(arena) && !city) { city = arena; arena = name; }   // a home night in Miami: the title is the arena, the place line is the city
-    const marks = find(a, n => /styles_marks__/.test(cls(n)))[0]; const tv = marks ? text(marks).filter(x => x.startsWith('@')).map(x => x.slice(1)) : [];
-    const gs = find(a, n => /styles_game__/.test(cls(n)) && !/styles_gameLink__/.test(cls(n)));
+    const marks = find(a, n => has(n, 'marks'))[0]; const tv = marks ? text(marks).filter(x => x.startsWith('@')).map(x => x.slice(1)) : [];
+    const gs = find(a, n => has(n, 'game'));
     for (const g of gs) {
-      const link = find(g, n => typeof n[3].href === 'string' && /^\/game\/[a-z0-9]+$/.test(n[3].href))[0]; const id = link ? link[3].href.split('/').pop() : String(g[2] || '');
-      const teams = find(g, n => /styles_teamName__/.test(cls(n))).map(n => text(n).join('').trim()).filter(Boolean);
-      const et = find(g, n => /styles_venueTime__/.test(cls(n)))[0]; const etw = et ? text(et).join(' ') : '';
+      const link = find(g, n => typeof n[3].href === 'string' && /^\/game\/[a-z0-9]+(\/|$)/.test(n[3].href))[0]; const id = link ? link[3].href.split('/')[2] : String(g[2] || '');   // a finished game links to /game/<id>/box-score
+      const said = finalOf(link && link[3]['aria-label']);
+      const teams = find(g, n => has(n, 'teamName')).map(n => text(n).join('').trim()).filter(Boolean);
+      const et = find(g, n => has(n, 'venueTime'))[0]; const etw = et ? text(et).join(' ') : '';
       const tmm = /(\d{1,2}):(\d{2})\s*([AP]M)\s*(ET|CT|MT|PT)\b/i.exec(etw); const tm = tmm ? `${tmm[1]}:${tmm[2]} ${tmm[3].toUpperCase()}` : '';
       const at = tmm ? utcOf(ymd, (+tmm[1] % 12) + (/PM/i.test(tmm[3]) ? 12 : 0), +tmm[2], TZ[tmm[4].toUpperCase()]) : '';
-      const mid = find(g, n => /styles_mid__/.test(cls(n)))[0]; const mw = mid ? text(mid).map(x => x.trim()).filter(Boolean) : [];
-      const final = mw.some(x => /^final/i.test(x)); const nums = find(g, n => /styles_score/i.test(cls(n))).map(n => text(n).join('').trim()).filter(x => /^\d{1,3}$/.test(x)).map(Number);
-      const score = final ? (nums.length >= 2 ? nums.slice(0, 2) : mw.filter(x => /^\d{1,3}$/.test(x)).map(Number).slice(0, 2)) : null;
+      const mid = find(g, n => has(n, 'mid'))[0]; const mw = mid ? text(mid).map(x => x.trim()).filter(Boolean) : [];
+      const final = !!said || mw.some(x => /^final/i.test(x)); const nums = find(g, n => has(n, 'score')).map(n => text(n).join('').trim()).filter(x => /^\d{1,3}$/.test(x)).map(Number);
+      const score = said ? said : final ? (nums.length >= 2 ? nums.slice(0, 2) : mw.filter(x => /^\d{1,3}$/.test(x)).map(Number).slice(0, 2)) : null;
       games.push({ id, ymd, at, night: nid, name, kicker, arena, city, time: tm, tz: tmm ? tmm[4].toUpperCase() : '', teams: teams.slice(0, 2), score: score && score.length === 2 ? score : null, final, tv });
     }
   }
@@ -105,11 +107,17 @@ const jget = async u => { for (let i = 0; i < 3; i++) { try { const r = await fe
 const plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 const sh = await page('/schedule'); const ph = await page('/players');
-if (!sh) { console.log('schedule page did not answer; keeping the last file'); process.exit(0); }
+if (!sh) {   // one missed answer is normal; a day of them is not
+  const age = existsSync('data/unrivaled.json') ? (Date.now() - Date.parse(JSON.parse(readFileSync('data/unrivaled.json', 'utf8')).updated)) / 36e5 : Infinity;
+  console.log(`${age > 24 ? '::error::' : ''}schedule page did not answer; keeping the last file`); process.exit(age > 24 ? 1 : 0);
+}
 const S = schedule(sh); const P = ph ? players(ph) : { list: [], logos: {} };
 const prev = existsSync('data/unrivaled.json') ? JSON.parse(readFileSync('data/unrivaled.json', 'utf8')) : {};
 const prevP = {}; [...(prev.clubs || []).flatMap(c => c.players || []), ...(prev.pool || [])].forEach(p => { prevP[p.id] = p; });
 const prevBox = prev.boxes || {};
+// a finished game's row no longer says when it tipped off; keep the time read before it was played
+const prevG = {}; (prev.games || []).forEach(g => { prevG[g.id] = g; });
+S.games.forEach(g => { const w = prevG[g.id]; if (!g.at && w && w.at && w.ymd === g.ymd) { g.at = w.at; g.time = w.time; g.tz = w.tz; } });
 Object.entries(P.logos || {}).forEach(([n, l]) => { (S.clubs[n] = S.clubs[n] || { name: n, slug: n.toLowerCase().replace(/\s+/g, '-') }).logo = l; });
 const hrefs = {}; (ph || '').replace(/\/player\/([a-z0-9-]+)/g, (m, h) => { hrefs[h.split('-').pop()] = h; return m; });
 const all = P.list;
@@ -175,7 +183,9 @@ S.games.forEach(g => { if (g.teams.length === 2 && pw[g.teams[0]] != null && pw[
 const pool = all.filter(p => !S.clubs[p.club]).map(({ club, rate, ...p }) => p);
 const out = { updated: new Date().toISOString(), source: 'Unrivaled', url: B + '/schedule', season: (/night-(\d{4})/.exec(JSON.stringify(S.games[0] || {})) || [])[1] || '', scale: +scale.toFixed(3), clubs, pool, games: S.games, boxes };
 const ok = out.games.filter(g => g.ymd).length;
-if (!ok) { console.log('no dated games found; keeping the last file'); process.exit(0); }
+// finding nothing, or far less than last time in the same season, means the site changed: keep the last file and fail the run so it gets noticed
+const had = prev.season === out.season || !ok ? (prev.games || []).length : 0;
+if (!ok || ok < had * 0.5) { console.log(`::error::found ${ok} dated games, the saved file has ${had}; keeping the last file`); process.exit(1); }
 writeFileSync('data/unrivaled.json', JSON.stringify(out));
 console.log('games', out.games.length, 'final', Object.keys(boxes).length, 'clubs', clubs.length, 'players', all.length, 'scale', scale.toFixed(3), 'src', JSON.stringify(all.reduce((o, p) => (o[p.src] = (o[p.src] || 0) + 1, o), {})));
 console.log(clubs.map(c => `${c.rank}. ${c.name} ${c.power}`).join(' | '));

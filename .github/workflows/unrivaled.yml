@@ -5,7 +5,7 @@ on:
     - cron: '*/15 0-6 * 1,2,3 *'   # game nights, Jan to Mar: scores land within minutes
   workflow_dispatch:
   push:
-    paths: ['scripts/unrivaled.mjs', '.github/workflows/unrivaled.yml']
+    paths: ['scripts/unrivaled.mjs', 'scripts/season.mjs', '.github/workflows/unrivaled.yml']
 permissions:
   contents: write
 concurrency: { group: data-commit, cancel-in-progress: false }
